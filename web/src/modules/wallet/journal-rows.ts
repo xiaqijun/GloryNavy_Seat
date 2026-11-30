@@ -34,8 +34,7 @@ function decimal(value?: string | null) {
     : { coefficient, scale };
 }
 
-// Reconstruct display-only gross income with decimal integer arithmetic.
-// The source journal, actual balance and aggregate inputs remain untouched.
+// Reconstruct a display value before withholding with decimal integer arithmetic.
 export function grossAmount(
   amount?: string | null,
   tax?: string | null,
@@ -64,7 +63,7 @@ export function journalRows(
       source: row,
       display_kind: "gross",
       amount: grossAmount(row.amount, row.tax),
-      balance: undefined,
+      balance: grossAmount(row.balance, row.tax),
     };
     const tax: JournalRow = {
       ...row,

@@ -31,7 +31,7 @@ for (const locale of ["zh-CN", "en"]) {
     const table = page.getByRole("region", { name: en ? "Wallet records" : "钱包记录表格" });
     await expect(table.locator("tbody tr")).toHaveCount(4);
     await expect(table.locator("tbody tr").nth(0)).toContainText("+3,457,555.18875");
-    await expect(table.locator("tbody tr").nth(0)).not.toContainText("10,000,000.01");
+    await expect(table.locator("tbody tr").nth(0)).toContainText("10,432,194.40875");
     await expect(table.locator("tbody tr").nth(1)).toContainText(en ? "Bounty Prize Corporation Tax" : "追击赏金 军团税金");
     await expect(table.locator("tbody tr").nth(1)).toContainText("-432,194.39875");
     await expect(table.locator("tbody tr").nth(1)).toContainText("10,000,000.01");
@@ -53,6 +53,7 @@ for (const locale of ["zh-CN", "en"]) {
     await incomeRequest;
     await expect(table.locator("tbody tr")).toHaveCount(2);
     await expect(table).toContainText("+3,457,555.18875");
+    await expect(table).toContainText("10,432,194.40875");
     await expect(table.locator(".wallet-tax-row")).toHaveCount(0);
     await select.click();
     await page.getByRole("option", { name: en ? "Corporation tax" : "军团税金", exact: true }).click();

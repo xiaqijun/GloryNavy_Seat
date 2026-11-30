@@ -16,10 +16,10 @@ const source: Row = {
 };
 
 describe("separate income and corporation tax rows", () => {
-  it("shows gross income and tax as separate rows with the original net and final balance intact", () => {
+  it("shows balances before and after withholding while preserving the source record", () => {
     const rows = journalRows([source], "123");
     expect(rows.map((r) => [r.display_kind, r.amount, r.balance])).toEqual([
-      ["gross", "3457555.18875", undefined],
+      ["gross", "3457555.18875", "10432194.40875"],
       ["tax", "-432194.39875", "10000000.01"],
     ]);
     expect(grossAmount(rows[0].amount, rows[1].amount)).toBe("3025360.79000");
@@ -34,6 +34,11 @@ describe("separate income and corporation tax rows", () => {
       ),
     ).toBe(true);
     expect(source.amount).toBe("3025360.79");
+    expect(source.balance).toBe("10000000.01");
+  });
+  it("keeps both balances unavailable when the source balance is missing", () => {
+    const rows = journalRows([{ ...source, balance: null }], "123");
+    expect(rows.map((r) => r.balance)).toEqual([undefined, null]);
   });
   it("keeps only the matching display rows in income, expense and tax filters", () => {
     const debit = { ...source, id: "52", amount: "-7", tax: undefined };
@@ -43,9 +48,9 @@ describe("separate income and corporation tax rows", () => {
     expect(
       journalRows([source, debit], "123", "tax").map((r) => r.display_kind),
     ).toEqual(["tax"]);
-    expect(journalRows([source], "123", "in").map((r) => r.amount)).toEqual([
-      "3457555.18875",
-    ]);
+    expect(
+      journalRows([source], "123", "in").map((r) => [r.amount, r.balance]),
+    ).toEqual([["3457555.18875", "10432194.40875"]]);
   });
   it("does not split corporation observations, absent taxes or tax refunds", () => {
     expect(journalRows([source])).toEqual([source]);
