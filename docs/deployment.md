@@ -1,5 +1,9 @@
 # Linux 生产部署
 
+## 2026-12-01 个人钱包余额（仅前端）
+
+公网静态前端为 `v0.1.0-wallet-bounty-balance-20261201`，来自已推送的 main `48f0e5a`。上一版 `v0.1.0-sentry-shared-console-20261130` 可通过标准边缘脚本恢复。验收见[发布记录](history/wallet-bounty-balance-release-20261201.md)。
+
 ## 2026-11-30 预警平台共享组件（仅前端）
 
 公网静态前端为 `v0.1.0-sentry-shared-console-20261130`，来自已推送的 main `4e3feea`。上一版 `v0.1.0-qq-join-after-corp-20261126` 可通过标准边缘脚本恢复。校验与线上验收见[发布记录](history/sentry-shared-console-release-20261130.md)。
