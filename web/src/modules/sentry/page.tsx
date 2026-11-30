@@ -1,13 +1,15 @@
 import { msg, getLocale } from "@/lib/i18n";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate } from "react-router-dom";
-import { RadioTower, RefreshCw, Copy, Coins, Clock3, Settings2, CircleCheck, CircleOff } from "lucide-react";
+import { RefreshCw, Copy, Coins, Clock3, Settings2, CircleCheck, CircleOff } from "lucide-react";
 import { useSession } from "@/modules/identity";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
 import { FormDialog } from "@/components/ui/form-dialog";
+import { Switch } from "@/components/ui/forms";
 import { useToast } from "@/components/ui/toast-context";
+import { PageHeading } from "@/components/ui/workspace";
 import * as api from "./api";
 import { ConnectionSettingsButton } from "./connection-settings";
 import "./sentry.css";
@@ -123,10 +125,7 @@ function Workspace({ csrf }: { csrf: string }) {
 
   return (
     <div className="sentry-page">
-      <header className="sentry-heading">
-        <span className="sentry-brand"><RadioTower aria-hidden="true" /></span>
-        <div><h1>{msg("预警平台")}</h1><p>{msg("查看预警消耗并管理客户端密钥")}</p></div>
-      </header>
+      <PageHeading title={msg("预警平台")} className="sentry-heading" />
       {q.isError && <div className="sentry-state" role="alert">{q.error.message}<Button variant="outline" onClick={() => void q.refetch()}>{msg("重试")}</Button></div>}
       {!q.isError && items.length === 0 && create.isError && <div className="sentry-state" role="alert"><span>{msg("密钥准备失败")}</span><Button variant="outline" onClick={retryAutoCreate}>{msg("重试")}</Button></div>}
       <AlertUsagePanel csrf={csrf} keyActions={items.map((key) => <span className="sentry-key-actions" key={key.id}>
@@ -256,6 +255,7 @@ function ChargingIndicator({ enabled }: { enabled: boolean }) {
 
 function AlertPricingPanel({ pricing, csrf, editing, setEditing }: { pricing: api.TimePricing; csrf: string; editing: boolean; setEditing: (value: boolean) => void }) {
   const client = useQueryClient();
+  const chargingId = useId();
   const [alertPrice, setAlertPrice] = useState((pricing.alert_hourly_price_minor / 100).toFixed(2));
   const [monitorPrice, setMonitorPrice] = useState((pricing.monitor_hourly_reward_minor / 100).toFixed(2));
   const [chargingEnabled, setChargingEnabled] = useState(pricing.charging_enabled);
@@ -286,10 +286,10 @@ function AlertPricingPanel({ pricing, csrf, editing, setEditing }: { pricing: ap
           className="sentry-pricing-form"
           onSubmit={() => save.mutate()}
         >
-          <label className="sentry-pricing-switch">
-            <input type="checkbox" checked={chargingEnabled} onChange={(event) => setChargingEnabled(event.target.checked)} />
-            <span>{msg("启用预警收费")}</span>
-          </label>
+          <div className="sentry-pricing-switch">
+            <Switch id={chargingId} checked={chargingEnabled} onChange={setChargingEnabled} disabled={save.isPending} />
+            <label htmlFor={chargingId}>{msg("启用预警收费")}</label>
+          </div>
           <label><span>{msg("预警消费价格（果壳币/小时）")}</span><input autoFocus type="number" min={0.01} max={10000000000} step={0.01} value={alertPrice} onChange={(event) => setAlertPrice(event.target.value)} required /></label>
           <label><span>{msg("监控奖励价格（果壳币/小时）")}</span><input type="number" min={0} max={10000000000} step={0.01} value={monitorPrice} onChange={(event) => setMonitorPrice(event.target.value)} required /></label>
           {save.isError && <p role="alert">{save.error.message}</p>}
