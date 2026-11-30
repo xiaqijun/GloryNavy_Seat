@@ -1,5 +1,9 @@
 # Linux 生产部署
 
+## 2026-11-30 预警平台共享组件（仅前端）
+
+公网静态前端为 `v0.1.0-sentry-shared-console-20261130`，来自已推送的 main `4e3feea`。上一版 `v0.1.0-qq-join-after-corp-20261126` 可通过标准边缘脚本恢复。校验与线上验收见[发布记录](history/sentry-shared-console-release-20261130.md)。
+
 ## 2026-11-26 QQ 入团后自动审批（Goose 120）
 
 前后端 `v0.1.0-qq-join-after-corp-20261126` 从已推送的 main `2786daa` 发布。Goose 120 持久化原 QQ 请求的等待状态。出现等待记录后保留该状态和识别它的后端，恢复时优先向前修复。备份和线上验收见[发布记录](history/qq-join-after-corp-release-20261126.md)。

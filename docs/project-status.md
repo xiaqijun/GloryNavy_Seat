@@ -1,5 +1,7 @@
 # 项目状态
 
+2026-11-30 SeAT 静态前端已发布 `v0.1.0-sentry-shared-console-20261130`，源码为 main `4e3feea`。预警页统一页头、接入表单和收费开关，共享弹窗修复 Esc 与焦点回归。153 项前端测试通过，线上首页、预警页和入口脚本与归档一致。详见[发布记录](history/sentry-shared-console-release-20261130.md)。
+
 2026-11-26 前后端已发布 `v0.1.0-qq-join-after-corp-20261126`，源码 main `2786daa`，Goose 120。QQ 入群可先提交带绑定码的申请，SEAT 同步到指定军团资格后自动审批。后台每分钟复查活动申请。生产就绪、QQ 网关连接、成员事件订阅、前端资源及匿名接口保护已复核，真实 QQ 入群仍待验收。详见[发布记录](history/qq-join-after-corp-release-20261126.md)。
 
 2026-11-26 SeAT 前端已发布 `v0.1.0-sentry-settings-summary-20261125`，源码为 main `dd6d10e`。「Sentry 接入设置」默认显示生效地址和令牌配置状态，点击编辑后打开表单。153 项前端测试通过。公网 `/sentry`、入口和预警模块资源与发布包一致，接入设置接口匿名返回 401。后端保持就绪，前端可通过标准边缘脚本切回 `v0.1.0-sentry-settings-placement-20261125`。
