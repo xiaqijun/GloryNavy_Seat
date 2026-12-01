@@ -1,6 +1,6 @@
 # EVE ISK wallets
 
-## Workspace corporation tax and sale proceeds (unreleased)
+## Workspace corporation tax and sale proceeds (released 2026-12-01)
 
 The personal wallet summary returns two decimal ISK amounts for each character. The workspace sums them from the start of the current month when all bound characters have data for the metric.
 
