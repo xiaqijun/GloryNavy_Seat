@@ -1,6 +1,6 @@
 # 工作台
 
-`/workspace` 采用待办优先的排法，已随 `v0.1.0-workspace-wallet-20261201` [发布到生产](../history/workspace-wallet-release-20261201.md)。
+`/workspace` 按成员权限安排待办和常用入口，个人钱包使用账户汇总。当前布局与市场交易统计已随 `v0.1.0-workspace-market-net-20261202` [发布到生产](../history/workspace-market-net-release-20261202.md)。
 
 首行显示主角色头像、名称和已绑定角色数。启用对应模块时并排显示果壳币可用余额和本月联盟 PAP，点击摘要进入我的角色、兑换或联盟 PAP 详情。窄屏允许角色摘要独占首行，另外两项在宽度足够时并排。
 
