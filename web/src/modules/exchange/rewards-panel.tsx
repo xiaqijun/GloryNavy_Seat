@@ -119,40 +119,22 @@ export function RewardsPanel({
           close={() => setHandoff(null)}
         />
       )}
-      <div className="exchange-toolbar">
-        <span className="exchange-note">
-          {shop.isk_per_coin
-            ? msg("1 果壳币 = {0} ISK", number(shop.isk_per_coin))
-            : msg("管理员尚未配置果壳币价值")}
-        </span>
-      </div>
-      <div className="exchange-metrics">
-        {[
-          {
-            icon: <Coins />,
-            label: msg("可用果壳币"),
-            value: shop.available_minor,
-          },
-          {
-            icon: <Package />,
-            label: msg("待发放占用"),
-            value: shop.reserved_minor,
-          },
-          { icon: <Gift />, label: msg("已兑换"), value: shop.spent_minor },
-        ].map((v) => (
-          <Card key={v.label} className="exchange-card exchange-metric">
-            <span className="exchange-metric-icon" aria-hidden="true">
-              {v.icon}
-            </span>
-            <div>
-              <small>{v.label}</small>
-              <strong data-negative={v.value < 0 || undefined}>
-                {coin(v.value)}
-              </strong>
-            </div>
-          </Card>
-        ))}
-      </div>
+      <section className="exchange-account-statement" aria-label={msg("可用果壳币")}>
+        <div className="exchange-metric exchange-account-balance">
+          <Coins size={22} aria-hidden="true" />
+          <div>
+            <h2>{msg("可用果壳币")}</h2>
+            <strong data-negative={shop.available_minor < 0 || undefined}>{coin(shop.available_minor)}</strong>
+            <small>{shop.isk_per_coin
+              ? msg("1 果壳币 = {0} ISK", number(shop.isk_per_coin))
+              : msg("管理员尚未配置果壳币价值")}</small>
+          </div>
+        </div>
+        <dl className="exchange-account-totals">
+          <div><dt><Package size={16} aria-hidden="true" />{msg("待发放占用")}</dt><dd>{coin(shop.reserved_minor)}</dd></div>
+          <div><dt><Gift size={16} aria-hidden="true" />{msg("已兑换")}</dt><dd>{coin(shop.spent_minor)}</dd></div>
+        </dl>
+      </section>
       {claim && (
         <ClaimForm
           csrf={csrf}
@@ -170,7 +152,9 @@ export function RewardsPanel({
           close={close}
         />
       )}
-      <div className="exchange-rewards-grid">
+      <section className="exchange-offers" aria-label={msg("奖励兑换")}>
+        <h2>{msg("奖励兑换")}</h2>
+        <div className="exchange-rewards-grid">
         {shop.rewards.map((r) => (
           <Card className="exchange-card exchange-reward" key={r.id}>
             <div className="exchange-toolbar">
@@ -246,7 +230,8 @@ export function RewardsPanel({
           </Button>
         </div>
       )}
-      <Card className="exchange-card">
+      </section>
+      <Card className="exchange-card exchange-history">
         <div className="exchange-card-heading">
           <h2>{msg("兑换记录")}</h2>
           <div className="exchange-toolbar">

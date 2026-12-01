@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  gap: 24px;
+  gap: 16px;
   max-width: 1320px;
 }
 .market-page > * {
@@ -82,18 +82,23 @@
 .market-totals {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  overflow: hidden;
+  border: 1px solid var(--content-separator);
+  border-radius: var(--content-group-radius);
+  background: var(--card);
   margin-bottom: 20px;
 }
 .market-total {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  min-width: 0;
+  box-shadow: 1px 0 var(--content-separator), 0 1px var(--content-separator);
   padding: 20px;
   overflow-wrap: anywhere;
 }
 .market-total.is-mid {
-  border-color: var(--primary);
+  background: var(--info-muted);
+}
+.market-total.is-mid > strong {
+  color: var(--primary-hover);
 }
 .market-total > div {
   display: flex;
@@ -200,7 +205,6 @@
   }
   .market-totals {
     grid-template-columns: 1fr;
-    gap: 12px;
   }
   .market-total {
     padding: 16px 20px;
@@ -321,4 +325,40 @@
 
 .market-contract-picker > * {
   min-width: 0;
+}
+
+.market-input { padding: 16px; }
+@media (min-width: 960px) {
+  .market-input {
+    grid-template-columns: minmax(152px, 180px) minmax(0, 1fr);
+    gap: 10px 20px;
+  }
+  .market-input-heading {
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    align-self: stretch;
+    padding-inline-end: 16px;
+    border-inline-end: 1px solid var(--border);
+  }
+  .market-input > :is(textarea, .market-input-actions) { grid-column: 2; }
+  .market-input > [role="alert"] { grid-column: 1 / -1; }
+}
+@media (min-width: 1380px) {
+  .market-page:has(> section) {
+    grid-template-columns: minmax(264px, 0.38fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .market-page:has(> section) > .market-heading { grid-column: 1 / -1; }
+  .market-page:has(> section) .market-input { grid-template-columns: minmax(0, 1fr); }
+  .market-page:has(> section) .market-input > * { grid-area: auto; }
+  .market-page:has(> section) .market-input-heading {
+    flex-flow: row wrap;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0;
+    border: 0;
+  }
+  .market-page:has(> section) .market-total { padding: 12px; }
 }

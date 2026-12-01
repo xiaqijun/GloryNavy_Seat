@@ -22,6 +22,31 @@ async function select(page: Page, name: string) {
   await page.getByRole("option", { name, exact: true }).click();
 }
 
+test("session loading and errors use the standalone system surface", async ({ page }) => {
+  await setup(page);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/identity/session", async route => {
+    await pending;
+    await route.fulfill({ status: 403, json: { error: { code: "forbidden", message: "Access denied" } } });
+  });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
+  try {
+    await page.goto("/feedback", { waitUntil: "domcontentloaded" });
+    const loading = page.locator('#root > p[role="status"]');
+    await expect(loading).toHaveCSS("border-radius", "12px");
+    const progress = () => loading.evaluate(el => getComputedStyle(el, "::before").animationName);
+    await expect.poll(progress).toBe("workspace-progress");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect.poll(progress).toBe("none");
+  } finally {
+    release();
+  }
+  const error = page.locator('#root > [role="alert"]');
+  await expect(error).toBeVisible();
+  await expect(error).toHaveCSS("border-inline-start-width", "3px");
+});
+
 test("theme follows the system and explicit preferences survive navigation and reload", async ({ page }) => {
   await setup(page);
   await page.emulateMedia({ colorScheme: "dark" });
@@ -46,6 +71,45 @@ test("theme follows the system and explicit preferences survive navigation and r
   await expect(html).toHaveAttribute("data-theme", "dark");
 });
 
+test("system typography and motion across buttons, sheets, and menus", async ({ page, isMobile }) => {
+  await setup(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/feedback");
+  const open = page.getByRole("button", { name: "提交反馈", exact: true });
+  await expect(open).toBeVisible();
+  expect(await open.evaluate((button) => getComputedStyle(button).fontFamily)).toMatch(/^system-ui\b/);
+
+  if (isMobile) {
+    await open.press("Enter");
+  } else {
+    await open.hover();
+    await page.mouse.down();
+    await expect(open).toHaveCSS("scale", "0.975");
+    await page.mouse.up();
+  }
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveCSS("animation-name", "workspace-sheet-in");
+  const selectType = dialog.getByRole("combobox");
+  await selectType.click();
+  const menu = page.getByRole("listbox");
+  await expect(menu).toHaveCSS("animation-name", "workspace-menu-in");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(selectType).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toBeFocused();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open.press("Enter");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS("animation-name", "none");
+  await selectType.click();
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS("animation-name", "none");
+});
+
 for (const locale of ["zh-CN", "en"]) {
   test(`theme controls and dark dialogs keep the form draft ${locale}`, async ({ page }, info) => {
     await setup(page, locale);
@@ -56,7 +120,10 @@ for (const locale of ["zh-CN", "en"]) {
     await page.keyboard.press("Enter");
     await page.getByRole("option", { name: en ? "Dark" : "暗色", exact: true }).click();
     await expect(theme).toBeFocused();
-    await page.getByRole("button", { name: en ? "Submit feedback" : "提交反馈", exact: true }).click();
+    const open = page.getByRole("button", { name: en ? "Submit feedback" : "提交反馈", exact: true });
+    await expect(open).toHaveCSS("border-radius", "8px");
+    await expect(open).toHaveCSS("background-color", "rgb(132, 219, 197)");
+    await open.click();
     const dialog = page.getByRole("dialog");
     const title = dialog.getByLabel(en ? "Title" : "标题", { exact: true });
     await title.fill("Theme draft — 保留输入");
@@ -73,10 +140,10 @@ for (const locale of ["zh-CN", "en"]) {
       dispatchEvent(new StorageEvent("storage", { key: "glorynavy.theme", storageArea: localStorage }));
     });
     await expect(title).toHaveValue("Theme draft — 保留输入");
-    await expect(dialog).toHaveCSS("background-color", "rgb(22, 34, 53)");
-    await expect(title).toHaveCSS("color", "rgb(226, 232, 240)");
+    await expect(dialog).toHaveCSS("background-color", "rgb(28, 43, 42)");
+    await expect(title).toHaveCSS("color", "rgb(238, 244, 233)");
     await dialog.getByRole("combobox").click();
-    await expect(page.getByRole("listbox")).toHaveCSS("background-color", "rgb(22, 34, 53)");
+    await expect(page.getByRole("listbox")).toHaveCSS("background-color", "rgb(28, 43, 42)");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -92,6 +159,9 @@ test("saved theme runs before React", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("html")).not.toHaveAttribute("data-app-ready");
+  await page.goto("/feedback", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#boot-fallback")).toHaveCSS("background-color", "rgb(16, 28, 28)");
+  await expect(page.locator("#boot-fallback a")).toHaveCSS("color", "rgb(132, 219, 197)");
 });
 
 test("privacy settings fall back to the system", async ({ page }) => {
@@ -137,7 +207,7 @@ test("public home uses the same preference with readable dark content sections",
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await expect(page.getByRole("combobox", { name: "主题", exact: true })).toBeVisible();
-  await expect(page.locator(".landing-introduction")).toHaveCSS("background-color", "rgb(11, 18, 32)");
+  await expect(page.locator(".landing-introduction")).toHaveCSS("background-color", "rgb(16, 28, 28)");
   await page.locator("#strength").scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("dark-home.png"), fullPage: false });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -160,11 +230,11 @@ test("existing PAP chart repaints immediately when the theme changes", async ({ 
   } } }));
   await page.goto("/workspace");
   const ring = page.locator(".ring-progress");
-  await expect(ring.locator('path[fill="#60a5fa"]')).toHaveCount(1);
+  await expect(ring.locator('path[fill="#84dbc5"]')).toHaveCount(1);
   await select(page, "浅色");
-  await expect(ring.locator('path[fill="#2563eb"]')).toHaveCount(1);
+  await expect(ring.locator('path[fill="#006a62"]')).toHaveCount(1);
   await select(page, "暗色");
-  await expect(ring.locator('path[fill="#60a5fa"]')).toHaveCount(1);
+  await expect(ring.locator('path[fill="#84dbc5"]')).toHaveCount(1);
   await expect(page.locator(".ring-progress-value")).toHaveText("1");
   await page.screenshot({ path: info.outputPath("dark-chart.png"), fullPage: true });
 });
@@ -185,6 +255,7 @@ test("theme text tokens retain readable contrast on their matching surfaces", as
       };
       return [
         ["--foreground", "--card"], ["--muted", "--card"],
+        ["--text-subtle", "--card"], ["--text-subtle", "--surface-muted"],
         ["--muted", "--background"], ["--text-secondary", "--surface-muted"],
         ["--primary-foreground", "--primary"], ["--primary-hover", "--info-surface"],
         ["--danger-text", "--danger-surface"], ["--success", "--success-surface"],
@@ -195,5 +266,32 @@ test("theme text tokens retain readable contrast on their matching surfaces", as
       });
     });
     for (const pair of contrasts) expect(pair.ratio, `${mode}: ${pair.text}/${pair.background}`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test("keyboard selection stays visible in high-contrast portaled menus", async ({ page }) => {
+  await setup(page);
+  await page.goto("/feedback");
+  const open = page.getByRole("button", { name: "提交反馈", exact: true });
+  // Each system preference must work independently of the other.
+  for (const preference of [
+    { contrast: "more", forcedColors: "none" },
+    { contrast: "no-preference", forcedColors: "active" },
+  ] as const) {
+    await page.emulateMedia({ ...preference, reducedMotion: "reduce" });
+    await open.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const trigger = dialog.getByRole("combobox");
+    await trigger.press("Space");
+    await page.keyboard.press("ArrowDown");
+    const current = page.getByRole("listbox").locator('[role="option"][data-highlighted]');
+    await expect(current).toBeFocused();
+    await expect(current).toHaveCSS("outline-style", "solid");
+    expect(await current.evaluate((item) => parseFloat(getComputedStyle(item).outlineWidth))).toBeGreaterThanOrEqual(2);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
   }
 });

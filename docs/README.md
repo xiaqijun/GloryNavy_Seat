@@ -85,11 +85,11 @@ GloryNavy 是面向 EVE Online 国际服 Tranquility 的自研军团管理平台
 
 ## UI 与来源
 
-- [Apple 人机界面指南研读](ui/apple-hig-study.zh-CN.md)包含官方各分类的中文摘要和 SEAT 排版示例。
 - [界面主题](ui/theme.md)：跟随系统、浅色与暗色，浏览器偏好及模块适配。
 
 - [主导航](ui/navigation.md)：业务分组、入口顺序、权限过滤和手机交互。
-- [通用设计规则](ui-design-rules.md)：Corporate Clean 强制提示词的项目适配；具体排版在页面说明中维护。
+- [通用设计规则](ui-design-rules.md)记录 SEAT 的视觉基准与项目适配，具体排版见各页面说明。
+- [Apple 人机界面指南研读](ui/apple-hig-study.zh-CN.md)包含官方各分类的中文摘要和 SEAT 排版示例。
 - [中英文界面](ui/language.md) / [English](ui/language.en.md)：固定文案、日期与数据名称边界。
 - [第三方声明](third-party-notices.md)、[图片来源](../web/public/images/README.md)：许可证与资源出处，不能作为无用文档清理。
 - [全站卡片检查](ui/card-space-review.md)、[排版回归](ui/layout-review-2026-09-20.md)、[图表检查](ui/chart-review-2026-09-22.md)、[术语审查](ui/game-terminology-audit-2026-09-20.md)：保留带日期的验收证据，当前行为以页面指南为准。

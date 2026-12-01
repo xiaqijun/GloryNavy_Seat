@@ -54,6 +54,10 @@ SOFTWARE.
 
 物品中英文名称来自 CCP 的 [Tranquility 官方 SDE](https://developers.eveonline.com/docs/services/static-data/)。本地仅导入 type-names 用于合同物品展示，不把官方数据声明为本项目原创。ZIP 存放在忽略的 `.local/sde/`，来源、构建及校验记录见[SDE 运行说明](integrations/sde-names.zh-CN.md)和[核验记录](integrations/eve-sources.md)。
 
+## Darwin UI
+
+工作台共享卡片根组件来自 [Darwin UI 2.1.0](https://www.npmjs.com/package/@pikoloo/darwin-ui/v/2.1.0) 的 MIT 源码，位于 [darwin-card.tsx](../web/src/components/ui/darwin-card.tsx)。本站为其配置工作台主题和调用方式。发布产物保留 [Darwin UI LICENSE](../web/public/third-party/darwin-ui/LICENSE)。
+
 ## Apache ECharts / ZRender
 
 令牌桶接口消耗比较和考勤每日在线图表使用 Apache ECharts 6.1.0（Apache-2.0）及其 ZRender 渲染依赖（BSD-3-Clause），按需加载柱状图、坐标系和 SVG 渲染器。主题、中文标签与图标来自项目自己的组件约束。

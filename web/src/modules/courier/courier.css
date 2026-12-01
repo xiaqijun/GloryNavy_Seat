@@ -1,11 +1,11 @@
-.courier-page { display:grid; gap:24px; min-width:0; }
+.courier-page { display:grid; gap:16px; min-width:0; }
 .courier-heading { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
 .courier-heading > svg { color:var(--primary); flex-shrink:0; }
 .courier-heading h1 { margin:0; }
 .courier-heading a { margin-left:auto; }
 .courier-page a { display:inline-flex; align-items:center; gap:6px; min-height:44px; color:var(--primary); overflow-wrap:anywhere; }
 .courier-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:24px; align-items:start; }
-.courier-card { min-width:0; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:24px; box-shadow:0 1px 2px #00000008; }
+.courier-card { min-width:0; background:var(--card); border:1px solid var(--border); border-radius:var(--content-group-radius); padding:24px; box-shadow:var(--content-group-shadow); }
 .courier-card h2 { margin:0; font-size:18px; font-weight:600; }
 .courier-form,.courier-result { display:grid; gap:16px; }
 .courier-form form { display:grid; gap:12px; min-width:0; }
@@ -29,3 +29,31 @@
 @media(max-width:1050px) { .courier-grid { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:600px) { .courier-card { padding:20px; } .courier-page,.courier-grid { gap:16px; } .courier-heading { gap:8px; } .courier-heading a { margin-left:0; } .courier-totals dd { font-size:18px; } }
 @media(max-width:360px) { .courier-inputs,.courier-totals { grid-template-columns:minmax(0,1fr); } }
+
+.courier-grid {
+  container: courier-workspace / inline-size;
+  gap: 16px;
+}
+.courier-card { padding: 16px; }
+.courier-result { border-block-start: 3px solid var(--primary); }
+.courier-form, .courier-result { gap: 12px; }
+.courier-actions { justify-content: flex-end; }
+.courier-form textarea { min-height: 104px; }
+@container courier-workspace (min-width: 620px) {
+  .courier-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+  .courier-form > * { grid-column: 1 / -1; }
+  .courier-form > :is(h2, .courier-modes, .courier-location) { grid-column: auto; }
+  .courier-form > .courier-modes { justify-self: end; }
+}
+
+@container courier-workspace (min-width: 340px) and (max-width: 619px) {
+  .courier-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .courier-form > * { grid-column: 1 / -1; }
+  .courier-form > .courier-location { grid-column: auto; }
+}
+@container courier-workspace (max-width: 619px) {
+  .courier-form textarea { height: 112px; }
+}

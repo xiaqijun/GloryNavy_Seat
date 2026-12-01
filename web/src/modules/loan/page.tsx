@@ -6,6 +6,7 @@ import { initialRepayment, repaymentInput } from "./repayment-model";
 import { RepaymentFields } from "./repayment";
 import { PolicyField } from "./policy-field";
 import { Button } from "@/components/ui/button";
+import { Tabs } from "@/components/ui/tabs";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { ConfirmDialog, Modal } from "@/components/ui/dialog";
 import { IconAction } from "@/components/ui/icon-action";
@@ -41,7 +42,7 @@ function Workspace({ csrf, userId }: { csrf: string; userId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedView = searchParams.get("view");
   const activeView = requestedView === "business" || requestedView === "risk" || requestedView === "evaluations" || requestedView === "dashboard" ? requestedView : "dashboard";
-  const setView = (view: "dashboard" | "business" | "risk" | "evaluations") => { const next = new URLSearchParams(searchParams); next.set("view", view); setSearchParams(next); };
+  const setView = (view: string) => { const next = new URLSearchParams(searchParams); next.set("view", view); setSearchParams(next); };
   const context = useQuery({ queryKey: ["loan", "context", userId], queryFn: ({ signal }) => api.context(signal), staleTime: 30_000, refetchOnWindowFocus: false });
   const boundCharacters = useQuery({ queryKey: ["identity", "characters", userId], queryFn: ({ signal }) => getCharacters(signal), staleTime: 30_000, refetchOnWindowFocus: false });
   const profile = useQuery({ queryKey: ["community", "profile", userId], queryFn: ({ signal }) => getProfile(signal), staleTime: 60_000, refetchOnWindowFocus: false });
@@ -54,19 +55,46 @@ function Workspace({ csrf, userId }: { csrf: string; userId: string }) {
   const contribute = async (event: FormEvent) => { event.preventDefault(); setContributionMessage(""); const sourceCharacterID = contributionCharacter || characterOptions[0]?.id; if (!sourceCharacterID) { setContributionMessage(msg("当前账号没有可用的绑定角色")); return; } setContributionBusy(true); try { await api.createContribution(csrf, { lender_kind: contributionKind, source_character_id: Number(sourceCharacterID), corporation_id: contributionKind === "corporation" ? Number(contributionCorporation) : 0, amount_minor: Math.round(Number(contributionAmount) * 100) }); setContributionMessage(msg("出借额度已提交，请完成入金合同")); setContributionAmount(""); setContributionOpen(false); await Promise.all([contributions.refetch(), context.refetch()]); } catch (e) { setContributionMessage(e instanceof Error ? e.message : msg("出借额度提交失败")); } finally { setContributionBusy(false); } };
   if (context.isError || boundCharacters.isError || list.isError || contributions.isError || guarantees.isError) return <div className="loan-feedback" role="alert"><p>{(context.error ?? boundCharacters.error ?? list.error ?? contributions.error ?? guarantees.error)?.message}</p><Button variant="outline" onClick={refresh}>{msg("重试")}</Button></div>;
   const pools = context.data?.pools.filter((p) => p.state === "open") ?? []; const nickname = profile.data?.kook.value?.trim() || undefined; const characterOptions: AccountCharacterOption[] = (boundCharacters.data?.characters.filter((character) => character.status === "active") ?? []).map((character) => ({ ...character, account_id: userId, nickname })); const officers = context.data?.loan_officers ?? [];
-  return <div className="loan-page" data-view={activeView}><header className="loan-heading"><div className="loan-title"><span className="loan-mark"><Landmark aria-hidden="true" /></span><div><h1>{msg("贷款")}</h1></div></div><div className="loan-heading-actions"><IconAction label={msg("刷新")} disabled={context.isFetching || list.isFetching || contributions.isFetching} onClick={refresh}><RefreshCw size={18} aria-hidden="true" /></IconAction></div></header>
-    <nav className="loan-tabs" role="tablist" aria-label={msg("贷款页面")}>{([['dashboard', msg('贷款看板')], ['business', msg('贷款办理')], ['risk', msg('风控设置')], ['evaluations', msg('评估记录')]] as const).map(([view, label]) => ((view !== 'risk' || context.data?.can_manage_pool) && <button key={view} type="button" role="tab" className={activeView === view ? 'is-active' : ''} aria-selected={activeView === view} onClick={() => setView(view)}>{label}</button>))}</nav>
-    {activeView === "dashboard" && (context.data ? <LoanDashboardPanel context={context.data} /> : <p role="status">{msg("正在读取")}</p>)}
-    {activeView === "business" && <div className="loan-business-layout">
-    <section className="loan-business-toolbar" aria-label={msg("贷款办理")}>{context.data ? <LoanCreditSummary credit={context.data.credit} /> : <p role="status">{msg("正在读取")}</p>}<div className="loan-business-actions"><Button variant="outline" onClick={() => { setContributionMessage(""); setContributionOpen(true); }} disabled={pools.length === 0 || characterOptions.length === 0}>{msg("出借资金")}</Button><Button onClick={() => { setMessage(""); setApplicationOpen(true); }} disabled={context.isPending || pools.length === 0 || characterOptions.length === 0}>{msg("申请借款")}</Button></div>{contributionMessage && !contributionOpen && <p className="loan-form-message" role="status">{contributionMessage}</p>}{message && !applicationOpen && <p className="loan-form-message" role="alert">{message}</p>}{contributionOpen && <FormDialog size="form" title={msg("出借资金")} close={() => { if (!contributionBusy) setContributionOpen(false); }} busy={contributionBusy} submitLabel={msg("提交出借")} disabled={pools.length === 0 || characterOptions.length === 0} className="loan-form loan-contribution-form" onSubmit={contribute}><AccountCharacterSelect label={msg("出借角色")} characters={characterOptions} value={contributionCharacter || characterOptions[0]?.id || ""} onChange={setContributionCharacter} autoFocus /><label>{msg("出借额度（ISK）")}<input value={contributionAmount} onChange={(e) => setContributionAmount(e.target.value)} inputMode="decimal" required /></label><label>{msg("出借类型")}<select aria-label={msg("出借类型")} value={contributionKind} onChange={(e) => setContributionKind(e.target.value as "personal" | "corporation")}><option value="personal">{msg("个人")}</option><option value="corporation">{msg("军团")}</option></select></label>{contributionKind === "corporation" && <label>{msg("出借军团 ID")}<input value={contributionCorporation} onChange={(e) => setContributionCorporation(e.target.value)} inputMode="numeric" required /></label>}{contributionMessage && <p className="loan-form-message" role="alert">{contributionMessage}</p>}</FormDialog>}{applicationOpen && <FormDialog size="form" title={msg("申请借款")} close={() => { if (!applicationBusy) setApplicationOpen(false); }} busy={applicationBusy} submitLabel={msg("提交申请")} disabled={pools.length === 0 || characterOptions.length === 0} className="loan-form loan-application-form" onSubmit={submit}><AccountCharacterSelect label={msg("收款角色")} characters={characterOptions} value={character || characterOptions[0]?.id || ""} onChange={setCharacter} autoFocus /><label>{msg("本金（ISK）")}<input value={principal} onChange={(e) => setPrincipal(e.target.value)} inputMode="decimal" required /></label><div className="loan-repayment-fields"><RepaymentFields value={repayment} onChange={setRepayment} /></div>{message && <p className="loan-form-message" role="alert">{message}</p>}</FormDialog>}</section>
+  const accountActions = (
+    <section className="loan-business-toolbar" aria-label={msg("贷款办理")}>
+      <div className="loan-account-credit"><h2>{msg("我的额度与信用")}</h2>
+        {context.data ? <LoanCreditSummary credit={context.data.credit} /> : <p role="status">{msg("正在读取")}</p>}
+      </div>
+      <div className="loan-business-actions">
+        <Button onClick={() => { setMessage(""); setApplicationOpen(true); }} disabled={context.isPending || pools.length === 0 || characterOptions.length === 0}>{msg("申请借款")}</Button>
+        <Button variant="outline" onClick={() => { setContributionMessage(""); setContributionOpen(true); }} disabled={pools.length === 0 || characterOptions.length === 0}>{msg("出借资金")}</Button>
+      </div>
+      {contributionMessage && !contributionOpen && <p className="loan-form-message" role="status">{contributionMessage}</p>}
+      {message && !applicationOpen && <p className="loan-form-message" role="alert">{message}</p>}
+      {contributionOpen && <FormDialog size="form" title={msg("出借资金")} close={() => { if (!contributionBusy) setContributionOpen(false); }} busy={contributionBusy} submitLabel={msg("提交出借")} disabled={pools.length === 0 || characterOptions.length === 0} className="loan-form loan-contribution-form" onSubmit={contribute}><AccountCharacterSelect label={msg("出借角色")} characters={characterOptions} value={contributionCharacter || characterOptions[0]?.id || ""} onChange={setContributionCharacter} autoFocus /><label>{msg("出借额度（ISK）")}<input value={contributionAmount} onChange={(e) => setContributionAmount(e.target.value)} inputMode="decimal" required /></label><label>{msg("出借类型")}<select aria-label={msg("出借类型")} value={contributionKind} onChange={(e) => setContributionKind(e.target.value as "personal" | "corporation")}><option value="personal">{msg("个人")}</option><option value="corporation">{msg("军团")}</option></select></label>{contributionKind === "corporation" && <label>{msg("出借军团 ID")}<input value={contributionCorporation} onChange={(e) => setContributionCorporation(e.target.value)} inputMode="numeric" required /></label>}{contributionMessage && <p className="loan-form-message" role="alert">{contributionMessage}</p>}</FormDialog>}
+      {applicationOpen && <FormDialog size="form" title={msg("申请借款")} close={() => { if (!applicationBusy) setApplicationOpen(false); }} busy={applicationBusy} submitLabel={msg("提交申请")} disabled={pools.length === 0 || characterOptions.length === 0} className="loan-form loan-application-form" onSubmit={submit}><AccountCharacterSelect label={msg("收款角色")} characters={characterOptions} value={character || characterOptions[0]?.id || ""} onChange={setCharacter} autoFocus /><label>{msg("本金（ISK）")}<input value={principal} onChange={(e) => setPrincipal(e.target.value)} inputMode="decimal" required /></label><div className="loan-repayment-fields"><RepaymentFields value={repayment} onChange={setRepayment} /></div>{message && <p className="loan-form-message" role="alert">{message}</p>}</FormDialog>}
+    </section>
+  );
+  const loanRecords = (
     <section className="loan-list loan-business-loans"><div className="loan-section-head"><h2>{msg("我的贷款")}</h2></div>{list.isPending ? <p role="status">{msg("正在读取")}</p> : list.data?.items.length ? <div className="loan-table-wrap"><table className="loan-cases-table"><thead><tr><th>{msg("编号")}</th><th>{msg("状态")}</th><th>{msg("本金")}</th><th>{msg("总应还")}</th><th>{msg("操作")}</th></tr></thead><tbody>{list.data.items.map((item) => <CaseRow key={item.id} officers={officers} csrf={csrf} userId={userId} item={item} administrator={Boolean(context.data?.administrator)} guarantors={guarantorCandidates.data?.items ?? []} characters={characterOptions} pool={context.data?.pools.find(p => p.id === item.pool_id)} defaultHaircutBPS={Number(pools[0]?.config?.collateral_haircut_bps) || 7000} onDone={refresh} />)}</tbody></table></div> : <p className="loan-empty-inline">{msg("暂无贷款记录")}</p>}</section>
+  );
+  return <Tabs.Root className="loan-page" value={activeView} onValueChange={setView} data-view={activeView}><header className="loan-heading"><div className="loan-title"><span className="loan-mark"><Landmark aria-hidden="true" /></span><div><h1>{msg("贷款")}</h1></div></div><div className="loan-heading-actions"><IconAction label={msg("刷新")} disabled={context.isFetching || list.isFetching || contributions.isFetching} onClick={refresh}><RefreshCw size={18} aria-hidden="true" /></IconAction></div></header>
+    <Tabs.List className="loan-tabs" aria-label={msg("贷款页面")}>
+      <Tabs.Trigger value="dashboard">{msg("贷款看板")}</Tabs.Trigger>
+      <Tabs.Trigger value="business">{msg("贷款办理")}</Tabs.Trigger>
+      {context.data?.can_manage_pool && <Tabs.Trigger value="risk">{msg("风控设置")}</Tabs.Trigger>}
+      <Tabs.Trigger value="evaluations">{msg("评估记录")}</Tabs.Trigger>
+    </Tabs.List>
+    <Tabs.Content value="dashboard" className="loan-business-layout loan-overview-layout">
+      {accountActions}
+      {loanRecords}
+      {context.data ? <LoanDashboardPanel context={context.data} /> : <p role="status">{msg("正在读取")}</p>}
+    </Tabs.Content>
+    <Tabs.Content value="business" className="loan-business-layout">
+    {accountActions}
+    {loanRecords}
     <div className="loan-business-secondary">
     <section id="loan-guarantees" className="loan-list loan-business-guarantees"><div className="loan-section-head"><h2>{msg("我的担保邀请")}</h2></div>{guarantees.isPending ? <p role="status">{msg("正在读取")}</p> : guarantees.data?.items.length ? <div className="loan-contributions">{guarantees.data.items.map((item) => <GuaranteeInvite key={item.id} csrf={csrf} item={item} onDone={() => void Promise.all([guarantees.refetch(), context.refetch()])} />)}</div> : <p className="loan-empty-inline">{msg("暂无担保邀请")}</p>}</section>
     {(contributions.data?.items.length ?? 0) > 0 && <section className="loan-list loan-business-contributions"><div className="loan-section-head"><h2>{msg("出借记录")}</h2></div><div className="loan-deposit-list" role="list">{contributions.data?.items.map((item) => <ContributionRow key={item.id} csrf={csrf} item={item} officers={officers} characters={characterOptions} onDone={() => void Promise.all([contributions.refetch(), context.refetch()])} />)}</div></section>}
-    </div></div>}
-    {activeView === "risk" && <PolicySettings csrf={csrf} pools={pools} context={context.data} onRefresh={() => void context.refetch()} />}
-    {activeView === "evaluations" && <EvaluationHistory />}
-  </div>;
+    </div></Tabs.Content>
+    <Tabs.Content value="risk"><PolicySettings csrf={csrf} pools={pools} context={context.data} onRefresh={() => void context.refetch()} /></Tabs.Content>
+    <Tabs.Content value="evaluations"><EvaluationHistory /></Tabs.Content>
+  </Tabs.Root>;
 }
 
 function PolicySettings({ csrf, pools, context, onRefresh }: { csrf: string; pools: api.Pool[]; context?: api.Context; onRefresh: () => void }) {

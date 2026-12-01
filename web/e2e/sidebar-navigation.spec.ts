@@ -80,6 +80,28 @@ async function openMenu(page: Page) {
   return page.locator("#workspace-navigation");
 }
 
+test("desktop toolbar hides and restores the sidebar without losing focus", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Desktop sidebar control");
+  await setup(page, "administrator");
+  await page.goto("/wallet?lang=zh-CN");
+  const rail = page.locator("#member-sidebar");
+  const main = page.locator(".main-shell");
+  const hide = page.getByRole("button", { name: "隐藏侧栏" });
+  await expect(rail).toBeVisible();
+  const openWidth = (await main.boundingBox())!.width;
+  await hide.focus();
+  await hide.press("Enter");
+  await expect(rail).toBeHidden();
+  const show = page.getByRole("button", { name: "显示侧栏" });
+  await expect(show).toBeFocused();
+  await expect(show).toHaveAttribute("aria-expanded", "false");
+  expect((await main.boundingBox())!.width).toBeGreaterThan(openWidth);
+  await show.press("Enter");
+  await expect(rail).toBeVisible();
+  await expect(hide).toBeFocused();
+  await expect(hide).toHaveAttribute("aria-expanded", "true");
+});
+
 for (const language of ["zh-CN", "en"]) {
   test(`${language}: 分组、当前页、键盘、历史与手机收起`, async ({
     page,

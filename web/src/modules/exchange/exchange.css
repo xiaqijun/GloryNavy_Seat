@@ -436,3 +436,132 @@
   .exchange-record-state { margin-left: auto; }
   .exchange-record-details:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
 }
+
+.exchange-page .exchange-section {
+  min-width: 0;
+  gap: 14px;
+}
+.exchange-page .exchange-rewards-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+}
+.exchange-page .exchange-search:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.exchange-page .exchange-search input {
+  border: 0;
+  box-shadow: none;
+  outline: 0;
+  background: transparent;
+}
+@media (min-width: 1180px) {
+  .exchange-page:has(> .catalog-grid) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+  }
+  .exchange-page:has(> .catalog-grid) > :not(.exchange-toolbar) {
+    grid-column: 1 / -1;
+  }
+  .exchange-page:has(> .catalog-grid) > .exchange-toolbar:only-of-type,
+  .exchange-page:has(> .catalog-grid) > .exchange-toolbar:has(.exchange-search):not(:has(+ .exchange-toolbar)) {
+    grid-column: 1 / -1;
+  }
+  .exchange-page .catalog-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .exchange-page .catalog-grid .catalog-card {
+    display: grid;
+    grid-template-columns: minmax(145px, .85fr) minmax(180px, 1.3fr) minmax(180px, .85fr);
+    align-items: center;
+    gap: 18px;
+    padding: 12px 16px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .catalog-grid .catalog-card:first-child { border-start-start-radius: 12px; border-start-end-radius: 12px; }
+  .catalog-grid .catalog-card:last-child { border-end-start-radius: 12px; border-end-end-radius: 12px; }
+  .catalog-grid .catalog-card + .catalog-card { border-block-start: 0; }
+  .catalog-card .catalog-offer {
+    padding-block-start: 0;
+    border-top: 0;
+  }
+}
+
+.exchange-page:has(> .exchange-section) { gap: 18px; }
+.exchange-account-statement {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--content-separator);
+  border-radius: var(--content-group-radius);
+  background: var(--card);
+}
+.exchange-account-balance {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px;
+  background: var(--content-recess);
+}
+.exchange-account-balance > svg { flex: none; margin-top: 2px; color: var(--primary); }
+.exchange-account-balance > div { display: grid; gap: 4px; min-width: 0; }
+.exchange-page .exchange-account-balance h2,
+.exchange-account-totals dt { font-size: 14px; font-weight: 550; }
+.exchange-account-balance strong {
+  color: var(--primary);
+  font-size: clamp(1.75rem, 3vw, 2.55rem);
+  line-height: 1.12;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.exchange-account-balance strong[data-negative] { color: var(--color-destructive); }
+.exchange-account-balance small { font-size: 13px; color: var(--muted); }
+.exchange-account-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px 20px;
+  margin: 0;
+  padding: 16px 20px;
+}
+.exchange-account-totals dt { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.exchange-account-totals dt svg { flex: none; }
+.exchange-account-totals dd { margin: 4px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.exchange-offers, .exchange-history { align-self: start; min-width: 0; }
+.exchange-offers {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--content-separator);
+  border-radius: var(--content-group-radius);
+  background: var(--card);
+}
+.exchange-offers > h2 { margin: 0; }
+.exchange-offers .exchange-card.exchange-reward,
+.exchange-offers > .exchange-card {
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--content-separator);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.exchange-page .exchange-offers .exchange-rewards-grid { grid-template-columns: minmax(0, 1fr); }
+.exchange-rewards-grid:empty { display: none; }
+.exchange-page .exchange-history, .exchange-page:has(> .exchange-section) > .exchange-card { padding: 16px; }
+.exchange-page:has(> .exchange-section) .exchange-order-row { flex-wrap: wrap; overflow-wrap: anywhere; }
+@media (min-width: 1150px) {
+  .exchange-page .exchange-section {
+    grid-template-columns: minmax(285px, 0.83fr) minmax(0, 1.17fr);
+    gap: 16px;
+  }
+  .exchange-account-statement { grid-column: 1 / -1; }
+}
+@media (max-width: 660px) {
+  .exchange-account-statement { grid-template-columns: minmax(0, 1fr); }
+  .exchange-account-balance { padding: 14px 16px; }
+  .exchange-account-totals { padding: 12px 16px; }
+}

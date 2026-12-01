@@ -16,6 +16,8 @@
 }
 
 .ui-typography-secondary { color: var(--muted); }
+.ui-typography-success { color: var(--success); }
+.ui-typography-error { color: var(--danger-text); }
 .ui-typography-title { font-weight: 650; line-height: 1.35; }
 .ui-typography-paragraph { margin-block: 0 12px; line-height: 1.6; }
 .ui-typography-code { padding: 2px 5px; border-radius: 4px; background: var(--surface-muted); overflow-wrap: anywhere; }
@@ -36,12 +38,13 @@
   align-items: center;
   min-width: 0;
   border: 1px solid var(--input-border);
-  border-radius: 8px;
+  border-radius: var(--ui-field-radius, 8px);
   color: var(--foreground);
   background: var(--card);
+  box-shadow: var(--ui-field-shadow, none);
 }
 .ui-input { width: 100%; padding: 7px 10px; }
-.ui-input-inner-wrapper .ui-input { border: 0; background: transparent; }
+.ui-input-inner-wrapper .ui-input { border: 0; background: transparent; box-shadow: none; }
 .ui-input-inner-wrapper { padding-inline: 8px; }
 .ui-input-inner-wrapper .ui-input { flex: 1; padding-inline: 4px; }
 .ui-input:focus-visible, .ui-input-inner-wrapper:focus-within, .ui-select-trigger:focus-visible,
@@ -62,10 +65,10 @@
   overscroll-behavior: contain;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--ui-popup-radius, 8px);
   color: var(--foreground);
   background: var(--card);
-  box-shadow: 0 8px 22px rgb(15 23 42 / 16%);
+  box-shadow: var(--ui-popup-shadow, 0 8px 22px rgb(15 23 42 / 16%));
 }
 .ui-select-option, .ui-menu-item {
   display: flex;
@@ -102,12 +105,12 @@
   border-radius: 999px;
   padding: 2px;
   background: var(--input-border);
-  transition: background-color 150ms ease;
+  transition: background-color var(--motion-quick) var(--motion-arrive);
 }
 .ui-switch[data-state="checked"] { background: var(--primary); }
 .ui-switch:disabled { opacity: 0.55; }
-.ui-switch-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 150ms ease; }
-.ui-switch-thumb[data-state="checked"] { transform: translateX(16px); }
+.ui-switch-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform var(--motion-standard) var(--motion-arrive); }
+.ui-switch-thumb[data-state="checked"] { transform: translateX(16px); background: var(--ui-switch-checked-thumb, #fff); }
 .ui-tabs-list { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
 .ui-tabs-tab { padding: 8px 12px; color: var(--muted); }
 .ui-tabs-tab[data-state="active"] { border-bottom: 2px solid var(--primary); color: var(--primary-hover); }
@@ -144,6 +147,43 @@
 }
 .ui-dialog-surface.ui-drawer[data-placement="left"] { left: 0; }
 .ui-dialog-surface.ui-drawer[data-placement="right"] { right: 0; }
+.ui-drawer-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.ui-drawer-content > :is(header, .ui-dialog-footer) {
+  flex: none;
+  background: var(--ui-sheet-bar, var(--glass-surface));
+}
+.ui-drawer-content > .ui-drawer-body {
+  flex: auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ui-drawer-header > .ui-button { flex-shrink: 0; }
+.ui-drawer-content > .ui-dialog-footer { flex-wrap: wrap; gap: 8px; }
+@media (pointer: coarse) {
+  .ui-drawer-header > .ui-button { min-width: 44px; min-height: 44px; }
+  :is(.ui-menu-item, .ui-multi-options label) { min-height: 44px; }
+  .ui-switch, .ui-switch[data-state="checked"] {
+    width: 44px;
+    height: 44px;
+    padding-inline: 5px;
+    background: transparent;
+  }
+  .ui-switch::before {
+    content: "";
+    position: absolute;
+    inset: 11px 3px;
+    border-radius: inherit;
+    background: var(--input-border);
+    transition: background-color var(--motion-quick) var(--motion-arrive);
+  }
+  .ui-switch[data-state="checked"]::before { background: var(--primary); }
+  .ui-switch-thumb { position: relative; }
+}
 .ui-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
 .ui-dialog-title { font-size: 18px; font-weight: 650; }
 .ui-dialog-body, .ui-dialog-footer { padding: 16px; }

@@ -52,7 +52,7 @@
 .workspace-nav-trigger[data-active="true"] { color: var(--primary-hover); }
 .workspace-nav-icon { display: inline-grid; flex: none; place-items: center; }
 .workspace-nav-icon svg { width: 18px; height: 18px; }
-.workspace-nav-chevron { margin-inline-start: auto; transition: transform 150ms ease; }
+.workspace-nav-chevron { margin-inline-start: auto; transition: transform var(--motion-quick) var(--motion-arrive); }
 .workspace-nav-trigger[aria-expanded="true"] .workspace-nav-chevron { transform: rotate(180deg); }
 .workspace-nav-children { display: grid; gap: 2px; margin-inline-start: 18px; padding-inline-start: 5px; border-inline-start: 1px solid var(--border); }
 .workspace-nav-children[hidden] { display: none; }

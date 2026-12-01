@@ -92,7 +92,7 @@ for (const locale of ["zh-CN", "en"]) {
       .click();
     await expect(input).toBeFocused();
     await expect(title).toBeVisible();
-    if (info.project.name !== "desktop") {
+    if (await page.getByRole("combobox", { name: en ? "Help topics" : "帮助目录" }).isVisible()) {
       const select = page.getByRole("combobox", {
         name: en ? "Help topics" : "帮助目录",
       });

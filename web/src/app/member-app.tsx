@@ -1,7 +1,7 @@
 import { msg } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
-import { Suspense, useEffect, useRef } from "react";
-import { House, Globe2, RefreshCw } from "lucide-react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { House, Globe2, PanelLeftClose, PanelLeftOpen, RefreshCw } from "lucide-react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { IconAction } from "@/components/ui/icon-action";
 import { getModuleCatalog } from "@/app/catalog";
@@ -16,6 +16,7 @@ import { ThemeSwitch } from "@/components/theme-switch";
 import { getContext as getApprovalContext } from "@/modules/approval/api";
 import { warmNavigationPages } from "@/app/navigation-warmup";
 import { queryClient } from "@/lib/query";
+import "./macos-workspace.css";
 
 export default function MemberApp() {
   const memberSession = useSession(true);
@@ -30,6 +31,7 @@ export default function MemberApp() {
   // them together so the first protected page does not pay two network RTTs.
   const management = useManagementAccess(!!memberSession.data?.session);
   const location = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const approvalSession = useSession(
     pages.some((p) => p.permission === "approval.self"),
   );
@@ -111,12 +113,15 @@ export default function MemberApp() {
       />
     );
   return (
-    <div className={standalone ? "auth-shell" : "app-shell"}>
+    <div
+      className={standalone ? "auth-shell" : "app-shell"}
+      data-sidebar={standalone ? undefined : sidebarOpen ? "open" : "closed"}
+    >
       <a className="skip-link" href="#main">
         {msg("跳转到主要内容")}{" "}
       </a>
       {!standalone && (
-        <aside className="sidebar">
+        <aside id="member-sidebar" className="sidebar">
           <Link to="/" className="brand" aria-label={msg("GloryNavy 首页")}>
             <img
               className="brand-mark"
@@ -145,10 +150,22 @@ export default function MemberApp() {
         )}
         {!standalone && (
           <header className="topbar">
-            <span className="environment-tag">
-              <Globe2 size={14} aria-hidden="true" />
-              {msg("国际服 · Tranquility")}{" "}
-            </span>
+            <div className="topbar-leading">
+              <IconAction
+                className="workspace-sidebar-toggle"
+                variant="ghost"
+                label={sidebarOpen ? msg("隐藏侧栏") : msg("显示侧栏")}
+                aria-controls="member-sidebar"
+                aria-expanded={sidebarOpen}
+                onClick={() => setSidebarOpen((open) => !open)}
+              >
+                {sidebarOpen ? <PanelLeftClose aria-hidden="true" /> : <PanelLeftOpen aria-hidden="true" />}
+              </IconAction>
+              <span className="environment-tag">
+                <Globe2 size={14} aria-hidden="true" />
+                {msg("国际服 · Tranquility")}
+              </span>
+            </div>
             <div className="topbar-actions">
               <ThemeSwitch />
               <LanguageSwitch />

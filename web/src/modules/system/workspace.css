@@ -1,5 +1,6 @@
 .desk-page {
   display: grid;
+  container: workspace / inline-size;
   gap: 24px;
   min-width: 0;
 }
@@ -11,6 +12,82 @@
 .desk-page h2 {
   font-size: 18px;
   font-weight: 600;
+}
+.desk-lead {
+  display: grid;
+  align-items: start;
+  gap: 20px;
+  min-width: 0;
+}
+.desk-taskflow {
+  min-width: 0;
+  container: taskflow / inline-size;
+}
+.desk-taskflow:empty {
+  display: none;
+}
+.desk-brief {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--content-separator);
+  border-radius: 16px;
+}
+.desk-brief > .desk-panel {
+  gap: 8px;
+  padding: 12px 16px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.desk-brief > .desk-panel + .desk-panel {
+  border-block-start: 1px solid var(--content-separator);
+}
+.desk-brief .desk-characters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 2px 12px;
+}
+.desk-brief .desk-characters a {
+  min-height: 44px;
+  gap: 8px;
+}
+.desk-brief .desk-characters .desk-avatar {
+  width: 30px;
+  height: 30px;
+}
+.desk-launch .desk-shortcuts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(128px, calc((100% - 12px) / 3))), 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.desk-launch .desk-shortcuts a {
+  min-height: 44px;
+  padding: 8px 10px;
+  gap: 7px;
+}
+@container workspace (min-width: 820px) {
+  .desk-lead:has(> .desk-launch, > .desk-taskflow:not(:empty)) {
+    grid-template-columns: minmax(0, 1fr) minmax(268px, 31%);
+    gap: 18px clamp(18px, 2vw, 30px);
+  }
+  .desk-lead > :is(.desk-taskflow, .desk-launch) {
+    grid-column: 1;
+  }
+  .desk-lead:has(> .desk-launch, > .desk-taskflow:not(:empty)) > .desk-brief {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+@container workspace (min-width: 570px) and (max-width: 819.99px) {
+  .desk-brief {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+  .desk-brief > .desk-panel + .desk-panel {
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--content-separator);
+  }
 }
 .desk-heading,
 .desk-section-heading,
@@ -41,12 +118,6 @@
   max-width: 50%;
   overflow-wrap: anywhere;
 }
-.desk-page img {
-  border-radius: 8px;
-  background: var(--background);
-  object-fit: cover;
-  flex-shrink: 0;
-}
 .desk-section-heading {
   justify-content: space-between;
   margin-bottom: 14px;
@@ -68,28 +139,41 @@
 .desk-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: 3px;
+  padding: 4px;
+  margin-bottom: 10px;
+  background: var(--content-recess);
+  border: 1px solid var(--content-separator);
+  border-radius: 15px;
 }
 .desk-metrics button {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 20px;
-  min-height: 76px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 16px;
+  min-height: 72px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
   text-align: left;
   cursor: pointer;
   transition:
-    border-color 150ms ease-out,
-    background-color 150ms ease-out;
+    border-color var(--motion-quick) var(--motion-arrive),
+    background-color var(--motion-quick) var(--motion-arrive);
 }
 .desk-metrics button[aria-pressed="true"] {
-  border-color: var(--primary);
-  box-shadow: inset 0 0 0 1px var(--primary);
+  color: var(--content-on-petrol);
+  background: var(--content-petrol);
+  border-color: transparent;
+  box-shadow: inset 0 -3px #85c6af, 0 2px 5px rgb(0 36 35 / 14%);
+}
+.desk-metrics button[aria-pressed="true"] svg {
+  color: inherit;
+}
+.desk-metrics button:not([aria-pressed="true"]):hover {
+  background: var(--card);
 }
 .desk-metric-label {
   display: flex;
@@ -108,6 +192,16 @@
 .desk-queue {
   padding: 0 20px;
   gap: 0;
+}
+.desk-page .desk-queue {
+  border-inline: 0;
+  border-radius: 0;
+  padding-inline: 2px;
+  box-shadow: none;
+  background: transparent;
+}
+.desk-queue li > a:hover, .desk-queue li > a:focus-visible {
+  background: var(--content-recess);
 }
 .desk-queue ul,
 .desk-orders {
@@ -162,8 +256,32 @@
 .desk-personal {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
   align-items: stretch;
+}
+.desk-page .desk-personal {
+  gap: 0;
+  background: var(--card);
+  border: 1px solid var(--content-separator);
+  border-radius: 16px;
+}
+.desk-personal > .desk-panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+@media (min-width: 701px) {
+  .desk-personal > .desk-panel:nth-child(even) {
+    border-inline-start: 1px solid var(--content-separator);
+  }
+  .desk-personal > .desk-panel:nth-child(n + 3) {
+    border-block-start: 1px solid var(--content-separator);
+  }
+}
+@media (max-width: 700px) {
+  .desk-personal > .desk-panel + .desk-panel {
+    border-block-start: 1px solid var(--content-separator);
+  }
 }
 .desk-personal > :only-child {
   grid-column: 1 / -1;
@@ -292,7 +410,11 @@
   min-height: 48px;
   padding: 4px 0;
 }
-.desk-characters a > span {
+.desk-characters .desk-avatar {
+  width: 36px;
+  height: 36px;
+}
+.desk-characters a > span:not(.desk-avatar) {
   display: grid;
   gap: 2px;
   overflow-wrap: anywhere;
@@ -404,11 +526,6 @@
   .desk-task-amount {
     display: none;
   }
-  .desk-metrics button {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
-  }
   .desk-orders li {
     grid-template-columns: minmax(0, 1fr) 115px auto;
     gap: 12px;
@@ -420,7 +537,6 @@
 @media (max-width: 700px) {
   .desk-personal {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
   }
   .desk-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -492,6 +608,71 @@
   }
   .desk-wallet-speed {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container taskflow (max-width: 780px) {
+  .desk-queue li > a {
+    grid-template-columns: 22px minmax(0, 1fr) minmax(0, .72fr) 16px;
+    grid-template-areas:
+      "icon title amount arrow"
+      "icon applicant date arrow";
+    gap: 1px 8px;
+    min-height: 54px;
+    padding: 8px 2px;
+  }
+  .desk-task-icon {
+    grid-area: icon;
+  }
+  .desk-task-copy {
+    grid-area: title;
+  }
+  .desk-task-person {
+    grid-area: applicant;
+    font-size: 12px;
+  }
+  .desk-task-amount {
+    display: block;
+    grid-area: amount;
+  }
+  .desk-queue time {
+    grid-area: date;
+    text-align: end;
+  }
+  .desk-queue li > a > svg {
+    grid-area: arrow;
+  }
+}
+@container taskflow (max-width: 430px) {
+  .desk-metrics button {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 48px;
+    padding: 7px 10px;
+  }
+  .desk-metric-label {
+    min-width: 0;
+    gap: 5px;
+    overflow-wrap: anywhere;
+  }
+  .desk-metrics strong {
+    font-size: 20px;
+  }
+}
+@container workspace (max-width: 330px) {
+  .desk-heading {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .desk-identity {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .desk-metric-label:lang(en) svg {
+    display: none;
   }
 }
 

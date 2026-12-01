@@ -41,3 +41,48 @@
   .qq-structure-records .reminder-table td{display:flex;gap:.75rem;min-width:0;padding:.15rem 0;border:0;overflow-wrap:anywhere}
   .qq-structure-records td::before{content:attr(data-label);flex:none;min-width:3.5rem;color:var(--muted-foreground)}
 }
+
+.reminder-page {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.reminder-page > :is(.page-heading, p, [role="alert"], [data-slot="card"]:has(.reminder-records, .qq-structure-fields)) {
+  grid-column: 1 / -1;
+}
+.reminder-page > .page-heading { margin-bottom: 0; }
+.reminder-page > [data-slot="card"] {
+  container: reminder-card / inline-size;
+  box-shadow: none;
+}
+.reminder-page :is(.reminder-config, .reminder-records) {
+  padding: 0 16px 14px;
+}
+.reminder-page :is(.reminder-config, .reminder-records) > .reminder-title:first-child {
+  margin: 0 -16px 12px;
+  padding: 10px 16px;
+  min-height: 46px;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--content-group-radius) var(--content-group-radius) 0 0;
+  background: var(--surface-subtle);
+}
+.reminder-page .reminder-controls:has(.reminder-sender) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block: 0 10px;
+}
+.reminder-page .reminder-controls > :is(:only-child, :nth-child(3):last-child) { grid-column: 1 / -1; }
+.reminder-page .reminder-table td:nth-child(4) { min-width: 0; font-variant-numeric: tabular-nums; }
+.reminder-page .reminder-events { margin-top: 10px; padding-top: 6px; }
+.reminder-page .reminder-event-actions { margin-bottom: 0; }
+.reminder-page .reminder-config > .reminder-controls:not(:has(.reminder-sender)) {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  margin-top: 8px;
+}
+@container reminder-card (max-width: 290px) {
+  .reminder-page .reminder-controls:has(.reminder-sender) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

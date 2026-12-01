@@ -758,7 +758,15 @@ async function setup(page: Page, admin = true) {
       data = { items: [syncedLoss], next_cursor: "" };
     else if (p === "/api/v1/welfare/losses/prices")
       data = { items: ["1000.00", "2000.00", "3000.00", "4000.00", "5000.00", "10000.00", "120.00"].map((mid) => ({ mid, observed_at: "2026-09-16T01:00:00Z" })) };
-    else if (p === "/api/v1/welfare/cases/1")
+    else if (p === "/api/v1/welfare/cases/1/loss-quota") {
+      const noUsage = { used_minor: 0, reserved_minor: 0 };
+      data = {
+        policy_version: "1",
+        case_version: "1",
+        checked_at: new Date().toISOString(),
+        quota: { kind: "srp", daily: noUsage, weekly: noUsage, monthly: noUsage },
+      };
+    } else if (p === "/api/v1/welfare/cases/1")
       data = {
         item: {
           id: "1",
@@ -891,13 +899,22 @@ test("English welfare layout", async ({ page }, info) => {
   }
 });
 
-test("四项入口与紧凑列表，移动端不溢出", async ({ page }, info) => {
+test("五个福利项目连接办理区和申请记录", async ({ page }, info) => {
   await setup(page);
+  const projects = page.getByRole("navigation", { name: "福利项目" });
+  await expect(projects.getByRole("button")).toHaveCount(5);
   for (const name of ["成长福利", "旗舰补贴", "果壳币", "补损"])
     await page.getByRole("button", { name, exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: /测试成员 · #1/ }),
-  ).toBeVisible();
+  const service = page.getByRole("region", { name: "福利办理" });
+  const history = page.locator(".welfare-records");
+  await expect(service.getByRole("link", { name: "舰船损失" })).toHaveAttribute("href", "/losses");
+  await expect(history.getByRole("button", { name: /测试成员 · #1/ })).toBeVisible();
+  const [actions, records] = await Promise.all([service.boundingBox(), history.boundingBox()]);
+  if (info.project.name === "desktop") {
+    expect(records!.x).toBeGreaterThan(actions!.x + actions!.width);
+  } else {
+    expect(records!.y).toBeGreaterThan(actions!.y + actions!.height);
+  }
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

@@ -1,5 +1,7 @@
 # 登录页：页面需求与设计记录
 
+本地新版将首页登录入口放在带色导航栏的账号区，采用全站 macOS 27 主题。授权失败在首页首屏显示，`/login` 继续重定向到 `/`。详见[首页](homepage.md)。
+
 ## 2026-10-09 已发布：移除独立登录页
 
 登录入口统一放在公开军团首页 `/`，直接提交 EVE SSO。`/login` 保留为兼容地址，访问后立即重定向到 `/`，不再渲染独立登录页；授权失败原因在首页登录入口附近显示。受保护页面未登录时同样返回首页。认证接口、回调校验和 `/account` 不变。
@@ -31,7 +33,7 @@
 
 当前实现记录（2026-09-14）：桌面采用左侧低饱和舰船主视觉、右侧白色登录区，手机采用上下排列；品牌旁为 Glory Navy 官方军团图标。资源来源见[图片记录](../../web/public/images/README.md)。此段记录当前页面，不将具体图片或分栏比例升级为全站规则。
 
-- 继承浅色 Corporate Clean：品牌蓝、灰白背景、白色操作区、细边框、统一圆角与轻阴影。
+- 使用系统外观、品牌图像与主题控件。
 - 设置一个主要品牌视觉区域，可选品牌标记、几何插画、抽象舰队或轨道图形；按整体构图选择，不将这些元素全部堆叠。
 - 必要时搭配一种低对比背景纹理或浅色分区。装饰不能穿过按钮、错误提示或可读文字，不能拦截交互。
 - 桌面可采用品牌区与登录区分栏，也可采用单卡片构图；按内容决定比例，不用多余文字填充留白。此处不指定此前任何草案为最终方案。
@@ -79,7 +81,7 @@
 
 ## Skill 参考与适配记录
 
-本次参考本机 [ui-ux-pro-max SKILL.md](C:/Users/xiaqi/.codex/skills/ui-ux-pro-max/SKILL.md) 的 Master + Overrides 组织方式及 [quick-reference.md](C:/Users/xiaqi/.codex/skills/ui-ux-pro-max/references/quick-reference.md) 的视觉层级、响应式、对比度和错误清晰度要求。
+本次参考本机 ui-ux-pro-max SKILL.md 的 Master + Overrides 组织方式及 quick-reference.md 的视觉层级、响应式、对比度和错误清晰度要求。
 
 - 定向检索 `accessible authentication --domain ux`：命中 Accessible Authentication、ARIA Labels、Compact Control Semantics，采用 OAuth 可达性、交互名称和原生控件要求；密码/粘贴建议与当前 SSO 页面无直接关系，不添加密码表单。
 - 定向检索 `loading error state --stack react`：命中 ErrorHandling 的错误边界与异步错误处理；采用两者职责分离，不将状态提升等无关建议写为本页强制要求。

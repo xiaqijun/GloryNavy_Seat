@@ -212,9 +212,17 @@ function Board({
     );
     setBefore("");
   };
+  const coinActions = group === "grant" && c.data?.administrator;
+  const split = group === "loss" || group === "capital" || coinActions;
+  const showService = split || group === "growth" || (group === "activity" && c.data);
+  const showScope =
+    canManageGroup && group !== "activity" && (!approvalEnabled || group === "grant");
+  const quotas = group === "loss"
+    ? c.data?.loss_quotas?.filter((quota) => quota.kind === kind) ?? []
+    : [];
   return (
-    <>
-      <nav className="welfare-tabs" aria-label={msg("福利项目")}>
+    <div className="welfare-workspace">
+      <nav className="welfare-project-nav" aria-label={msg("福利项目")}>
         {groups.map((g) => (
           <button
             key={g.id}
@@ -226,25 +234,129 @@ function Board({
           </button>
         ))}
       </nav>
-      {group !== "activity" && (group !== "growth" || c.data?.administrator) && (
-        <div
-          className={`welfare-toolbar${group === "growth" ? " welfare-growth-toolbar" : ""}`}
-        >
-          {group !== "growth" && group !== "activity" && (
-            <Select
-              label={msg("福利类型")}
-              value={kind}
-              onValueChange={(v) => {
-                setKind(v);
-                setBefore("");
-              }}
-              options={kindOptions}
-              disabled={!kindOptions.length}
-            />
-          )}
-          {canManageGroup &&
-            group !== "growth" && group !== "activity" &&
-            (!approvalEnabled || group === "grant") && (
+      {c.isError && <p role="alert">{c.error.message}</p>}
+      <div className="welfare-pane" data-split={split || undefined}>
+        {showService && (
+          <section className="welfare-service" aria-labelledby="welfare-service-title">
+            <h2 id="welfare-service-title">{msg("福利办理")}</h2>
+            {group !== "activity" && (group !== "growth" || c.data?.administrator) && (
+              <div className="welfare-toolbar">
+                {(group === "loss" || group === "capital") && (
+                  <Select
+                    label={msg("福利类型")}
+                    value={kind}
+                    onValueChange={(v) => {
+                      setKind(v);
+                      setBefore("");
+                    }}
+                    options={kindOptions}
+                    disabled={!kindOptions.length}
+                  />
+                )}
+                {group === "loss" && (
+                  <Link to="/losses" className="welfare-loss-entry">
+                    {msg("舰船损失")}
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                  </Link>
+                )}
+                {group === "loss" && c.data?.administrator && (
+                  <Button variant="outline" onClick={() => setModal("loss-policy")}>
+                    <Settings2 size={16} />
+                    {msg("补损设置")}
+                  </Button>
+                )}
+                {group === "growth" && c.data?.administrator ? (
+                  <details className="welfare-growth-management">
+                    <summary>
+                      <Settings2 size={16} aria-hidden="true" />
+                      {msg("项目管理")}
+                    </summary>
+                    <div className="welfare-growth-management-actions">
+                      <Button
+                        variant="outline"
+                        onClick={() => setModal("new-growth")}
+                      >
+                        <Plus size={16} />
+                        {msg("新增项目")}
+                      </Button>
+                      <Button variant="outline" onClick={() => setModal("profile")}>
+                        <Users size={16} />
+                        {msg("历史领取")}
+                      </Button>
+                    </div>
+                  </details>
+                ) : (
+                  <>
+                    {c.data?.administrator && group === "capital" && (
+                      <>
+                        <IconAction
+                          label={msg("旗舰资格")}
+                          onClick={() => setModal("profile")}
+                        >
+                          <Users size={18} />
+                        </IconAction>
+                        <IconAction
+                          label={msg(
+                            "{0}规则",
+                            groups.find((g) => g.id === group)!.label,
+                          )}
+                          onClick={() => setModal("configure")}
+                          disabled={!kind}
+                        >
+                          <Settings2 size={18} />
+                        </IconAction>
+                      </>
+                    )}
+                  </>
+                )}
+                {(group === "capital" || coinActions || (group === "loss" && c.data?.administrator)) && (
+                    <Button
+                      disabled={!kind}
+                      onClick={() => {
+                        setModal(group === "grant" ? "grant" : "apply");
+                      }}
+                    >
+                      <Plus size={16} />
+                      {group === "grant"
+                        ? msg("发放果壳币")
+                        : group === "loss"
+                          ? msg("手动录入")
+                          : msg("申请")}
+                    </Button>
+                  )}
+              </div>
+            )}
+            {group === "capital" && c.data && <CapitalOverview key={`${corp}:${kind}`} corp={corp} kind={kind} policy={currentPolicy} open={setItem} />}
+            {group === "growth" && (
+              <div className="welfare-growth-projects">
+                {growthPolicies.map((policy) => (
+                  <GrowthProject
+                    key={policy.kind}
+                    corp={corp}
+                    policy={policy}
+                    characters={growthChars}
+                    admin={!!c.data?.administrator}
+                    apply={(character) => {
+                      setKind(policy.kind);
+                      setGrowthCharacter(character);
+                      setModal("apply");
+                    }}
+                    edit={() => {
+                      setKind(policy.kind);
+                      setModal("configure");
+                    }}
+                  />
+                ))}
+                {c.data && !growthPolicies.length && <p>{msg("暂无成长项目")}</p>}
+              </div>
+            )}
+            {group === "activity" && c.data && <ActivityPanel corp={corp} csrf={csrf} policies={c.data.policies} characters={growthChars} administrator={c.data.administrator} done={done} />}
+          </section>
+        )}
+        <section className="welfare-records" aria-labelledby="welfare-records-title">
+          <header className="welfare-records-heading">
+            <h2 id="welfare-records-title">{showScope ? msg("申请记录") : msg("我的记录")}</h2>
+            {showScope && (
               <Select
                 label={msg("申请范围")}
                 value={all ? "all" : "mine"}
@@ -258,219 +370,98 @@ function Board({
                 ]}
               />
             )}
-          <span className="welfare-spacer" />
-          {group === "loss" && c.data?.administrator && (
-            <Button variant="outline" onClick={() => setModal("loss-policy")}>
-              <Settings2 size={16} />
-              {msg("补损设置")}
-            </Button>
-          )}
-          {group === "growth" && c.data?.administrator ? (
-            <details className="welfare-growth-management">
-              <summary>
-                <Settings2 size={16} aria-hidden="true" />
-                {msg("项目管理")}
-              </summary>
-              <div className="welfare-growth-management-actions">
-                <Button
-                  variant="outline"
-                  onClick={() => setModal("new-growth")}
-                >
-                  <Plus size={16} />
-                  {msg("新增项目")}
-                </Button>
-                <Button variant="outline" onClick={() => setModal("profile")}>
-                  <Users size={16} />
-                  {msg("历史领取")}
-                </Button>
-              </div>
-            </details>
-          ) : (
-            <>
-              {c.data?.administrator && group === "capital" && (
-                <>
-                  <IconAction
-                    label={msg("旗舰资格")}
-                    onClick={() => setModal("profile")}
-                  >
-                    <Users size={18} />
-                  </IconAction>
-                  <IconAction
-                    label={msg(
-                      "{0}规则",
-                      groups.find((g) => g.id === group)!.label,
-                    )}
-                    onClick={() => setModal("configure")}
-                    disabled={!kind}
-                  >
-                    <Settings2 size={18} />
-                  </IconAction>
-                </>
-              )}
-            </>
-          )}
-          {group !== "growth" && group !== "activity" &&
-            ((group !== "grant" && group !== "loss") ||
-              c.data?.administrator) && (
-              <Button
-                disabled={!kind}
-                onClick={() => {
-                  setModal(group === "grant" ? "grant" : "apply");
-                }}
-              >
-                <Plus size={16} />
-                {group === "grant"
-                  ? msg("发放果壳币")
-                  : group === "loss"
-                    ? msg("手动录入")
-                    : msg("申请")}
-              </Button>
-            )}
-        </div>
-      )}
-      {c.isError && <p role="alert">{c.error.message}</p>}
-      {group === "loss" && c.data && <LossQuotaCard quotas={c.data.loss_quotas || []} />}
-      {group === "capital" && c.data && <CapitalOverview key={`${corp}:${kind}`} corp={corp} kind={kind} policy={currentPolicy} open={setItem} />}
-      {group === "growth" && (
-        <div className="welfare-growth-projects">
-          {growthPolicies.map((policy) => (
-            <GrowthProject
-              key={policy.kind}
-              corp={corp}
-              policy={policy}
-              characters={growthChars}
-              admin={!!c.data?.administrator}
-              apply={(character) => {
-                setKind(policy.kind);
-                setGrowthCharacter(character);
-                setModal("apply");
-              }}
-              edit={() => {
-                setKind(policy.kind);
-                setModal("configure");
-              }}
-            />
-          ))}
-          {c.data && !growthPolicies.length && <p>{msg("暂无成长项目")}</p>}
-        </div>
-      )}
-      {group === "activity" && c.data && <ActivityPanel corp={corp} csrf={csrf} policies={c.data.policies} characters={growthChars} administrator={c.data.administrator} done={done} />}
-      {group === "growth" && (
-        <div className="welfare-growth-records-heading">
-          <h2>{all && canManageGroup ? msg("管理记录") : msg("我的记录")}</h2>
-          {canManageGroup && !approvalEnabled && (
-            <Select
-              label={msg("申请范围")}
-              value={all ? "all" : "mine"}
-              onValueChange={(v) => {
-                setAll(v === "all");
-                setBefore("");
-              }}
-              options={[
-                { value: "mine", label: msg("我的记录") },
-                { value: "all", label: msg("管理记录") },
-              ]}
-            />
-          )}
-        </div>
-      )}
-      {group === "activity" && <div className="welfare-growth-records-heading"><h2>{msg("我的记录")}</h2></div>}
-      <Card
-        className={
-          "welfare-list" + (group === "growth" || group === "activity" ? " welfare-growth-records" : "") + (group === "activity" ? " welfare-activity-records" : "")
-        }
-      >
-        {q.isError ? (
-          <p role="alert">
-            {q.error.message}
-            <Button onClick={() => void q.refetch()}>{msg("重试")}</Button>
-          </p>
-        ) : !q.data ? (
-          <p role="status">{msg("正在读取")}</p>
-        ) : !q.data.items.length ? (
-          <div className="welfare-empty">
-            <HeartHandshake size={32} aria-hidden="true" />
-            <p>
-              {msg(
-                "暂无{0}记录",
-                group === "growth"
-                  ? msg("成长福利")
-                  : api.projectLabel(kind, currentPolicy?.config),
-              )}
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="welfare-row welfare-columns" aria-hidden="true">
-              <span>{msg("项目 / 角色")}</span>
-              <span>{msg("状态")}</span>
-              {group !== "growth" && group !== "activity" && <span>{msg(group === "capital" ? "补贴金额" : "核准金额")}</span>}
-              <span>{msg("提交时间")}</span>
-              <span />
-            </div>
-            {q.data.items.map((v) => (
-              <button
-                className="welfare-row"
-                key={v.id}
-                onClick={() => setItem(v)}
-              >
-                <span className="welfare-object">
-                  {v.kind === "grant" ? (
-                    <Coins size={26} aria-hidden="true" />
-                  ) : v.kind.startsWith("activity_") ? (
-                    <HeartHandshake size={26} aria-hidden="true" />
-                  ) : (
-                    <EveImage
-                      kind="type"
-                      id={v.detail.ship_type_id}
-                      className="welfare-ship-image"
-                    />
+          </header>
+          <div className="welfare-list">
+            {q.isError ? (
+              <p role="alert">
+                {q.error.message}
+                <Button onClick={() => void q.refetch()}>{msg("重试")}</Button>
+              </p>
+            ) : !q.data ? (
+              <p role="status">{msg("正在读取")}</p>
+            ) : !q.data.items.length ? (
+              <div className="welfare-empty">
+                <HeartHandshake size={32} aria-hidden="true" />
+                <p>
+                  {msg(
+                    "暂无{0}记录",
+                    group === "growth"
+                      ? msg("成长福利")
+                      : api.projectLabel(kind, currentPolicy?.config),
                   )}
-                  <span>
-                    <strong>{api.caseLabel(v)}</strong>
-                    <small>
-                      {v.detail.character_name || msg("果壳币奖励")} · #{v.id}
-                    </small>
-                  </span>
-                </span>
-                <span className={`welfare-status state-${v.state}`}>
-                  {api.states[v.state]}
-                </span>
-                {group !== "growth" && group !== "activity" && (
-                  <span className="welfare-amount">
-                    {group === "capital" ? (capitalAmount(v) ? capitalMoney(capitalAmount(v)) : "—") : v.award_minor ? api.money(v.award_minor) : "—"}
-                    {(v.award_minor > 0 || group === "capital" && capitalAmount(v) > 0) && (
-                      <small>
-                        {v.kind === "grant" ? msg("果壳币") : group === "capital" && !v.award_minor ? msg("预计 · ISK") : "ISK"}
-                      </small>
+                </p>
+              </div>
+            ) : (
+              <>
+                {q.data.items.map((v) => (
+                  <button
+                    className="welfare-row"
+                    key={v.id}
+                    onClick={() => setItem(v)}
+                  >
+                    <span className="welfare-object">
+                      {v.kind === "grant" ? (
+                        <Coins size={26} aria-hidden="true" />
+                      ) : v.kind.startsWith("activity_") ? (
+                        <HeartHandshake size={26} aria-hidden="true" />
+                      ) : (
+                        <EveImage
+                          kind="type"
+                          id={v.detail.ship_type_id}
+                          className="welfare-ship-image"
+                        />
+                      )}
+                      <span>
+                        <strong>{api.caseLabel(v)}</strong>
+                        <small>
+                          {v.detail.character_name || msg("果壳币奖励")} · #{v.id}
+                        </small>
+                      </span>
+                    </span>
+                    {group !== "growth" && group !== "activity" && (
+                      <span className="welfare-amount">
+                        <span className="sr-only">{msg(group === "capital" ? "补贴金额" : "核准金额")} </span>
+                        {group === "capital" ? (capitalAmount(v) ? capitalMoney(capitalAmount(v)) : "—") : v.award_minor ? api.money(v.award_minor) : "—"}
+                        {(v.award_minor > 0 || group === "capital" && capitalAmount(v) > 0) && (
+                          <small>
+                            {v.kind === "grant" ? msg("果壳币") : group === "capital" && !v.award_minor ? msg("预计 · ISK") : "ISK"}
+                          </small>
+                        )}
+                      </span>
                     )}
-                  </span>
-                )}
-                <time>{api.date(v.created_at)}</time>
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            ))}
-          </>
-        )}
-      </Card>
-      {(before || q.data?.next_cursor) && (
-        <div className="welfare-paging">
-          <Button
-            variant="outline"
-            disabled={!before}
-            onClick={() => setBefore("")}
-          >
-            {msg("最新记录")}{" "}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!q.data?.next_cursor}
-            onClick={() => setBefore(q.data?.next_cursor || "")}
-          >
-            {msg("下一页")}{" "}
-          </Button>
-        </div>
-      )}
+                    <span className="welfare-record-state">
+                      <span className={`welfare-status state-${v.state}`}>
+                        {api.states[v.state]}
+                      </span>
+                      <time dateTime={v.created_at}>{api.date(v.created_at)}</time>
+                    </span>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+          {(before || q.data?.next_cursor) && (
+            <div className="welfare-paging">
+              <Button
+                variant="outline"
+                disabled={!before}
+                onClick={() => setBefore("")}
+              >
+                {msg("最新记录")}{" "}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!q.data?.next_cursor}
+                onClick={() => setBefore(q.data?.next_cursor || "")}
+              >
+                {msg("下一页")}{" "}
+              </Button>
+            </div>
+          )}
+        </section>
+        {quotas.length > 0 && <LossQuotaCard quotas={quotas} />}
+      </div>
       {c.data &&
         modal === "apply" &&
         (group !== "loss" || c.data.administrator) && (
@@ -553,7 +544,7 @@ function Board({
           done={done}
         />
       )}
-    </>
+    </div>
   );
 }
 function LossQuotaCard({ quotas }: { quotas: api.LossQuota[] }) {

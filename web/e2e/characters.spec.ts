@@ -3,6 +3,11 @@ import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await mockCharacterSync(page);
+  await page.route("**/api/v1/modules", (route) => route.fulfill({
+    json: { data: ["system", "identity", "eve", "access", "community"].map((id) => ({
+      id, api_version: 1, version: "0.1.0",
+    })) },
+  }));
   await page.route("**/api/v1/community/profile", (r) =>
     r.fulfill({
       json: {
@@ -225,6 +230,7 @@ test("multiple characters preserve login identity, main selection and unlink bou
 
 test("link and reauthorize use authenticated explicit endpoints and show callback errors", async ({
   page,
+  baseURL,
 }) => {
   await page.route("**/api/v1/eve/status", (r) =>
     r.fulfill({ json: { data: { configured: true } } }),
@@ -268,7 +274,10 @@ test("link and reauthorize use authenticated explicit endpoints and show callbac
     r.fulfill({
       status: 302,
       headers: {
-        Location: `http://127.0.0.1:5173/account?error=${operation.endsWith("link") ? "character_conflict" : "wrong_character"}`,
+        Location: new URL(
+          `/account?error=${operation.endsWith("link") ? "character_conflict" : "wrong_character"}`,
+          baseURL,
+        ).href,
       },
     }),
   );

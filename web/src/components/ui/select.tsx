@@ -1,7 +1,7 @@
 import { msg } from "@/lib/i18n";
 import { Select as Primitive } from "radix-ui";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import "./select.css";
 
@@ -16,6 +16,7 @@ export function Select({
   label,
   value,
   onValueChange,
+  onCloseAutoFocus,
   options,
   placeholder = msg("请选择"),
   className,
@@ -24,6 +25,7 @@ export function Select({
   label: string;
   value: string;
   onValueChange: (value: string) => void;
+  onCloseAutoFocus?: ComponentProps<typeof Primitive.Content>["onCloseAutoFocus"];
   options: SelectOption[];
   placeholder?: string;
   className?: string;
@@ -64,6 +66,7 @@ export function Select({
           align="start"
           sideOffset={6}
           collisionPadding={12}
+          onCloseAutoFocus={onCloseAutoFocus}
         >
           <Primitive.ScrollUpButton className="ui-select-scroll">
             <ChevronUp size={16} />

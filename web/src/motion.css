@@ -1,0 +1,158 @@
+:root {
+  --motion-quick: 140ms;
+  --motion-standard: 220ms;
+  --motion-exit: 120ms;
+  --motion-arrive: cubic-bezier(0.22, 0.82, 0.24, 1);
+  --motion-leave: cubic-bezier(0.42, 0, 0.72, 0.44);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(.app-shell > .main-shell > main) > :is(article, div, form, section),
+  .landing-hero-body {
+    animation: workspace-view-in var(--motion-standard) var(--motion-arrive) backwards;
+  }
+
+  .app-shell [role="tabpanel"][data-state="active"] {
+    animation: workspace-panel-in var(--motion-quick) var(--motion-arrive) backwards;
+  }
+
+  .workspace-navigation .navigation-children:not([hidden]) {
+    animation: workspace-disclosure-in var(--motion-quick) var(--motion-arrive) backwards;
+  }
+
+  .button-motion,
+  .public-home :is(.landing-primary, .landing-secondary, .landing-login) {
+    transition:
+      scale var(--motion-quick) var(--motion-arrive),
+      background-color var(--motion-quick) var(--motion-arrive),
+      border-color var(--motion-quick) var(--motion-arrive),
+      box-shadow var(--motion-quick) var(--motion-arrive);
+  }
+
+  .button-motion:not(:disabled, [aria-disabled="true"]):active,
+  :is(.landing-primary, .landing-secondary, .landing-login):not(:disabled):active {
+    scale: 0.975;
+  }
+
+  :is(.ui-select-content, .ui-menu-content, .ui-multi-select) {
+    transform-origin: var(
+      --radix-select-content-transform-origin,
+      var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, center top))
+    );
+  }
+
+  :is(.ui-select-content, .ui-menu-content, .ui-multi-select)[data-state="open"] {
+    animation: workspace-menu-in var(--motion-quick) var(--motion-arrive) backwards;
+  }
+
+  /* Radix releases a menu's keyboard layer on unmount. Keep the visual
+     entrance, then close immediately so Escape can reach its parent sheet. */
+
+  .ui-dialog-overlay[data-state="open"] {
+    animation: workspace-overlay-in var(--motion-standard) var(--motion-arrive) backwards;
+  }
+
+  .ui-dialog-overlay[data-state="closed"] {
+    animation: workspace-overlay-out var(--motion-exit) var(--motion-leave) forwards;
+  }
+
+  .ui-dialog-surface:not(.ui-drawer)[data-state="open"] {
+    animation: workspace-sheet-in var(--motion-standard) var(--motion-arrive) backwards;
+  }
+
+  .ui-dialog-surface:not(.ui-drawer)[data-state="closed"] {
+    animation: workspace-sheet-out var(--motion-exit) var(--motion-leave) forwards;
+  }
+
+  .ui-drawer[data-placement="left"] {
+    --drawer-enter-offset: -12px;
+  }
+
+  .ui-drawer[data-placement="right"] {
+    --drawer-enter-offset: 12px;
+  }
+
+  .ui-drawer[data-state="open"] {
+    animation: workspace-drawer-in var(--motion-standard) var(--motion-arrive) backwards;
+  }
+
+  .ui-drawer[data-state="closed"] {
+    animation: workspace-drawer-out var(--motion-exit) var(--motion-leave) forwards;
+  }
+
+  .app-shell :is([role="tablist"], .wallet-tabs, .approval-tabs, .welfare-tabs, .skill-tabs) > :is(a, button),
+  .public-home .landing-nav a {
+    transition:
+      color var(--motion-quick) var(--motion-arrive),
+      background-color var(--motion-quick) var(--motion-arrive),
+      border-color var(--motion-quick) var(--motion-arrive),
+      box-shadow var(--motion-quick) var(--motion-arrive);
+  }
+}
+
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .workspace-navigation[data-mobile-open="true"] {
+    animation: workspace-disclosure-in var(--motion-standard) var(--motion-arrive) backwards;
+  }
+}
+
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  .app-shell[data-sidebar="open"] > .sidebar {
+    --drawer-enter-offset: -8px;
+    animation: workspace-drawer-in var(--motion-standard) var(--motion-arrive) backwards;
+  }
+
+  .app-shell[data-sidebar="closed"] > .main-shell {
+    animation: workspace-panel-in var(--motion-quick) var(--motion-arrive) backwards;
+  }
+}
+
+@keyframes workspace-view-in {
+  from { opacity: 0.86; translate: 0 5px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes workspace-disclosure-in {
+  from { opacity: 0.82; translate: 0 -3px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes workspace-menu-in {
+  from { opacity: 0.72; scale: 0.97; }
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes workspace-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes workspace-overlay-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes workspace-sheet-in {
+  from { opacity: 0.78; scale: 0.975; }
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes workspace-sheet-out {
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 0.985; }
+}
+
+@keyframes workspace-drawer-in {
+  from { opacity: 0.8; translate: var(--drawer-enter-offset, 0) 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes workspace-drawer-out {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: var(--drawer-enter-offset, 0) 0; }
+}
+
+@keyframes workspace-panel-in {
+  from { opacity: 0.82; }
+  to { opacity: 1; }
+}

@@ -4,7 +4,7 @@
 
 2026-09-20: wallet, role, contract and slot names now use the source-backed `eve-terminology` catalog, bypassing application-copy translation. Site currency uses Nutshell Coins consistently. See [current terminology maintenance](../integrations/eve-terminology.en.md) for resolved findings and provenance.
 
-Local implementation, 2026-09-19. Simplified Chinese is the default; English is also supported. The Corporate Clean design remains unchanged.
+Local implementation, 2026-09-19. Simplified Chinese is the default; English is also supported. Both locales use the system font and shared interface components.
 
 The top bar and standalone sign-in page offer a language icon with `EN` or `中文`. The button identifies the target language, has a localized accessible name and a minimum 44px hit area.
 

@@ -1,0 +1,54 @@
+/* Shared by the public routes and by overlays portaled directly to body. */
+@media (prefers-contrast: more) {
+  :root, :root[data-theme] {
+    --border: color-mix(in srgb, var(--foreground) 55%, var(--card));
+    --line: var(--border);
+    --input-border: var(--border);
+    --glass-edge: var(--border);
+    --text-subtle: var(--text-secondary);
+  }
+
+  :root :is(.ui-button:not([data-variant="link"]), .ui-switch, .toast-close) {
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
+  }
+
+  :root :is(.ui-select-item, .ui-select-option, .ui-menu-item)[data-highlighted],
+  :root .ui-multi-options label:focus-within {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+
+  :root :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: -3px;
+  }
+}
+
+@media (forced-colors: active) {
+  :is(.ui-dialog-surface, .ui-drawer, .toast, .ui-tooltip, .icon-tooltip) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  .ui-button:not([data-variant="link"]), .ui-switch {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  .ui-switch-thumb {
+    outline: 2px solid ButtonText;
+    outline-offset: -2px;
+  }
+
+  :root :is(.ui-select-item, .ui-select-option, .ui-menu-item)[data-highlighted],
+  :root .ui-multi-options label:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  :root :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

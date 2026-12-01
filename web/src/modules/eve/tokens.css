@@ -20,8 +20,8 @@
   font-weight: 600;
   cursor: pointer;
   transition:
-    color 150ms ease-out,
-    background-color 150ms ease-out;
+    color var(--motion-quick) var(--motion-arrive),
+    background-color var(--motion-quick) var(--motion-arrive);
 }
 .sync-tab[data-state="active"] {
   color: var(--primary);

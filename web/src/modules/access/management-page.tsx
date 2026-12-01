@@ -21,6 +21,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
+import { SearchInput } from "@/components/search-input";
 import { useToast } from "@/components/ui/toast-context";
 import { EveImage } from "@/components/eve-image";
 import { APIError } from "@/lib/http";
@@ -97,6 +98,8 @@ function Feedback({
     </div>
   );
 }
+const newRoleDraft = (): Role => ({ id: crypto.randomUUID(), name: "", version: "0", grants: [] });
+
 function Management({ user, csrf }: { user: string; csrf: string }) {
   const client = useQueryClient();
   const toast = useToast();
@@ -111,6 +114,7 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
     queryFn: ({ signal }) => getPermissions(signal),
   });
   const [selected, setSelected] = useState<Role | null>(null);
+  const [roleSearch, setRoleSearch] = useState("");
   const [removing, setRemoving] = useState<Role | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const refresh = () => client.invalidateQueries({ queryKey: ["access"] });
@@ -137,6 +141,11 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
     },
   });
   const busy = save.isPending || remove.isPending;
+  if (roles.isSuccess && !selected && !busy) {
+    setSelected(roles.data[0] ?? newRoleDraft());
+  }
+  const searchName = roleSearch.trim().toLocaleLowerCase(getLocale());
+  const matchingRoles = roles.data?.filter(role => role.name.toLocaleLowerCase(getLocale()).includes(searchName)) ?? [];
   return (
     <div className="access-page">
       <div className="page-heading">
@@ -178,18 +187,12 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
               <div className="access-role-layout">
                 <div className="access-role-sidebar">
                   <div className="access-section-heading">
-                    <span className="muted">
-                      {roles.data.length} {msg("个角色")}
-                    </span>
+                    <h2>{msg("平台角色")} <span className="access-role-count">{roles.data.length}</span></h2>
                     <Button
                       disabled={busy}
                       onClick={() => {
-                        setSelected({
-                          id: crypto.randomUUID(),
-                          name: "",
-                          version: "0",
-                          grants: [],
-                        });
+                        setSelected(newRoleDraft());
+                        setRoleSearch("");
                         save.reset();
                       }}
                     >
@@ -197,12 +200,22 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
                       {msg("新建角色")}{" "}
                     </Button>
                   </div>
+                  {!!roles.data.length && (
+                    <SearchInput
+                      aria-label={msg("平台角色列表") + " · " + msg("筛选")}
+                      placeholder={msg("角色名称")}
+                      value={roleSearch}
+                      clearable={!!roleSearch}
+                      onClear={() => setRoleSearch("")}
+                      onChange={event => setRoleSearch(event.target.value)}
+                    />
+                  )}
                   <div
                     className="access-role-list"
                     role="group"
                     aria-label={msg("平台角色列表")}
                   >
-                    {roles.data.map((r) => (
+                    {matchingRoles.map((r) => (
                       <div className="access-role-row" key={r.id}>
                         <button
                           type="button"
@@ -247,16 +260,10 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
                   {!roles.data.length && (
                     <p className="muted access-empty">{msg("暂无平台角色")}</p>
                   )}
+                  {!!roles.data.length && !matchingRoles.length && <p role="status" className="muted">{msg("没有匹配的选项")}</p>}
                 </div>
                 <Card className="access-editor-card">
                   <CardContent>
-                    {selected && selected.version !== "0" && (
-                      <div className="access-officer-assign">
-                        <Button variant="outline" disabled={busy} onClick={() => { setTab("members"); }}>
-                          <UsersRound aria-hidden="true" />{msg("配置成员")}
-                        </Button>
-                      </div>
-                    )}
                     {selected ? (
                       <RoleEditor
                         user={user}
@@ -264,6 +271,7 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
                         role={selected}
                         permissions={permissions.data}
                         busy={busy}
+                        onAssign={selected.version === "0" ? undefined : () => setTab("members")}
                         error={save.error?.message ?? ""}
                         onSave={(r) => save.mutate(r)}
                         onReload={() => {

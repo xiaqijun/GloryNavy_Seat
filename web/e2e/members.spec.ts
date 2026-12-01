@@ -161,10 +161,32 @@ test("administrator member directory, pagination and character contract navigati
 }) => {
   const { calls } = await setup(page);
   await page.goto("/members");
-  await openNavigation(page, "系统管理");
+  await openNavigation(page, "军团事务");
   await expect(
     page.getByRole("link", { name: "成员", exact: true }),
   ).toBeVisible();
+  await expect(page.locator(".member-list-row").first()).toBeVisible();
+  const geometry = await page.locator(".members-page").evaluate((workspace) => {
+    const heading = workspace.querySelector(".member-heading")!.getBoundingClientRect();
+    const browser = workspace.querySelector(".member-browser")!.getBoundingClientRect();
+    const directory = workspace.querySelector(".member-directory")!.getBoundingClientRect();
+    const preview = workspace.querySelector(".member-directory-preview")?.getBoundingClientRect();
+    return {
+      width: workspace.clientWidth,
+      headingEnd: heading.right,
+      browserEnd: browser.right,
+      directoryEnd: directory.right,
+      previewStart: preview?.left ?? null,
+    };
+  });
+  expect(Math.abs(geometry.headingEnd - geometry.browserEnd)).toBeLessThan(2);
+  if (geometry.width >= 840) {
+    expect(geometry.previewStart).not.toBeNull();
+    expect(geometry.previewStart).toBeGreaterThan(geometry.directoryEnd);
+  } else {
+    expect(geometry.previewStart).toBeNull();
+    expect(Math.abs(geometry.directoryEnd - geometry.browserEnd)).toBeLessThan(2);
+  }
   await page.getByRole("button", { name: "下一页成员" }).click();
   await expect(page.getByText("下一页成员", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "上一页成员" }).click();

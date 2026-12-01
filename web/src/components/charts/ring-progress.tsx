@@ -5,6 +5,7 @@ import { PieChart } from "echarts/charts";
 import { SVGRenderer } from "echarts/renderers";
 
 import { getLocale } from "@/lib/i18n";
+import { chartMotion } from "./theme";
 import "./ring-progress.css";
 
 registerCharts([PieChart, SVGRenderer]);
@@ -24,17 +25,16 @@ export default function RingProgress({
     const element = ref.current;
     if (!element) return;
     const chart = init(element, undefined, { renderer: "svg" });
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const draw = () => {
-      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
       const styles = getComputedStyle(element);
-      const primary = styles.getPropertyValue("--primary").trim() || "#2563eb";
-      const track = styles.getPropertyValue("--border").trim() || "#e2e8f0";
+      const primary = styles.getPropertyValue("--primary").trim() || "#006a62";
+      const track = styles.getPropertyValue("--border").trim() || "#cdd2c6";
       const ratio = target > 0 ? Math.max(0, Math.min(value / target, 1)) : 0;
       chart.resize();
       chart.setOption(
         {
-          animation: !reduced,
-          animationDuration: 180,
+          ...chartMotion(styles),
           series: [
             {
               type: "pie",
@@ -58,8 +58,10 @@ export default function RingProgress({
     draw();
     const observer = new ResizeObserver(draw);
     observer.observe(element);
+    motion.addEventListener("change", draw);
     return () => {
       observer.disconnect();
+      motion.removeEventListener("change", draw);
       chart.dispose();
     };
   }, [target, value, theme]);

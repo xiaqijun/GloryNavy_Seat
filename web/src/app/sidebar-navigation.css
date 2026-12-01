@@ -55,7 +55,7 @@
   flex: 1;
 }
 .navigation-group-trigger > svg:last-child {
-  transition: transform 150ms ease-out;
+  transition: transform var(--motion-quick) var(--motion-arrive);
 }
 .navigation-group-trigger .is-expanded {
   transform: rotate(180deg);

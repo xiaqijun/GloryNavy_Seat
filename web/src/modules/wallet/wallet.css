@@ -96,7 +96,7 @@
 }
 .wallet-history > .wallet-toolbar,
 .wallet-history > .wallet-pagination {
-  background: var(--surface-muted);
+  background: var(--content-recess);
 }
 .wallet-page .wallet-history > .wallet-toolbar {
   padding-block: 12px;
@@ -438,7 +438,7 @@
     align-items: start;
     gap: 4px 10px;
     padding: 10px 12px;
-    border-block-start: 1px solid var(--border);
+    border-block-start: 1px solid var(--content-separator);
   }
   .wallet-history tbody td {
     padding: 0;

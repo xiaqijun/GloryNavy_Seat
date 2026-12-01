@@ -10,6 +10,18 @@ export interface ComparisonDatum {
   value: number | null;
 }
 
+export function chartMotion(style: CSSStyleDeclaration) {
+  const duration = Number.parseFloat(style.getPropertyValue("--motion-standard"));
+  const milliseconds = Number.isFinite(duration) ? duration : 220;
+  return {
+    animation: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    animationDuration: milliseconds,
+    animationDurationUpdate: milliseconds,
+    animationEasing: "cubicOut" as const,
+    animationEasingUpdate: "cubicOut" as const,
+  };
+}
+
 export function progressOption(
   element: HTMLElement,
   value: number,
@@ -51,11 +63,7 @@ export function comparisonOption(
   const fontFamily = style.fontFamily;
   const small = element.clientWidth < 420;
   return {
-    animation: !matchMedia("(prefers-reduced-motion: reduce)").matches,
-    animationDuration: 200,
-    animationDurationUpdate: 200,
-    animationEasing: "cubicOut" as const,
-    animationEasingUpdate: "cubicOut" as const,
+    ...chartMotion(style),
     textStyle: { fontFamily, color: foreground },
     backgroundColor: "transparent",
     grid: { left: small ? 94 : 136, right: 42, top: 12, bottom: 28 },

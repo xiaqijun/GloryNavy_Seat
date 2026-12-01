@@ -1,0 +1,197 @@
+/* The member theme also covers Radix portals mounted outside the workbench. */
+:root:has(.app-shell) {
+  --ui-button-radius: 8px;
+  --ui-button-small-radius: 7px;
+  --ui-button-outline: var(--input-border);
+  --ui-button-surface: var(--card);
+  --ui-button-hover: var(--surface-muted);
+  --ui-secondary-ink: var(--foreground);
+  --ui-primary-hover: var(--primary-hover);
+  --ui-field-radius: 8px;
+  --ui-field-shadow: inset 0 1px 2px rgb(32 41 60 / 7%);
+  --ui-popup-radius: 12px;
+  --ui-popup-shadow: 0 8px 24px rgb(28 36 57 / 20%);
+  --ui-sheet-radius: 14px;
+  --ui-sheet-shadow: 0 16px 48px rgb(25 33 52 / 26%);
+  --ui-sheet-bar: var(--workbench-toolbar);
+  --ui-table-band: color-mix(in srgb, var(--surface-muted) 48%, var(--card));
+}
+
+:root[data-theme="dark"]:has(.app-shell) {
+  --ui-field-shadow: inset 0 1px 2px rgb(0 0 0 / 25%);
+  --ui-popup-shadow: 0 8px 28px rgb(0 0 0 / 32%);
+  --ui-sheet-shadow: 0 16px 48px rgb(0 0 0 / 44%);
+  --ui-switch-checked-thumb: var(--primary-foreground);
+}
+
+:root:has(.app-shell) .ui-button {
+  --button-rest-shadow: none;
+  --button-hover-shadow: none;
+  --button-press-shadow: inset 0 1px 3px rgb(20 33 56 / 15%);
+}
+
+:root:has(.app-shell) .ui-button:is([data-variant="outline"], [data-variant="default"], [data-variant="destructive"]) {
+  --button-rest-shadow: 0 1px 2px rgb(20 33 56 / 12%);
+  --button-hover-shadow: var(--button-rest-shadow);
+}
+
+:root:has(.app-shell) :is(.topbar-actions, .ui-modal-header) .ui-button[data-variant="outline"] {
+  --ui-button-outline: transparent;
+  --ui-button-surface: transparent;
+  --button-rest-shadow: none;
+  --button-hover-shadow: none;
+}
+
+:root:has(.app-shell) .ui-modal-header .ui-button {
+  --ui-button-radius: 50%;
+}
+
+.app-shell .topbar-actions {
+  padding-inline: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--card) 70%, var(--workbench-toolbar));
+}
+
+.app-shell .topbar-actions :is(.ui-button, .ui-select-trigger) {
+  border-radius: 999px;
+}
+
+.app-shell .topbar-actions .ui-select-trigger {
+  box-shadow: none;
+}
+
+:where(:root:has(.app-shell)) :is(.app-shell, .ui-dialog-surface)
+  :where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--primary);
+}
+
+/* Filters, inspectors and settings may live outside a form. Keep native
+   pickers and their keyboard behavior while sharing the text field surface. */
+:is(.app-shell, .ui-dialog-surface) :is(
+  select, textarea, input:not([type]), input[type="text"], input[type="search"],
+  input[type="url"], input[type="email"], input[type="password"], input[type="number"],
+  input[type="date"], input[type="month"], input[type="time"], input[type="datetime-local"]
+):not(.search-field-input, .ui-input, :where(.library-search, .skill-search, .approval-search, .exchange-search) > input, [hidden]) {
+  min-width: 0;
+  border: 1px solid var(--input-border);
+  border-radius: var(--ui-field-radius);
+  background-color: var(--card);
+  color: var(--foreground);
+  caret-color: var(--primary);
+  box-shadow: var(--ui-field-shadow);
+}
+
+:is(.app-shell, .ui-dialog-surface) :is(input, select, textarea):not(.ui-input, .search-field-input, :where(.library-search, .skill-search, .approval-search, .exchange-search) > input):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.app-shell :is(.library-search, .skill-search, .approval-search, .exchange-search) > input {
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  box-shadow: none;
+  outline: none;
+}
+
+.app-shell :is(.library-search, .skill-search, .approval-search, .exchange-search):focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+:is(.app-shell, .ui-dialog-surface) :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--danger-text);
+}
+
+.app-shell :is(
+  .ui-tabs-list, .wallet-tabs, .approval-tabs, .welfare-tabs, .skill-tabs,
+  .loan-tabs, .contract-tabs, .courier-modes, .library-toolbar > nav
+) {
+  min-width: 0;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+
+  & > :is(a, button) {
+    min-width: 0;
+    min-height: 44px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-secondary);
+    box-shadow: none;
+    white-space: normal;
+  }
+
+  & > :is(a, button):not(:disabled):hover {
+    background: color-mix(in srgb, var(--card) 60%, var(--surface-muted));
+  }
+
+  & > :is([data-state="active"], [aria-current="page"], [aria-selected="true"], [aria-pressed="true"]) {
+    border-color: var(--border);
+    background: var(--card);
+    color: var(--primary-hover);
+    box-shadow: 0 1px 2px rgb(25 32 49 / 13%);
+    font-weight: 650;
+  }
+}
+
+.app-shell :is(.ui-tabs-list, .wallet-tabs, .contract-tabs, .courier-modes) {
+  flex-wrap: wrap;
+}
+
+.app-shell :is(.wallet-tabs, .courier-modes, .library-toolbar > nav) {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.app-shell .wallet-overview {
+  width: 100%;
+  min-width: 0;
+  padding: 18px clamp(16px, 2vw, 26px);
+}
+
+.app-shell .wallet-balance {
+  min-width: 0;
+  margin-inline-end: auto;
+}
+
+.app-shell .wallet-balance strong {
+  font-size: clamp(24px, 3vw, 36px);
+  line-height: 1.2;
+}
+
+.app-shell .wallet-overview > [role="alert"] {
+  flex-basis: 100%;
+}
+
+.app-shell :is(.ui-table-th, .wallet-history th, .approval-table th, .loan-table-wrap th, .reminder-table th) {
+  background-color: var(--workbench-toolbar);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.app-shell :is(.ui-table tbody, .wallet-history tbody, .approval-table tbody, .loan-table-wrap tbody, .reminder-table tbody)
+  > tr:nth-child(even):not([aria-selected="true"], [data-state="selected"]) {
+  background-color: var(--ui-table-band);
+}
+
+.app-shell :is(.ui-table tbody, .wallet-history tbody, .approval-table tbody, .loan-table-wrap tbody, .reminder-table tbody)
+  > tr:hover:not([aria-selected="true"], [data-state="selected"]) {
+  background-color: var(--info-surface);
+}
+
+@media (forced-colors: active) {
+  .app-shell .workspace-navigation a[aria-current="page"],
+  .app-shell :is(.ui-tabs-list, .wallet-tabs, .approval-tabs, .welfare-tabs, .skill-tabs, .loan-tabs, .contract-tabs) >
+    :is([data-state="active"], [aria-current="page"], [aria-selected="true"], [aria-pressed="true"]) {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
+
+.loan-page > [role="tabpanel"] { min-width: 0; }
+.loan-page > [role="tabpanel"][hidden] { display: none; }

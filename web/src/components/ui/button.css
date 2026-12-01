@@ -1,0 +1,58 @@
+@import "./accessibility.css";
+
+@layer components {
+  .ui-button {
+    border-radius: var(--ui-button-radius, 8px);
+  }
+
+  .ui-button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .ui-button:is([data-size="xs"], [data-size="sm"], [data-size="lg"], [data-size="icon-xs"]) {
+    border-radius: var(--ui-button-small-radius, 6px);
+  }
+
+  .ui-button[data-variant="default"] {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .ui-button[data-variant="default"]:hover {
+    background-color: var(--ui-primary-hover, var(--primary-hover));
+  }
+
+  .ui-button[data-variant="destructive"] {
+    background-color: var(--danger-solid);
+    color: #fff;
+  }
+
+  .ui-button[data-variant="destructive"]:hover {
+    background-color: color-mix(in srgb, var(--danger-solid) 86%, #000);
+  }
+
+  .ui-button[data-variant="outline"] {
+    border: 1px solid var(--ui-button-outline, var(--border));
+    background-color: var(--ui-button-surface, var(--background));
+    color: var(--foreground);
+  }
+
+  .ui-button[data-variant="secondary"] {
+    background-color: var(--ui-button-surface, var(--info-surface));
+    color: var(--ui-secondary-ink, var(--primary-hover));
+  }
+
+  .ui-button:is([data-variant="outline"], [data-variant="secondary"], [data-variant="ghost"]):hover {
+    background-color: var(--ui-button-hover, var(--info-surface));
+  }
+
+  .ui-button[data-variant="link"] {
+    color: var(--primary);
+    text-underline-offset: 4px;
+  }
+
+  .ui-button[data-variant="link"]:hover {
+    text-decoration: underline;
+  }
+}

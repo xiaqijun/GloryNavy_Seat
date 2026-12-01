@@ -35,7 +35,13 @@ for (const language of ["zh-CN", "en"]) {
     await expect(page.getByText(tr("借款超出剩余个人额度的部分，需要担保或抵押。评估记录保留当时的评分、额度和规则版本。"))).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath("single-credit-evaluation.png"), fullPage: true });
-    await page.getByRole("tab", { name: tr("贷款办理"), exact: true }).click();
+    await page.getByRole("tab", { name: tr("评估记录"), exact: true }).focus();
+    await page.keyboard.press("ArrowLeft");
+    const business = page.getByRole("tab", { name: tr("贷款办理"), exact: true });
+    await expect(business).toBeFocused();
+    await expect(business).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel", { name: tr("贷款办理"), exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/view=business/);
     await page.getByRole("button", { name: tr("申请借款"), exact: true }).click();
     await page.getByLabel(tr("本金（ISK）"), { exact: true }).fill("12000000000");
     await page.getByRole("button", { name: tr("提交申请"), exact: true }).click();

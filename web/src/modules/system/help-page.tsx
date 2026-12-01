@@ -20,6 +20,7 @@ export default function HelpPage() {
   const heading = useRef<HTMLHeadingElement>(null);
   const lastTopic = useRef(article.id);
   const focusRequested = useRef(false);
+  const directorySelection = useRef(false);
   const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
   const searching = terms.length > 0;
   const results = guide.articles.flatMap((item) => {
@@ -126,6 +127,13 @@ export default function HelpPage() {
         <div className="help-mobile-directory">
           <Select
             label={msg("帮助目录")}
+            onCloseAutoFocus={(event) => {
+              if (directorySelection.current) {
+                event.preventDefault();
+                directorySelection.current = false;
+                heading.current?.focus({ preventScroll: true });
+              }
+            }}
             value={article.id}
             options={guide.articles.map((item) => ({
               value: item.id,
@@ -133,6 +141,7 @@ export default function HelpPage() {
               group: msg(item.group),
             }))}
             onValueChange={(id) => {
+              directorySelection.current = true;
               selectTopic();
               setParams((previous) => {
                 const next = new URLSearchParams(previous);

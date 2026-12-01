@@ -1,6 +1,6 @@
 import { msg } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
-import { Filter, Save, ShieldCheck } from "lucide-react";
+import { Filter, Save, ShieldCheck, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Grant, Permission, Role } from "./manage-api";
 import { ScopePicker } from "./scope-picker";
@@ -13,6 +13,7 @@ export function RoleEditor({
   role,
   permissions,
   busy,
+  onAssign,
   error,
   onSave,
   onReload,
@@ -21,6 +22,7 @@ export function RoleEditor({
   role: Role;
   permissions: Permission[];
   busy: boolean;
+  onAssign?: () => void;
   error: string;
   onSave: (role: Role) => void;
   onReload: () => void;
@@ -96,7 +98,7 @@ export function RoleEditor({
         });
       }}
     >
-      <div className="access-section-heading">
+      <div className="access-section-heading access-editor-heading">
         <h2>
           <ShieldCheck size={18} aria-hidden="true" />
           {role.version === "0" ? msg("新建角色") : role.name}
@@ -104,6 +106,11 @@ export function RoleEditor({
         <span className="muted">
           {grants.length} {msg("项权限")}
         </span>
+        {onAssign && (
+          <Button type="button" variant="outline" disabled={busy} onClick={onAssign}>
+            <UsersRound aria-hidden="true" />{msg("配置成员")}
+          </Button>
+        )}
       </div>
       {(Object.keys(errors).length > 0 || error) && (
         <div

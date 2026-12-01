@@ -195,14 +195,6 @@ export default function LandingPage() {
             </div>
           )}
           <div className="landing-hero-body landing-width landing-page-content">
-            <img
-              className="landing-titan"
-              src="/images/home-avatar.png"
-              alt={msg("EVE Online 神使级泰坦")}
-              width="1400"
-              height="980"
-              fetchPriority="high"
-            />
             <div className="landing-hero-copy">
               <p className="landing-eyebrow">EVE ONLINE · TRANQUILITY</p>
               <h1 id="landing-title">GloryNavy</h1>
@@ -217,6 +209,16 @@ export default function LandingPage() {
                   <ArrowDown size={16} aria-hidden="true" />
                 </a>
               </div>
+            </div>
+            <div className="landing-hero-stage">
+              <img
+                className="landing-titan"
+                src="/images/home-avatar.png"
+                alt={msg("EVE Online 神使级泰坦")}
+                width="1400"
+                height="980"
+                fetchPriority="high"
+              />
             </div>
           </div>
         </section>

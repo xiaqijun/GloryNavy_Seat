@@ -161,42 +161,43 @@ function Dashboard({
         </span>
         <h1>{msg("工作台")}</h1>
         <Link to="/account" className="desk-identity">
-          <img
-            src={`https://images.evetech.net/characters/${main.id}/portrait?size=64`}
-            alt=""
-            width="32"
-            height="32"
-          />
+          <EveImage kind="character" id={main.id} className="desk-avatar" />
           <span>{main.name}</span>
           <ChevronRight size={16} aria-hidden="true" />
         </Link>
       </header>
-      {modules.includes("approval") &&
-        access.isSuccess &&
-        access.data.administrator && <ReviewDesk user={session.user_id} />}
-      <div className="desk-personal">
-        <Characters user={session.user_id} />
-        {modules.includes("exchange") && <CoinBalance user={session.user_id} />}
-        {modules.includes("attendance") && (
-          <PAPSummary user={session.user_id} />
-        )}
-        {modules.includes("wallet") && (
-          <WalletSummary user={session.user_id} main={main.id} />
+      <div className="desk-lead">
+        {modules.includes("approval") &&
+          access.isSuccess &&
+          access.data.administrator && (
+            <div className="desk-taskflow">
+              <ReviewDesk user={session.user_id} />
+            </div>
+          )}
+        <div className="desk-brief">
+          <Characters user={session.user_id} />
+          {modules.includes("exchange") && <CoinBalance user={session.user_id} />}
+        </div>
+        {entries.length > 0 && (
+          <section className="desk-launch" aria-labelledby="desk-shortcuts">
+            <h2 id="desk-shortcuts">{msg("常用入口")}</h2>
+            <div className="desk-shortcuts">
+              {entries.map(({ to, label, icon: Icon }) => (
+                <Link key={to} to={to}>
+                  <Icon size={21} aria-hidden="true" />
+                  <span>{label}</span>
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </Link>
+              ))}
+            </div>
+          </section>
         )}
       </div>
-      {entries.length > 0 && (
-        <section aria-labelledby="desk-shortcuts">
-          <h2 id="desk-shortcuts">{msg("常用入口")}</h2>
-          <div className="desk-shortcuts">
-            {entries.map(({ to, label, icon: Icon }) => (
-              <Link key={to} to={to}>
-                <Icon size={21} aria-hidden="true" />
-                <span>{label}</span>
-                <ArrowUpRight size={16} aria-hidden="true" />
-              </Link>
-            ))}
-          </div>
-        </section>
+      {(modules.includes("attendance") || modules.includes("wallet")) && (
+        <div className="desk-personal">
+          {modules.includes("attendance") && <PAPSummary user={session.user_id} />}
+          {modules.includes("wallet") && <WalletSummary user={session.user_id} main={main.id} />}
+        </div>
       )}
       {modules.includes("exchange") && <RecentOrders user={session.user_id} />}
     </div>
@@ -230,13 +231,7 @@ function Characters({ user }: { user: string }) {
           <div className="desk-characters">
             {rows.slice(0, 6).map((c) => (
               <Link to="/account" key={c.id}>
-                <img
-                  src={`https://images.evetech.net/characters/${c.id}/portrait?size=64`}
-                  alt=""
-                  width="36"
-                  height="36"
-                  loading="lazy"
-                />
+                <EveImage kind="character" id={c.id} className="desk-avatar" />
                 <span>
                   <strong>{c.name}</strong>
                   {c.status === "blocked" ? (

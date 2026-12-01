@@ -1,0 +1,333 @@
+@import "../components/ui/macos-controls.css";
+@import "../modules/module-surfaces.css";
+
+:root:has(.app-shell) {
+  --darwin-card-radius: 12px;
+  --workbench-desktop: #dfded3;
+  --workbench-sidebar: #163c3b;
+  --workbench-toolbar: var(--glass-surface);
+  --window-inset: clamp(8px, 1.25vw, 20px);
+  --window-radius: 17px;
+  background-color: var(--background);
+}
+
+:root[data-theme="dark"]:has(.app-shell) {
+  --workbench-desktop: #0b1414;
+  --workbench-sidebar: #102e2d;
+}
+
+.app-shell {
+  --content-inset: clamp(18px, 2.35vw, 36px);
+  --sidebar-width: clamp(192px, 16vw, 240px);
+  background: var(--background);
+}
+
+.app-shell > .sidebar {
+  --rail-ink: #f0faf6;
+  --rail-secondary: #b6d7cc;
+  --rail-line: #436561;
+  --rail-hover: #2b524d;
+  --rail-selected: #b9e6d2;
+  --rail-selected-ink: #123e35;
+  color: var(--rail-ink);
+  background-color: var(--workbench-sidebar);
+  border: none;
+  scrollbar-color: var(--rail-line) var(--workbench-sidebar);
+}
+
+.app-shell .sidebar .brand {
+  min-width: 0;
+  min-height: 48px;
+  color: var(--rail-ink);
+  padding-inline: 9px;
+  border-radius: 8px;
+  letter-spacing: -.025em;
+}
+
+.app-shell .brand small {
+  color: var(--rail-secondary);
+  letter-spacing: normal;
+}
+
+.app-shell .brand-mark {
+  border-radius: 10px;
+}
+
+.app-shell .workspace-navigation {
+  gap: 16px;
+}
+
+.app-shell .navigation-primary {
+  gap: 2px;
+}
+
+.app-shell .navigation-footer {
+  border-block-start-color: var(--rail-line);
+}
+
+.app-shell .navigation-children {
+  margin: 2px 0 7px 15px;
+  padding-inline-start: 7px;
+  border-inline-start-color: var(--rail-line);
+}
+
+.app-shell .workspace-navigation :is(a, .navigation-group-trigger) {
+  padding-inline: 10px;
+  border-radius: 8px;
+  color: var(--rail-secondary);
+}
+
+.app-shell .workspace-navigation .navigation-primary > a,
+.app-shell .navigation-group-trigger[data-active="true"],
+.app-shell .navigation-group-trigger[aria-expanded="true"] {
+  color: var(--rail-ink);
+}
+
+.app-shell .workspace-navigation :is(a, .navigation-group-trigger):hover,
+.app-shell .navigation-toggle:hover {
+  background-color: var(--rail-hover);
+  color: var(--rail-ink);
+}
+
+.app-shell .workspace-navigation svg:first-child {
+  width: 19px;
+  height: 19px;
+  color: currentColor;
+}
+
+.app-shell .workspace-navigation .navigation-children a {
+  gap: 9px;
+  font-size: 13px;
+}
+
+.app-shell .workspace-navigation a[aria-current="page"],
+.app-shell .workspace-navigation a[aria-current="page"]:hover {
+  color: var(--rail-selected-ink);
+  background: var(--rail-selected);
+  font-weight: 680;
+}
+
+.app-shell > .sidebar :is(button, a):focus-visible {
+  outline: 2px solid var(--rail-selected);
+  outline-offset: 2px;
+}
+
+.app-shell .topbar {
+  height: auto;
+  min-height: 58px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px var(--content-inset);
+  border-block-end: 1px solid var(--border);
+  background: var(--background);
+}
+
+.app-shell .topbar-leading,
+.app-shell .topbar .topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background-color: var(--card);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+.app-shell .topbar-leading {
+  padding-inline: 2px 12px;
+}
+
+.app-shell .topbar .topbar-actions {
+  flex: none;
+  padding-inline: 2px;
+}
+
+.app-shell .topbar .workspace-sidebar-toggle {
+  border-radius: 50%;
+  background: transparent;
+}
+
+.app-shell .topbar .workspace-sidebar-toggle:hover {
+  background: var(--surface-muted);
+}
+
+.app-shell .topbar .environment-tag {
+  min-width: 0;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.app-shell .topbar .environment-tag svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
+@media screen and (min-width: 761px) {
+  :root:has(.app-shell),
+  :root:has(.app-shell) body {
+    background: var(--workbench-desktop);
+  }
+
+  .app-shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    min-height: calc(100dvh - 2 * var(--window-inset));
+    margin: var(--window-inset);
+    border: 1px solid var(--border);
+    border-radius: var(--window-radius);
+    background: linear-gradient(to right, var(--workbench-sidebar) var(--sidebar-width), var(--background) var(--sidebar-width));
+    box-shadow: 0 3px 16px color-mix(in srgb, var(--foreground) 9%, transparent);
+  }
+
+  .app-shell[data-sidebar="closed"] {
+    grid-template-columns: minmax(0, 1fr);
+    background: var(--background);
+  }
+
+  .app-shell[data-sidebar="closed"] > .sidebar {
+    display: none;
+  }
+
+  .app-shell > .sidebar {
+    top: 0;
+    width: auto;
+    height: calc(100dvh - 2 * var(--window-inset) - 2px);
+    padding: 14px 12px 10px;
+    border-radius: calc(var(--window-radius) - 1px) 0 0 calc(var(--window-radius) - 1px);
+  }
+
+  .app-shell .sidebar .brand {
+    padding-block: 4px;
+  }
+
+  .app-shell .workspace-navigation {
+    margin-top: 13px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rail-line);
+  }
+
+  .app-shell > .main-shell {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app-shell > .main-shell > .topbar {
+    border-start-end-radius: calc(var(--window-radius) - 1px);
+  }
+
+  .app-shell[data-sidebar="closed"] .main-shell > .topbar {
+    border-start-start-radius: calc(var(--window-radius) - 1px);
+  }
+
+  .app-shell > .main-shell > main {
+    flex: 1;
+    width: 100%;
+    max-width: none;
+    padding: 24px var(--content-inset) 30px;
+    background: transparent;
+  }
+}
+
+@media (min-width: 64rem) and (min-height: 36rem) {
+  :root:has(.app-shell) {
+    --toolbar-clearance: 4.75rem;
+    scroll-padding-block-start: var(--toolbar-clearance);
+  }
+
+  .app-shell > .main-shell > .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 12;
+  }
+
+  .app-shell :is(.help-directory, .fit-library, .fit-stats) {
+    top: var(--toolbar-clearance);
+  }
+}
+
+@supports (backdrop-filter: blur(12px)) {
+  @media (prefers-reduced-transparency: no-preference) {
+    .app-shell > .main-shell > .topbar {
+      backdrop-filter: blur(12px);
+      background-color: color-mix(in srgb, var(--background) 91%, transparent);
+    }
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .app-shell > .sidebar {
+    padding: 9px 14px;
+  }
+
+  .app-shell .sidebar .brand {
+    padding-inline: 0;
+  }
+
+  .app-shell .navigation-toggle {
+    color: var(--rail-ink);
+    background-color: var(--rail-hover);
+    border-color: var(--rail-line);
+    border-radius: 999px;
+    padding-inline: 14px;
+  }
+
+  .app-shell .topbar {
+    min-height: 51px;
+    flex-wrap: wrap;
+    padding: 4px 14px;
+    gap: 6px;
+  }
+
+  .app-shell .topbar-leading {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .app-shell .workspace-sidebar-toggle {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 359px) {
+  .app-shell .topbar {
+    padding-inline: 8px;
+    gap: 3px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .app-shell {
+    --glass-edge: var(--muted);
+    --input-border: var(--muted);
+    border-color: var(--muted);
+  }
+
+  .app-shell .topbar-leading,
+  .app-shell .topbar .topbar-actions {
+    border-color: var(--muted);
+  }
+
+  .app-shell > .main-shell > .topbar {
+    backdrop-filter: none;
+    background-color: var(--background);
+  }
+
+  .app-shell .workspace-navigation a[aria-current="page"] {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+  }
+}
+
+@media (forced-colors: active) {
+  .app-shell > .sidebar {
+    border-inline-end: 1px solid CanvasText;
+  }
+
+  .app-shell .workspace-navigation a[aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}

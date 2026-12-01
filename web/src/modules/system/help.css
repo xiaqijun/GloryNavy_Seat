@@ -1,12 +1,13 @@
 .help-page {
   min-width: 0;
+  container: help / inline-size;
 }
 .help-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 .help-heading h1 {
   margin: 0 0 8px;
@@ -20,12 +21,13 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
-  padding: 16px 20px;
-  margin-bottom: 24px;
+  gap: 12px;
+  padding: 9px 14px;
+  margin: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--surface-subtle);
 }
 .help-search label {
   display: flex;
@@ -49,17 +51,21 @@
 }
 .help-layout {
   display: grid;
-  grid-template-columns: 244px minmax(0, 1fr);
-  gap: 28px;
+  grid-template-columns: clamp(172px, 23%, 244px) minmax(0, 1fr);
+  gap: 0;
   align-items: start;
+  border: 1px solid var(--border);
+  border-radius: 0 0 12px 12px;
+  background: var(--card);
 }
 .help-directory {
   position: sticky;
   top: 24px;
   max-height: max(320px, calc(100dvh - 330px));
   overflow-y: auto;
-  padding-right: 16px;
-  border-right: 1px solid var(--border);
+  padding: 14px 10px;
+  border-radius: 0 0 0 12px;
+  background: var(--surface-subtle);
 }
 .help-topic-group + .help-topic-group {
   margin-top: 20px;
@@ -100,11 +106,10 @@
   overflow-wrap: anywhere;
 }
 .help-article {
-  padding: 28px 32px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
+  padding: 22px clamp(16px, 4cqi, 48px);
+  border-inline-start: 1px solid var(--border);
 }
+.help-article > :is(header, section, footer) { max-width: 76ch; }
 .help-article-heading h2 {
   margin: 0;
   font-size: 22px;
@@ -189,24 +194,23 @@
   font-size: 12px;
   color: var(--muted);
 }
+.help-results {
+  padding: 14px clamp(12px, 2.4cqi, 26px);
+  border-inline-start: 1px solid var(--border);
+}
 .help-results > h2 {
-  margin: 0 0 16px;
+  margin: 0 0 10px;
   font-size: 18px;
 }
 .help-result {
   display: block;
-  padding: 20px 24px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
+  padding: 12px 6px;
+  border-top: 1px solid var(--border);
   color: var(--foreground);
   text-decoration: none;
 }
-.help-result + .help-result {
-  margin-top: 12px;
-}
 .help-result:hover {
-  border-color: var(--primary);
+  background: var(--surface-subtle);
 }
 .help-result-title {
   display: flex;
@@ -229,59 +233,23 @@
   color: var(--muted);
   text-align: center;
 }
-@media (max-width: 1100px) {
-  .help-layout {
-    grid-template-columns: 208px minmax(0, 1fr);
-    gap: 20px;
-  }
-  .help-directory {
-    padding-right: 12px;
-  }
-  .help-article {
-    padding: 24px;
-  }
-}
-@media (max-width: 900px) {
-  .help-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .help-directory {
-    display: none;
-  }
+@container help (max-width: 735px) {
+  .help-layout { grid-template-columns: minmax(0, 1fr); }
+  .help-directory { display: none; }
   .help-mobile-directory {
     display: block;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-subtle);
   }
-  .help-mobile-directory .ui-select-trigger {
-    width: 100%;
-  }
+  .help-mobile-directory .ui-select-trigger { width: 100%; }
+  .help-article, .help-results { border-inline-start: 0; }
 }
-@media (max-width: 600px) {
-  .help-heading {
-    gap: 8px;
-    margin-bottom: 20px;
-  }
-  .help-heading h1 {
-    font-size: 24px;
-  }
-  .help-heading p {
-    font-size: 14px;
-  }
-  .help-search {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
-    gap: 10px;
-    margin-bottom: 16px;
-  }
-  .help-article {
-    padding: 20px;
-  }
-  .help-article-heading h2 {
-    font-size: 20px;
-  }
-  .help-result {
-    padding: 20px;
-  }
+@container help (max-width: 475px) {
+  .help-heading { gap: 8px; margin-bottom: 12px; }
+  .help-heading p { font-size: 14px; }
+  .help-search { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .help-article-heading h2 { font-size: 20px; }
 }
 @media print {
   body:has(.help-page) {
@@ -305,6 +273,7 @@
   }
   .help-layout {
     display: block;
+    border: 0;
   }
   .help-article {
     border: 0;

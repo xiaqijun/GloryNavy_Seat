@@ -532,3 +532,96 @@
     width: 100%;
   }
 }
+
+.skills-page {
+  gap: 14px;
+}
+.skills-card {
+  padding: 16px;
+  gap: 14px;
+}
+.skill-row {
+  padding-block: 10px;
+}
+.skills-page .skill-search input {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+@media (min-width: 1180px) {
+  .skills-page:has(> .skills-card .skill-search) {
+    grid-template-columns: minmax(184px, 0.26fr) minmax(0, 1fr);
+    grid-template-rows: auto max-content 1fr;
+    align-items: start;
+  }
+  .skills-page:has(> p):has(> .skills-card .skill-search) {
+    grid-template-rows: auto auto max-content 1fr;
+  }
+  .skills-page > .skills-header,
+  .skills-page > p {
+    grid-column: 1 / -1;
+  }
+  .skills-page:has(> .skills-card .skill-search) > .skill-summary {
+    grid-column: 1;
+    grid-row: span 2;
+    align-self: start;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+    gap: 16px;
+  }
+  .skills-page:has(.skill-search) .skill-summary dl {
+    display: grid;
+    gap: 0;
+  }
+  .skills-page:has(.skill-search) .skill-summary dl > div {
+    padding-block: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .skills-page:has(> .skills-card .skill-search) > :is(.skill-tabs, .skills-card) {
+    grid-column: 2;
+  }
+  .skills-card:has(.skill-search) {
+    container: skill-results / inline-size;
+  }
+  @container skill-results (max-width: 630px) {
+    .skill-list { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+
+@media (max-width: 600px) {
+  .skills-page .skills-header { flex-direction: row; align-items: center; }
+  .skills-page .skills-actions {
+    flex: 1 1 144px;
+    width: auto;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .skills-page .skill-summary { gap: 10px; padding: 14px; }
+  .skills-page .skill-summary dl {
+    display: grid;
+    grid-template-columns: 1.4fr 1.05fr 0.75fr;
+    width: 100%;
+    gap: 8px;
+  }
+  .skills-page .skill-summary dl > div {
+    display: block;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .skills-page .skill-summary dd { margin-top: 2px; font-size: 19px; }
+  .skills-page .skill-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .skills-page .skill-tabs button { padding-inline: 4px; min-width: 0; }
+  .skills-page .skill-tabs svg { display: none; }
+  .skills-toolbar:has(.skill-search) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .skills-toolbar > .skill-search { grid-column: 1 / -1; }
+  .skills-toolbar:has(.skill-search) > .ui-select-trigger { min-width: 0; width: 100%; }
+}

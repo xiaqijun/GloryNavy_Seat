@@ -8,11 +8,41 @@
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding-right: 44px;
+  padding-inline: 36px 44px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--ui-field-radius, 8px);
+  background-color: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--ui-field-shadow, none);
+}
+.search-field-icon {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.search-field:focus-within > .search-field-icon { color: var(--primary); }
+.search-field .search-field-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+/* The approvals search groups its input and submit action on one surface. */
+.approval-search .search-field .search-field-input {
+  padding-inline-start: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.approval-search > .lucide-search + .search-field .search-field-icon,
+.wallet-search > .lucide-search:has(+ .search-field),
+.help-search > label:has(+ .search-field) .lucide-search {
+  display: none;
 }
 .search-field-clear {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   top: 0;
   display: grid;
   place-items: center;
@@ -28,4 +58,10 @@
 .search-field-clear:hover {
   color: var(--foreground);
   background: var(--background);
+}
+.search-field-clear > svg {
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--card);
 }

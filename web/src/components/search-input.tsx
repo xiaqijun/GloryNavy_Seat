@@ -1,5 +1,5 @@
 import { useRef, type InputHTMLAttributes } from "react";
-import { X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { msg } from "@/lib/i18n";
 import "./search-input.css";
 
@@ -20,6 +20,7 @@ export function SearchInput({
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="search-field">
+      <Search className="search-field-icon" size={16} aria-hidden="true" />
       <input
         {...props}
         ref={input}

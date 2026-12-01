@@ -269,6 +269,7 @@ test("工作台按授权显示审批，使用完整统计并跳转对应单据",
   await expect(page.getByRole("button", { name: "待审批 27" })).toBeVisible();
   await expect(page.locator(".desk-queue li")).toHaveCount(5);
   await expect(page.locator(".desk-identity")).toHaveText("Main Pilot");
+  await expect(page.locator(".desk-identity img")).toHaveCSS("opacity", "1");
   await expect(page.locator(".desk-balance strong").first()).toHaveText(
     "12,000.5",
   );
@@ -282,6 +283,25 @@ test("工作台按授权显示审批，使用完整统计并跳转对应单据",
     "href",
     "/approvals?view=exceptions",
   );
+});
+
+test("角色肖像不可用时工作台保留头像位置和角色名称", async ({ page }) => {
+  await setup(page);
+  await page.route("https://images.evetech.net/characters/**", route => route.abort());
+  await page.goto("/workspace");
+  const main = page.locator(".desk-identity");
+  await expect(main).toHaveAccessibleName("Main Pilot");
+  const roster = page.locator(".desk-characters a");
+  await expect(roster).toHaveCount(5);
+  for (const [link, size] of [[main, 32], [roster.first(), 36], [roster.last(), 36]] as const) {
+    await link.scrollIntoViewIfNeeded();
+    const avatar = link.locator(".desk-avatar");
+    await expect(avatar.locator("img")).toHaveCount(0);
+    await expect(avatar.locator("svg")).toBeVisible();
+    await expect(avatar).toHaveCSS("width", `${size}px`);
+    await expect(avatar).toHaveCSS("height", `${size}px`);
+  }
+  await expect(roster.last()).toHaveAccessibleName(/Pilot 4/);
 });
 
 test("管理员待办无需等待审批上下文返回", async ({ page }) => {
@@ -393,8 +413,16 @@ test("本人联盟PAP与全部角色钱包，同排卡片等高", async ({ page 
         height: n.getBoundingClientRect().height,
       })),
     );
+  expect(sizes).toHaveLength(2);
   expect(sizes[0]).toEqual(sizes[1]);
-  expect(sizes[2]).toEqual(sizes[3]);
+  const tasks = page.locator(".desk-taskflow");
+  const brief = page.locator(".desk-brief");
+  await expect(brief.getByRole("heading", { name: "我的角色" })).toBeInViewport();
+  await expect(brief.locator(".desk-balance strong")).toBeInViewport();
+  const taskRect = await tasks.boundingBox();
+  const briefRect = await brief.boundingBox();
+  expect(briefRect!.x).toBeGreaterThanOrEqual(taskRect!.x + taskRect!.width);
+  expect(briefRect!.y).toBeCloseTo(taskRect!.y, 0);
   await expect(page.locator(".desk-wallet-list li").nth(1)).toContainText(
     "0.00",
   );
@@ -413,6 +441,10 @@ test("本人联盟PAP与全部角色钱包，同排卡片等高", async ({ page 
     "href",
     "/attendance?view=alliance-pap",
   );
+  await page.setViewportSize({ width: 390, height: 844 });
+  const stackedTask = await tasks.boundingBox();
+  const stackedBrief = await brief.boundingBox();
+  expect(stackedBrief!.y).toBeGreaterThanOrEqual(stackedTask!.y + stackedTask!.height);
 });
 
 test("钱包无快照与PAP失败不冒充零值", async ({ page }) => {

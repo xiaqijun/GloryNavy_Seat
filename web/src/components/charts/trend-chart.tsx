@@ -39,10 +39,7 @@ export default function TrendChart({ label, points, unit = "" }: {
       const style = getComputedStyle(element);
       chart.resize();
       chart.setOption({
-        animation: base.animation,
-        animationDuration: 200,
-        animationDurationUpdate: 200,
-        textStyle: base.textStyle,
+        ...base,
         grid: { left: 8, right: 20, top: 30, bottom: 8, containLabel: true },
         tooltip: {
           trigger: "axis", confine: true,

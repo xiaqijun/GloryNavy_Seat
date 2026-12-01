@@ -4,7 +4,7 @@ import { msg } from "@/lib/i18n";
 import { getModuleCatalog } from "@/app/catalog";
 import { Clock3, Orbit } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
+import { Button } from "@/components/ui/button";
 import { EveImage } from "@/components/eve-image";
 import { useManagementAccess } from "./use-management-access";
 import { getMembers } from "./manage-api";
@@ -79,6 +80,17 @@ export default function MembersPage() {
 function MembersWorkspace({ actor }: { actor: string }) {
   const [params, setParams] = useSearchParams();
   const member = params.get("member");
+  const workspace = useRef<HTMLDivElement>(null);
+  const [split, setSplit] = useState(false);
+  useLayoutEffect(() => {
+    const element = workspace.current;
+    if (!element) return;
+    const measure = () => setSplit(element.clientWidth >= 840);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const patch = (v: Record<string, string>) => {
     const next = new URLSearchParams(params);
     for (const [k, value] of Object.entries(v)) {
@@ -88,7 +100,7 @@ function MembersWorkspace({ actor }: { actor: string }) {
     setParams(next);
   };
   return (
-    <div className="members-page">
+    <div className="members-page" ref={workspace}>
       <div className="page-heading member-heading">
         <div>
           {member && (
@@ -103,17 +115,7 @@ function MembersWorkspace({ actor }: { actor: string }) {
         </div>
         {!member && <CorporationCleanupButton actor={actor} />}
       </div>
-      {member ? (
-        <MemberDetails
-          key={member}
-          actor={actor}
-          member={member}
-          selected={params.get("character")}
-          select={(id) => patch({ character: id })}
-        />
-      ) : (
-        <MemberDirectory actor={actor} params={params} patch={patch} />
-      )}
+      <MemberDirectory actor={actor} params={params} patch={patch} split={split} />
     </div>
   );
 }
@@ -121,11 +123,15 @@ function MemberDirectory({
   actor,
   params,
   patch,
+  split,
 }: {
   actor: string;
   params: URLSearchParams;
   patch: (v: Record<string, string>) => void;
+  split: boolean;
 }) {
+  const member = params.get("member");
+  const showDirectory = split || !member;
   const search = params.get("q") ?? "",
     after = params.get("after") ?? "";
   const [draft, setDraft] = useSearchDraft(search);
@@ -133,108 +139,144 @@ function MemberDirectory({
   const query = useQuery({
     queryKey: ["access", "member-directory", actor, search, after],
     queryFn: ({ signal }) => getMembers(search, after, signal),
+    enabled: showDirectory,
     refetchInterval: 30_000,
   });
+  const preview = !member && split && query.isSuccess ? query.data.items[0] : undefined;
+  const browse = (values: Record<string, string>) => patch({ ...values, member: "", character: "" });
   return (
-    <Card className="member-directory py-0">
-      <form
-        className="member-toolbar"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const next = normalizeSearch(draft);
-          setDraft(next);
-          patch({ q: next, after: "", trail: "" });
-        }}
-      >
-        <label className="sr-only" htmlFor="member-search">
-          {msg("搜索成员")}{" "}
-        </label>
-        <SearchInput
-          id="member-search"
-          clearable={!!search}
-          onClear={() => { setDraft(""); patch({ q: "", after: "", trail: "" }); }}
-          placeholder={msg("角色名称或 ID")}
-          maxLength={200}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <IconAction type="submit" label={msg("搜索成员")}>
-          <Search />
-        </IconAction>
-        <IconAction
-          label={msg("刷新成员列表")}
-          disabled={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          <RefreshCw />
-        </IconAction>
-      </form>
-      {query.isPending ? (
-        <Feedback text={msg("正在读取成员")} />
-      ) : query.isError ? (
-        <Feedback error={query.error} retry={() => void query.refetch()} />
-      ) : (
-        <>
-          <div className="member-list">
-            {query.data.items.length === 0 ? (
-              <Feedback text={msg("没有匹配的成员")} />
-            ) : (
-              query.data.items.map((m) => (
-                <button
-                  className="member-list-row"
-                  key={m.user_id}
-                  onClick={() => patch({ member: m.user_id, character: "" })}
+    <div className="member-browser" data-split={split && !!(preview || member)}>
+      {showDirectory && (
+        <Card className="member-directory py-0">
+          <form
+            className="member-toolbar"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const next = normalizeSearch(draft);
+              setDraft(next);
+              browse({ q: next, after: "", trail: "" });
+            }}
+          >
+            <label className="sr-only" htmlFor="member-search">
+              {msg("搜索成员")}{" "}
+            </label>
+            <SearchInput
+              id="member-search"
+              clearable={!!search}
+              onClear={() => { setDraft(""); browse({ q: "", after: "", trail: "" }); }}
+              placeholder={msg("角色名称或 ID")}
+              maxLength={200}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <IconAction type="submit" label={msg("搜索成员")}>
+              <Search />
+            </IconAction>
+            <IconAction
+              label={msg("刷新成员列表")}
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              <RefreshCw />
+            </IconAction>
+          </form>
+          {query.isPending ? (
+            <Feedback text={msg("正在读取成员")} />
+          ) : query.isError ? (
+            <Feedback error={query.error} retry={() => void query.refetch()} />
+          ) : (
+            <>
+              <div className="member-list">
+                {query.data.items.length === 0 ? (
+                  <Feedback text={msg("没有匹配的成员")} />
+                ) : (
+                  query.data.items.map((m) => (
+                    <button
+                      className="member-list-row"
+                      key={m.user_id}
+                      aria-current={member === m.user_id || preview?.user_id === m.user_id ? "true" : undefined}
+                      onClick={() => patch({ member: m.user_id, character: "" })}
+                    >
+                      <EveImage
+                        kind="character"
+                        id={m.character_id}
+                        className="member-avatar"
+                      />
+                      <span className="member-copy">
+                        <strong>{m.name}</strong>
+                        <span>
+                          {m.character_count} {msg("个角色")}{" "}
+                          {m.administrator ? msg(" · 管理员") : ""}
+                        </span>
+                      </span>
+                      <ArrowRight size={18} aria-hidden="true" />
+                    </button>
+                  ))
+                )}
+              </div>
+              <div className="member-pager">
+                <span>
+                  {msg("第")} {trail.length + 1} {msg("页")}
+                </span>
+                <IconAction
+                  label={msg("上一页成员")}
+                  disabled={!after}
+                  onClick={() => {
+                    const prev = trail.slice(0, -1);
+                    browse({
+                      after: trail.at(-1) === "0" ? "" : (trail.at(-1) ?? ""),
+                      trail: prev.join(","),
+                    });
+                  }}
                 >
-                  <EveImage
-                    kind="character"
-                    id={m.character_id}
-                    className="member-avatar"
-                  />
-                  <span className="member-copy">
-                    <strong>{m.name}</strong>
-                    <span>
-                      {m.character_count} {msg("个角色")}{" "}
-                      {m.administrator ? msg(" · 管理员") : ""}
-                    </span>
-                  </span>
-                  <ArrowRight size={18} aria-hidden="true" />
-                </button>
-              ))
-            )}
-          </div>
-          <div className="member-pager">
-            <span>
-              {msg("第")} {trail.length + 1} {msg("页")}
-            </span>
-            <IconAction
-              label={msg("上一页成员")}
-              disabled={!after}
-              onClick={() => {
-                const prev = trail.slice(0, -1);
-                patch({
-                  after: trail.at(-1) === "0" ? "" : (trail.at(-1) ?? ""),
-                  trail: prev.join(","),
-                });
-              }}
-            >
-              <ChevronLeft />
-            </IconAction>
-            <IconAction
-              label={msg("下一页成员")}
-              disabled={!query.data.next}
-              onClick={() =>
-                patch({
-                  after: query.data.next,
-                  trail: [...trail, after || "0"].join(","),
-                })
-              }
-            >
-              <ChevronRight />
-            </IconAction>
-          </div>
-        </>
+                  <ChevronLeft />
+                </IconAction>
+                <IconAction
+                  label={msg("下一页成员")}
+                  disabled={!query.data.next}
+                  onClick={() =>
+                    browse({
+                      after: query.data.next,
+                      trail: [...trail, after || "0"].join(","),
+                    })
+                  }
+                >
+                  <ChevronRight />
+                </IconAction>
+              </div>
+            </>
+          )}
+        </Card>
       )}
-    </Card>
+      {member ? (
+        <div className="member-inspector">
+          <MemberDetails
+            key={member}
+            actor={actor}
+            member={member}
+            selected={params.get("character")}
+            select={(id) => patch({ character: id })}
+          />
+        </div>
+      ) : preview && (
+        <section className="member-directory-preview" aria-label={msg("成员资料")}>
+          <div className="member-preview-identity">
+            <EveImage kind="character" id={preview.character_id} className="member-preview-avatar" />
+            <div>
+              <h2><span>{msg("主角色")}</span>{" "}{preview.name}</h2>
+            </div>
+          </div>
+          <dl>
+            <div><dt>{msg("角色 ID")}</dt><dd>{preview.character_id}</dd></div>
+            <div><dt>{msg("已绑定角色")}</dt><dd>{preview.character_count}</dd></div>
+            {preview.administrator && <div><dt>{msg("平台角色")}</dt><dd>{msg("管理员")}</dd></div>}
+          </dl>
+          <Button variant="outline" onClick={() => patch({ member: preview.user_id, character: "" })}>
+            {msg("成员资料")} <ArrowRight size={16} aria-hidden="true" />
+          </Button>
+        </section>
+      )}
+    </div>
   );
 }
 function MemberDetails({

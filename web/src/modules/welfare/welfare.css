@@ -1,6 +1,6 @@
 .welfare-page {
   display: grid;
-  gap: 24px;
+  gap: 16px;
 }
 .welfare-loss-detail {
   display: grid;
@@ -270,6 +270,7 @@
 }
 .welfare-km-items .welfare-columns {
   display: grid;
+  background: var(--color-muted);
   color: var(--muted-foreground);
   font-size: 12px;
 }
@@ -300,7 +301,7 @@
   display: inline-block;
   margin-left: 6px;
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: .75rem;
   white-space: nowrap;
 }
 .welfare-km-item-dropped .welfare-km-item-name small {
@@ -557,39 +558,9 @@
   background: var(--color-accent);
   color: var(--primary);
 }
-.welfare-tabs {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-}
-.welfare-tabs button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  border-radius: 12px;
-  color: var(--muted);
-  font-weight: 600;
-  transition: background-color 150ms ease-out;
-}
-.welfare-tabs button[aria-current] {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: var(--color-accent);
-}
-.welfare-tabs button:focus-visible,
 .welfare-row:focus-visible {
   outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-.welfare-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  outline-offset: -2px;
 }
 .welfare-quota-card {
   display: grid;
@@ -649,7 +620,7 @@
   align-items: center;
   gap: 8px;
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: .75rem;
   font-weight: 400;
 }
 .welfare-quota-legend span {
@@ -713,7 +684,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--primary);
-  transition: width 180ms ease-out;
+  transition: width var(--motion-standard) var(--motion-arrive);
 }
 .welfare-quota-bar span + span {
   border-left: 2px solid var(--card);
@@ -733,7 +704,7 @@
   gap: 8px;
   min-height: 16px;
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: .75rem;
   font-variant-numeric: tabular-nums;
 }
 .welfare-quota-metrics span {
@@ -753,40 +724,6 @@
 }
 .welfare-quota-metrics .is-available::before {
   background: var(--primary);
-}
-.welfare-toolbar > .ui-select-trigger {
-  width: 180px;
-}
-.welfare-spacer {
-  flex: 1;
-}
-.welfare-list {
-  padding: 0 !important;
-  gap: 0;
-  overflow: hidden;
-}
-.welfare-row {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) 120px 140px 130px 20px;
-  gap: 16px;
-  align-items: center;
-  text-align: left;
-  width: 100%;
-  padding: 14px 24px;
-  border-bottom: 1px solid var(--border);
-  font-size: 14px;
-  transition: background-color 150ms ease-out;
-}
-.welfare-row:last-child {
-  border-bottom: 0;
-}
-.welfare-row:hover {
-  background: var(--color-accent);
-}
-.welfare-columns {
-  background: var(--color-muted);
-  color: var(--muted);
-  font-size: 12px;
 }
 .welfare-object {
   display: flex;
@@ -1024,38 +961,6 @@
   .welfare-heading h1 {
     font-size: 24px;
   }
-  .welfare-tabs {
-    gap: 8px;
-  }
-  .welfare-tabs button {
-    flex-direction: column;
-    gap: 6px;
-    padding: 12px 4px;
-    font-size: 13px;
-  }
-  .welfare-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 10px;
-    padding: 14px 16px;
-  }
-  .welfare-columns {
-    display: none;
-  }
-  .welfare-row > time {
-    font-size: 12px;
-    color: var(--muted);
-    text-align: right;
-  }
-  .welfare-row > svg {
-    display: none;
-  }
-  .welfare-toolbar > .ui-select-trigger {
-    flex: 1;
-    width: 140px;
-  }
-  .welfare-spacer {
-    display: none;
-  }
   .welfare-form fieldset {
     grid-template-columns: 1fr;
   }
@@ -1092,18 +997,6 @@
   flex: 1;
 }
 
-@media (max-width: 760px) {
-  .welfare-toolbar > .ui-select-trigger {
-    flex: 0 0 calc(50% - 6px);
-    min-width: 130px;
-  }
-  .welfare-toolbar {
-    row-gap: 12px;
-  }
-  .welfare-toolbar > button:last-child {
-    margin-left: auto;
-  }
-}
 .welfare-loss-browser {
   display: grid;
   gap: 16px;
@@ -1316,7 +1209,7 @@
   border-radius: 0;
   background: transparent;
   gap: 14px;
-  transition: background-color 150ms ease-out;
+  transition: background-color var(--motion-quick) var(--motion-arrive);
 }
 .losses-page .welfare-loss-row:hover {
   background: var(--color-muted);
@@ -1505,22 +1398,12 @@
 .welfare-page {
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  container-type: inline-size;
+  container: welfare-space / inline-size;
 }
 .welfare-page > * {
   min-width: 0;
 }
-.welfare-tabs {
-  margin: 0;
-}
-.welfare-tabs button {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.welfare-tabs button > svg,
-.welfare-brand {
-  flex-shrink: 0;
-}
+.welfare-brand { flex-shrink: 0; }
 .welfare-list > [role="status"],
 .welfare-list > [role="alert"] {
   padding: 24px;
@@ -1531,31 +1414,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-@container (max-width: 760px) {
-  .welfare-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 10px;
-    padding: 14px 16px;
-  }
-  .welfare-columns,
-  .welfare-row > svg {
-    display: none;
-  }
-  .welfare-row > time {
-    font-size: 12px;
-    color: var(--muted);
-    text-align: right;
-  }
-}
 @media (max-width: 480px) {
-  .welfare-tabs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .welfare-tabs button {
-    flex-direction: row;
-    min-height: 48px;
-    padding: 10px;
-  }
   .welfare-detail-values,
   .welfare-contract-values {
     grid-template-columns: minmax(0, 1fr);
@@ -1592,7 +1451,7 @@
 .welfare-character-picker-actions { display: flex; align-items: center; }
 .welfare-character-picker-actions .button-motion { min-height: 32px; }
 .welfare-character-picker-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px; max-height: 148px; overflow: auto; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); }
-.welfare-character-option { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; min-width: 0; min-height: 42px; padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.welfare-character-option { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; min-width: 0; min-height: 42px; padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; transition: background var(--motion-quick) var(--motion-arrive), border-color var(--motion-quick) var(--motion-arrive); }
 .welfare-character-option:hover { background: var(--color-muted); }
 .welfare-character-option.is-selected { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); background: color-mix(in srgb, var(--primary) 7%, var(--card)); }
 .welfare-character-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -1600,7 +1459,7 @@
 .welfare-character-option-mark { display: grid; place-items: center; width: 18px; height: 18px; color: var(--primary-foreground); border: 1px solid var(--border); border-radius: 5px; background: var(--card); }
 .welfare-character-option.is-selected .welfare-character-option-mark { border-color: var(--primary); background: var(--primary); }
 .welfare-character-option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.welfare-character-option small { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 11px; }
+.welfare-character-option small { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: .75rem; }
 .welfare-activity-fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(140px, .6fr); gap: 16px; align-items: start; }
 .welfare-activity-preview { display: grid; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
 .welfare-activity-preview > span { color: var(--muted-foreground); }
@@ -1632,7 +1491,7 @@
 .welfare-activity-contract-option:hover, .welfare-activity-contract-option.is-selected { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
 .welfare-activity-contract-option > span { display: grid; gap: 2px; min-width: 0; }
 .welfare-activity-contract-option strong, .welfare-activity-contract-option small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.welfare-activity-contract-option small { color: var(--muted-foreground); font-size: 11px; }
+.welfare-activity-contract-option small { color: var(--muted-foreground); font-size: .75rem; }
 .welfare-activity-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
 .welfare-activity-images img { display: block; width: 100%; height: 140px; object-fit: cover; border: 1px solid var(--border); border-radius: 8px; }
 .welfare-activity-records .welfare-empty { display: flex; justify-content: flex-start; padding: 18px 24px; }
@@ -1688,11 +1547,6 @@
   }
 }
 
-.welfare-growth-toolbar > .ui-select-trigger {
-  flex: 0 1 440px;
-  min-width: 0;
-  width: min(100%, 440px);
-}
 .welfare-page .welfare-growth-management {
   margin: 0 0 0 auto;
   min-width: 0;
@@ -1789,48 +1643,261 @@
   width: 180px;
   max-width: 100%;
 }
-.welfare-growth-records-heading {
+.welfare-workspace,
+.welfare-pane {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+.welfare-project-nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 6px;
+  gap: 4px;
+  border-block: 1px solid var(--border);
+}
+.welfare-project-nav > button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  text-align: start;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.welfare-project-nav > button > svg { flex: none; }
+.welfare-project-nav > button:hover { background: var(--surface-subtle); }
+.welfare-project-nav > button[aria-current="page"] {
+  background: var(--info-surface);
+  box-shadow: inset 0 -3px var(--primary);
+  color: var(--primary-hover);
+}
+.welfare-project-nav > button:focus-visible,
+.welfare-loss-entry:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.welfare-pane { grid-template-columns: minmax(0, 1fr); }
+.welfare-pane > * { min-width: 0; }
+.welfare-service,
+.welfare-records {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+.welfare-pane[data-split] > .welfare-service,
+.welfare-records {
+  border: 1px solid var(--border);
+  border-radius: var(--content-group-radius, 12px);
+  background: var(--card);
+}
+.welfare-service > h2,
+.welfare-records-heading h2 {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--text-heading);
+  margin: 0;
+}
+.welfare-service > h2 { padding: 0 0 10px; }
+.welfare-pane[data-split] .welfare-service > h2 {
+  padding: 12px 14px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+  border-radius: 11px 11px 0 0;
+}
+.welfare-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 0 12px;
+}
+.welfare-pane[data-split] .welfare-toolbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 12px 14px;
+}
+.welfare-pane[data-split] .welfare-toolbar > .ui-select-trigger,
+.welfare-loss-entry { grid-column: 1 / -1; }
+.welfare-pane[data-split] .welfare-toolbar > .ui-select-trigger,
+.welfare-pane[data-split] .welfare-toolbar > :only-child,
+.welfare-pane[data-split] .welfare-toolbar > button:last-child:not([aria-label]) {
+  width: 100%;
+}
+.welfare-pane[data-split] .welfare-toolbar:not(:has(> :nth-child(3))) > button {
+  grid-column: 1 / -1;
+}
+.welfare-loss-entry {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: -12px;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--info-surface);
+  color: var(--primary-hover);
+  font-size: 14px;
+  font-weight: 650;
 }
-.welfare-growth-records-heading h2 {
-  font-size: 16px;
-  font-weight: 600;
+.welfare-loss-entry:hover { background: var(--info-highlight); }
+.welfare-pane > .welfare-quota-card {
+  container: welfare-quota / inline-size;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.welfare-pane .welfare-quota-grid { grid-template-columns: minmax(0, 1fr); }
+.welfare-pane .welfare-quota-kind { padding: 0; background: transparent; }
+.welfare-pane .welfare-quota-kind-heading { flex-wrap: wrap; }
+.welfare-service .welfare-capital-overview {
   margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
 }
-.welfare-growth-records-heading > .ui-select-trigger {
-  width: 160px;
+.welfare-records { container: welfare-records / inline-size; }
+.welfare-records-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 52px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
 }
-.welfare-growth-records .welfare-row {
-  grid-template-columns: minmax(0, 1fr) 120px 130px 20px;
+.welfare-records-heading > .ui-select-trigger { width: auto; min-width: min(100%, 136px); }
+.welfare-list { min-width: 0; }
+.welfare-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(92px, .44fr) 108px 16px;
+  grid-template-areas: "item amount state open";
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 14px;
+  text-align: start;
+  font-size: 14px;
 }
-@container (max-width: 760px) {
-  .welfare-growth-records .welfare-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+.welfare-row:hover { background: var(--surface-subtle); }
+.welfare-row + .welfare-row { border-top: 1px solid var(--line); }
+.welfare-row:last-child { border-radius: 0 0 11px 11px; }
+.welfare-records:has(.welfare-paging) .welfare-row:last-child { border-radius: 0; }
+.welfare-row > .welfare-object { grid-area: item; }
+.welfare-row > .welfare-amount { grid-area: amount; text-align: end; }
+.welfare-record-state {
+  grid-area: state;
+  justify-items: end;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.welfare-record-state .welfare-status { max-width: 100%; text-align: end; }
+.welfare-record-state time {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.welfare-row > svg { grid-area: open; color: var(--primary); }
+.welfare-records > .welfare-paging {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+}
+@container welfare-space (min-width: 800px) {
+  .welfare-pane[data-split] {
+    grid-template-columns: clamp(260px, 29%, 345px) minmax(0, 1fr);
   }
-  .welfare-growth-records .welfare-row > time {
-    grid-column: 1 / -1;
+  .welfare-pane[data-split]:has(> .welfare-quota-card) > .welfare-records {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
+  .welfare-pane[data-split] > .welfare-quota-card { grid-column: 1; }
+}
+@container welfare-quota (max-width: 590px) {
+  .welfare-quota-periods { grid-template-columns: minmax(0, 1fr); }
+}
+@container welfare-records (max-width: 565px) {
+  .welfare-row {
+    grid-template-columns: minmax(0, 1fr) minmax(74px, 30%) 16px;
+    grid-template-areas: "item item open" "amount state open";
+    row-gap: 6px;
+  }
+  .welfare-row > .welfare-amount { text-align: start; }
+  .welfare-row > .welfare-record-state { grid-column: 2; }
+}
+@container welfare-space (max-width: 600px) {
+  .welfare-project-nav { grid-template-columns: repeat(auto-fit, minmax(min(100%, 93px), 1fr)); }
+  .welfare-project-nav > button { padding: 8px 5px; gap: 5px; }
+  .welfare-project-nav > button > svg { width: 16px; height: 16px; }
+}
+@container welfare-space (max-width: 360px) {
+  .welfare-project-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 480px) {
-  .welfare-growth-claim {
-    padding: 16px;
-    gap: 16px;
+  .welfare-growth-claim { padding: 16px; gap: 16px; }
+  .welfare-growth-claim-actions { width: 100%; }
+  .welfare-growth-claim-actions > .ui-select-trigger { width: 100%; }
+  .welfare-growth-claim-actions > button:last-child { margin-inline-start: auto; }
+}
+@media (forced-colors: active) {
+  .welfare-project-nav > button[aria-current="page"] { outline: 1px solid Highlight; }
+}
+
+.losses-page .welfare-loss-browser:has(> .welfare-loss-list) {
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--content-separator);
+  border-radius: 14px;
+  background: var(--card);
+  overflow: clip;
+}
+.losses-page .welfare-loss-browser:has(> .welfare-loss-list) > .welfare-loss-toolbar {
+  max-width: none;
+  padding: 10px 14px;
+  background: var(--content-recess);
+  border-block-end: 1px solid var(--content-separator);
+}
+.losses-page .welfare-loss-browser:has(> .welfare-loss-list) .welfare-loss-toolbar > .ui-select-trigger {
+  flex: 1 1 0;
+  max-inline-size: 300px;
+}
+.losses-page .welfare-loss-browser .welfare-loss-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.losses-page .welfare-loss-list > .welfare-loss-row {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+}
+.losses-page .welfare-loss-list > .welfare-loss-row + .welfare-loss-row {
+  border-block-start: 1px solid var(--content-separator);
+}
+.losses-page .welfare-loss-list .welfare-loss-row > .eve-image {
+  width: 54px;
+  height: 54px;
+}
+@container (min-width: 630px) {
+  .losses-page .welfare-loss-row .welfare-loss-row-content {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .8fr);
+    align-items: center;
+    gap: 15px;
   }
-  .welfare-growth-claim-actions {
-    width: 100%;
+  .losses-page .welfare-loss-row-heading, .losses-page .welfare-loss-row-facts {
+    display: grid;
+    gap: 3px;
   }
-  .welfare-growth-claim-actions > .ui-select-trigger {
-    width: 100%;
-  }
-  .welfare-growth-claim-actions > button:last-child {
-    margin-left: auto;
-  }
-  .welfare-growth-records .welfare-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .losses-page .welfare-loss-row-content > :last-child {
+    justify-self: end;
   }
 }

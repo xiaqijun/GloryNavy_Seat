@@ -1,0 +1,91 @@
+/* Opaque reading surfaces and inset groups for member workspaces. */
+:root:has(.app-shell) {
+  --content-petrol: #164e4b;
+  --content-on-petrol: #f1fffa;
+  --content-on-petrol-secondary: #d0eee2;
+  --content-recess: color-mix(in srgb, var(--primary) 8%, var(--card));
+  --content-group-radius: var(--darwin-card-radius);
+  --content-separator: color-mix(in srgb, var(--foreground) 16%, var(--card));
+  --content-group-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 7%, transparent);
+  --content-label-surface: color-mix(in srgb, var(--surface-muted) 68%, var(--card));
+  --content-title-size: clamp(1.5rem, 1.25rem + 0.6vw, 1.875rem);
+}
+
+.app-shell main h1 {
+  color: var(--text-heading);
+  font-size: var(--content-title-size);
+  line-height: 1.22;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+/* Each set describes one account or corporation. Keep values in one group. */
+.app-shell :is(.exchange-metrics, .operations-metrics, .sentry-usage-summary) {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--content-separator);
+  border-radius: var(--content-group-radius);
+  background: var(--content-recess);
+}
+
+.app-shell :is(.exchange-metrics > .exchange-metric, .operations-metrics > .operations-metric, .sentry-usage-summary > .sentry-usage-metric) {
+  min-width: 0;
+  padding: clamp(12px, 1.6vw, 20px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 1px 0 var(--content-separator), 0 1px var(--content-separator);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-shell :is(.feedback-row, .member-list-row, a.operations-metric):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  background: var(--info-surface);
+}
+
+@media (hover: hover) {
+  .app-shell :is(.feedback-row, .member-list-row, a.operations-metric):hover {
+    background: var(--info-surface);
+  }
+}
+
+/* Preserve the compact and stacked layouts owned by each data source. */
+:is(.app-shell, .ui-dialog-surface) :is(.lp-results, .market-table-wrap, .welfare-valuation) thead th,
+.app-shell [role="table"] [role="row"]:has(> [role="columnheader"]) {
+  background-color: var(--content-label-surface);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+:is(.app-shell, .ui-dialog-surface) :is(.lp-results, .market-table-wrap, .welfare-valuation) tbody > tr:nth-child(even),
+.app-shell [role="table"] > [role="row"]:nth-child(odd):has(> [role="cell"]),
+.app-shell [role="table"] > [role="rowgroup"]:nth-child(odd) > [role="row"]:first-child {
+  background-color: var(--ui-table-band);
+}
+
+.app-shell [role="table"] :is([role="row"], [role="cell"]) {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+  .app-shell [role="table"] [role="row"]:has(:is(button, a)):hover {
+    background-color: var(--info-surface);
+  }
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root:has(.app-shell) {
+    --content-separator: currentColor;
+    --content-group-shadow: none;
+  }
+}
+@media (forced-colors: active) {
+  .app-shell .desk-metrics button[aria-pressed="true"],
+  .app-shell .approval-tabs button[aria-current="page"] {
+    border-color: Highlight;
+    text-decoration: underline;
+  }
+}

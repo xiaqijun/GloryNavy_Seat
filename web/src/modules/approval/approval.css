@@ -103,9 +103,9 @@
 }
 .app-shell .approval-layout > .approval-tabs {
   padding: 3px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--content-separator);
   border-radius: 12px;
-  background: var(--surface-muted);
+  background: var(--content-recess);
   box-shadow: none;
 }
 .app-shell .approval-layout > .approval-tabs > button {
@@ -115,12 +115,12 @@
   box-shadow: none;
 }
 .app-shell .approval-layout > .approval-tabs > button[aria-current="page"] {
-  background: var(--primary);
-  color: var(--primary-foreground, white);
+  background: var(--content-petrol);
+  color: var(--content-on-petrol);
   font-weight: 650;
 }
 .app-shell .approval-layout > .approval-tabs > button[aria-current="page"] .approval-tab-count {
-  color: var(--primary-foreground, white);
+  color: var(--content-on-petrol);
   background: rgb(255 255 255 / 16%);
 }
 .approval-page .approval-results {
@@ -129,7 +129,7 @@
 }
 .approval-page .approval-filters {
   padding-bottom: 12px;
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--content-separator);
 }
 @container (min-width: 1080px) {
   .approval-page .approval-layout {
@@ -299,12 +299,12 @@
 .approval-settlement-detail .approval-settlement-copy-grid,
 .approval-loan-detail .review-detail-facts {
   padding: 12px 16px;
-  background: var(--surface-muted);
+  background: var(--content-recess);
   border-radius: 12px;
 }
 .approval-settlement-detail .approval-settlement-summary {
   padding-block: 10px;
-  border-block: 1px solid var(--border);
+  border-block: 1px solid var(--content-separator);
   font-variant-numeric: tabular-nums;
 }
 .approval-settlement-summary strong {

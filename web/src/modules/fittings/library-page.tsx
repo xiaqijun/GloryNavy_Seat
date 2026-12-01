@@ -168,53 +168,6 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
           )}
         </div>
       </header>
-      <div className="library-toolbar">
-        <nav aria-label={msg("配置方案库")}>
-          <Button
-            aria-pressed={tab === "corporation"}
-            variant={tab === "corporation" ? "default" : "ghost"}
-            onClick={() => {
-              setTab("corporation");
-              reset();
-            }}
-          >
-            <BookOpen size={18} />
-            {msg("军团方案")}{" "}
-          </Button>
-          <Button
-            aria-pressed={tab === "personal"}
-            variant={tab === "personal" ? "default" : "ghost"}
-            onClick={() => {
-              setTab("personal");
-              reset();
-            }}
-          >
-            <Orbit size={18} />
-            {msg("个人方案")}{" "}
-          </Button>
-        </nav>
-        {tab === "corporation" ? (
-          <Select
-            label={msg("军团")}
-            value={corp?.id ?? ""}
-            onValueChange={(v) => {
-              setCorpID(v);
-              reset();
-            }}
-            options={corps.map((c) => ({ value: c.id, label: c.name }))}
-          />
-        ) : (
-          <AccountCharacterSelect
-            label={msg("查看角色")}
-            value={character?.id ?? ""}
-            onChange={(v) => {
-              setCharID(v);
-              reset();
-            }}
-            characters={characters}
-          />
-        )}
-      </div>
       {member && tab === "personal" && (
         <p className="muted">{msg("成员个人方案 · 只读")}</p>
       )}
@@ -233,27 +186,76 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
         ))}
       {context.isPending && <p role="status">{msg("正在读取")}</p>}
       <div className={`library-layout ${showDetail ? "show-detail" : ""}`}>
-        <Card className="library-browser">
-          <div className="library-search">
-            <Search size={18} />
-            <input
-              aria-label={msg("搜索方案或船型")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={msg("搜索方案、船型")}
-            />
-          </div>
-          {groups.length > 0 && (
+        <div className="library-toolbar">
+          <nav aria-label={msg("配置方案库")}>
+            <Button
+              aria-pressed={tab === "corporation"}
+              variant={tab === "corporation" ? "default" : "ghost"}
+              onClick={() => {
+                setTab("corporation");
+                reset();
+              }}
+            >
+              <BookOpen size={18} />
+              {msg("军团方案")}{" "}
+            </Button>
+            <Button
+              aria-pressed={tab === "personal"}
+              variant={tab === "personal" ? "default" : "ghost"}
+              onClick={() => {
+                setTab("personal");
+                reset();
+              }}
+            >
+              <Orbit size={18} />
+              {msg("个人方案")}{" "}
+            </Button>
+          </nav>
+          {tab === "corporation" ? (
             <Select
-              label={msg("舰船分类")}
-              value={group}
-              onValueChange={setGroup}
-              options={[
-                { value: "", label: msg("全部船型") },
-                ...groups.map((g) => ({ value: g, label: g })),
-              ]}
+              label={msg("军团")}
+              value={corp?.id ?? ""}
+              onValueChange={(v) => {
+                setCorpID(v);
+                reset();
+              }}
+              options={corps.map((c) => ({ value: c.id, label: c.name }))}
+            />
+          ) : (
+            <AccountCharacterSelect
+              label={msg("查看角色")}
+              value={character?.id ?? ""}
+              onChange={(v) => {
+                setCharID(v);
+                reset();
+              }}
+              characters={characters}
             />
           )}
+          <div className="library-search-tools">
+            <div className="library-search">
+              <Search size={18} />
+              <input
+                aria-label={msg("搜索方案或船型")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={msg("搜索方案、船型")}
+              />
+            </div>
+            {groups.length > 0 && (
+              <Select
+                label={msg("舰船分类")}
+                value={group}
+                onValueChange={setGroup}
+                options={[
+                  { value: "", label: msg("全部船型") },
+                  ...groups.map((g) => ({ value: g, label: g })),
+                ]}
+              />
+            )}
+          </div>
+        </div>
+        <Card className="library-browser">
           <div className="library-count">
             <span>
               {visible.length} {msg("个方案")}
@@ -483,20 +485,23 @@ function Detail({
       <header className="library-ship">
         <EveImage
           kind="type"
+          variation="render"
           id={f?.ship_type_id ?? saved?.ship_type_id ?? ""}
           className="library-ship-image"
         />
         <div>
-          <span className="library-ship-type">{shipName}</span>
           <h2>{entry?.name ?? saved?.name}</h2>
-          {entry?.group && <span className="library-label">{entry.group}</span>}
+          <div className="library-ship-meta">
+            <span>{shipName}</span>
+            {entry?.group && <span className="library-label">{entry.group}</span>}
+          </div>
+          {(entry?.description || saved?.description) && (
+            <p className="library-description">
+              {entry?.description ?? saved?.description}
+            </p>
+          )}
         </div>
       </header>
-      {(entry?.description || saved?.description) && (
-        <p className="library-description">
-          {entry?.description ?? saved?.description}
-        </p>
-      )}
       {entry && (
         <div className="library-detail-actions">
           <Button onClick={() => setSaving(true)}>
@@ -513,32 +518,6 @@ function Detail({
               {linked ? msg("编辑技能方案") : msg("创建技能方案")}
             </Button>
           )}
-          <IconAction label={msg("导出 EFT")} onClick={download}>
-            <Download size={18} />
-          </IconAction>
-          {context?.can_manage && (
-            <>
-              <IconAction
-                label={msg("替换配置")}
-                disabled={busy}
-                onClick={onEdit}
-              >
-                <Pencil size={18} />
-              </IconAction>
-              <IconAction
-                label={msg("删除配置")}
-                disabled={busy}
-                onClick={() => {
-                  if (entry) {
-                    setDeleteError("");
-                    setDeleting(entry);
-                  }
-                }}
-              >
-                <Trash2 size={18} />
-              </IconAction>
-            </>
-          )}
           {linked && (
             <Link
               to={`/skills?${new URLSearchParams({ plan: linked.id, corporation: linked.corporation_id })}`}
@@ -546,6 +525,34 @@ function Detail({
               {msg("查看技能方案")}{" "}
             </Link>
           )}
+          <div className="library-file-actions">
+            <IconAction label={msg("导出 EFT")} onClick={download}>
+              <Download size={18} />
+            </IconAction>
+            {context?.can_manage && (
+              <>
+                <IconAction
+                  label={msg("替换配置")}
+                  disabled={busy}
+                  onClick={onEdit}
+                >
+                  <Pencil size={18} />
+                </IconAction>
+                <IconAction
+                  label={msg("删除配置")}
+                  disabled={busy}
+                  onClick={() => {
+                    if (entry) {
+                      setDeleteError("");
+                      setDeleting(entry);
+                    }
+                  }}
+                >
+                  <Trash2 size={18} />
+                </IconAction>
+              </>
+            )}
+          </div>
         </div>
       )}
       {message && <p role="alert">{message}</p>}
@@ -557,22 +564,24 @@ function Detail({
               {g}
               <span>{items.filter((i) => i.slot === g).length}</span>
             </h3>
-            {items
-              .filter((i) => i.slot === g)
-              .map((i, n) => (
-                <div className="library-item" key={`${i.id}:${n}`}>
-                  <EveImage kind="type" id={i.id} />
-                  <div>
-                    <span>{named.get(i.id) ?? msg("物品 #{0}", i.id)}</span>
-                    {i.charge && (
-                      <small>
-                        {named.get(i.charge) ?? msg("弹药 #{0}", i.charge)}
-                      </small>
-                    )}
-                  </div>
-                  <b>×{i.quantity.toLocaleString(getLocale())}</b>
-                </div>
-              ))}
+            <ul className="library-equipment">
+              {items
+                .filter((i) => i.slot === g)
+                .map((i, n) => (
+                  <li className="library-item" key={`${i.id}:${n}`}>
+                    <EveImage kind="type" id={i.id} />
+                    <div>
+                      <span>{named.get(i.id) ?? msg("物品 #{0}", i.id)}</span>
+                      {i.charge && (
+                        <small>
+                          {named.get(i.charge) ?? msg("弹药 #{0}", i.charge)}
+                        </small>
+                      )}
+                    </div>
+                    <b>×{i.quantity.toLocaleString(getLocale())}</b>
+                  </li>
+                ))}
+            </ul>
           </section>
         ))}
       </div>

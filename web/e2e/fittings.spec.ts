@@ -177,6 +177,22 @@ test("方案库筛选、个人方案与响应式，无模拟资源", async ({ pa
     if (/\.wasm|\.dat/.test(r.url())) assets.push(r.url());
   });
   await setup(page);
+  const search = page.getByRole("textbox", { name: "搜索方案或船型" });
+  await search.focus();
+  await expect(search).toHaveCSS("border-top-width", "0px");
+  await expect(page.locator(".library-search")).toHaveCSS("outline-style", "solid");
+  if (info.project.name === "desktop") {
+    await expect(page.locator(".library-layout")).toHaveCSS("column-gap", "0px");
+    await expect(page.locator(".library-detail")).toHaveCSS("border-top-width", "0px");
+    const toolbar = page.locator(".library-toolbar");
+    await expect(toolbar.getByRole("textbox", { name: "搜索方案或船型" })).toBeVisible();
+    const slot = page.locator(".library-fitting-groups section").first();
+    const [label, equipment] = await Promise.all([
+      slot.getByRole("heading").boundingBox(),
+      slot.getByRole("list").boundingBox(),
+    ]);
+    expect(equipment!.x).toBeGreaterThanOrEqual(label!.x + label!.width - 1);
+  }
   await detail(page);
   await expect(page.getByText("损伤控制 II", { exact: true })).toBeVisible();
   await expect(page.getByText("CPU", { exact: true })).toHaveCount(0);
