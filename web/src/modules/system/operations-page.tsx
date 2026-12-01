@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   Activity,
   ArrowUpRight,
   Award,
   ChartNoAxesCombined,
-  ClipboardCheck,
   Coins,
   Landmark,
   ShieldCheck,
@@ -44,6 +43,7 @@ const number = (value: number) =>
   value.toLocaleString(getLocale(), { maximumFractionDigits: 1 });
 
 function compactISK(value: string | number | null | undefined, minor = false) {
+  if (value == null) return "—";
   const amount = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(amount)) return "—";
   const isk = minor ? amount / 100 : amount;
@@ -251,6 +251,7 @@ export default function OperationsPage() {
 }
 
 function OperationsWorkspace({ user }: { user: string }) {
+  const [params] = useSearchParams();
   const [selectedCorp, setSelectedCorp] = useState("");
   const [taxRangePreset, setTaxRangePreset] = useState<TaxRangePreset>("7d");
   const [taxCustomFrom, setTaxCustomFrom] = useState(() => {
@@ -387,29 +388,27 @@ function OperationsWorkspace({ user }: { user: string }) {
     .reduce((sum, item) => sum + item.award_minor, 0);
   const papTrend = monthTrend(papEvents, (event) => event.starts_at, (event) => event.pap_points ?? 1);
   const lossTrend = monthTrend(lossCases, (item) => item.created_at, (item) => item.award_minor / 100);
+  const views = [
+    { id: "overview", label: msg("运营概览"), available: true },
+    { id: "finance", label: msg("财务概览"), available: modules.has("wallet") && !!corpId },
+    { id: "fleet", label: msg("集结与补损"), available: (modules.has("attendance") || modules.has("welfare")) && !!corpId },
+  ].filter(({ available }) => available);
+  const activeView = views.find(({ id }) => id === params.get("view"))?.id ?? "overview";
+  const queries = [
+    catalog, context, pap, allianceFulfillment, online, events, approval, finance, financeTrend,
+    incomeTrend, taxRanking, welfareContext, welfareCases, publicCorp, publicActivity,
+  ].filter((query) => query.isEnabled);
+  const refreshing = queries.some((query) => query.isFetching);
   const refresh = () => {
-    void Promise.all([
-      context.refetch(),
-      pap.refetch(),
-      allianceFulfillment.refetch(),
-      online.refetch(),
-      events.refetch(),
-      approval.refetch(),
-      finance.refetch(),
-      financeTrend.refetch(),
-      incomeTrend.refetch(),
-      taxWindow.valid ? taxRanking.refetch() : Promise.resolve(),
-      welfareContext.refetch(),
-      welfareCases.refetch(),
-      publicCorp.refetch(),
-      publicActivity.refetch(),
-    ]);
+    void Promise.all(queries.map((query) => query.refetch()));
   };
   return (
     <div className="operations-page">
       <header className="operations-heading">
         <div className="operations-title">
-          <span className="operations-mark"><ChartNoAxesCombined aria-hidden="true" /></span>
+          <span className="operations-mark">
+            <ChartNoAxesCombined aria-hidden="true" />
+          </span>
           <div>
             <h1>{msg("军团运营")}</h1>
             <p>{corp?.name ?? msg("军团数据")}</p>
@@ -417,94 +416,403 @@ function OperationsWorkspace({ user }: { user: string }) {
         </div>
         <div className="operations-actions">
           {corpOptions.length > 1 && (
-            <Select label={msg("选择军团")} value={selectedCorpId} onValueChange={setSelectedCorp} options={corpOptions} />
+            <Select
+              label={msg("选择军团")}
+              value={selectedCorpId}
+              onValueChange={setSelectedCorp}
+              options={corpOptions}
+            />
           )}
-          <IconAction label={msg("刷新运营数据")} disabled={context.isFetching} onClick={refresh}>
-            <RefreshCw className={context.isFetching ? "is-spinning" : ""} />
+          <IconAction
+            label={msg("刷新运营数据")}
+            disabled={refreshing}
+            aria-busy={refreshing}
+            onClick={refresh}
+          >
+            <RefreshCw className={refreshing ? "is-spinning" : ""} />
           </IconAction>
         </div>
       </header>
-      {context.isError ? <Feedback error={context.error} retry={() => void context.refetch()} /> : !context.data ? <Feedback /> : null}
-      <section className="operations-metrics" aria-label={msg("运营指标")}>
-        <Metric icon={UsersRound} label={msg("军团成员")} value={isPublicCorp && publicCorp.data ? number(publicCorp.data.member_count) : "—"} hint={isPublicCorp ? msg("公开快照") : msg("暂无公开快照")} />
-        <Metric icon={Award} label={msg("本月军团 PAP")} value={papValue == null ? "—" : number(papValue)} hint={pap.data ? msg("{0} 场活动 · {1} 条记录", pap.data.events, pap.data.participations) : msg("等待同步")} to="/attendance?view=pap" />
-        <Metric icon={Activity} label={msg("近 7 日在线成员")} value={onlineValue == null ? "—" : number(onlineValue)} hint={online.data ? msg("在线时长 {0}", hours(online.data.seconds)) : msg("等待采样")} to="/attendance?view=online" />
-        <Metric icon={ClipboardCheck} label={msg("待审批")} value={queueCount(queue, "pending")} hint={queue?.unavailable.length ? msg("部分来源不可用") : msg("管理员待办")} to="/approvals?view=pending" />
-      </section>
-      <div className="operations-grid">
-        <Card className="operations-panel operations-queue">
-          <header><h2>{msg("待办分布")}</h2><Link to="/approvals" className="operations-link">{msg("查看审批中心")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
-          <QueueSummary queue={queue} />
-        </Card>
-        <Card className="operations-panel operations-finance">
-          <header><h2>{msg("财务情况")}</h2><Link to="/wallet" className="operations-link">{msg("查看钱包")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
-          {!modules.has("wallet") || finance.isError || financeTrend.isError ? <Feedback error={finance.error ?? financeTrend.error ?? undefined} retry={() => void Promise.all([finance.refetch(), financeTrend.refetch()])} /> : !finance.data || !financeTrend.data ? <Feedback /> : <FinanceSummary corporation={finance.data.items[0]} trend={financeTrend.data.items} />}
-        </Card>
-        <Card className="operations-panel operations-member-income">
-          <header><h2>{msg("成员收入变化")}</h2><Link to="/wallet" className="operations-link">{msg("查看钱包")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
-          {!modules.has("wallet") || incomeTrend.isError ? <Feedback error={incomeTrend.error ?? undefined} retry={() => void incomeTrend.refetch()} /> : !incomeTrend.data ? <Feedback /> : <MemberIncomeTrend points={incomeTrendPoints(incomeTrend.data.items)} />}
-        </Card>
-        <Card className="operations-panel operations-tax-ranking">
-          <header className="operations-tax-header">
-            <h2>{msg("税收排行")}</h2>
-            <div className="operations-tax-controls">
-              <Select
-                label={msg("税收排行时间范围")}
-                value={taxRangePreset}
-                onValueChange={(value) => setTaxRangePreset(value as TaxRangePreset)}
-                options={[
-                  { value: "1d", label: msg("最近一天") },
-                  { value: "3d", label: msg("近三天") },
-                  { value: "7d", label: msg("近七天") },
-                  { value: "1m", label: msg("近一个月") },
-                  { value: "custom", label: msg("自定义时间") },
-                ]}
+      {context.isError ? (
+        <Feedback error={context.error} retry={() => void context.refetch()} />
+      ) : !context.data ? (
+        <Feedback />
+      ) : null}
+      <nav className="operations-views" aria-label={msg("运营视图")}>
+        {views.map(({ id, label }) => {
+          const target = new URLSearchParams(params);
+          if (id === "overview") target.delete("view");
+          else target.set("view", id);
+          return (
+            <Link
+              key={id}
+              to={{ search: target.toString() }}
+              aria-current={activeView === id ? "page" : undefined}
+            >
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+      {activeView === "overview" && (
+        <>
+          <section className="operations-metrics" aria-label={msg("运营指标")}>
+            <Metric
+              icon={UsersRound}
+              label={msg("军团成员")}
+              value={
+                isPublicCorp && publicCorp.data
+                  ? number(publicCorp.data.member_count)
+                  : "—"
+              }
+              hint={isPublicCorp ? msg("公开快照") : msg("暂无公开快照")}
+            />
+            <Metric
+              icon={Award}
+              label={msg("本月军团 PAP")}
+              value={papValue == null ? "—" : number(papValue)}
+              hint={
+                pap.data
+                  ? msg(
+                      "{0} 场活动 · {1} 条记录",
+                      pap.data.events,
+                      pap.data.participations,
+                    )
+                  : msg("等待同步")
+              }
+              to="/attendance?view=pap"
+            />
+            <Metric
+              icon={Activity}
+              label={msg("近 7 日在线成员")}
+              value={onlineValue == null ? "—" : number(onlineValue)}
+              hint={
+                online.data
+                  ? msg("在线时长 {0}", hours(online.data.seconds))
+                  : msg("等待采样")
+              }
+              to="/attendance?view=online"
+            />
+          </section>
+          <div className="operations-grid operations-overview">
+            {modules.has("approval") && (
+              <Card className="operations-panel operations-queue">
+                <header>
+                  <h2>{msg("待办分布")}</h2>
+                  <Link to="/approvals" className="operations-link">
+                    {msg("查看审批中心")}{" "}
+                    <ArrowUpRight size={15} aria-hidden="true" />
+                  </Link>
+                </header>
+                <QueueSummary queue={queue} />
+              </Card>
+            )}
+            {corpId && modules.has("attendance") && (
+              <Card className="operations-panel operations-events">
+                <header>
+                  <h2>{msg("近期活动")}</h2>
+                  <Link to="/attendance" className="operations-link">
+                    {msg("查看考勤")}{" "}
+                    <ArrowUpRight size={15} aria-hidden="true" />
+                  </Link>
+                </header>
+                {!events.data ? (
+                  <Feedback
+                    error={events.error ?? undefined}
+                    retry={() => void events.refetch()}
+                  />
+                ) : recentEvents.length === 0 ? (
+                  <p className="operations-empty">{msg("暂无活动记录")}</p>
+                ) : (
+                  <div className="operations-event-list">
+                    {recentEvents.map((event) => (
+                      <Link to={`/attendance?event=${event.id}`} key={event.id}>
+                        <span className="operations-event-copy">
+                          <strong>{event.title}</strong>
+                          <small>{date(event.starts_at)}</small>
+                        </span>
+                        <span className="operations-event-meta">
+                          <StateBadge state={event.state} />
+                          <span>
+                            {event.participants} {msg("人")}
+                          </span>
+                        </span>
+                        <ArrowUpRight size={16} aria-hidden="true" />
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            )}
+            {isPublicCorp && (
+              <Card className="operations-panel operations-public">
+                <header>
+                  <h2>{msg("公开运营")}</h2>
+                  <Link to="/#strength" className="operations-link">
+                    {msg("查看公开资料")}{" "}
+                    <ArrowUpRight size={15} aria-hidden="true" />
+                  </Link>
+                </header>
+                <div className="operations-public-grid">
+                  <div>
+                    <span>{msg("本月击毁")}</span>
+                    <strong>
+                      {isPublicCorp &&
+                      publicActivity.data?.combat?.months.at(-1)?.kills != null
+                        ? number(
+                            publicActivity.data.combat.months.at(-1)!.kills!,
+                          )
+                        : "—"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>{msg("击毁价值")}</span>
+                    <strong>
+                      {isPublicCorp &&
+                      publicActivity.data?.combat?.months.at(-1)?.value != null
+                        ? compactISK(
+                            publicActivity.data.combat.months.at(-1)!.value!,
+                          )
+                        : "—"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>{msg("在线采样覆盖")}</span>
+                    <strong>
+                      {isPublicCorp && publicActivity.data?.online
+                        ? `${number(publicActivity.data.online.covered_characters)}/${number(publicActivity.data.online.bound_characters)}`
+                        : "—"}
+                    </strong>
+                  </div>
+                </div>
+                {isPublicCorp && publicCorp.data && (
+                  <p className="operations-updated">
+                    {msg(
+                      "公开军团数据更新于 {0}",
+                      date(publicCorp.data.updated_at),
+                    )}
+                  </p>
+                )}
+              </Card>
+            )}
+          </div>
+        </>
+      )}
+      {activeView === "finance" && (
+        <div className="operations-grid operations-reports">
+          <Card className="operations-panel operations-finance">
+            <header>
+              <h2>{msg("财务情况")}</h2>
+              <Link to="/wallet" className="operations-link">
+                {msg("查看钱包")} <ArrowUpRight size={15} aria-hidden="true" />
+              </Link>
+            </header>
+            {finance.isError || financeTrend.isError ? (
+              <Feedback
+                error={finance.error ?? financeTrend.error ?? undefined}
+                retry={() =>
+                  void Promise.all([finance.refetch(), financeTrend.refetch()])
+                }
               />
-              <div className={`operations-tax-custom-fields${taxRangePreset === "custom" ? " is-visible" : ""}`} aria-hidden={taxRangePreset !== "custom"}>
-                <label className="operations-tax-date">{msg("开始日期")}<input disabled={taxRangePreset !== "custom"} type="date" value={taxCustomFrom} max={taxCustomUntil || dateInputValue(new Date())} onChange={(event) => setTaxCustomFrom(event.target.value)} /></label>
-                <label className="operations-tax-date">{msg("结束日期")}<input disabled={taxRangePreset !== "custom"} type="date" value={taxCustomUntil} max={dateInputValue(new Date())} onChange={(event) => setTaxCustomUntil(event.target.value)} /></label>
+            ) : !finance.data || !financeTrend.data ? (
+              <Feedback />
+            ) : (
+              <FinanceSummary
+                corporation={finance.data.items[0]}
+                trend={financeTrend.data.items}
+              />
+            )}
+          </Card>
+          <Card className="operations-panel operations-member-income">
+            <header>
+              <h2>{msg("成员收入变化")}</h2>
+            </header>
+            {incomeTrend.isError ? (
+              <Feedback
+                error={incomeTrend.error ?? undefined}
+                retry={() => void incomeTrend.refetch()}
+              />
+            ) : !incomeTrend.data ? (
+              <Feedback />
+            ) : (
+              <MemberIncomeTrend
+                points={incomeTrendPoints(incomeTrend.data.items)}
+              />
+            )}
+          </Card>
+          <Card className="operations-panel operations-tax-ranking">
+            <header className="operations-tax-header">
+              <h2>{msg("税收排行")}</h2>
+              <div className="operations-tax-controls">
+                <Select
+                  label={msg("税收排行时间范围")}
+                  value={taxRangePreset}
+                  onValueChange={(value) =>
+                    setTaxRangePreset(value as TaxRangePreset)
+                  }
+                  options={[
+                    { value: "1d", label: msg("最近一天") },
+                    { value: "3d", label: msg("近三天") },
+                    { value: "7d", label: msg("近七天") },
+                    { value: "1m", label: msg("近一个月") },
+                    { value: "custom", label: msg("自定义时间") },
+                  ]}
+                />
+                <div
+                  className={`operations-tax-custom-fields${taxRangePreset === "custom" ? " is-visible" : ""}`}
+                  aria-hidden={taxRangePreset !== "custom"}
+                >
+                  <label className="operations-tax-date">
+                    {msg("开始日期")}
+                    <input
+                      disabled={taxRangePreset !== "custom"}
+                      type="date"
+                      value={taxCustomFrom}
+                      max={taxCustomUntil || dateInputValue(new Date())}
+                      onChange={(event) => setTaxCustomFrom(event.target.value)}
+                    />
+                  </label>
+                  <label className="operations-tax-date">
+                    {msg("结束日期")}
+                    <input
+                      disabled={taxRangePreset !== "custom"}
+                      type="date"
+                      value={taxCustomUntil}
+                      max={dateInputValue(new Date())}
+                      onChange={(event) =>
+                        setTaxCustomUntil(event.target.value)
+                      }
+                    />
+                  </label>
+                </div>
               </div>
-            </div>
-          </header>
-          {!modules.has("wallet") || taxRanking.isError ? <Feedback error={taxRanking.error ?? undefined} retry={() => void taxRanking.refetch()} /> : !taxWindow.valid ? <p className="operations-empty">{msg("请选择有效的时间范围")}</p> : !taxRanking.data ? <Feedback /> : <TaxRanking rows={taxRanking.data.items} />}
-        </Card>
-        <Card className="operations-panel operations-pap">
-          <header><h2>{msg("集结情况 · PAP结算")}</h2><Link to="/attendance?view=pap" className="operations-link">{msg("查看考勤")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
-          <div className="operations-summary-grid">
-            <SummaryValue icon={Award} label={msg("本月 PAP")} value={papValue == null ? "—" : number(papValue)} />
-            <SummaryValue icon={Activity} label={msg("活动场次")} value={number(papEvents.length)} />
-            <SummaryValue icon={ShieldCheck} label={msg("已结算")} value={number(papIssued)} />
-            <SummaryValue icon={Timer} label={msg("待结算")} value={number(papPending)} />
-          </div>
-          <AllianceFulfillmentSummary data={allianceFulfillment.data} />
-          <TrendLine label={msg("本月 PAP 趋势")} points={papTrend} suffix=" PAP" />
-          <p className="operations-public-note">{pap.data ? msg("本月集结分已按活动结算状态统计") : msg("等待 PAP 同步")}</p>
-        </Card>
-        <Card className="operations-panel operations-loss-funds">
-          <header><h2>{msg("补损资金")}</h2><Link to="/welfare" className="operations-link">{msg("查看补损")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
-          {!modules.has("welfare") || welfareCases.isError ? <Feedback error={welfareCases.error ?? undefined} retry={() => void welfareCases.refetch()} /> : !welfareCases.data || welfareContext.isFetching ? <Feedback /> : <div className="operations-summary-grid operations-summary-grid-compact">
-            <SummaryValue icon={Coins} label={msg("待结算占用")} value={compactISK(lossReserved, true)} />
-            <SummaryValue icon={ShieldCheck} label={msg("已完成发放")} value={compactISK(lossCompleted, true)} />
-            <SummaryValue icon={Landmark} label={msg("本月案件")} value={number(lossCases.length)} />
-          </div>}
-          <TrendLine label={msg("本月补损趋势")} points={lossTrend} suffix=" ISK" />
-          <p className="operations-public-note">{welfareContext.data?.loss_quotas?.length ? msg("按本月补损案件与当前规则统计") : msg("补损额度未配置")}</p>
-        </Card>
-        <Card className="operations-panel">
-          <header><h2>{msg("近期活动")}</h2><Link to="/attendance" className="operations-link">{msg("查看考勤")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
-          {!events.data ? <Feedback error={events.error ?? undefined} retry={() => void events.refetch()} /> : recentEvents.length === 0 ? <p className="operations-empty">{msg("暂无活动记录")}</p> : <div className="operations-event-list">{recentEvents.map((event) => <Link to={`/attendance?event=${event.id}`} key={event.id}><span className="operations-event-copy"><strong>{event.title}</strong><small>{date(event.starts_at)}</small></span><span className="operations-event-meta"><StateBadge state={event.state} /><span>{event.participants} {msg("人")}</span></span><ArrowUpRight size={16} aria-hidden="true" /></Link>)}</div>}
-        </Card>
-        <Card className="operations-panel operations-public">
-          <header><h2>{msg("公开运营")}</h2><Link to="/#strength" className="operations-link">{msg("查看公开资料")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
-          <div className="operations-public-grid">
-            <div><span>{msg("本月击毁")}</span><strong>{isPublicCorp && publicActivity.data?.combat?.months.at(-1)?.kills != null ? number(publicActivity.data.combat.months.at(-1)!.kills!) : "—"}</strong></div>
-            <div><span>{msg("击毁价值")}</span><strong>{isPublicCorp && publicActivity.data?.combat?.months.at(-1)?.value != null ? compactISK(publicActivity.data.combat.months.at(-1)!.value!) : "—"}</strong></div>
-            <div><span>{msg("在线采样覆盖")}</span><strong>{isPublicCorp && publicActivity.data?.online ? `${number(publicActivity.data.online.covered_characters)}/${number(publicActivity.data.online.bound_characters)}` : "—"}</strong></div>
-          </div>
-          <p className="operations-public-note">{isPublicCorp && publicCorp.data ? msg("公开数据只展示数字，不替代管理明细") : msg("当前军团没有可用公开快照")}</p>
-        </Card>
-      </div>
-      {isPublicCorp && publicCorp.data && <p className="operations-updated">{msg("公开军团数据更新于 {0}", date(publicCorp.data.updated_at))}</p>}
+            </header>
+            {taxRanking.isError ? (
+              <Feedback
+                error={taxRanking.error ?? undefined}
+                retry={() => void taxRanking.refetch()}
+              />
+            ) : !taxWindow.valid ? (
+              <p className="operations-empty">{msg("请选择有效的时间范围")}</p>
+            ) : !taxRanking.data ? (
+              <Feedback />
+            ) : (
+              <TaxRanking rows={taxRanking.data.items} />
+            )}
+          </Card>
+        </div>
+      )}
+      {activeView === "fleet" && (
+        <div className="operations-grid operations-fleet">
+          {modules.has("attendance") && (
+            <Card className="operations-panel operations-pap">
+              <header>
+                <h2>{msg("集结情况 · PAP结算")}</h2>
+                <Link to="/attendance?view=pap" className="operations-link">
+                  {msg("查看考勤")}{" "}
+                  <ArrowUpRight size={15} aria-hidden="true" />
+                </Link>
+              </header>
+              <div className="operations-summary-grid">
+                <SummaryValue
+                  icon={Award}
+                  label={msg("本月 PAP")}
+                  value={papValue == null ? "—" : number(papValue)}
+                />
+                <SummaryValue
+                  icon={Activity}
+                  label={msg("活动场次")}
+                  value={events.data ? number(papEvents.length) : "—"}
+                />
+                <SummaryValue
+                  icon={ShieldCheck}
+                  label={msg("已结算")}
+                  value={events.data ? number(papIssued) : "—"}
+                />
+                <SummaryValue
+                  icon={Timer}
+                  label={msg("待结算")}
+                  value={events.data ? number(papPending) : "—"}
+                />
+              </div>
+              <AllianceFulfillmentSummary data={allianceFulfillment.data} />
+              {events.data && (
+                <TrendLine
+                  label={msg("本月 PAP 趋势")}
+                  points={papTrend}
+                  suffix=" PAP"
+                />
+              )}
+              {pap.isError && (
+                <Feedback error={pap.error} retry={() => void pap.refetch()} />
+              )}
+              {events.isError && (
+                <Feedback
+                  error={events.error}
+                  retry={() => void events.refetch()}
+                />
+              )}
+            </Card>
+          )}
+          {modules.has("welfare") && (
+            <Card className="operations-panel operations-loss-funds">
+              <header>
+                <h2>{msg("补损资金")}</h2>
+                <Link to="/welfare" className="operations-link">
+                  {msg("查看补损")}{" "}
+                  <ArrowUpRight size={15} aria-hidden="true" />
+                </Link>
+              </header>
+              {welfareCases.isError ? (
+                <Feedback
+                  error={welfareCases.error ?? undefined}
+                  retry={() => void welfareCases.refetch()}
+                />
+              ) : !welfareCases.data || welfareContext.isFetching ? (
+                <Feedback />
+              ) : (
+                <div className="operations-summary-grid operations-summary-grid-compact">
+                  <SummaryValue
+                    icon={Coins}
+                    label={msg("待结算占用")}
+                    value={compactISK(lossReserved, true)}
+                  />
+                  <SummaryValue
+                    icon={ShieldCheck}
+                    label={msg("已完成发放")}
+                    value={compactISK(lossCompleted, true)}
+                  />
+                  <SummaryValue
+                    icon={Landmark}
+                    label={msg("本月案件")}
+                    value={number(lossCases.length)}
+                  />
+                </div>
+              )}
+              {welfareCases.data && (
+                <TrendLine
+                  label={msg("本月补损趋势")}
+                  points={lossTrend}
+                  suffix=" ISK"
+                />
+              )}
+              {welfareContext.isError ? (
+                <Feedback
+                  error={welfareContext.error}
+                  retry={() => void welfareContext.refetch()}
+                />
+              ) : (
+                welfareContext.data &&
+                !welfareContext.data.loss_quotas?.length && (
+                  <p className="operations-public-note">
+                    {msg("补损额度未配置")}
+                  </p>
+                )
+              )}
+            </Card>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -598,7 +906,23 @@ function QueueSummary({ queue }: { queue?: Queue }) {
     ["exceptions", msg("异常")],
     ["information", msg("待补充")],
   ] as const;
-  return <div className="operations-queue-summary">{rows.map(([id, label]) => { const value = queueCount(queue, id); return <div key={id}><span><i className={`queue-dot queue-${id}`} />{label}</span><strong>{value}</strong><div className="queue-track"><span style={{ width: queue ? `${Math.min(100, (Number(value === "—" ? 0 : value) / Math.max(1, ...Object.values(queue.counts))) * 100)}%` : "0%" }} /></div></div>; })}</div>;
+
+  return (
+    <>
+      {queue?.unavailable.length ? <p className="operations-panel-note" role="status">{msg("部分来源不可用")}</p> : null}
+      <ul className="operations-queue-summary">
+        {rows.map(([id, label]) => (
+          <li key={id}>
+            <Link to={`/approvals?view=${id}`}>
+              <span>{label}</span>
+              <strong>{queueCount(queue, id)}</strong>
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }
 
 function queueCount(queue: Queue | undefined, id: string) {

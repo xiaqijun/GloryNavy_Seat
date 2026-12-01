@@ -85,6 +85,7 @@ GloryNavy 是面向 EVE Online 国际服 Tranquility 的自研军团管理平台
 
 ## UI 与来源
 
+- [Apple 人机界面指南研读](ui/apple-hig-study.zh-CN.md)包含官方各分类的中文摘要和 SEAT 排版示例。
 - [界面主题](ui/theme.md)：跟随系统、浅色与暗色，浏览器偏好及模块适配。
 
 - [主导航](ui/navigation.md)：业务分组、入口顺序、权限过滤和手机交互。

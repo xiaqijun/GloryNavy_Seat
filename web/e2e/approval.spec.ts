@@ -432,6 +432,21 @@ test("审批列表、双语和响应式", async ({ page }, info) => {
   mkdirSync("../docs/ui/reviews/approval", { recursive: true });
   for (const width of [1440, 375, 320]) {
     await page.setViewportSize({ width, height: 900 });
+    const queue = (await page.locator(".approval-tabs").boundingBox())!;
+    const results = (await page.locator(".approval-results").boundingBox())!;
+    const views = page.locator(".approval-tabs button");
+    const first = (await views.first().boundingBox())!;
+    const last = (await views.last().boundingBox())!;
+    if (width === 1440) {
+      expect(queue.x + queue.width).toBeLessThan(results.x);
+      expect(queue.y).toBeCloseTo(results.y, 0);
+      expect(first.x).toBeCloseTo(last.x, 0);
+      expect(first.y + first.height).toBeLessThanOrEqual(last.y);
+      expect(results.width).toBeGreaterThan(queue.width);
+    } else {
+      expect(queue.y + queue.height).toBeLessThan(results.y);
+      expect(first.y + first.height).toBeLessThanOrEqual(last.y);
+    }
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -452,24 +467,26 @@ test("审批列表、双语和响应式", async ({ page }, info) => {
     ),
   ).toBe(true);
 });
-test("审批页预读其他视图，逐个切换复用已加载数据", async ({ page }) => {
+test("审批页预读历史和聚焦的队列，切换时复用数据", async ({ page }) => {
   const { reads } = await setup(page);
   const otherViews = ["fulfillment", "exceptions", "history"];
-  const prefetched = otherViews.map((view) =>
-    page.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return url.pathname === "/api/v1/approval/items" && url.searchParams.get("view") === view;
-    }),
-  );
+  const historyRead = page.waitForResponse(response => response.url().endsWith("/api/v1/approval/items?view=history"));
   await page.goto("/approvals");
-  await Promise.all(prefetched);
+  await historyRead;
   await expect(page.getByRole("button", { name: "查看 成长福利 #7" })).toBeVisible();
   for (const [index, view] of otherViews.entries()) {
-    const before = reads.filter((path) => path === `/api/v1/approval/items?view=${view}`).length;
-    expect(before).toBe(1);
-    await page.locator(".approval-tabs button").nth(index + 1).click();
+    const tab = page.locator(".approval-tabs button").nth(index + 1);
+    const queuePath = `/api/v1/approval/items?view=${view}`;
+    if (view !== "history") {
+      expect(reads).not.toContain(queuePath);
+      const nextRead = page.waitForResponse(response => response.url().endsWith(queuePath));
+      await tab.focus();
+      await nextRead;
+    }
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("button", { name: "查看 成长福利 #7" })).toBeVisible();
-    expect(reads.filter((path) => path === `/api/v1/approval/items?view=${view}`)).toHaveLength(before);
+    expect(reads.filter((path) => path === queuePath)).toHaveLength(1);
   }
 });
 test("审批列表预读下一页并复用相同筛选游标", async ({ page }) => {

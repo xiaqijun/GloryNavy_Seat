@@ -166,55 +166,59 @@ function Account({ owner, user }: { owner: api.Owner; user: string }) {
                 : msg("暂无余额记录")}
           </time>
         </div>
-        {owner.kind === "corporation" && (
-          <Select
-            label={msg("钱包分部")}
-            value={String(current)}
-            onValueChange={(v) => setDivision(Number(v))}
-            options={owner.divisions.map((d) => ({
-              value: String(d),
-              label: msg("分部 {0}", d),
-            }))}
-          />
-        )}
-        <IconAction
-          label={msg("刷新余额")}
-          disabled={balance.isFetching}
-          onClick={() => void balance.refetch()}
-        >
-          <RefreshCw size={18} />
-        </IconAction>
+        <div className="wallet-balance-tools">
+          {owner.kind === "corporation" && (
+            <Select
+              label={msg("钱包分部")}
+              value={String(current)}
+              onValueChange={(v) => setDivision(Number(v))}
+              options={owner.divisions.map((d) => ({
+                value: String(d),
+                label: msg("分部 {0}", d),
+              }))}
+            />
+          )}
+          <IconAction
+            label={msg("刷新余额")}
+            disabled={balance.isFetching}
+            onClick={() => void balance.refetch()}
+          >
+            <RefreshCw size={18} />
+          </IconAction>
+        </div>
         {balance.isError && <p role="alert">{balance.error.message}</p>}
       </section>
-      <div className="wallet-tabs" aria-label={msg("记录类型")}>
-        {owner.journal && (
-          <Button
-            variant={active === "journal" ? "default" : "outline"}
-            aria-pressed={active === "journal"}
-            onClick={() => setPart("journal")}
-          >
-            <List size={18} />
-            {msg("收支流水")}{" "}
-          </Button>
-        )}
-        {owner.transactions && (
-          <Button
-            variant={active === "transactions" ? "default" : "outline"}
-            aria-pressed={active === "transactions"}
-            onClick={() => setPart("transactions")}
-          >
-            <ShoppingCart size={18} />
-            {msg("市场交易")}{" "}
-          </Button>
-        )}
+      <div className="wallet-records">
+        <div className="wallet-tabs" role="group" aria-label={msg("记录类型")}>
+          {owner.journal && (
+            <Button
+              variant="ghost"
+              aria-pressed={active === "journal"}
+              onClick={() => setPart("journal")}
+            >
+              <List size={18} />
+              {msg("收支流水")}{" "}
+            </Button>
+          )}
+          {owner.transactions && (
+            <Button
+              variant="ghost"
+              aria-pressed={active === "transactions"}
+              onClick={() => setPart("transactions")}
+            >
+              <ShoppingCart size={18} />
+              {msg("市场交易")}{" "}
+            </Button>
+          )}
+        </div>
+        <History
+          key={`${current}:${active}`}
+          user={user}
+          owner={owner}
+          division={current}
+          part={active}
+        />
       </div>
-      <History
-        key={`${current}:${active}`}
-        user={user}
-        owner={owner}
-        division={current}
-        part={active}
-      />
     </>
   );
 }
@@ -453,7 +457,7 @@ function History({
           role="region"
           aria-label={msg("钱包记录表格")}
         >
-          <table>
+          <table className={journal ? "wallet-journal" : "wallet-trades"} role="table">
             <thead>
               <tr>
                 <th>{msg("时间")}</th>
@@ -520,16 +524,16 @@ function History({
                     )}
                   </td>
                   {!journal && (
-                    <td className="wallet-number">{row.quantity}</td>
+                    <td className="wallet-number" data-label={msg("数量")}>{row.quantity}</td>
                   )}
-                  <td className="wallet-number">
+                  <td className="wallet-number" data-label={journal ? msg("收支（ISK）") : msg("单价（ISK）")}>
                     {journal ? (
                       <JournalAmount row={row} />
                     ) : (
                       api.money(row.unit_price)
                     )}
                   </td>
-                  <td className="wallet-number">
+                  <td className="wallet-number" data-label={journal ? msg("余额（ISK）") : msg("方向")}>
                     {journal ? (
                       api.money(row.balance)
                     ) : (

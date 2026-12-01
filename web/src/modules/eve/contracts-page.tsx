@@ -707,104 +707,111 @@ function ContractDetail({
             </div>
           )}
         </div>
-        <dl className="contract-facts">
-          <div>
-            <dt>{msg("发起方")}</dt>
-            <dd>
-              <Person entity={c.issuer} />
-            </dd>
-          </div>
-          <div>
-            <dt>{msg("指定对象")}</dt>
-            <dd>
-              {entityName(
-                c.assignee,
-                c.availability === "public" ? msg("公开") : msg("未指定"),
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>{msg("接受方")}</dt>
-            <dd>{entityName(c.acceptor, msg("尚未接受"))}</dd>
-          </div>
-          <div>
-            <dt>
-              {msg("所属")}
-              {owner.kind === "character" ? msg("角色") : msg("军团")}
-            </dt>
-            <dd>{owner.name}</dd>
-          </div>
-          <div>
-            <dt>{msg("创建时间")}</dt>
-            <dd>{contractDate(c.date_issued)}</dd>
-          </div>
-          <div>
-            <dt>{msg("到期时间")}</dt>
-            <dd>{contractDate(c.date_expired)}</dd>
-          </div>
-          {c.date_accepted && (
-            <div>
-              <dt>{msg("接受时间")}</dt>
-              <dd>{contractDate(c.date_accepted)}</dd>
-            </div>
-          )}
-          {c.date_completed && (
-            <div>
-              <dt>{msg("完成时间")}</dt>
-              <dd>{contractDate(c.date_completed)}</dd>
-            </div>
-          )}
-          {c.days_to_complete !== null && (
-            <div>
-              <dt>{msg("运输时限")}</dt>
-              <dd>
-                {amount(c.days_to_complete)} {msg("天")}
-              </dd>
-            </div>
-          )}
-        </dl>
-        {(c.start.id !== "0" || c.end.id !== "0") && (
-          <div className="contract-route">
-            <MapPin size={18} aria-hidden="true" />
-            <div>
-              <span>
-                {c.type === "courier" ? msg("起点") : msg("交付地点")}
-              </span>
-              <strong>{entityName(c.start, msg("未提供"))}</strong>
-            </div>
-            {c.type === "courier" && (
-              <>
-                <ArrowRight size={18} aria-hidden="true" />
-                <div>
-                  <span>{msg("终点")}</span>
-                  <strong>{entityName(c.end, msg("未提供"))}</strong>
-                </div>
-              </>
-            )}
-          </div>
-        )}
         <p className="contract-checked">
           {msg("更新于")} {contractDate(c.checked_at)}
         </p>
       </Card>
-      {c.type !== "courier" && c.type !== "unknown" && (
-        <DetailRows
-          owner={owner}
-          user={user}
-          id={id}
-          part="items"
-          state={query.data.details.find((d) => d.part === "items")}
-        />
-      )}
-      {c.type === "auction" && (
-        <DetailRows
-          owner={owner}
-          user={user}
-          id={id}
-          part="bids"
-          state={query.data.details.find((d) => d.part === "bids")}
-        />
-      )}
+      <div className="contract-detail-body">
+        <Card className="contract-fact-card py-0">
+          <h3>{msg("合同资料")}</h3>
+          <dl className="contract-facts">
+            <div>
+              <dt>{msg("发起方")}</dt>
+              <dd>
+                <Person entity={c.issuer} />
+              </dd>
+            </div>
+            <div>
+              <dt>{msg("指定对象")}</dt>
+              <dd>
+                {entityName(
+                  c.assignee,
+                  c.availability === "public" ? msg("公开") : msg("未指定"),
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>{msg("接受方")}</dt>
+              <dd>{entityName(c.acceptor, msg("尚未接受"))}</dd>
+            </div>
+            <div>
+              <dt>
+                {msg("所属")}
+                {owner.kind === "character" ? msg("角色") : msg("军团")}
+              </dt>
+              <dd>{owner.name}</dd>
+            </div>
+            <div>
+              <dt>{msg("创建时间")}</dt>
+              <dd>{contractDate(c.date_issued)}</dd>
+            </div>
+            <div>
+              <dt>{msg("到期时间")}</dt>
+              <dd>{contractDate(c.date_expired)}</dd>
+            </div>
+            {c.date_accepted && (
+              <div>
+                <dt>{msg("接受时间")}</dt>
+                <dd>{contractDate(c.date_accepted)}</dd>
+              </div>
+            )}
+            {c.date_completed && (
+              <div>
+                <dt>{msg("完成时间")}</dt>
+                <dd>{contractDate(c.date_completed)}</dd>
+              </div>
+            )}
+            {c.days_to_complete !== null && (
+              <div>
+                <dt>{msg("运输时限")}</dt>
+                <dd>
+                  {amount(c.days_to_complete)} {msg("天")}
+                </dd>
+              </div>
+            )}
+          </dl>
+          {(c.start.id !== "0" || c.end.id !== "0") && (
+            <div className="contract-route">
+              <MapPin size={18} aria-hidden="true" />
+              <div>
+                <span>
+                  {c.type === "courier" ? msg("起点") : msg("交付地点")}
+                </span>
+                <strong>{entityName(c.start, msg("未提供"))}</strong>
+              </div>
+              {c.type === "courier" && (
+                <>
+                  <ArrowRight size={18} aria-hidden="true" />
+                  <div>
+                    <span>{msg("终点")}</span>
+                    <strong>{entityName(c.end, msg("未提供"))}</strong>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </Card>
+        {c.type !== "courier" && c.type !== "unknown" && (
+          <div className="contract-delivery">
+            <DetailRows
+              owner={owner}
+              user={user}
+              id={id}
+              part="items"
+              state={query.data.details.find((d) => d.part === "items")}
+            />
+            {c.type === "auction" && (
+              <DetailRows
+                owner={owner}
+                user={user}
+                id={id}
+                part="bids"
+                state={query.data.details.find((d) => d.part === "bids")}
+              />
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

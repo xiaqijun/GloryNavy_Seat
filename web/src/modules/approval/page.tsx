@@ -12,9 +12,13 @@ import {
   Check,
   ClipboardCheck,
   Copy,
+  History,
+  Inbox,
   Layers3,
+  PackageCheck,
   RefreshCw,
   Search,
+  TriangleAlert,
 } from "lucide-react";
 import { useSession } from "@/modules/identity";
 import { Button } from "@/components/ui/button";
@@ -52,10 +56,10 @@ const preloadDetail = (source: string) => {
 };
 
 const views = [
-  { id: "pending", label: msg("待审批") },
-  { id: "fulfillment", label: msg("待发放") },
-  { id: "exceptions", label: msg("异常") },
-  { id: "history", label: msg("已处理") },
+  { id: "pending", label: msg("待审批"), icon: Inbox },
+  { id: "fulfillment", label: msg("待发放"), icon: PackageCheck },
+  { id: "exceptions", label: msg("异常"), icon: TriangleAlert },
+  { id: "history", label: msg("已处理"), icon: History },
 ];
 const kinds = [
   { value: "", label: msg("全部类型") },
@@ -375,485 +379,494 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
           <ClipboardCheck size={22} />
         </span>
         <h1>{msg("审批中心")}</h1>
-        <IconAction
-          label={msg("刷新")}
-          onClick={() => {
-            void client.invalidateQueries({ queryKey: ["approval", "queue", user] });
-            void context.refetch();
-          }}
-        >
-          <RefreshCw size={17} />
-        </IconAction>
       </header>
-      <nav className="approval-tabs" aria-label={msg("审批视图")}>
-        {views.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            className={tab === v.id ? "active" : ""}
-            aria-current={tab === v.id ? "page" : undefined}
-            onPointerEnter={() => warmView(v.id)}
-            onFocus={() => warmView(v.id)}
-            onClick={() => change("view", v.id)}
-          >
-            {v.label}
-            <span>
-              {unavailable.length ? "—" : (q.data?.counts[v.id] ?? "—")}
-            </span>
-          </button>
-        ))}
-      </nav>
-      <form
-        className="approval-filters"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const next = normalizeSearch(search);
-          setSearch(next);
-          change("q", next);
-        }}
-      >
-        <div className="approval-search">
-          <Search size={16} aria-hidden="true" />
-          <SearchInput
-            aria-label={msg("搜索编号或角色")}
-            maxLength={200}
-            clearable={!!params.get("q")}
-            onClear={() => { setSearch(""); change("q", ""); }}
-            placeholder={msg("搜索编号或角色")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <Button variant="ghost" type="submit">
-            {msg("搜索")}
-          </Button>
-        </div>
-        <SearchableSelect
-          label={msg("业务类型")}
-          value={params.get("kind") || ""}
-          onValueChange={(v) => change("kind", v)}
-          options={kinds}
-        />
-        <SearchableSelect
-          label={msg("军团")}
-          value={params.get("corporation") || ""}
-          onValueChange={(v) => change("corporation", v)}
-          options={[
-            { value: "", label: msg("全部军团") },
-            ...context.data.corporations.map((c) => ({
-              value: c.id,
-              label: c.name,
-            })),
-          ]}
-        />
-        {tab === "pending" && (
-          <SearchableSelect
-            label={msg("待办类型")}
-            value={
-              view === "information"
-                ? "information"
-                : params.get("status") || ""
-            }
-            onValueChange={(v) => {
-              const p = new URLSearchParams(params);
-              p.delete("cursor");
-              p.set("view", v === "information" ? "information" : "pending");
-              if (v && v !== "information") p.set("status", v);
-              else p.delete("status");
-              setParams(p);
+      <div className="approval-layout">
+        <nav className="approval-tabs" aria-label={msg("审批视图")}>
+          {views.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={tab === id ? "active" : ""}
+              aria-current={tab === id ? "page" : undefined}
+              onPointerEnter={() => warmView(id)}
+              onFocus={() => warmView(id)}
+              onClick={() => change("view", id)}
+            >
+              <Icon size={16} aria-hidden="true" />
+              <span className="approval-tab-label">{label}</span>
+              <span className="approval-tab-count">
+                {unavailable.length ? "—" : (q.data?.counts[id] ?? "—")}
+              </span>
+            </button>
+          ))}
+        </nav>
+        <div className="approval-results">
+          <form
+            className="approval-filters"
+            aria-label={msg("筛选")}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const next = normalizeSearch(search);
+              setSearch(next);
+              change("q", next);
             }}
-            options={[
-              { value: "", label: msg("全部待审批") },
-              { value: "submitted", label: msg("申请") },
-              { value: "cancel_requested", label: msg("申请取消") },
-              { value: "information", label: msg("待补充") },
-            ]}
-          />
-        )}
-        {tab === "history" && (
-          <label className="approval-checkbox">
-            <input
-              type="checkbox"
-              checked={params.get("mine") === "true"}
-              onChange={(e) => change("mine", e.target.checked ? "true" : "")}
-            />
-            {msg("我处理的")}
-          </label>
-        )}
-        {tab !== "pending" && (
-          <SearchableSelect
-            label={msg("状态")}
-            value={params.get("status") || ""}
-            onValueChange={(v) => change("status", v)}
-            options={[
-              { value: "", label: msg("全部状态") },
-              ...(tab === "history"
-                ? [
-                    { value: "approved", label: msg("已批准") },
-                    { value: "completed", label: msg("已完成") },
-                    { value: "fulfilled", label: msg("已发放") },
-                    { value: "rejected", label: msg("已驳回") },
-                    { value: "cancelled", label: msg("已取消") },
-                  ]
-                : Object.entries(progress)
-                    .filter(([key]) =>
-                      tab === "fulfillment"
-                        ? [
-                            "waiting_contract",
-                            "waiting_items",
-                            "awaiting_acceptance",
-                            "coins_review_required",
-                          ].includes(key)
-                        : [
-                            "mismatch",
-                            "multiple_contracts",
-                            "issuer_unverified",
-                            "contract_claimed",
-                            "contract_unavailable",
-                            "evidence_unavailable",
-                            "snapshot_required",
-                          ].includes(key),
-                    )
-                    .map(([value, label]) => ({ value, label }))),
-            ]}
-          />
-        )}
-        <details className="approval-more" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}>
-          <summary>{msg("更多筛选")}</summary>
-          <div>
-            <label>
-              {msg("起始日期（UTC）")}
-              <input
-                type="date"
-                value={params.get("from")?.slice(0, 10) || ""}
-                onChange={(e) =>
-                  change(
-                    "from",
-                    e.target.value ? `${e.target.value}T00:00:00Z` : "",
-                  )
-                }
+          >
+            <div className="approval-search">
+              <Search size={16} aria-hidden="true" />
+              <SearchInput
+                aria-label={msg("搜索编号或角色")}
+                maxLength={200}
+                clearable={!!params.get("q")}
+                onClear={() => { setSearch(""); change("q", ""); }}
+                placeholder={msg("搜索编号或角色")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
               />
-            </label>
-            <label>
-              {msg("截止日期（UTC，不含）")}
-              <input
-                type="date"
-                value={params.get("until")?.slice(0, 10) || ""}
-                onChange={(e) =>
-                  change(
-                    "until",
-                    e.target.value ? `${e.target.value}T00:00:00Z` : "",
-                  )
-                }
-              />
-            </label>
+              <Button variant="ghost" type="submit">
+                {msg("搜索")}
+              </Button>
+            </div>
             <SearchableSelect
-              label={msg("申请人")}
-              value={params.get("account") || ""}
-              onValueChange={(v) => change("account", v)}
+              label={msg("业务类型")}
+              value={params.get("kind") || ""}
+              onValueChange={(v) => change("kind", v)}
+              options={kinds}
+            />
+            <SearchableSelect
+              label={msg("军团")}
+              value={params.get("corporation") || ""}
+              onValueChange={(v) => change("corporation", v)}
               options={[
-                { value: "", label: msg("全部人员") },
-                ...((people.data?.people ?? []).map((p) => ({
-                  value: p.id,
-                  label: p.name,
-                }))),
+                { value: "", label: msg("全部军团") },
+                ...context.data.corporations.map((c) => ({
+                  value: c.id,
+                  label: c.name,
+                })),
               ]}
             />
-            {people.isFetching && <span className="approval-filter-hint" role="status">{msg("正在读取申请人")}</span>}
-            {people.isError && <span className="approval-filter-hint approval-filter-error" role="alert">{msg("申请人筛选暂不可用")}</span>}
-            <Button
-              variant="outline"
-              type="button"
+            {tab === "pending" && (
+              <SearchableSelect
+                label={msg("待办类型")}
+                value={
+                  view === "information"
+                    ? "information"
+                    : params.get("status") || ""
+                }
+                onValueChange={(v) => {
+                  const p = new URLSearchParams(params);
+                  p.delete("cursor");
+                  p.set("view", v === "information" ? "information" : "pending");
+                  if (v && v !== "information") p.set("status", v);
+                  else p.delete("status");
+                  setParams(p);
+                }}
+                options={[
+                  { value: "", label: msg("全部待审批") },
+                  { value: "submitted", label: msg("申请") },
+                  { value: "cancel_requested", label: msg("申请取消") },
+                  { value: "information", label: msg("待补充") },
+                ]}
+              />
+            )}
+            {tab === "history" && (
+              <label className="approval-checkbox">
+                <input
+                  type="checkbox"
+                  checked={params.get("mine") === "true"}
+                  onChange={(e) => change("mine", e.target.checked ? "true" : "")}
+                />
+                {msg("我处理的")}
+              </label>
+            )}
+            {tab !== "pending" && (
+              <SearchableSelect
+                label={msg("状态")}
+                value={params.get("status") || ""}
+                onValueChange={(v) => change("status", v)}
+                options={[
+                  { value: "", label: msg("全部状态") },
+                  ...(tab === "history"
+                    ? [
+                        { value: "approved", label: msg("已批准") },
+                        { value: "completed", label: msg("已完成") },
+                        { value: "fulfilled", label: msg("已发放") },
+                        { value: "rejected", label: msg("已驳回") },
+                        { value: "cancelled", label: msg("已取消") },
+                      ]
+                    : Object.entries(progress)
+                        .filter(([key]) =>
+                          tab === "fulfillment"
+                            ? [
+                                "waiting_contract",
+                                "waiting_items",
+                                "awaiting_acceptance",
+                                "coins_review_required",
+                              ].includes(key)
+                            : [
+                                "mismatch",
+                                "multiple_contracts",
+                                "issuer_unverified",
+                                "contract_claimed",
+                                "contract_unavailable",
+                                "evidence_unavailable",
+                                "snapshot_required",
+                              ].includes(key),
+                        )
+                        .map(([value, label]) => ({ value, label }))),
+                ]}
+              />
+            )}
+            <IconAction
+              className="approval-refresh"
+              disabled={q.isFetching || context.isFetching}
+              aria-busy={q.isFetching || context.isFetching}
+              label={msg("刷新")}
               onClick={() => {
-                setSearch("");
-                setSelected(new Set());
-                setParams({ view });
+                void client.invalidateQueries({ queryKey: ["approval", "queue", user] });
+                void context.refetch();
               }}
             >
-              {msg("重置筛选")}
-            </Button>
-          </div>
-        </details>
-      </form>
-      {unavailable.length > 0 && (
-        <p role="alert">
-          {msg(
-            "部分来源不可用，计数不完整：{0}",
-            unavailable
-              .map((v) =>
-                v === "welfare"
-                  ? msg("军团福利")
-                  : v === "exchange"
-                    ? msg("奖励兑换")
-                    : v === "loan"
-                      ? msg("贷款")
-                      : v,
-              )
-              .join("、"),
-          )}
-          <Button
-            variant="outline"
-            onClick={() => {
-              void q.refetch();
-              void context.refetch();
-            }}
-          >
-            {msg("重试")}
-          </Button>
-        </p>
-      )}
-      {staleSources.length > 0 && unavailable.length === 0 && (
-        <p role="status" className="approval-sync-status">
-          {msg("部分来源正在同步，列表可能暂时落后：{0}", staleSources.join("、"))}
-          <Button
-            variant="outline"
-            onClick={() => void q.refetch()}
-          >
-            {msg("刷新")}
-          </Button>
-        </p>
-      )}
-      {q.isError ? (
-        <p role="alert">
-          {q.error.message}
-          <Button onClick={() => void q.refetch()}>{msg("重试")}</Button>
-        </p>
-      ) : !q.data ? (
-        <p role="status">{msg("正在读取")}</p>
-      ) : (
-        <>
-          {tab === "fulfillment" && (
-            <>
-              <div className="approval-batch-toolbar">
-                <label className="approval-checkbox">
+              <RefreshCw size={17} />
+            </IconAction>
+            <details className="approval-more" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}>
+              <summary>{msg("更多筛选")}</summary>
+              <div>
+                <label>
+                  {msg("起始日期（UTC）")}
                   <input
-                    type="checkbox"
-                    checked={allSelected}
+                    type="date"
+                    value={params.get("from")?.slice(0, 10) || ""}
                     onChange={(e) =>
-                      setSelected(
-                        e.target.checked
-                          ? new Set(batchItems.map((v) => `${v.source}:${v.id}`))
-                          : new Set(),
+                      change(
+                        "from",
+                        e.target.value ? `${e.target.value}T00:00:00Z` : "",
                       )
                     }
-                    disabled={!batchItems.length || settling}
                   />
-                  {msg("全选同组")}
                 </label>
-                <span className="approval-batch-count">{msg("已选 {0} 项", String(selectedItems.length))}</span>
-                <Button disabled={!selectedItems.length || settling} onClick={() => void submitSettlement()}>
-                  <Layers3 size={16} aria-hidden="true" />
-                  {settling ? msg("提交中") : msg("批量结算")}
+                <label>
+                  {msg("截止日期（UTC，不含）")}
+                  <input
+                    type="date"
+                    value={params.get("until")?.slice(0, 10) || ""}
+                    onChange={(e) =>
+                      change(
+                        "until",
+                        e.target.value ? `${e.target.value}T00:00:00Z` : "",
+                      )
+                    }
+                  />
+                </label>
+                <SearchableSelect
+                  label={msg("申请人")}
+                  value={params.get("account") || ""}
+                  onValueChange={(v) => change("account", v)}
+                  options={[
+                    { value: "", label: msg("全部人员") },
+                    ...((people.data?.people ?? []).map((p) => ({
+                      value: p.id,
+                      label: p.name,
+                    }))),
+                  ]}
+                />
+                {people.isFetching && <span className="approval-filter-hint" role="status">{msg("正在读取申请人")}</span>}
+                {people.isError && <span className="approval-filter-hint approval-filter-error" role="alert">{msg("申请人筛选暂不可用")}</span>}
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setSelected(new Set());
+                    setParams({ view });
+                  }}
+                >
+                  {msg("重置筛选")}
                 </Button>
+              </div>
+            </details>
+          </form>
+          {unavailable.length > 0 && (
+            <p role="alert">
+              {msg(
+                "部分来源不可用，计数不完整：{0}",
+                unavailable
+                  .map((v) =>
+                    v === "welfare"
+                      ? msg("军团福利")
+                      : v === "exchange"
+                        ? msg("奖励兑换")
+                        : v === "loan"
+                          ? msg("贷款")
+                          : v,
+                  )
+                  .join("、"),
+              )}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  void q.refetch();
+                  void context.refetch();
+                }}
+              >
+                {msg("重试")}
+              </Button>
+            </p>
+          )}
+          {staleSources.length > 0 && unavailable.length === 0 && (
+            <p role="status" className="approval-sync-status">
+              {msg("部分来源正在同步，列表可能暂时落后：{0}", staleSources.join("、"))}
+              <Button
+                variant="outline"
+                onClick={() => void q.refetch()}
+              >
+                {msg("刷新")}
+              </Button>
+            </p>
+          )}
+          {q.isError ? (
+            <p role="alert">
+              {q.error.message}
+              <Button onClick={() => void q.refetch()}>{msg("重试")}</Button>
+            </p>
+          ) : !q.data ? (
+            <p role="status">{msg("正在读取")}</p>
+          ) : (
+            <>
+              {tab === "fulfillment" && (
+                <>
+                  <div className="approval-batch-toolbar">
+                    <label className="approval-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={allSelected}
+                        onChange={(e) =>
+                          setSelected(
+                            e.target.checked
+                              ? new Set(batchItems.map((v) => `${v.source}:${v.id}`))
+                              : new Set(),
+                          )
+                        }
+                        disabled={!batchItems.length || settling}
+                      />
+                      {msg("全选同组")}
+                    </label>
+                    <span className="approval-batch-count">{msg("已选 {0} 项", String(selectedItems.length))}</span>
+                    <Button disabled={!selectedItems.length || settling} onClick={() => void submitSettlement()}>
+                      <Layers3 size={16} aria-hidden="true" />
+                      {settling ? msg("提交中") : msg("批量结算")}
+                    </Button>
+                  </div>
+                </>
+              )}
+              <div className="approval-table-wrap">
+              <table className="approval-table">
+                <thead>
+                  <tr>
+                    {tab === "fulfillment" && <th className="approval-select-cell"><span className="sr-only">{msg("选择")}</span></th>}
+                    <th
+                      aria-sort={
+                        sort.startsWith("id_")
+                          ? sort === "id_desc"
+                            ? "descending"
+                            : "ascending"
+                          : "none"
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="approval-sort-button"
+                        aria-label={msg("切换排序")}
+                        onClick={() =>
+                          change(
+                            "sort",
+                            sort.startsWith("id_")
+                              ? sort === "id_desc"
+                                ? "id_asc"
+                                : "id_desc"
+                              : "id_asc",
+                          )
+                        }
+                      >
+                        {msg("类型与编号")}
+                        {sort.startsWith("id_") ? (
+                          sort === "id_desc" ? (
+                            <ChevronDown size={14} aria-hidden="true" />
+                          ) : (
+                            <ChevronUp size={14} aria-hidden="true" />
+                          )
+                        ) : (
+                          <ChevronsUpDown size={14} aria-hidden="true" />
+                        )}
+                      </button>
+                    </th>
+                    <th>{msg("申请人")}</th>
+                    <th>{msg("项目或舰船")}</th>
+                    <th>{msg("金额与物品")}</th>
+                    <th>{msg("状态")}</th>
+                    <th
+                      aria-sort={
+                        sort.startsWith("time_")
+                          ? sort === "time_desc"
+                            ? "descending"
+                            : "ascending"
+                          : "none"
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="approval-sort-button"
+                        aria-label={msg("切换排序")}
+                        onClick={() =>
+                          change(
+                            "sort",
+                            sort.startsWith("time_")
+                              ? sort === "time_desc"
+                                ? "time_asc"
+                                : "time_desc"
+                              : "time_asc",
+                          )
+                        }
+                      >
+                        {tab === "history" ? msg("处理时间") : msg("申请时间")}
+                        {sort.startsWith("time_") ? (
+                          sort === "time_desc" ? (
+                            <ChevronDown size={14} aria-hidden="true" />
+                          ) : (
+                            <ChevronUp size={14} aria-hidden="true" />
+                          )
+                        ) : (
+                          <ChevronsUpDown size={14} aria-hidden="true" />
+                        )}
+                      </button>
+                    </th>
+                    <th>
+                      <span className="sr-only">{msg("查看")}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleBatches.map((batch) => (
+                    <SettlementTableRow
+                      key={`batch:${batch.id}`}
+                      batch={batch}
+                      selectable={tab === "fulfillment"}
+                      mainAccount={
+                        (q.data?.items ?? [])
+                          .filter((item) =>
+                            (batch.entries ?? []).some(
+                              (entry) =>
+                                entry.source === item.source && entry.source_id === item.id,
+                            ),
+                          )
+                          .map((item) => item.applicant || item.recipient)
+                          .find(Boolean) || "—"
+                      }
+                      onOpen={() => {
+                        const p = new URLSearchParams(params);
+                        p.delete("source");
+                        p.delete("id");
+                        p.set("batch", batch.id);
+                        setParams(p);
+                      }}
+                    />
+                  ))}
+                  {(tab === "fulfillment" ? selectable : q.data.items).map((v) => (
+                    <tr key={`${v.source}:${v.id}`}>
+                      {tab === "fulfillment" && (
+                        <td className="approval-select-cell">
+                          <input
+                            type="checkbox"
+                            checked={selected.has(`${v.source}:${v.id}`)}
+                            onChange={(e) => {
+                              const key = `${v.source}:${v.id}`;
+                              setSelected((current) => {
+                                const next = new Set(current);
+                                if (e.target.checked) next.add(key);
+                                else next.delete(key);
+                                return next;
+                              });
+                            }}
+                            aria-label={msg("选择 {0} #{1}", typeLabel(v), v.id)}
+                            disabled={settling || (!!selectedAccount && v.account_id !== selectedAccount)}
+                          />
+                        </td>
+                      )}
+                      <td>
+                        <strong>{typeLabel(v)}</strong>
+                        <small>#{v.id}</small>
+                      </td>
+                      <td>
+                        <strong>{v.applicant || v.recipient || "—"}</strong>
+                        {v.applicant && v.applicant !== v.recipient && (
+                          <small>{v.recipient}</small>
+                        )}
+                      </td>
+                      <td className="approval-title">{v.title || typeLabel(v)}</td>
+                      <td>
+                        <ApprovalValue item={v} />
+                      </td>
+                      <td>
+                        <span
+                          className={`approval-status ${tab === "exceptions" ? "exception" : ""}`}
+                        >
+                          {statusLabel(v)}
+                        </span>
+                        {tab === "history" && v.action && (
+                          <small>{actionLabels[v.action] || msg("已处理")}</small>
+                        )}
+                      </td>
+                      <td>
+                        <time dateTime={v.time}>{date(v.time)}</time>
+                      </td>
+                      <td>
+                        <IconAction
+                          label={msg("查看 {0} #{1}", typeLabel(v), v.id)}
+                          onPointerEnter={() => preloadDetail(v.source)}
+                          onFocus={() => preloadDetail(v.source)}
+                          onClick={() => {
+                            preloadDetail(v.source);
+                            const p = new URLSearchParams(params);
+                            p.set("source", v.source);
+                            p.set("id", v.id);
+                            setParams(p);
+                          }}
+                        >
+                          <ChevronRight size={18} />
+                        </IconAction>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!(tab === "fulfillment" ? selectable.length : q.data.items.length) && !visibleBatches.length && (
+                <div className="approval-empty">
+                  <ClipboardCheck size={28} />
+                  <p>{msg("暂无符合条件的记录")}</p>
+                </div>
+              )}
               </div>
             </>
           )}
-          <div className="approval-table-wrap">
-          <table className="approval-table">
-            <thead>
-              <tr>
-                {tab === "fulfillment" && <th className="approval-select-cell"><span className="sr-only">{msg("选择")}</span></th>}
-                <th
-                  aria-sort={
-                    sort.startsWith("id_")
-                      ? sort === "id_desc"
-                        ? "descending"
-                        : "ascending"
-                      : "none"
-                  }
-                >
-                  <button
-                    type="button"
-                    className="approval-sort-button"
-                    aria-label={msg("切换排序")}
-                    onClick={() =>
-                      change(
-                        "sort",
-                        sort.startsWith("id_")
-                          ? sort === "id_desc"
-                            ? "id_asc"
-                            : "id_desc"
-                          : "id_asc",
-                      )
-                    }
-                  >
-                    {msg("类型与编号")}
-                    {sort.startsWith("id_") ? (
-                      sort === "id_desc" ? (
-                        <ChevronDown size={14} aria-hidden="true" />
-                      ) : (
-                        <ChevronUp size={14} aria-hidden="true" />
-                      )
-                    ) : (
-                      <ChevronsUpDown size={14} aria-hidden="true" />
-                    )}
-                  </button>
-                </th>
-                <th>{msg("申请人")}</th>
-                <th>{msg("项目或舰船")}</th>
-                <th>{msg("金额与物品")}</th>
-                <th>{msg("状态")}</th>
-                <th
-                  aria-sort={
-                    sort.startsWith("time_")
-                      ? sort === "time_desc"
-                        ? "descending"
-                        : "ascending"
-                      : "none"
-                  }
-                >
-                  <button
-                    type="button"
-                    className="approval-sort-button"
-                    aria-label={msg("切换排序")}
-                    onClick={() =>
-                      change(
-                        "sort",
-                        sort.startsWith("time_")
-                          ? sort === "time_desc"
-                            ? "time_asc"
-                            : "time_desc"
-                          : "time_asc",
-                      )
-                    }
-                  >
-                    {tab === "history" ? msg("处理时间") : msg("申请时间")}
-                    {sort.startsWith("time_") ? (
-                      sort === "time_desc" ? (
-                        <ChevronDown size={14} aria-hidden="true" />
-                      ) : (
-                        <ChevronUp size={14} aria-hidden="true" />
-                      )
-                    ) : (
-                      <ChevronsUpDown size={14} aria-hidden="true" />
-                    )}
-                  </button>
-                </th>
-                <th>
-                  <span className="sr-only">{msg("查看")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleBatches.map((batch) => (
-                <SettlementTableRow
-                  key={`batch:${batch.id}`}
-                  batch={batch}
-                  selectable={tab === "fulfillment"}
-                  mainAccount={
-                    (q.data?.items ?? [])
-                      .filter((item) =>
-                        (batch.entries ?? []).some(
-                          (entry) =>
-                            entry.source === item.source && entry.source_id === item.id,
-                        ),
-                      )
-                      .map((item) => item.applicant || item.recipient)
-                      .find(Boolean) || "—"
-                  }
-                  onOpen={() => {
-                    const p = new URLSearchParams(params);
-                    p.delete("source");
-                    p.delete("id");
-                    p.set("batch", batch.id);
-                    setParams(p);
-                  }}
-                />
-              ))}
-              {(tab === "fulfillment" ? selectable : q.data.items).map((v) => (
-                <tr key={`${v.source}:${v.id}`}>
-                  {tab === "fulfillment" && (
-                    <td className="approval-select-cell">
-                      <input
-                        type="checkbox"
-                        checked={selected.has(`${v.source}:${v.id}`)}
-                        onChange={(e) => {
-                          const key = `${v.source}:${v.id}`;
-                          setSelected((current) => {
-                            const next = new Set(current);
-                            if (e.target.checked) next.add(key);
-                            else next.delete(key);
-                            return next;
-                          });
-                        }}
-                        aria-label={msg("选择 {0} #{1}", typeLabel(v), v.id)}
-                        disabled={settling || (!!selectedAccount && v.account_id !== selectedAccount)}
-                      />
-                    </td>
-                  )}
-                  <td>
-                    <strong>{typeLabel(v)}</strong>
-                    <small>#{v.id}</small>
-                  </td>
-                  <td>
-                    <strong>{v.applicant || v.recipient || "—"}</strong>
-                    {v.applicant && v.applicant !== v.recipient && (
-                      <small>{v.recipient}</small>
-                    )}
-                  </td>
-                  <td className="approval-title">{v.title || typeLabel(v)}</td>
-                  <td>
-                    <ApprovalValue item={v} />
-                  </td>
-                  <td>
-                    <span
-                      className={`approval-status ${tab === "exceptions" ? "exception" : ""}`}
-                    >
-                      {statusLabel(v)}
-                    </span>
-                    {tab === "history" && v.action && (
-                      <small>{actionLabels[v.action] || msg("已处理")}</small>
-                    )}
-                  </td>
-                  <td>
-                    <time dateTime={v.time}>{date(v.time)}</time>
-                  </td>
-                  <td>
-                    <IconAction
-                      label={msg("查看 {0} #{1}", typeLabel(v), v.id)}
-                      onPointerEnter={() => preloadDetail(v.source)}
-                      onFocus={() => preloadDetail(v.source)}
-                      onClick={() => {
-                        preloadDetail(v.source);
-                        const p = new URLSearchParams(params);
-                        p.set("source", v.source);
-                        p.set("id", v.id);
-                        setParams(p);
-                      }}
-                    >
-                      <ChevronRight size={18} />
-                    </IconAction>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!(tab === "fulfillment" ? selectable.length : q.data.items.length) && !visibleBatches.length && (
-            <div className="approval-empty">
-              <ClipboardCheck size={28} />
-              <p>{msg("暂无符合条件的记录")}</p>
+          {(params.has("cursor") || q.data?.next_cursor) && (
+            <div className="approval-pagination">
+              <Button
+                variant="outline"
+                disabled={!params.has("cursor")}
+                onClick={() => change("cursor", "")}
+              >
+                {msg("返回首页")}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!q.data?.next_cursor || unavailable.length > 0}
+                onClick={() => change("cursor", q.data!.next_cursor)}
+              >
+                {msg("下一页")}
+              </Button>
             </div>
           )}
-          </div>
-        </>
-      )}
-      {(params.has("cursor") || q.data?.next_cursor) && (
-        <div className="approval-pagination">
-          <Button
-            variant="outline"
-            disabled={!params.has("cursor")}
-            onClick={() => change("cursor", "")}
-          >
-            {msg("返回首页")}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!q.data?.next_cursor || unavailable.length > 0}
-            onClick={() => change("cursor", q.data!.next_cursor)}
-          >
-            {msg("下一页")}
-          </Button>
         </div>
-      )}
+      </div>
       {params.get("source") && params.get("id") && (
         <Suspense
           fallback={
