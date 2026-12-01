@@ -1,5 +1,7 @@
 # 项目状态
 
+2026-12-01 生产前端已发布 `v0.1.0-hig-workspaces-20261201`。军团运营、审批中心、合同详情与钱包按 Apple HIG 重排。公网页面与资源校验通过，后端就绪。详见[发布记录](history/hig-workspaces-release-20261201.md)。
+
 2026-12-01 公网前端已发布 `v0.1.0-wallet-bounty-balance-20261201`，源码 main `48f0e5a`。个人钱包流水拆行时补齐收入行的扣税前余额，军团税金行显示原始余额。公网钱包及其脚本与发布包一致，后端健康检查通过。详见[发布记录](history/wallet-bounty-balance-release-20261201.md)。
 
 2026-11-30 SeAT 静态前端已发布 `v0.1.0-sentry-shared-console-20261130`，源码为 main `4e3feea`。预警页统一页头、接入表单和收费开关，共享弹窗修复 Esc 与焦点回归。153 项前端测试通过，线上首页、预警页和入口脚本与归档一致。详见[发布记录](history/sentry-shared-console-release-20261130.md)。
