@@ -17,6 +17,8 @@ it("validates exact transfer-adjusted totals while retaining old summary compati
       ],
     }),
   ).toBe(true);
+  expect(isSummary({ items: [{ ...item, market_transaction_net: "-9007199254740993.12" }] })).toBe(true);
+  expect(isSummary({ items: [{ ...item, market_transaction_net: -100 }] })).toBe(false);
   expect(isSummary({ items: [{ ...item, earned_income: 100 }] })).toBe(false);
   expect(isSummary({ items: [{ ...item, spent_expense: null }] })).toBe(false);
 });

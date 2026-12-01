@@ -154,6 +154,17 @@
     gap: 14px;
     min-width: 0;
   }
+  .desk-body[data-review="true"]:has(> .desk-side):has(> .desk-wallet) {
+    grid-template-rows: max-content 1fr;
+  }
+  .desk-body[data-review="true"]:has(> .desk-wallet) > .desk-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .desk-body[data-review="true"]:has(> .desk-side) > .desk-wallet {
+    grid-column: 1;
+    grid-row: 2;
+  }
 }
 .desk-heading,
 .desk-section-heading,
@@ -321,192 +332,193 @@
   justify-content: space-between;
 }
 .desk-wallet > .desk-panel {
-  gap: 12px;
-  padding: 14px 18px 12px;
+  gap: 14px;
+  padding: 16px 18px;
 }
 .desk-wallet-overview {
   display: grid;
-  border: 1px solid var(--content-separator);
-  border-radius: 12px;
-  background: var(--content-recess);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
 }
-.desk-isk {
+.desk-wallet-totals {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  padding-block-end: 14px;
+  border-block-end: 1px solid var(--content-separator);
+}
+.desk-isk,
+.desk-wallet-tally {
   display: grid;
   align-content: start;
   gap: 4px;
-  padding: 12px 16px;
+  min-width: 0;
+}
+.desk-wallet-pace {
+  container: wallet-pace / inline-size;
+}
+.desk-wallet-pace,
+.desk-wallet-statement {
   min-width: 0;
 }
 .desk-isk > span,
-.desk-wallet-speed > div > span,
+.desk-wallet-tally > span,
+.desk-wallet-rate-label,
 .desk-wallet-monthly dt,
-.desk-wallet-columns,
+.desk-wallet-bill-caption,
 .desk-wallet small,
 .desk-wallet .desk-more {
-  color: var(--text-secondary);
   font-size: 0.8125rem;
+  line-height: 1.4;
 }
-.desk-wallet .desk-more {
-  color: var(--primary);
+.desk-isk > span,
+.desk-wallet-tally > span,
+.desk-wallet-rate-label,
+.desk-wallet-monthly dt,
+.desk-wallet-bill-caption,
+.desk-wallet small {
+  color: var(--text-secondary);
+}
+.desk-wallet-bill-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-weight: 400;
 }
 .desk-wallet strong,
-.desk-wallet-value,
 .desk-wallet-monthly dd {
   font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.desk-wallet-speed {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 0;
-  padding: 10px 0;
-  min-width: 0;
-  border-block-start: 1px solid var(--content-separator);
+.desk-isk strong,
+.desk-wallet-tally strong {
+  font-weight: 650;
 }
-.desk-wallet-speed > div {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-  padding-inline: 16px;
-}
-.desk-wallet-speed > div + div {
-  border-inline-start: 1px solid var(--content-separator);
-}
-.desk-wallet-speed > div > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-wrap: anywhere;
-}
-.desk-wallet-speed svg {
-  color: var(--primary);
-  flex-shrink: 0;
-}
-.desk-wallet-speed > div + div svg {
-  color: var(--muted);
-}
-.desk-wallet-speed > small {
-  grid-column: 1 / -1;
-  padding-inline: 16px;
-}
-.desk-wallet-monthly {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0;
-  padding-block: 10px;
-  border-block-start: 1px solid var(--content-separator);
-}
-.desk-wallet-monthly > div {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-  padding-inline: 16px;
-}
-.desk-wallet-monthly > div + div {
-  border-inline-start: 1px solid var(--content-separator);
+.desk-wallet .desk-wallet-speed strong,
+.desk-wallet-monthly dd {
+  font-weight: 400;
 }
 .desk-wallet-monthly dd {
+  text-align: end;
+}
+.desk-wallet-monthly {
   margin: 0;
 }
-@container wallet-summary (min-width: 850px) {
-  .desk-wallet-monthly {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-@container wallet-summary (521px <= width < 850px) {
-  .desk-wallet-monthly {
-    row-gap: 12px;
-  }
-  .desk-wallet-monthly > div:nth-child(4) {
-    border-inline-start: 0;
-  }
-}
-@container wallet-summary (min-width: 680px) {
-  .desk-wallet-overview {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 2fr);
-  }
-  .desk-wallet-speed {
-    border-block-start: 0;
-    border-inline-start: 1px solid var(--content-separator);
-  }
-}
-.desk-wallet-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.desk-wallet-columns,
-.desk-wallet-list a {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding-inline: 8px;
-  border-block-end: 1px solid var(--content-separator);
-  min-width: 0;
-}
-.desk-wallet-columns {
-  padding-block: 5px 7px;
-}
-.desk-wallet-list a {
-  min-height: 44px;
+.desk-wallet-monthly > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
   padding-block: 5px;
 }
-.desk-wallet-list li:last-child a {
-  border-block-end: 0;
+.desk-wallet-monthly > div:nth-child(3) {
+  margin-block-start: 4px;
+  padding-block-start: 9px;
+  border-block-start: 1px solid var(--content-separator);
 }
-.desk-wallet-list a:hover {
-  background: var(--content-recess);
+.desk-wallet-monthly dd {
+  min-width: 0;
+  margin: 0;
+  margin-inline-start: auto;
 }
-.desk-wallet-person {
+.desk-wallet-speed {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
+  gap: 8px 12px;
+}
+.desk-wallet-rate-caption {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.desk-wallet-rate {
+  --rate-color: var(--primary);
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
   align-items: center;
-  gap: 8px;
+}
+.desk-wallet-rate[data-direction="expense"] {
+  --rate-color: var(--text-secondary);
+}
+.desk-wallet-rate-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.desk-wallet-person .desk-avatar {
-  width: 30px;
-  height: 30px;
+.desk-wallet-rate-label svg {
+  flex: none;
+  color: var(--rate-color);
 }
-.desk-wallet-person small {
+.desk-wallet-rate-track {
+  grid-column: 2;
+  grid-row: 1;
+  height: 5px;
+  background: var(--content-separator);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.desk-wallet-rate-track > span {
   display: block;
-  margin-top: 2px;
+  height: 100%;
+  background: var(--rate-color);
+  border-radius: inherit;
 }
-.desk-wallet-columns > :last-child,
-.desk-wallet-value {
+.desk-wallet-rate strong {
+  grid-column: -2 / -1;
+  grid-row: 1;
+  min-width: 0;
   text-align: end;
 }
-@container wallet-summary (max-width: 520px) {
-  .desk-wallet-speed > :is(div, small) {
-    padding-inline: 11px;
+@media (forced-colors: active) {
+  .desk-wallet-rate-track {
+    forced-color-adjust: none;
+    background: GrayText;
   }
-  .desk-wallet-monthly {
+  .desk-wallet-rate-track > span {
+    background: CanvasText;
+  }
+}
+@container wallet-summary (min-width: 640px) {
+  .desk-wallet-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: start;
+  }
+}
+@container wallet-summary (max-width: 639px) {
+  .desk-wallet-pace {
+    border-block-start: 1px solid var(--content-separator);
+    padding-block-start: 12px;
+  }
+}
+@container wallet-pace (max-width: 420px) {
+  .desk-wallet-speed {
+    grid-template-columns: minmax(0, 1fr) fit-content(60%);
+    gap: 10px 8px;
+  }
+  .desk-wallet-rate {
+    row-gap: 4px;
+  }
+  .desk-wallet-rate-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+@container wallet-summary (max-width: 319px) {
+  .desk-wallet-totals {
     grid-template-columns: minmax(0, 1fr);
-    padding-block: 5px;
-  }
-  .desk-wallet-monthly > div {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-    gap: 8px;
-    padding: 4px 11px;
-  }
-  .desk-wallet-monthly > div + div {
-    border-inline-start: 0;
-  }
-  .desk-wallet-monthly dd {
-    text-align: end;
-  }
-  .desk-wallet-columns,
-  .desk-wallet-list a {
-    gap: 8px;
-    padding-inline: 4px;
   }
 }
 .desk-shortcuts {

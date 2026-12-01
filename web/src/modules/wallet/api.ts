@@ -48,6 +48,7 @@ export type Summary = {
     spent_expense?: string;
     corporation_tax_paid?: string;
     market_sale_proceeds?: string;
+    market_transaction_net?: string;
     owner_id: string;
     balance: string | null;
     observed_at: string | null;
@@ -133,7 +134,8 @@ export function isSummary(v: unknown): v is Summary {
     (row.earned_income === undefined || typeof row.earned_income === "string") &&
     (row.spent_expense === undefined || typeof row.spent_expense === "string") &&
     (row.corporation_tax_paid === undefined || typeof row.corporation_tax_paid === "string") &&
-    (row.market_sale_proceeds === undefined || typeof row.market_sale_proceeds === "string"),
+    (row.market_sale_proceeds === undefined || typeof row.market_sale_proceeds === "string") &&
+    (row.market_transaction_net === undefined || typeof row.market_transaction_net === "string"),
   );
 }
 export const context = (member: string, signal?: AbortSignal) =>

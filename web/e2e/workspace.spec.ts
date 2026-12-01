@@ -148,8 +148,8 @@ async function setup(
     else if (p.endsWith("/wallet/summary"))
       data = {
         items: empty ? [] : [
-          { owner_id: "125", balance: "0", observed_at: "2026-09-21T03:00:00Z", income: "0", expense: "1000000000", earned_income: "0", spent_expense: "1000000000" },
-          { owner_id: "124", balance: "1234567890.12", observed_at: "2026-09-21T03:00:00Z", income: "3000000000", expense: "0", earned_income: "3000000000", spent_expense: "0" },
+          { owner_id: "125", balance: "0", observed_at: "2026-09-21T03:00:00Z", income: "0", expense: "1000000000", earned_income: "0", spent_expense: "1000000000", corporation_tax_paid: "25000000", market_sale_proceeds: "0", market_transaction_net: "-140000000" },
+          { owner_id: "124", balance: "1234567890.12", observed_at: "2026-09-21T03:00:00Z", income: "3000000000", expense: "0", earned_income: "3000000000", spent_expense: "0", corporation_tax_paid: "10000000", market_sale_proceeds: "830000000", market_transaction_net: "710000000" },
         ],
       };
     else if (p.endsWith("/wallet/records"))
@@ -385,7 +385,7 @@ test("普通成员不读取审批队列，不加载关闭模块", async ({ page 
   expect(reads.some((p) => p.startsWith("/api/v1/wallet/"))).toBe(false);
 });
 
-test("审批视图的最近兑换紧接常用入口，钱包位于下一层", async ({ page }) => {
+test("审批视图的钱包紧接待办，最近兑换紧接常用入口", async ({ page }) => {
   const reads = await setup(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -397,13 +397,6 @@ test("审批视图的最近兑换紧接常用入口，钱包位于下一层", as
   await expect(pap).toContainText("达标");
   await expect(pap).not.toContainText("72");
   await expect(page.locator(".desk-isk strong")).toHaveText("1,234,567,890");
-  await expect(page.locator(".desk-wallet-list li")).toHaveCount(3);
-  await expect(page.locator(".desk-wallet-list li").first()).toContainText(
-    "Main Pilot",
-  );
-  await expect(page.locator(".desk-wallet-value").first()).toHaveText(
-    "余额（ISK） 1,234,567,890",
-  );
   await expect(page.getByText("已读取 2/5 个角色钱包")).toBeVisible();
   const tasks = page.locator(".desk-taskflow");
   const brief = page.locator(".desk-summary");
@@ -421,15 +414,13 @@ test("审批视图的最近兑换紧接常用入口，钱包位于下一层", as
   expect(shortcutRect!.y).toBeCloseTo(taskRect!.y, 0);
   expect(ordersRect!.x).toBeCloseTo(shortcutRect!.x, 0);
   expect(ordersRect!.y - (shortcutRect!.y + shortcutRect!.height)).toBeCloseTo(14, 0);
-  expect((await wallet.boundingBox())!.y).toBeGreaterThanOrEqual(
-    Math.max(taskRect!.y + taskRect!.height, ordersRect!.y + ordersRect!.height),
-  );
-  await expect(page.locator(".desk-wallet-value").nth(1)).toHaveText(
-    "余额（ISK） 0",
-  );
-  await expect(page.locator(".desk-wallet-list")).not.toContainText(
-    "Corporation wallet",
-  );
+  const walletRect = (await wallet.boundingBox())!;
+  expect(walletRect.x).toBeCloseTo(taskRect!.x, 0);
+  expect(walletRect.width).toBeCloseTo(taskRect!.width, 0);
+  expect(walletRect.y - taskRect!.y - taskRect!.height).toBeCloseTo(18, 0);
+  await expect(wallet).not.toContainText("Main Pilot");
+  await expect(wallet).not.toContainText("Corporation wallet");
+  await expect(wallet.getByRole("link", { name: "查看全部" })).toHaveAttribute("href", "/wallet");
   expect(new Set(reads.filter((p) => p.startsWith("/api/v1/wallet/summary?"))).size).toBe(1);
   expect(reads.some((p) => p.startsWith("/api/v1/wallet/records"))).toBe(false);
   expect(reads.some((p) => p.startsWith("/api/v1/wallet/context"))).toBe(false);
@@ -451,6 +442,19 @@ test("审批视图的最近兑换紧接常用入口，钱包位于下一层", as
   expect((await wallet.boundingBox())!.y).toBeGreaterThanOrEqual(stackedOrders!.y + stackedOrders!.height);
 });
 
+test("审批待办为空时钱包随左栏上移", async ({ page }, info) => {
+  await setup(page, { empty: true });
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.goto("/workspace");
+  await expect(page.getByText("当前分类暂无待办")).toBeVisible();
+  const review = (await page.locator(".desk-review").boundingBox())!;
+  const wallet = (await page.locator(".desk-wallet").boundingBox())!;
+  const right = (await page.locator(".desk-orders-panel").boundingBox())!;
+  expect(wallet.y - review.y - review.height).toBeCloseTo(18, 0);
+  expect(wallet.y).toBeLessThan(right.y + right.height);
+  await page.locator(".desk-body").screenshot({ path: info.outputPath("short-review.png") });
+});
+
 test("钱包无快照与PAP失败不冒充零值", async ({ page }) => {
   await setup(page);
   await page.route("**/api/v1/attendance/alliance-pap", (r) =>
@@ -467,9 +471,7 @@ test("钱包无快照与PAP失败不冒充零值", async ({ page }) => {
   await expect(pap).toContainText("数据暂不可用");
   await expect(pap.locator(".desk-summary-value strong")).toHaveText("—");
   await expect(page.locator(".desk-isk strong")).toHaveText("—");
-  await expect(
-    page.getByText("暂无余额记录", { exact: true }).first(),
-  ).toBeVisible();
+  await expect(page.locator(".desk-isk").getByRole("status")).toContainText("已读取 0/5 个角色钱包");
 });
 
 test("全部钱包精确合计，缺少单角色快照只显示已读取余额", async ({ page }) => {
@@ -750,52 +752,87 @@ test("联盟图表遵循配置门槛，完整钱包显示真实收支速度", as
   const income = wallet.locator(".desk-wallet-speed > div").first();
   const expense = wallet.locator(".desk-wallet-speed > div").last();
   const monthly = wallet.locator(".desk-wallet-monthly");
-  const roles = wallet.locator(".desk-wallet-list");
-  await expect(wallet.locator(".desk-wallet-columns > span")).toHaveText([
-    "角色",
-    "余额（ISK）",
-  ]);
+  await expect(wallet).not.toContainText("Main Pilot");
+  await expect(wallet).not.toContainText("Alt Pilot");
+  await expect(wallet.locator("img, a[href*='owner=']")).toHaveCount(0);
+  await expect(wallet.getByRole("link", { name: "查看全部" })).toHaveAttribute("href", "/wallet");
   await expect(wallet.locator("time")).toHaveCount(0);
   await expect(wallet.getByText("本月日均，不含转账", { exact: false })).toHaveCount(1);
-  await expect(roles.locator("a").first()).toHaveAttribute("href", "/wallet?owner=124");
 
-  for (const width of [1440, 375, 280]) {
+  const totals = wallet.locator(".desk-wallet-totals");
+  const statement = wallet.locator(".desk-wallet-statement");
+  const speed = wallet.locator(".desk-wallet-speed");
+  await expect(wallet.locator("details, summary")).toHaveCount(0);
+  await expect(speed).toBeVisible();
+  await expect(wallet.locator(".desk-wallet-tally strong")).toHaveText("2,000,000,000");
+  for (const width of [1440, 1024, 768, 375, 280]) {
     await page.setViewportSize({ width, height: 1000 });
+    await expect(statement.getByRole("heading", { name: /本月收支/ })).toBeVisible();
+    await expect(monthly.locator("dd:visible")).toHaveCount(4);
+    await expect(speed.locator("strong:visible")).toHaveCount(2);
+    for (const part of [total, totals, statement, wallet.locator(".desk-wallet-tally"), monthly, speed]) {
+      await expect(part).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    }
     const valueSizes = await wallet
-      .locator("strong, .desk-wallet-monthly dd, .desk-wallet-value")
+      .locator("strong, .desk-wallet-monthly dd")
       .evaluateAll((values) => values.map((value) => getComputedStyle(value).fontSize));
     const labelSizes = await wallet
-      .locator(".desk-isk > span, .desk-wallet-speed > div > span, dt, .desk-wallet-columns, small, .desk-more")
+      .locator(".desk-isk span, .desk-wallet-rate-label, dt, small, .desk-more")
       .evaluateAll((labels) => labels.map((label) => getComputedStyle(label).fontSize));
-    expect(new Set(valueSizes).size).toBe(1);
-    expect(new Set(labelSizes).size).toBe(1);
-    const balanceBox = (await total.boundingBox())!;
-    const incomeBox = (await income.boundingBox())!;
-    const expenseBox = (await expense.boundingBox())!;
-    const monthlyBox = (await monthly.boundingBox())!;
-    const firstMonthlyItem = (await monthly.locator("div").first().boundingBox())!;
-    const lastMonthlyItem = (await monthly.locator("div").last().boundingBox())!;
-    expect(incomeBox.y).toBeCloseTo(expenseBox.y, 0);
-    expect(expenseBox.x).toBeGreaterThanOrEqual(incomeBox.x + incomeBox.width);
-    expect(monthlyBox.y).toBeGreaterThan(incomeBox.y + incomeBox.height);
-    expect((await roles.boundingBox())!.y).toBeGreaterThan(monthlyBox.y + monthlyBox.height);
-    if (width === 1440) {
-      expect(incomeBox.x).toBeGreaterThanOrEqual(balanceBox.x + balanceBox.width);
-      expect(lastMonthlyItem.y).toBeCloseTo(firstMonthlyItem.y, 0);
-      expect(lastMonthlyItem.x).toBeGreaterThan(firstMonthlyItem.x);
+    expect([...new Set(valueSizes)]).toEqual(["16px"]);
+    expect([...new Set(labelSizes)]).toEqual(["13px"]);
+    const panelWidth = (await wallet.boundingBox())!.width;
+    const header = (await totals.boundingBox())!;
+    const bill = (await statement.boundingBox())!;
+    const rates = (await speed.boundingBox())!;
+    expect(bill.y).toBeGreaterThan(header.y + header.height);
+    if (panelWidth >= 640) {
+      expect(rates.y).toBeCloseTo(bill.y, 0);
+      expect(rates.x).toBeGreaterThan(bill.x + bill.width);
     } else {
-      expect(incomeBox.y).toBeGreaterThanOrEqual(balanceBox.y + balanceBox.height);
-      expect(lastMonthlyItem.x).toBeCloseTo(firstMonthlyItem.x, 0);
-      expect(lastMonthlyItem.y).toBeGreaterThan(firstMonthlyItem.y);
+      expect(rates.y).toBeGreaterThan(bill.y + bill.height);
     }
-    if (width === 375) {
-      expect(await income.locator("strong").evaluate((amount) => {
-        const text = document.createRange();
-        text.selectNodeContents(amount);
-        return text.getClientRects().length;
+    const edges = await monthly.locator("dd").evaluateAll((amounts) =>
+      amounts.map((amount) => amount.getBoundingClientRect().right));
+    expect(Math.max(...edges) - Math.min(...edges)).toBeLessThan(1);
+    const firstRate = (await income.boundingBox())!;
+    const lastRate = (await expense.boundingBox())!;
+    expect(lastRate.y).toBeGreaterThan(firstRate.y + firstRate.height);
+    const bars = await speed.locator(".desk-wallet-rate-track").evaluateAll((tracks) =>
+      tracks.map((track) => ({
+        start: track.getBoundingClientRect().left,
+        width: track.getBoundingClientRect().width,
+        fill: track.firstElementChild!.getBoundingClientRect().width,
+      })));
+    expect(bars).toHaveLength(2);
+    expect(bars[0].width).toBeGreaterThan(0);
+    expect(bars[0].start).toBeCloseTo(bars[1].start, 0);
+    expect(bars[0].width).toBeCloseTo(bars[1].width, 0);
+    expect(bars[0].fill).toBeCloseTo(bars[0].width, 0);
+    expect(bars[1].fill).toBeCloseTo(bars[0].width / 3, 0);
+    const amount = (await income.locator("strong").boundingBox())!;
+    const expenseAmount = (await expense.locator("strong").boundingBox())!;
+    expect(amount.x + amount.width).toBeCloseTo(expenseAmount.x + expenseAmount.width, 0);
+    const track = (await income.locator(".desk-wallet-rate-track").boundingBox())!;
+    if (rates.width <= 420) {
+      expect(track.y).toBeGreaterThanOrEqual(amount.y + amount.height);
+    } else {
+      expect(track.x + track.width).toBeLessThan(amount.x);
+    }
+    for (const amount of await wallet.locator("dd, .desk-wallet-speed strong").all()) {
+      expect(await amount.evaluate((el) => {
+        const number = document.createRange();
+        number.selectNode(el.lastChild!);
+        return number.getClientRects().length;
       })).toBe(1);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await wallet.screenshot({ path: info.outputPath(`wallet-${width}.png`) });
   }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(monthly).toBeVisible();
+  await expect(total).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await wallet.screenshot({ path: info.outputPath("wallet-dark.png") });
 });

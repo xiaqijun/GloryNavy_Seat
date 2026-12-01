@@ -67,15 +67,16 @@ type WalletRow struct {
 }
 
 type WalletSummaryRow struct {
-	EarnedIncome       string
-	SpentExpense       string
-	CorporationTaxPaid string
-	MarketSaleProceeds string
-	OwnerID            int64
-	Balance            *string
-	Observed           *time.Time
-	Income             string
-	Expense            string
+	EarnedIncome         string
+	SpentExpense         string
+	CorporationTaxPaid   string
+	MarketSaleProceeds   string
+	MarketTransactionNet string
+	OwnerID              int64
+	Balance              *string
+	Observed             *time.Time
+	Income               string
+	Expense              string
 }
 
 type WalletIncomeTrendRow struct {
@@ -118,7 +119,7 @@ func ReadCharacterWalletSummaries(ctx context.Context, db DBTX, ownerIDs []int64
 	}
 	byID := make(map[int64]*WalletSummaryRow, len(ownerIDs))
 	for _, id := range ownerIDs {
-		byID[id] = &WalletSummaryRow{OwnerID: id, Income: "0", Expense: "0", EarnedIncome: "0", SpentExpense: "0", CorporationTaxPaid: "0", MarketSaleProceeds: "0"}
+		byID[id] = &WalletSummaryRow{OwnerID: id, Income: "0", Expense: "0", EarnedIncome: "0", SpentExpense: "0", CorporationTaxPaid: "0", MarketSaleProceeds: "0", MarketTransactionNet: "0"}
 	}
 	for balances.Next() {
 		var id int64
@@ -145,15 +146,20 @@ func ReadCharacterWalletSummaries(ctx context.Context, db DBTX, ownerIDs []int64
  AND w.occurred_at >= $2 AND w.owner_hash=c.owner_hash AND c.state<>'reauthorize'
  AND 'esi-wallet.read_character_wallet.v1'=ANY(c.scopes)
  ORDER BY w.owner_id,w.record_id,w.observed_at DESC,w.entry_key DESC
- ) SELECT owner_id,COALESCE(sum(greatest(amount,0)),0)::text,
- COALESCE(sum(greatest(-amount,0)),0)::text,
- COALESCE(sum(greatest(amount,0)) FILTER (WHERE NOT (COALESCE(ref_type,'')=ANY($3::text[]))),0)::text,
- COALESCE(sum(greatest(-amount,0)) FILTER (WHERE NOT (COALESCE(ref_type,'')=ANY($3::text[]))),0)::text,
- COALESCE(sum(tax) FILTER (WHERE tax>0),0)::text,
- (COALESCE(sum(amount) FILTER (WHERE ref_type='market_transaction' AND amount>0),0)
-  + COALESCE(sum(amount) FILTER (WHERE amount<0 AND ref_type IN
-    ('transaction_tax','brokers_fee','market_provider_tax','market_security_tax')),0))::text
- FROM latest GROUP BY owner_id`, ownerIDs, from, []string{
+ ), totals AS (
+ SELECT owner_id, COALESCE(sum(greatest(amount,0)),0) AS income,
+ COALESCE(sum(greatest(-amount,0)),0) AS expense,
+ COALESCE(sum(greatest(amount,0)) FILTER (WHERE NOT (COALESCE(ref_type,'')=ANY($3::text[]))),0) AS earned_income,
+ COALESCE(sum(greatest(-amount,0)) FILTER (WHERE NOT (COALESCE(ref_type,'')=ANY($3::text[]))),0) AS spent_expense,
+ COALESCE(sum(tax) FILTER (WHERE tax>0),0) AS corporation_tax,
+ COALESCE(sum(amount) FILTER (WHERE ref_type='market_transaction' AND amount>0),0) AS market_sales,
+ COALESCE(sum(-amount) FILTER (WHERE ref_type='market_transaction' AND amount<0),0) AS market_purchases,
+ COALESCE(sum(-amount) FILTER (WHERE amount<0 AND ref_type IN
+   ('transaction_tax','brokers_fee','market_provider_tax','market_security_tax')),0) AS market_fees
+ FROM latest GROUP BY owner_id
+ ) SELECT owner_id, income::text, expense::text, earned_income::text, spent_expense::text, corporation_tax::text,
+ (market_sales - market_fees)::text, (market_sales - market_purchases - market_fees)::text
+ FROM totals`, ownerIDs, from, []string{
 		"player_donation", "corporation_account_withdrawal", "corporation_payment", "corporation_bulk_payment",
 	})
 	if e != nil {
@@ -161,8 +167,8 @@ func ReadCharacterWalletSummaries(ctx context.Context, db DBTX, ownerIDs []int64
 	}
 	for journal.Next() {
 		var id int64
-		var income, expense, earnedIncome, spentExpense, corporationTax, saleProceeds string
-		if e = journal.Scan(&id, &income, &expense, &earnedIncome, &spentExpense, &corporationTax, &saleProceeds); e != nil {
+		var income, expense, earnedIncome, spentExpense, corporationTax, saleProceeds, marketNet string
+		if e = journal.Scan(&id, &income, &expense, &earnedIncome, &spentExpense, &corporationTax, &saleProceeds, &marketNet); e != nil {
 			journal.Close()
 			return nil, e
 		}
@@ -170,6 +176,7 @@ func ReadCharacterWalletSummaries(ctx context.Context, db DBTX, ownerIDs []int64
 			row.Income, row.Expense = income, expense
 			row.EarnedIncome, row.SpentExpense = earnedIncome, spentExpense
 			row.CorporationTaxPaid, row.MarketSaleProceeds = corporationTax, saleProceeds
+			row.MarketTransactionNet = marketNet
 		}
 	}
 	e = journal.Err()

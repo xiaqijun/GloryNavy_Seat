@@ -3,8 +3,7 @@ import { Link, Navigate } from "react-router-dom";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
-  TrendingUp,
-  TrendingDown,
+  ArrowDownLeft,
   CalendarCheck2,
   CheckCheck,
   ChevronRight,
@@ -199,7 +198,7 @@ function Dashboard({
         )}
         {modules.includes("wallet") && (
           <div className="desk-wallet">
-            <WalletSummary user={session.user_id} main={main.id} />
+            <WalletSummary user={session.user_id} />
           </div>
         )}
       </div>
@@ -323,7 +322,7 @@ function PAPSummary({ user }: { user: string }) {
     />
   );
 }
-function WalletSummary({ user, main }: { user: string; main: string }) {
+function WalletSummary({ user }: { user: string }) {
   const from = monthStart().toISOString();
   const q = useQuery({
     queryKey: ["wallet", "summary", user, from],
@@ -335,9 +334,7 @@ function WalletSummary({ user, main }: { user: string; main: string }) {
     queryFn: ({ signal }) => getCharacters(signal),
     staleTime: 30000,
   });
-  const rows = [...(characters.data?.characters || [])].sort(
-    (a, b) => Number(b.id === main) - Number(a.id === main),
-  );
+  const characterCount = characters.data?.characters.length ?? 0;
   return (
     <Panel title={msg("个人钱包")} to="/wallet">
       {q.isError || characters.isError ? (
@@ -351,13 +348,10 @@ function WalletSummary({ user, main }: { user: string; main: string }) {
         <p className="desk-empty" role="status">
           {msg("正在读取")}
         </p>
-      ) : !rows.length ? (
+      ) : !characterCount ? (
         <p className="desk-empty">{msg("暂无绑定角色")}</p>
       ) : (
-        <WalletBalances
-          characters={rows}
-          summary={q.data}
-        />
+        <WalletBalances characterCount={characterCount} summary={q.data} />
       )}
     </Panel>
   );
@@ -367,21 +361,20 @@ function wholeWalletISK(value?: string | null) {
 }
 
 function WalletBalances({
-  characters,
+  characterCount,
   summary,
 }: {
-  characters: { id: string; name: string }[];
+  characterCount: number;
   summary: wallet.Summary;
 }) {
-  const byID = new Map(summary.items.map((item) => [item.owner_id, item]));
   const values = summary.items
     .map((item) => item.balance)
     .filter(
       (v): v is string => typeof v === "string" && wallet.money(v) !== "—",
     );
   const total = sumWalletBalances(values);
-  const complete = values.length === characters.length;
-  const allWalletsRead = summary.items.length === characters.length;
+  const complete = values.length === characterCount;
+  const allWalletsRead = summary.items.length === characterCount;
   const monthlyIncome = allWalletsRead
     ? sumWalletBalances(summary.items.map((item) => item.earned_income))
     : null;
@@ -391,105 +384,79 @@ function WalletBalances({
   const corporationTax = allWalletsRead
     ? sumWalletBalances(summary.items.map((item) => item.corporation_tax_paid))
     : null;
-  const saleProceeds = allWalletsRead
-    ? sumWalletBalances(summary.items.map((item) => item.market_sale_proceeds))
+  const marketNet = allWalletsRead
+    ? sumWalletBalances(summary.items.map((item) => item.market_transaction_net))
     : null;
   const monthlyNet = monthlyExpense == null
     ? null
     : sumWalletBalances([monthlyIncome, `-${monthlyExpense}`]);
   const speeds = walletSpeeds(monthlyIncome, monthlyExpense);
+  const dailyRates = [
+    { id: "income", label: msg("赚钱速度"), icon: ArrowDownLeft, value: speeds.income },
+    { id: "expense", label: msg("花钱速度"), icon: ArrowUpRight, value: speeds.expense },
+  ].map((rate) => ({
+    ...rate,
+    value: rate.value === null ? null : Math.trunc(rate.value) || 0,
+  }));
+  const scale = Math.max(1, ...dailyRates.map(({ value }) => Math.abs(value ?? 0)));
   return (
-    <>
-      <div className="desk-wallet-overview">
+    <div className="desk-wallet-overview">
+      <div className="desk-wallet-totals">
         <div className="desk-isk">
-          <span>
-            {complete
-              ? msg("全部角色合计（ISK）")
-              : msg("已读取余额合计（ISK）")}
-          </span>
+          <span>{complete ? msg("全部角色合计（ISK）") : msg("已读取余额合计（ISK）")}</span>
           <strong>{wholeWalletISK(total)}</strong>
           {!complete && (
             <small role="status">
-              {msg("已读取 {0}/{1} 个角色钱包", values.length, characters.length)}
+              {msg("已读取 {0}/{1} 个角色钱包", values.length, characterCount)}
             </small>
           )}
         </div>
-        <div className="desk-wallet-speed" role="group" aria-label={msg("本月钱包速度")}>
-          <div>
-            <span>
-              <TrendingUp size={16} aria-hidden="true" />
-              {msg("赚钱速度")}
-            </span>
-            <strong>{speeds.income == null ? "—" : number(Math.trunc(speeds.income) || 0)}</strong>
-          </div>
-          <div>
-            <span>
-              <TrendingDown size={16} aria-hidden="true" />
-              {msg("花钱速度")}
-            </span>
-            <strong>{speeds.expense == null ? "—" : number(Math.trunc(speeds.expense) || 0)}</strong>
-          </div>
-          <small>
-            ISK / {msg("日")} · {msg("本月日均，不含转账")}
-          </small>
+        <div className="desk-wallet-tally">
+          <span>{msg("本月净收支（ISK）")}</span>
+          <strong>{wholeWalletISK(monthlyNet)}</strong>
         </div>
+      </div>
+      <section className="desk-wallet-statement">
+        <h3 className="desk-wallet-bill-caption"><span>{msg("本月收支")}</span><span>ISK</span></h3>
         <dl className="desk-wallet-monthly" aria-label={msg("本月收支（ISK，不含转账）")}>
           <div>
-            <dt>{msg("本月收入")}</dt>
+            <dt>{msg("收入")}</dt>
             <dd>{wholeWalletISK(monthlyIncome)}</dd>
           </div>
           <div>
-            <dt>{msg("本月支出")}</dt>
+            <dt>{msg("支出")}</dt>
             <dd>{wholeWalletISK(monthlyExpense)}</dd>
           </div>
           <div>
-            <dt>{msg("本月净收支")}</dt>
-            <dd>{wholeWalletISK(monthlyNet)}</dd>
-          </div>
-          <div>
-            <dt>{msg("本月已缴军团税")}</dt>
+            <dt>{msg("已缴军团税")}</dt>
             <dd>{wholeWalletISK(corporationTax)}</dd>
           </div>
           <div>
-            <dt>{msg("本月卖货到手")}</dt>
-            <dd>{wholeWalletISK(saleProceeds)}</dd>
+            <dt>{msg("市场交易")}</dt>
+            <dd>{wholeWalletISK(marketNet)}</dd>
           </div>
         </dl>
-      </div>
-      <div className="desk-wallet-rows">
-        <div className="desk-wallet-columns" aria-hidden="true">
-          <span>{msg("角色")}</span>
-          <span>{msg("余额（ISK）")}</span>
+      </section>
+      <div className="desk-wallet-pace">
+        <div className="desk-wallet-speed" role="group" aria-label={msg("本月钱包速度")}>
+          <small className="desk-wallet-rate-caption">
+            <span>{msg("本月日均，不含转账")}</span>
+            <span>ISK / {msg("日")}</span>
+          </small>
+          {dailyRates.map(({ id, label, icon: Icon, value }) => (
+            <div className="desk-wallet-rate" key={id} data-direction={id}>
+              <span className="desk-wallet-rate-label"><Icon size={16} aria-hidden="true" />{label}</span>
+              {value !== null && (
+                <span className="desk-wallet-rate-track" aria-hidden="true">
+                  <span style={{ width: `${(Math.abs(value) / scale) * 100}%` }} />
+                </span>
+              )}
+              <strong>{value === null ? "—" : number(value)}</strong>
+            </div>
+          ))}
         </div>
-        <ul className="desk-wallet-list">
-          {characters.slice(0, 3).map((c) => {
-            const snapshot = byID.get(c.id);
-            const amount = wholeWalletISK(snapshot?.balance);
-            return (
-              <li key={c.id}>
-                <Link to={snapshot ? "/wallet?owner=" + c.id : "/account"}>
-                  <span className="desk-wallet-person">
-                    <EveImage kind="character" id={c.id} className="desk-avatar" />
-                    <span>
-                      <strong>{c.name}</strong>
-                      {!snapshot ? (
-                        <small>{msg("钱包不可读取")}</small>
-                      ) : amount === "—" && (
-                        <small>{msg("暂无余额记录")}</small>
-                      )}
-                    </span>
-                  </span>
-                  <span className="desk-wallet-value">
-                    <span className="sr-only">{msg("余额（ISK）")} </span>
-                    {amount}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
       </div>
-    </>
+    </div>
   );
 }
 

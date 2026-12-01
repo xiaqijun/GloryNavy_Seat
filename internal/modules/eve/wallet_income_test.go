@@ -106,6 +106,7 @@ func TestWalletTaxPaidAndMarketSaleProceeds(t *testing.T) {
 	save(1, month, month, `{"ref_type":"bounty_prizes","amount":85,"tax":15}`)
 	save(1, now, month, `{"ref_type":"bounty_prizes","amount":80,"tax":20.12}`)
 	save(2, now, month, `{"ref_type":"market_transaction","amount":123456789012345.67}`)
+	save(3, month, month, `{"ref_type":"market_transaction","amount":-28000}`)
 	save(3, now, month, `{"ref_type":"market_transaction","amount":-20000}`)
 	save(4, now, month, `{"ref_type":"transaction_tax","amount":-3.45}`)
 	save(5, now, now, `{"ref_type":"brokers_fee","amount":-7.10}`)
@@ -116,15 +117,32 @@ func TestWalletTaxPaidAndMarketSaleProceeds(t *testing.T) {
 	save(10, now, now, `{"ref_type":"market_escrow","amount":10000,"tax":-1}`)
 	save(11, now, month.Add(-time.Second), `{"ref_type":"market_transaction","amount":999,"tax":5}`)
 	for _, tc := range []struct {
-		from          time.Time
-		tax, proceeds string
-	}{{month, "20.12", "123456789012335.00"}, {month.Add(time.Second), "0", "-7.22"}, {now.Add(time.Second), "0", "0"}} {
+		from                     time.Time
+		tax, proceeds, marketNet string
+	}{
+		{month, "20.12", "123456789012335.00", "123456788992335.00"},
+		{month.Add(time.Second), "0", "-7.22", "-7.22"},
+		{now.Add(time.Second), "0", "0", "0"},
+	} {
 		rows, err := s.auth.WalletSummaries(ctx, []int64{ch.ID}, tc.from)
 		if err != nil || len(rows) != 1 {
 			t.Fatalf("summary: %v %v", rows, err)
 		}
+		if rows[0].MarketTransactionNet != tc.marketNet {
+			t.Errorf("from %v: market net = %s, want %s", tc.from, rows[0].MarketTransactionNet, tc.marketNet)
+		}
 		if rows[0].CorporationTaxPaid != tc.tax || rows[0].MarketSaleProceeds != tc.proceeds {
 			t.Errorf("from %v: got tax %s, proceeds %s; want %s, %s", tc.from, rows[0].CorporationTaxPaid, rows[0].MarketSaleProceeds, tc.tax, tc.proceeds)
 		}
+	}
+
+	purchaseTime := now.Add(time.Minute)
+	save(12, purchaseTime, purchaseTime, `{"ref_type":"market_transaction","amount":-19.99}`)
+	rows, err := s.auth.WalletSummaries(ctx, []int64{ch.ID}, purchaseTime)
+	if err != nil || len(rows) != 1 {
+		t.Fatal(rows, err)
+	}
+	if rows[0].MarketTransactionNet != "-19.99" || rows[0].MarketSaleProceeds != "0" {
+		t.Fatalf("purchase-only period: %+v", rows[0])
 	}
 }

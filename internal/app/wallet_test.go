@@ -120,8 +120,8 @@ func TestWalletSummaryBatchesOwnCharactersAndUsesLatestJournalVariant(t *testing
 		{202, "balance", 0, "", `{"balance":0.75}`, observed},
 		{203, "balance", 0, "", `{"balance":999999}`, observed},
 		{201, "journal", 500, "a", `{"amount":10.00}`, observed.Add(-time.Minute)},
-		{201, "journal", 500, "b", `{"amount":12.50}`, observed},
-		{202, "journal", 501, "c", `{"amount":-2.25}`, observed},
+		{201, "journal", 500, "b", `{"ref_type":"market_transaction","amount":12.50}`, observed},
+		{202, "journal", 501, "c", `{"ref_type":"market_transaction","amount":-2.25}`, observed},
 		{201, "journal", 502, "d", `{"amount":1000,"ref_type":"player_donation","first_party_id":202,"second_party_id":201}`, observed},
 		{202, "journal", 502, "e", `{"amount":-1000,"ref_type":"player_donation","first_party_id":202,"second_party_id":201}`, observed},
 	} {
@@ -154,6 +154,8 @@ func TestWalletSummaryBatchesOwnCharactersAndUsesLatestJournalVariant(t *testing
 	var body struct {
 		Data struct {
 			Items []struct {
+				MarketNet    string `json:"market_transaction_net"`
+				SaleProceeds string `json:"market_sale_proceeds"`
 				EarnedIncome string `json:"earned_income"`
 				SpentExpense string `json:"spent_expense"`
 				OwnerID      string `json:"owner_id"`
@@ -167,6 +169,8 @@ func TestWalletSummaryBatchesOwnCharactersAndUsesLatestJournalVariant(t *testing
 		t.Fatal(e)
 	}
 	if len(body.Data.Items) != 2 || body.Data.Items[0].OwnerID != "201" || body.Data.Items[1].OwnerID != "202" ||
+		body.Data.Items[0].MarketNet != "12.50" || body.Data.Items[0].SaleProceeds != "12.50" ||
+		body.Data.Items[1].MarketNet != "-2.25" || body.Data.Items[1].SaleProceeds != "0" ||
 		body.Data.Items[0].Balance != "1000.25" || body.Data.Items[0].Income != "1012.50" || body.Data.Items[0].EarnedIncome != "12.50" ||
 		body.Data.Items[1].Balance != "0.75" || body.Data.Items[1].Expense != "1002.25" || body.Data.Items[1].SpentExpense != "2.25" {
 		t.Fatal(body.Data.Items)

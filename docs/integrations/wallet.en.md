@@ -1,5 +1,9 @@
 # EVE ISK wallets
 
+## Workspace market transactions (pending release)
+
+The workspace uses `market_transaction_net` from the personal wallet summary. It sums signed `market_transaction` journal amounts for the current month after deduplication, then subtracts sales tax and market order fees paid on both buy and sell orders. Escrow movements, transfers and contract fees are excluded. Net outflows are negative. An empty period yields zero, and a missing field in an older response displays a dash. The legacy `market_sale_proceeds` field retains its original meaning.
+
 ## Workspace corporation tax and sale proceeds (released 2026-12-01)
 
 The personal wallet summary returns two decimal ISK amounts for each character. The workspace sums them from the start of the current month when all bound characters have data for the metric.
