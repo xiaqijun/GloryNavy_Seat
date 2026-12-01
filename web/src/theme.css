@@ -128,6 +128,76 @@
   --glass-edge: #44574e;
   --glass-shadow: 0 10px 32px rgb(0 0 0 / 25%);
 }
+/* Scope the console palette to the member shell, including portaled dialogs and menus. */
+:root:has(.app-shell) {
+  --background: #f5f5f7;
+  --card: #fff;
+  --foreground: #202023;
+  --border: #d4dae4;
+  --muted: #626574;
+  --primary: #0068ce;
+  --primary-hover: #0059b2;
+  --primary-foreground: #fff;
+  --overlay: rgb(18 23 35 / 38%);
+  --text-secondary: #4e5362;
+  --text-subtle: #626574;
+  --text-strong: #343846;
+  --text-heading: #202331;
+  --info-surface: #e9f2ff;
+  --surface-muted: #e9edf5;
+  --line: #dce1eb;
+  --input-border: #9ba5b6;
+  --info-border: #a7c6ea;
+  --info-strong: #194c84;
+  --info-highlight: #d8eaff;
+  --info-tint: #e8f1fc;
+  --info-muted: #edf3fb;
+  --info-subtle: #f4f7fc;
+  --surface-subtle: #f5f6fa;
+  --surface-strong: #e0e6f0;
+  --sky-border: #afc6e1;
+  --sky-surface: #eaf3fc;
+  --sky-text: #285b87;
+  --sky-strong: #244c70;
+  --glass-surface: #f5f7fb;
+  --glass-edge: #ccd4e2;
+  --glass-shadow: 0 8px 30px rgb(26 39 68 / 12%);
+}
+
+:root[data-theme="dark"]:has(.app-shell) {
+  --background: #1b1b1e;
+  --card: #2b2f39;
+  --foreground: #f2f2f5;
+  --border: #494f5d;
+  --muted: #b3b8c6;
+  --primary: #83baff;
+  --primary-hover: #a5ceff;
+  --primary-foreground: #101a28;
+  --text-secondary: #c7cbd6;
+  --text-subtle: #aeb5c5;
+  --text-strong: #dde1eb;
+  --text-heading: #f5f6fa;
+  --info-surface: #263b52;
+  --surface-muted: #343946;
+  --line: #3e4452;
+  --input-border: #798396;
+  --info-border: #527193;
+  --info-strong: #b9d9ff;
+  --info-highlight: #324b68;
+  --info-tint: #293c56;
+  --info-muted: #26374b;
+  --info-subtle: #253244;
+  --surface-subtle: #2d3240;
+  --surface-strong: #394151;
+  --sky-border: #526d88;
+  --sky-surface: #293a4d;
+  --sky-text: #b1d5f7;
+  --sky-strong: #c4e2ff;
+  --glass-surface: #2b303b;
+  --glass-edge: #485062;
+  --glass-shadow: 0 10px 32px rgb(0 0 0 / 28%);
+}
+
 .ui-select-trigger.theme-switch {
   width: 44px;
   height: 44px;

@@ -3,35 +3,45 @@
 
 :root:has(.app-shell) {
   --darwin-card-radius: 12px;
-  --workbench-desktop: #dfded3;
-  --workbench-sidebar: #163c3b;
-  --workbench-toolbar: var(--glass-surface);
-  --window-inset: clamp(8px, 1.25vw, 20px);
-  --window-radius: 17px;
-  background-color: var(--background);
+  --workbench-desktop: #fafafb;
+  --workbench-pane: #f0f2f7;
+  --workbench-sidebar: #edf0f7;
+  --workbench-sidebar-material: rgb(243 246 253 / 70%);
+  --workbench-toolbar: var(--card);
+  --workbench-tint-blue: #a4bce9;
+  --workbench-tint-violet: #b9abdc;
+  --rail-hover: #e0e7f3;
+  --rail-selected: #fff;
+  --rail-selected-ink: #243b5b;
+  --window-inset: clamp(10px, 1.15vw, 18px);
+  --window-radius: 22px;
 }
 
 :root[data-theme="dark"]:has(.app-shell) {
-  --workbench-desktop: #0b1414;
-  --workbench-sidebar: #102e2d;
+  --workbench-desktop: #202126;
+  --workbench-pane: #232630;
+  --workbench-sidebar: #292e3b;
+  --workbench-sidebar-material: rgb(37 43 58 / 72%);
+  --workbench-tint-blue: #324e76;
+  --workbench-tint-violet: #59476c;
+  --rail-hover: #363f53;
+  --rail-selected: #424e68;
+  --rail-selected-ink: #f2f6ff;
 }
 
 .app-shell {
+  --rail-ink: var(--foreground);
+  --rail-secondary: var(--text-secondary);
+  --rail-line: var(--border);
   --content-inset: clamp(18px, 2.35vw, 36px);
-  --sidebar-width: clamp(192px, 16vw, 240px);
-  background: var(--background);
+  --sidebar-width: clamp(198px, 16vw, 248px);
+  background: var(--workbench-pane);
 }
 
 .app-shell > .sidebar {
-  --rail-ink: #f0faf6;
-  --rail-secondary: #b6d7cc;
-  --rail-line: #436561;
-  --rail-hover: #2b524d;
-  --rail-selected: #b9e6d2;
-  --rail-selected-ink: #123e35;
   color: var(--rail-ink);
   background-color: var(--workbench-sidebar);
-  border: none;
+  border: 1px solid var(--rail-line);
   scrollbar-color: var(--rail-line) var(--workbench-sidebar);
 }
 
@@ -73,7 +83,7 @@
 
 .app-shell .workspace-navigation :is(a, .navigation-group-trigger) {
   padding-inline: 10px;
-  border-radius: 8px;
+  border-radius: 10px;
   color: var(--rail-secondary);
 }
 
@@ -104,12 +114,17 @@
 .app-shell .workspace-navigation a[aria-current="page"]:hover {
   color: var(--rail-selected-ink);
   background: var(--rail-selected);
-  font-weight: 680;
+  box-shadow: 0 1px 4px rgb(24 37 65 / 13%);
+  font-weight: 650;
+}
+
+.app-shell .workspace-navigation :is(a[aria-current="page"], .navigation-group-trigger[data-active="true"]) > svg:first-child {
+  color: var(--primary);
 }
 
 .app-shell > .sidebar :is(button, a):focus-visible {
-  outline: 2px solid var(--rail-selected);
-  outline-offset: 2px;
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .app-shell .topbar {
@@ -119,32 +134,26 @@
   gap: 12px;
   padding: 7px var(--content-inset);
   border-block-end: 1px solid var(--border);
-  background: var(--background);
+  background: var(--workbench-toolbar);
 }
 
 .app-shell .topbar-leading,
 .app-shell .topbar .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background-color: var(--card);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 7%, transparent);
-}
-
-.app-shell .topbar-leading {
-  padding-inline: 2px 12px;
+  border: 0;
+  background: transparent;
 }
 
 .app-shell .topbar .topbar-actions {
   flex: none;
-  padding-inline: 2px;
+  padding-inline: 0;
 }
 
 .app-shell .topbar .workspace-sidebar-toggle {
-  border-radius: 50%;
+  border-radius: 10px;
   background: transparent;
 }
 
@@ -172,17 +181,15 @@
   .app-shell {
     display: grid;
     grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    gap: var(--window-inset);
     min-height: calc(100dvh - 2 * var(--window-inset));
     margin: var(--window-inset);
-    border: 1px solid var(--border);
-    border-radius: var(--window-radius);
-    background: linear-gradient(to right, var(--workbench-sidebar) var(--sidebar-width), var(--background) var(--sidebar-width));
-    box-shadow: 0 3px 16px color-mix(in srgb, var(--foreground) 9%, transparent);
+    isolation: isolate;
+    background: transparent;
   }
 
   .app-shell[data-sidebar="closed"] {
     grid-template-columns: minmax(0, 1fr);
-    background: var(--background);
   }
 
   .app-shell[data-sidebar="closed"] > .sidebar {
@@ -190,11 +197,13 @@
   }
 
   .app-shell > .sidebar {
-    top: 0;
+    top: var(--window-inset);
+    align-self: start;
     width: auto;
-    height: calc(100dvh - 2 * var(--window-inset) - 2px);
+    height: calc(100dvh - 2 * var(--window-inset));
     padding: 14px 12px 10px;
-    border-radius: calc(var(--window-radius) - 1px) 0 0 calc(var(--window-radius) - 1px);
+    border-radius: var(--window-radius);
+    box-shadow: 0 4px 18px rgb(27 38 67 / 9%);
   }
 
   .app-shell .sidebar .brand {
@@ -210,14 +219,14 @@
   .app-shell > .main-shell {
     display: flex;
     flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: var(--window-radius);
+    background: var(--workbench-pane);
+    box-shadow: 0 4px 18px rgb(27 38 67 / 8%);
   }
 
   .app-shell > .main-shell > .topbar {
-    border-start-end-radius: calc(var(--window-radius) - 1px);
-  }
-
-  .app-shell[data-sidebar="closed"] .main-shell > .topbar {
-    border-start-start-radius: calc(var(--window-radius) - 1px);
+    border-radius: calc(var(--window-radius) - 1px) calc(var(--window-radius) - 1px) 0 0;
   }
 
   .app-shell > .main-shell > main {
@@ -246,11 +255,30 @@
   }
 }
 
-@supports (backdrop-filter: blur(12px)) {
-  @media (prefers-reduced-transparency: no-preference) {
+@supports ((backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px))) {
+  @media (min-width: 761px) and (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+    .app-shell:not([data-sidebar="closed"])::before {
+      content: "";
+      position: fixed;
+      z-index: -1;
+      pointer-events: none;
+      inset: 0 auto 0 0;
+      width: clamp(265px, 28vw, 410px);
+      background:
+        radial-gradient(ellipse at 0 12%, var(--workbench-tint-blue), transparent 68%),
+        radial-gradient(ellipse at 5% 82%, var(--workbench-tint-violet), transparent 64%);
+    }
+
+    .app-shell > .sidebar {
+      -webkit-backdrop-filter: blur(22px);
+      backdrop-filter: blur(22px);
+      background-color: var(--workbench-sidebar-material);
+    }
+
     .app-shell > .main-shell > .topbar {
-      backdrop-filter: blur(12px);
-      background-color: color-mix(in srgb, var(--background) 91%, transparent);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      background-color: color-mix(in srgb, var(--workbench-toolbar) 93%, transparent);
     }
   }
 }
@@ -258,6 +286,7 @@
 @media screen and (max-width: 760px) {
   .app-shell > .sidebar {
     padding: 9px 14px;
+    border-width: 0 0 1px;
   }
 
   .app-shell .sidebar .brand {
@@ -299,20 +328,14 @@
 }
 
 @media (prefers-contrast: more) {
-  .app-shell {
+  :root:has(.app-shell) {
     --glass-edge: var(--muted);
     --input-border: var(--muted);
-    border-color: var(--muted);
   }
 
-  .app-shell .topbar-leading,
-  .app-shell .topbar .topbar-actions {
-    border-color: var(--muted);
-  }
-
+  .app-shell > :is(.sidebar, .main-shell),
   .app-shell > .main-shell > .topbar {
-    backdrop-filter: none;
-    background-color: var(--background);
+    border-color: var(--muted);
   }
 
   .app-shell .workspace-navigation a[aria-current="page"] {

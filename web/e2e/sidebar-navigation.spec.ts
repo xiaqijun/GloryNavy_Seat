@@ -188,10 +188,11 @@ for (const language of ["zh-CN", "en"]) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(page.viewportSize()!.width);
-    const targets = await nav
-      .locator("a:visible, button:visible")
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-    expect(targets.every((height) => height >= 44)).toBe(true);
+    await expect.poll(() => nav.locator("a:visible, button:visible").evaluateAll(
+      (els) => els
+        .filter((el) => el.getBoundingClientRect().height < 44)
+        .map((el) => el.textContent),
+    )).toEqual([]);
     mkdirSync(".local/navigation/screenshots", { recursive: true });
     await page.screenshot({
       path: `.local/navigation/screenshots/${language}-${info.project.name}.png`,

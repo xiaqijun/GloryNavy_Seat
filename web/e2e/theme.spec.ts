@@ -71,6 +71,38 @@ test("theme follows the system and explicit preferences survive navigation and r
   await expect(html).toHaveAttribute("data-theme", "dark");
 });
 
+test("member window uses separate desktop panes and a full-width mobile layout", async ({ page, isMobile }, info) => {
+  await setup(page);
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto("/feedback");
+  await expect(page.getByRole("button", { name: "提交反馈", exact: true })).toBeVisible();
+  const sidebar = page.locator("#member-sidebar");
+  const content = page.locator(".main-shell");
+  const surface = isMobile ? page.locator(".app-shell") : content;
+  await expect(surface).toHaveCSS("background-color", "rgb(240, 242, 247)");
+  const rail = (await sidebar.boundingBox())!;
+  const pane = (await content.boundingBox())!;
+  if (isMobile) {
+    expect(pane.y).toBeGreaterThanOrEqual(rail.y + rail.height);
+    expect(pane.width).toBe(rail.width);
+  } else {
+    expect(pane.x - rail.x - rail.width).toBeGreaterThanOrEqual(10);
+    expect(pane.y).toBe(rail.y);
+    await expect(sidebar).toHaveCSS("border-top-right-radius", "22px");
+    await expect(content).toHaveCSS("border-top-left-radius", "22px");
+    await expect(sidebar).toHaveCSS("backdrop-filter", "blur(22px)");
+    await page.emulateMedia({ contrast: "more" });
+    await expect(sidebar).toHaveCSS("backdrop-filter", "none");
+    await expect(sidebar).toHaveCSS("background-color", "rgb(237, 240, 247)");
+    await page.emulateMedia({ contrast: "no-preference" });
+  }
+  await page.screenshot({ path: info.outputPath("member-window-light.png") });
+  await select(page, "暗色");
+  await expect(surface).toHaveCSS("background-color", "rgb(35, 38, 48)");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("member-window-dark.png") });
+});
+
 test("system typography and motion across buttons, sheets, and menus", async ({ page, isMobile }) => {
   await setup(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -122,7 +154,7 @@ for (const locale of ["zh-CN", "en"]) {
     await expect(theme).toBeFocused();
     const open = page.getByRole("button", { name: en ? "Submit feedback" : "提交反馈", exact: true });
     await expect(open).toHaveCSS("border-radius", "8px");
-    await expect(open).toHaveCSS("background-color", "rgb(132, 219, 197)");
+    await expect(open).toHaveCSS("background-color", "rgb(131, 186, 255)");
     await open.click();
     const dialog = page.getByRole("dialog");
     const title = dialog.getByLabel(en ? "Title" : "标题", { exact: true });
@@ -140,10 +172,10 @@ for (const locale of ["zh-CN", "en"]) {
       dispatchEvent(new StorageEvent("storage", { key: "glorynavy.theme", storageArea: localStorage }));
     });
     await expect(title).toHaveValue("Theme draft — 保留输入");
-    await expect(dialog).toHaveCSS("background-color", "rgb(28, 43, 42)");
-    await expect(title).toHaveCSS("color", "rgb(238, 244, 233)");
+    await expect(dialog).toHaveCSS("background-color", "rgb(43, 47, 57)");
+    await expect(title).toHaveCSS("color", "rgb(242, 242, 245)");
     await dialog.getByRole("combobox").click();
-    await expect(page.getByRole("listbox")).toHaveCSS("background-color", "rgb(28, 43, 42)");
+    await expect(page.getByRole("listbox")).toHaveCSS("background-color", "rgb(43, 47, 57)");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -230,11 +262,11 @@ test("existing PAP chart repaints immediately when the theme changes", async ({ 
   } } }));
   await page.goto("/workspace");
   const ring = page.locator(".ring-progress");
-  await expect(ring.locator('path[fill="#84dbc5"]')).toHaveCount(1);
+  await expect(ring.locator('path[fill="#83baff"]')).toHaveCount(1);
   await select(page, "浅色");
-  await expect(ring.locator('path[fill="#006a62"]')).toHaveCount(1);
+  await expect(ring.locator('path[fill="#0068ce"]')).toHaveCount(1);
   await select(page, "暗色");
-  await expect(ring.locator('path[fill="#84dbc5"]')).toHaveCount(1);
+  await expect(ring.locator('path[fill="#83baff"]')).toHaveCount(1);
   await expect(page.locator(".ring-progress-value")).toHaveText("1");
   await page.screenshot({ path: info.outputPath("dark-chart.png"), fullPage: true });
 });
@@ -257,6 +289,8 @@ test("theme text tokens retain readable contrast on their matching surfaces", as
         ["--foreground", "--card"], ["--muted", "--card"],
         ["--text-subtle", "--card"], ["--text-subtle", "--surface-muted"],
         ["--muted", "--background"], ["--text-secondary", "--surface-muted"],
+        ["--foreground", "--workbench-sidebar"], ["--text-secondary", "--workbench-sidebar"],
+        ["--rail-selected-ink", "--rail-selected"], ["--muted", "--workbench-pane"],
         ["--primary-foreground", "--primary"], ["--primary-hover", "--info-surface"],
         ["--danger-text", "--danger-surface"], ["--success", "--success-surface"],
         ["--warning-text", "--warning-surface"],
