@@ -1,6 +1,6 @@
 # 界面主题
 
-2026-12-01 已发布新版主题与工作台，见[发布记录](../history/macos-frontend-release-20261201.md)。
+2026-12-01 已发布新版 EVE Sentry 风格的工作台，见[发布记录](../history/sentry-workspace-style-release-20261201.md)。
 
 站点支持跟随系统、浅色和暗色。公开首页、登录入口与工作台共用主题偏好。成员工作台使用独立配色，主题变量定义于 `web/src/theme.css`。
 
