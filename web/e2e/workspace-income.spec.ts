@@ -63,8 +63,10 @@ for (const language of ["zh-CN", "en"]) {
             expense: "80000000000",
             ...(mode !== "legacy"
               ? {
-                  earned_income: mode === "zero" ? "0" : "4500",
+                  earned_income: mode === "zero" || mode === "negative" ? "0" : "4510.10",
                   spent_expense: "0",
+                  corporation_tax_paid: mode === "zero" ? "0" : "99.75",
+                  market_sale_proceeds: mode === "complete" ? "3400.20" : "0",
                 }
               : {}),
           },
@@ -77,7 +79,9 @@ for (const language of ["zh-CN", "en"]) {
             ...(mode !== "legacy"
               ? {
                   earned_income: "0",
-                  spent_expense: mode === "zero" ? "0" : "150",
+                  spent_expense: mode === "zero" ? "0" : "160.40",
+                  corporation_tax_paid: mode === "zero" ? "0" : "0.75",
+                  market_sale_proceeds: mode === "zero" ? "0" : "-15.50",
                 }
               : {}),
           },
@@ -88,8 +92,14 @@ for (const language of ["zh-CN", "en"]) {
     });
     await page.goto("/workspace");
     const speeds = page.locator(".desk-wallet-speed strong");
+    const monthly = page.locator(".desk-wallet-monthly");
+    const totals = monthly.locator("dd");
     await expect(speeds).toHaveText(["300", "10"]);
-    await expect(page.locator(".desk-isk strong")).toHaveText("1,000.30");
+    await expect(monthly.locator("dt")).toHaveText(
+      ["本月收入", "本月支出", "本月净收支", "本月已缴军团税", "本月卖货到手"].map(tr),
+    );
+    await expect(totals).toHaveText(["4,510", "160", "4,349", "100", "3,384"]);
+    await expect(page.locator(".desk-isk strong")).toHaveText("1,000");
     await expect(page.locator(".desk-wallet-speed")).toContainText(
       tr("本月日均，不含转账"),
     );
@@ -106,9 +116,14 @@ for (const language of ["zh-CN", "en"]) {
     mode = "zero";
     await page.reload();
     await expect(speeds).toHaveText(["0", "0"]);
+    await expect(totals).toHaveText(["0", "0", "0", "0", "0"]);
+    mode = "negative";
+    await page.reload();
+    await expect(totals).toHaveText(["0", "160", "-160", "100", "-15"]);
     for (mode of ["legacy", "partial"]) {
       await page.reload();
       await expect(speeds).toHaveText(["—", "—"]);
+      await expect(totals).toHaveText(["—", "—", "—", "—", "—"]);
     }
   });
 }

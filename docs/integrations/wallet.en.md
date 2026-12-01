@@ -1,5 +1,12 @@
 # EVE ISK wallets
 
+## Workspace corporation tax and sale proceeds (unreleased)
+
+The personal wallet summary returns two decimal ISK amounts for each character. The workspace sums them from the start of the current month when all bound characters have data for the metric.
+
+- `corporation_tax_paid` sums positive `tax` on the latest personal journal entries. Journal amounts already reflect this withholding.
+- `market_sale_proceeds` totals positive `market_transaction` entries and subtracts debits of type `transaction_tax`, `brokers_fee`, `market_provider_tax` and `market_security_tax` in the same period. Fees on buy and sell orders both count. Purchases, escrow movements and contract fees are excluded. The result can be negative.
+
 ## Search (2026-10-19)
 
 `records.search` supports description/reason, partial record IDs, cached public participant/client/tax-corporation names and exact IDs; market transactions also support Chinese/English item names and exact type IDs. Matching reads only active SDE data, existing public caches and stored character/corporation names, with no additional ESI requests. Uncached names may not match; use IDs instead. After Unicode whitespace normalization, the limit is 200 Unicode characters and 10 whitespace-separated keywords. Every case-insensitive keyword must match at least one field. Numeric tokens may start with `#`; `%` and `_` are literal, NUL is rejected.

@@ -1,9 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Link, Navigate } from "react-router-dom";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
-  Check,
   TrendingUp,
   TrendingDown,
   CalendarCheck2,
@@ -29,13 +28,12 @@ import { Button } from "@/components/ui/button";
 import { msg, getLocale } from "@/lib/i18n";
 import { useSession, getCharacters } from "@/modules/identity";
 import type { Session } from "@/modules/identity/api";
-import { getContext, getQueue, approvalLink, lossQueueAmount, type QueueItem } from "@/modules/approval/api";
+import { getContext, getQueue, approvalLink, lossQueueAmount, type ApprovalContext, type QueueItem } from "@/modules/approval/api";
 import { getShop, getOrders } from "@/modules/exchange/rewards-api";
 import {
   getAlliancePAP,
   getPAPRequirement,
 } from "@/modules/attendance/alliance-pap-api";
-import { getAccountAccess } from "@/modules/access/api";
 import * as wallet from "@/modules/wallet/api";
 import { sumWalletBalances } from "./wallet-total";
 import StatusOverview from "./workspace-page";
@@ -147,12 +145,33 @@ function Dashboard({
 }) {
   const main = session.main_character || session.character;
   const entries = shortcuts.filter((s) => modules.includes(s.module));
-  const access = useQuery({
-    queryKey: ["access", "me", session.user_id],
-    queryFn: ({ signal }) => getAccountAccess(signal),
-    enabled: modules.includes("access"),
+  const approval = useQuery({
+    queryKey: ["approval", "context", session.user_id],
+    queryFn: ({ signal }) => getContext(signal),
+    enabled: modules.includes("approval"),
     refetchInterval: 30000,
   });
+  const hasReview = modules.includes("approval") && approval.data?.allowed === true;
+  const hasExchange = modules.includes("exchange");
+  const shortcutsPanel = entries.length > 0 && (
+    <Card className="desk-panel desk-launch">
+      <h2>{msg("常用入口")}</h2>
+      <div className="desk-shortcuts">
+        {entries.map(({ to, label, icon: Icon }) => (
+          <Link key={to} to={to}>
+            <Icon size={18} aria-hidden="true" />
+            <span>{label}</span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        ))}
+      </div>
+    </Card>
+  );
+  const ordersPanel = hasExchange && (
+    <div className="desk-orders-panel">
+      <RecentOrders user={session.user_id} />
+    </div>
+  );
   return (
     <div className="desk-page">
       <header className="desk-heading">
@@ -160,93 +179,88 @@ function Dashboard({
           <LayoutDashboard aria-hidden="true" />
         </span>
         <h1>{msg("工作台")}</h1>
-        <Link to="/account" className="desk-identity">
-          <EveImage kind="character" id={main.id} className="desk-avatar" />
-          <span>{main.name}</span>
-          <ChevronRight size={16} aria-hidden="true" />
-        </Link>
       </header>
-      <div className="desk-lead">
-        {modules.includes("approval") &&
-          access.isSuccess &&
-          access.data.administrator && (
-            <div className="desk-taskflow">
-              <ReviewDesk user={session.user_id} />
-            </div>
-          )}
-        <div className="desk-brief">
-          <Characters user={session.user_id} />
-          {modules.includes("exchange") && <CoinBalance user={session.user_id} />}
-        </div>
-        {entries.length > 0 && (
-          <section className="desk-launch" aria-labelledby="desk-shortcuts">
-            <h2 id="desk-shortcuts">{msg("常用入口")}</h2>
-            <div className="desk-shortcuts">
-              {entries.map(({ to, label, icon: Icon }) => (
-                <Link key={to} to={to}>
-                  <Icon size={21} aria-hidden="true" />
-                  <span>{label}</span>
-                  <ArrowUpRight size={16} aria-hidden="true" />
-                </Link>
-              ))}
-            </div>
-          </section>
+      <div className="desk-summary">
+        <Characters user={session.user_id} main={main} />
+        {hasExchange && <CoinBalance user={session.user_id} />}
+        {modules.includes("attendance") && <PAPSummary user={session.user_id} />}
+      </div>
+      <div className="desk-body" data-review={hasReview}>
+        {hasReview && (
+          <div className="desk-taskflow">
+            <ReviewDesk user={session.user_id} context={approval} />
+          </div>
+        )}
+        {(shortcutsPanel || ordersPanel) && (
+          <div className="desk-side">
+            {shortcutsPanel}
+            {ordersPanel}
+          </div>
+        )}
+        {modules.includes("wallet") && (
+          <div className="desk-wallet">
+            <WalletSummary user={session.user_id} main={main.id} />
+          </div>
         )}
       </div>
-      {(modules.includes("attendance") || modules.includes("wallet")) && (
-        <div className="desk-personal">
-          {modules.includes("attendance") && <PAPSummary user={session.user_id} />}
-          {modules.includes("wallet") && <WalletSummary user={session.user_id} main={main.id} />}
-        </div>
-      )}
-      {modules.includes("exchange") && <RecentOrders user={session.user_id} />}
     </div>
   );
 }
-function Characters({ user }: { user: string }) {
+function SummaryLink({
+  to,
+  label,
+  detail,
+  value,
+  icon,
+  retry,
+  identity = false,
+}: {
+  to: string;
+  label: string;
+  detail: string;
+  value?: string;
+  icon: ReactNode;
+  retry?: () => void;
+  identity?: boolean;
+}) {
+  return (
+    <div className="desk-summary-item">
+      <Link className={identity ? "desk-summary-link desk-identity" : "desk-summary-link"} to={to}>
+        {icon}
+        <span className="desk-summary-copy">
+          {value === undefined ? <strong>{label}</strong> : (
+            <span className="desk-summary-value"><span>{label}</span><strong>{value}</strong></span>
+          )}
+          <small>{detail}</small>
+        </span>
+        <ChevronRight className="desk-summary-arrow" size={16} aria-hidden="true" />
+      </Link>
+      {retry && (
+        <IconAction label={msg("重试")} onClick={retry}>
+          <RefreshCw size={16} aria-hidden="true" />
+        </IconAction>
+      )}
+    </div>
+  );
+}
+
+function Characters({ user, main }: { user: string; main: Session["character"] }) {
   const q = useQuery({
     queryKey: ["identity", "characters", user],
     queryFn: ({ signal }) => getCharacters(signal),
     staleTime: 30000,
   });
-  const rows = [...(q.data?.characters || [])].sort(
-    (a, b) => Number(b.is_main) - Number(a.is_main),
-  );
   return (
-    <Panel title={msg("我的角色")} to="/account">
-      {q.isError && <Failure retry={() => void q.refetch()} />}
-      {!q.data ? (
-        !q.isError && (
-          <p className="desk-empty" role="status">
-            {msg("正在读取")}
-          </p>
-        )
-      ) : (
-        <>
-          <div className="desk-character-summary">
-            <Users size={18} aria-hidden="true" />
-            <strong>{number(rows.length)}</strong>
-            <span>{msg("已绑定角色")}</span>
-          </div>
-          <div className="desk-characters">
-            {rows.slice(0, 6).map((c) => (
-              <Link to="/account" key={c.id}>
-                <EveImage kind="character" id={c.id} className="desk-avatar" />
-                <span>
-                  <strong>{c.name}</strong>
-                  {c.status === "blocked" ? (
-                    <small>{msg("已停用")}</small>
-                  ) : (
-                    c.is_main && <small>{msg("主角色")}</small>
-                  )}
-                </span>
-              </Link>
-            ))}
-          </div>
-          {!rows.length && <p className="desk-empty">{msg("暂无绑定角色")}</p>}
-        </>
-      )}
-    </Panel>
+    <SummaryLink
+      identity
+      to="/account"
+      icon={<EveImage kind="character" id={main.id} className="desk-avatar" />}
+      label={main.name}
+      detail={q.isError ? msg("数据暂不可用") : q.data
+        ? msg("已绑定 {0} 个角色", number(q.data.characters.length))
+        : msg("正在读取")}
+      retry={q.isError ? () => void q.refetch() : undefined}
+    />
   );
 }
 function CoinBalance({ user }: { user: string }) {
@@ -256,38 +270,14 @@ function CoinBalance({ user }: { user: string }) {
     refetchInterval: 30000,
   });
   return (
-    <Panel title={msg("果壳币")} to="/exchange">
-      {q.isError && <Failure retry={() => void q.refetch()} />}
-      {!q.data ? (
-        !q.isError && (
-          <p className="desk-empty" role="status">
-            {msg("正在读取")}
-          </p>
-        )
-      ) : (
-        <>
-          <div className="desk-balance">
-            <span className="desk-mark">
-              <Coins aria-hidden="true" />
-            </span>
-            <div>
-              <span>{msg("可用余额")}</span>
-              <strong>{number(q.data.available_minor / 100)}</strong>
-            </div>
-          </div>
-          <dl className="desk-wallet-details">
-            <div>
-              <dt>{msg("兑换占用")}</dt>
-              <dd>{number(q.data.reserved_minor / 100)}</dd>
-            </div>
-            <div>
-              <dt>{msg("累计消费")}</dt>
-              <dd>{number(q.data.spent_minor / 100)}</dd>
-            </div>
-          </dl>
-        </>
-      )}
-    </Panel>
+    <SummaryLink
+      to="/exchange"
+      icon={<Coins className="desk-summary-icon" size={20} aria-hidden="true" />}
+      label={msg("果壳币")}
+      value={q.isSuccess ? number(q.data.available_minor / 100) : "—"}
+      detail={q.isError ? msg("数据暂不可用") : q.isPending ? msg("正在读取") : msg("可用余额")}
+      retry={q.isError ? () => void q.refetch() : undefined}
+    />
   );
 }
 function PAPSummary({ user }: { user: string }) {
@@ -303,90 +293,34 @@ function PAPSummary({ user }: { user: string }) {
   });
   const target = requirement.data?.monthly_points;
   const report = q.data;
-  const achieved =
-    target !== undefined && !!report?.available && report.points >= target;
+  const failed = q.isError || requirement.isError;
+  const showProgress = !!report?.available && target !== undefined && !failed;
+  let detail = msg("正在读取");
+  if (q.isError) detail = msg("数据暂不可用");
+  else if (q.isSuccess && !report?.available) detail = msg("暂无联盟 PAP 数据");
+  else if (requirement.isError) detail = msg("集结分要求暂不可用");
+  else if (showProgress)
+    detail = report.points >= target ? msg("达标") : msg("还差 {0} PAP", number(target - report.points));
   return (
-    <Panel title={msg("联盟 PAP")} to="/attendance?view=alliance-pap">
-      {q.isError && <Failure retry={() => void q.refetch()} />}
-      {!q.data ? (
-        !q.isError && (
-          <p className="desk-empty" role="status">
-            {msg("正在读取")}
-          </p>
-        )
-      ) : (
-        <>
-          <div className="desk-pap-overview">
-            {report?.available &&
-            target !== undefined &&
-            !requirement.isError ? (
-              <Suspense
-                fallback={<div className="ring-progress-placeholder" />}
-              >
-                <RingProgress
-                  value={report.points}
-                  target={target}
-                  label={msg("本月联盟 PAP")}
-                />
-              </Suspense>
-            ) : (
-              <strong className="desk-pap-number">
-                {report?.available ? number(report.points) : "—"}
-              </strong>
-            )}
-            <div className="desk-pap-copy">
-              <span>{msg("本月联盟 PAP")}</span>
-              <strong>
-                {target !== undefined && !requirement.isError
-                  ? msg("月度目标 {0} PAP", target)
-                  : "—"}
-              </strong>
-              {report?.available &&
-              target !== undefined &&
-              !requirement.isError ? (
-                <span
-                  className={
-                    "desk-pap-status" + (achieved ? " is-complete" : "")
-                  }
-                >
-                  {achieved && <Check size={16} aria-hidden="true" />}
-                  {achieved
-                    ? msg("达标")
-                    : msg(
-                        "还差 {0} PAP",
-                        number(Math.max(0, target - report.points)),
-                      )}
-                </span>
-              ) : (
-                <small>
-                  {report?.available
-                    ? msg("集结分要求暂不可用")
-                    : msg("暂无联盟 PAP 数据")}
-                </small>
-              )}
-            </div>
-          </div>
-          {requirement.isError && (
-            <Failure retry={() => void requirement.refetch()} />
-          )}
-          <ul className="desk-pap-characters">
-            {report?.characters.slice(0, 3).map((c) => (
-              <li key={c.character_id}>
-                <EveImage
-                  kind="character"
-                  id={String(c.character_id)}
-                  className="desk-avatar"
-                />
-                <span>{c.character_name}</span>
-                <strong>
-                  {number(c.pap)} <small>PAP</small>
-                </strong>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </Panel>
+    <SummaryLink
+      to="/attendance?view=alliance-pap"
+      label={msg("本月联盟 PAP")}
+      value={q.isSuccess && report?.available
+        ? showProgress ? `${number(report.points)} / ${number(target)}` : number(report.points)
+        : "—"}
+      detail={detail}
+      icon={showProgress ? (
+        <span className="desk-summary-progress">
+          <Suspense fallback={<div className="ring-progress-placeholder" />}>
+            <RingProgress value={report.points} target={target} label={msg("本月联盟 PAP")} />
+          </Suspense>
+        </span>
+      ) : <CalendarCheck2 className="desk-summary-icon" size={20} aria-hidden="true" />}
+      retry={failed ? () => {
+        if (q.isError) void q.refetch();
+        if (requirement.isError) void requirement.refetch();
+      } : undefined}
+    />
   );
 }
 function WalletSummary({ user, main }: { user: string; main: string }) {
@@ -428,6 +362,10 @@ function WalletSummary({ user, main }: { user: string; main: string }) {
     </Panel>
   );
 }
+function wholeWalletISK(value?: string | null) {
+  return wallet.money(value).split(".")[0].replace(/^-0$/, "0");
+}
+
 function WalletBalances({
   characters,
   summary,
@@ -443,77 +381,114 @@ function WalletBalances({
     );
   const total = sumWalletBalances(values);
   const complete = values.length === characters.length;
-  const speeds = walletSpeeds(summary.items, characters.length);
+  const allWalletsRead = summary.items.length === characters.length;
+  const monthlyIncome = allWalletsRead
+    ? sumWalletBalances(summary.items.map((item) => item.earned_income))
+    : null;
+  const monthlyExpense = allWalletsRead
+    ? sumWalletBalances(summary.items.map((item) => item.spent_expense))
+    : null;
+  const corporationTax = allWalletsRead
+    ? sumWalletBalances(summary.items.map((item) => item.corporation_tax_paid))
+    : null;
+  const saleProceeds = allWalletsRead
+    ? sumWalletBalances(summary.items.map((item) => item.market_sale_proceeds))
+    : null;
+  const monthlyNet = monthlyExpense == null
+    ? null
+    : sumWalletBalances([monthlyIncome, `-${monthlyExpense}`]);
+  const speeds = walletSpeeds(monthlyIncome, monthlyExpense);
   return (
     <>
-      <div className="desk-balance desk-isk">
-        <div>
+      <div className="desk-wallet-overview">
+        <div className="desk-isk">
           <span>
             {complete
               ? msg("全部角色合计（ISK）")
               : msg("已读取余额合计（ISK）")}
           </span>
-          <strong>{wallet.money(total)}</strong>
+          <strong>{wholeWalletISK(total)}</strong>
+          {!complete && (
+            <small role="status">
+              {msg("已读取 {0}/{1} 个角色钱包", values.length, characters.length)}
+            </small>
+          )}
         </div>
-      </div>
-      {!complete && (
-        <p className="desk-wallet-note" role="status">
-          {msg("已读取 {0}/{1} 个角色钱包", values.length, characters.length)}
-        </p>
-      )}
-      <div className="desk-wallet-speed" aria-label={msg("本月钱包速度")}>
-        <div>
-          <span>
-            <TrendingUp size={16} aria-hidden="true" />
-            {msg("赚钱速度")}
-          </span>
-          <strong>{speeds.income == null ? "—" : number(speeds.income)}</strong>
+        <div className="desk-wallet-speed" role="group" aria-label={msg("本月钱包速度")}>
+          <div>
+            <span>
+              <TrendingUp size={16} aria-hidden="true" />
+              {msg("赚钱速度")}
+            </span>
+            <strong>{speeds.income == null ? "—" : number(Math.trunc(speeds.income) || 0)}</strong>
+          </div>
+          <div>
+            <span>
+              <TrendingDown size={16} aria-hidden="true" />
+              {msg("花钱速度")}
+            </span>
+            <strong>{speeds.expense == null ? "—" : number(Math.trunc(speeds.expense) || 0)}</strong>
+          </div>
           <small>
             ISK / {msg("日")} · {msg("本月日均，不含转账")}
           </small>
         </div>
-        <div>
-          <span>
-            <TrendingDown size={16} aria-hidden="true" />
-            {msg("花钱速度")}
-          </span>
-          <strong>
-            {speeds.expense == null ? "—" : number(speeds.expense)}
-          </strong>
-          <small>
-            ISK / {msg("日")} · {msg("本月日均，不含转账")}
-          </small>
-        </div>
+        <dl className="desk-wallet-monthly" aria-label={msg("本月收支（ISK，不含转账）")}>
+          <div>
+            <dt>{msg("本月收入")}</dt>
+            <dd>{wholeWalletISK(monthlyIncome)}</dd>
+          </div>
+          <div>
+            <dt>{msg("本月支出")}</dt>
+            <dd>{wholeWalletISK(monthlyExpense)}</dd>
+          </div>
+          <div>
+            <dt>{msg("本月净收支")}</dt>
+            <dd>{wholeWalletISK(monthlyNet)}</dd>
+          </div>
+          <div>
+            <dt>{msg("本月已缴军团税")}</dt>
+            <dd>{wholeWalletISK(corporationTax)}</dd>
+          </div>
+          <div>
+            <dt>{msg("本月卖货到手")}</dt>
+            <dd>{wholeWalletISK(saleProceeds)}</dd>
+          </div>
+        </dl>
       </div>
-      <ul className="desk-wallet-list">
-        {characters.slice(0, 3).map((c) => {
-          const snapshot = byID.get(c.id);
-          return (
-            <li key={c.id}>
-              <Link to={snapshot ? "/wallet?owner=" + c.id : "/account"}>
-                <EveImage kind="character" id={c.id} className="desk-avatar" />
-                <span className="desk-wallet-person">
-                  <strong>{c.name}</strong>
-                  <small>
-                    {!snapshot ? (
-                      msg("钱包不可读取")
-                    ) : snapshot.observed_at ? (
-                      <time dateTime={snapshot.observed_at}>
-                        {date(snapshot.observed_at)}
-                      </time>
-                    ) : (
-                      msg("暂无余额记录")
-                    )}
-                  </small>
-                </span>
-                <span className="desk-wallet-value">
-                  {wallet.money(snapshot?.balance)}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="desk-wallet-rows">
+        <div className="desk-wallet-columns" aria-hidden="true">
+          <span>{msg("角色")}</span>
+          <span>{msg("余额（ISK）")}</span>
+        </div>
+        <ul className="desk-wallet-list">
+          {characters.slice(0, 3).map((c) => {
+            const snapshot = byID.get(c.id);
+            const amount = wholeWalletISK(snapshot?.balance);
+            return (
+              <li key={c.id}>
+                <Link to={snapshot ? "/wallet?owner=" + c.id : "/account"}>
+                  <span className="desk-wallet-person">
+                    <EveImage kind="character" id={c.id} className="desk-avatar" />
+                    <span>
+                      <strong>{c.name}</strong>
+                      {!snapshot ? (
+                        <small>{msg("钱包不可读取")}</small>
+                      ) : amount === "—" && (
+                        <small>{msg("暂无余额记录")}</small>
+                      )}
+                    </span>
+                  </span>
+                  <span className="desk-wallet-value">
+                    <span className="sr-only">{msg("余额（ISK）")} </span>
+                    {amount}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </>
   );
 }
@@ -524,13 +499,9 @@ function monthStart() {
 }
 
 function walletSpeeds(
-  rows: wallet.Summary["items"],
-  characterCount: number,
+  incomeTotal: string | null,
+  expenseTotal: string | null,
 ) {
-  if (rows.length !== characterCount)
-    return { income: null as number | null, expense: null as number | null };
-  const incomeTotal = sumWalletBalances(rows.map((row) => row.earned_income));
-  const expenseTotal = sumWalletBalances(rows.map((row) => row.spent_expense));
   if (incomeTotal === null || expenseTotal === null)
     return { income: null as number | null, expense: null as number | null };
   const income = Number(incomeTotal);
@@ -557,7 +528,13 @@ function reviewAmount(item: QueueItem): string {
   return msg("实物奖励");
 }
 
-function ReviewDesk({ user }: { user: string }) {
+function ReviewDesk({
+  user,
+  context,
+}: {
+  user: string;
+  context: UseQueryResult<ApprovalContext>;
+}) {
   const [view, setView] = useState("pending");
   const [knownCounts, setKnownCounts] = useState<{
     user: string;
@@ -570,22 +547,17 @@ function ReviewDesk({ user }: { user: string }) {
     warmState.current = state;
     return () => { state.cancelled = true; };
   }, [user]);
-  const context = useQuery({
-    queryKey: ["approval", "context", user],
-    queryFn: ({ signal }) => getContext(signal),
-    refetchInterval: 30000,
-  });
+  const allowed = context.isSuccess && context.data.allowed;
   const params = new URLSearchParams({ view });
   const q = useQuery({
     queryKey: ["approval", "queue", user, params.toString()],
     queryFn: ({ signal }) => getQueue(params, signal),
-    // Dashboard only mounts for confirmed site admins; the list API checks
-    // source access again. Start it alongside context to avoid another RTT.
+    enabled: allowed,
     staleTime: 30000,
     refetchInterval: 30000,
   });
   const warmView = (target: string) => {
-    if (context.data?.allowed !== true || target === view) return;
+    if (!allowed || target === view) return;
     const next = new URLSearchParams({ view: target });
     void client.prefetchQuery({
       queryKey: ["approval", "queue", user, next.toString()],
@@ -599,7 +571,7 @@ function ReviewDesk({ user }: { user: string }) {
     const state = warmState.current;
     if (
       !state || state.user !== user || state.started ||
-      context.data?.allowed !== true || !q.data || q.data.unavailable.length > 0
+      !allowed || !q.data || q.data.unavailable.length > 0
     ) return;
     state.started = true;
     void (async () => {
@@ -614,7 +586,7 @@ function ReviewDesk({ user }: { user: string }) {
         });
       }
     })();
-  }, [client, context.data?.allowed, q.data, user, view]);
+  }, [client, allowed, q.data, user, view]);
   const counts = q.data?.counts ?? (
     knownCounts?.user === user ? knownCounts.values : undefined
   );
@@ -625,18 +597,14 @@ function ReviewDesk({ user }: { user: string }) {
     !!q.data?.unavailable.length;
   const refresh = () => {
     void context.refetch();
-    if (context.data?.allowed) void q.refetch();
+    if (allowed) void q.refetch();
   };
-  if (
-    context.isError ||
-    (!context.data?.allowed && context.data?.unavailable.length)
-  )
+  if (!allowed)
     return (
       <Panel title={msg("审批待办")}>
         <Failure retry={refresh} />
       </Panel>
     );
-  if (!context.data?.allowed) return null;
   return (
     <section className="desk-review" aria-labelledby="desk-review-title">
       <header className="desk-section-heading">

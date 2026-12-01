@@ -67,13 +67,15 @@ type WalletRow struct {
 }
 
 type WalletSummaryRow struct {
-	EarnedIncome string
-	SpentExpense string
-	OwnerID      int64
-	Balance      *string
-	Observed     *time.Time
-	Income       string
-	Expense      string
+	EarnedIncome       string
+	SpentExpense       string
+	CorporationTaxPaid string
+	MarketSaleProceeds string
+	OwnerID            int64
+	Balance            *string
+	Observed           *time.Time
+	Income             string
+	Expense            string
 }
 
 type WalletIncomeTrendRow struct {
@@ -116,7 +118,7 @@ func ReadCharacterWalletSummaries(ctx context.Context, db DBTX, ownerIDs []int64
 	}
 	byID := make(map[int64]*WalletSummaryRow, len(ownerIDs))
 	for _, id := range ownerIDs {
-		byID[id] = &WalletSummaryRow{OwnerID: id, Income: "0", Expense: "0", EarnedIncome: "0", SpentExpense: "0"}
+		byID[id] = &WalletSummaryRow{OwnerID: id, Income: "0", Expense: "0", EarnedIncome: "0", SpentExpense: "0", CorporationTaxPaid: "0", MarketSaleProceeds: "0"}
 	}
 	for balances.Next() {
 		var id int64
@@ -136,7 +138,8 @@ func ReadCharacterWalletSummaries(ctx context.Context, db DBTX, ownerIDs []int64
 		return nil, e
 	}
 	journal, e := db.Query(ctx, `WITH latest AS (
- SELECT DISTINCT ON (w.owner_id,w.record_id) w.owner_id,w.record_id,(w.payload->>'amount')::numeric AS amount,w.payload->>'ref_type' AS ref_type
+ SELECT DISTINCT ON (w.owner_id,w.record_id) w.owner_id,w.record_id,
+ (w.payload->>'amount')::numeric AS amount,w.payload->>'ref_type' AS ref_type,(w.payload->>'tax')::numeric AS tax
  FROM eve_wallet_observations w JOIN eve_credentials c ON c.character_id=w.source_character_id
  WHERE w.owner_kind='character' AND w.owner_id=ANY($1::bigint[]) AND w.kind='journal'
  AND w.occurred_at >= $2 AND w.owner_hash=c.owner_hash AND c.state<>'reauthorize'
@@ -145,7 +148,11 @@ func ReadCharacterWalletSummaries(ctx context.Context, db DBTX, ownerIDs []int64
  ) SELECT owner_id,COALESCE(sum(greatest(amount,0)),0)::text,
  COALESCE(sum(greatest(-amount,0)),0)::text,
  COALESCE(sum(greatest(amount,0)) FILTER (WHERE NOT (COALESCE(ref_type,'')=ANY($3::text[]))),0)::text,
- COALESCE(sum(greatest(-amount,0)) FILTER (WHERE NOT (COALESCE(ref_type,'')=ANY($3::text[]))),0)::text
+ COALESCE(sum(greatest(-amount,0)) FILTER (WHERE NOT (COALESCE(ref_type,'')=ANY($3::text[]))),0)::text,
+ COALESCE(sum(tax) FILTER (WHERE tax>0),0)::text,
+ (COALESCE(sum(amount) FILTER (WHERE ref_type='market_transaction' AND amount>0),0)
+  + COALESCE(sum(amount) FILTER (WHERE amount<0 AND ref_type IN
+    ('transaction_tax','brokers_fee','market_provider_tax','market_security_tax')),0))::text
  FROM latest GROUP BY owner_id`, ownerIDs, from, []string{
 		"player_donation", "corporation_account_withdrawal", "corporation_payment", "corporation_bulk_payment",
 	})
@@ -154,14 +161,15 @@ func ReadCharacterWalletSummaries(ctx context.Context, db DBTX, ownerIDs []int64
 	}
 	for journal.Next() {
 		var id int64
-		var income, expense, earnedIncome, spentExpense string
-		if e = journal.Scan(&id, &income, &expense, &earnedIncome, &spentExpense); e != nil {
+		var income, expense, earnedIncome, spentExpense, corporationTax, saleProceeds string
+		if e = journal.Scan(&id, &income, &expense, &earnedIncome, &spentExpense, &corporationTax, &saleProceeds); e != nil {
 			journal.Close()
 			return nil, e
 		}
 		if row := byID[id]; row != nil {
 			row.Income, row.Expense = income, expense
 			row.EarnedIncome, row.SpentExpense = earnedIncome, spentExpense
+			row.CorporationTaxPaid, row.MarketSaleProceeds = corporationTax, saleProceeds
 		}
 	}
 	e = journal.Err()

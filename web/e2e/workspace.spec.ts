@@ -1,5 +1,4 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 
 async function setup(
   page: Page,
@@ -268,9 +267,10 @@ test("工作台按授权显示审批，使用完整统计并跳转对应单据",
   await page.goto("/workspace");
   await expect(page.getByRole("button", { name: "待审批 27" })).toBeVisible();
   await expect(page.locator(".desk-queue li")).toHaveCount(5);
-  await expect(page.locator(".desk-identity")).toHaveText("Main Pilot");
+  await expect(page.locator(".desk-identity")).toContainText("Main Pilot");
+  await expect(page.locator(".desk-identity")).toContainText("已绑定 5 个角色");
   await expect(page.locator(".desk-identity img")).toHaveCSS("opacity", "1");
-  await expect(page.locator(".desk-balance strong").first()).toHaveText(
+  await expect(page.locator(".desk-summary-value strong").first()).toHaveText(
     "12,000.5",
   );
   await expect(page.locator(".desk-queue a").first()).toHaveAttribute(
@@ -290,27 +290,24 @@ test("角色肖像不可用时工作台保留头像位置和角色名称", async
   await page.route("https://images.evetech.net/characters/**", route => route.abort());
   await page.goto("/workspace");
   const main = page.locator(".desk-identity");
-  await expect(main).toHaveAccessibleName("Main Pilot");
-  const roster = page.locator(".desk-characters a");
-  await expect(roster).toHaveCount(5);
-  for (const [link, size] of [[main, 32], [roster.first(), 36], [roster.last(), 36]] as const) {
-    await link.scrollIntoViewIfNeeded();
-    const avatar = link.locator(".desk-avatar");
-    await expect(avatar.locator("img")).toHaveCount(0);
-    await expect(avatar.locator("svg")).toBeVisible();
-    await expect(avatar).toHaveCSS("width", `${size}px`);
-    await expect(avatar).toHaveCSS("height", `${size}px`);
-  }
-  await expect(roster.last()).toHaveAccessibleName(/Pilot 4/);
+  await expect(main).toHaveAccessibleName(/Main Pilot.*已绑定 5 个角色/);
+  const avatar = main.locator(".desk-avatar");
+  await expect(avatar.locator("img")).toHaveCount(0);
+  await expect(avatar.locator("svg")).toBeVisible();
+  await expect(avatar).toHaveCSS("width", "32px");
+  await expect(avatar).toHaveCSS("height", "32px");
 });
 
-test("管理员待办无需等待审批上下文返回", async ({ page }) => {
+test("审批权限确认前保留工作台入口，授权后才读取待办", async ({ page }) => {
   const reads = await setup(page);
   let releaseContext!: () => void;
+  let requestedContext!: () => void;
   const contextGate = new Promise<void>((resolve) => {
     releaseContext = resolve;
   });
+  const contextRequested = new Promise<void>((resolve) => { requestedContext = resolve; });
   await page.route("**/api/v1/approval/context", async (route) => {
+    requestedContext();
     await contextGate;
     await route.fulfill({
       json: {
@@ -326,10 +323,10 @@ test("管理员待办无需等待审批上下文返回", async ({ page }) => {
   });
   try {
     await page.goto("/workspace");
-    await expect.poll(() => reads.some((p) => p.startsWith("/api/v1/approval/items?view=pending"))).toBe(true);
-    expect(reads.indexOf("/api/v1/access/me")).toBeLessThan(
-      reads.findIndex((p) => p.startsWith("/api/v1/approval/items?view=pending")),
-    );
+    await expect(page.locator(".desk-launch")).toBeVisible();
+    await contextRequested;
+    await expect(page.locator(".desk-review")).toHaveCount(0);
+    expect(reads.some((p) => p.startsWith("/api/v1/approval/items"))).toBe(false);
   } finally {
     releaseContext();
   }
@@ -379,7 +376,8 @@ test("普通成员不读取审批队列，不加载关闭模块", async ({ page 
     metrics: false,
   });
   await page.goto("/workspace");
-  await expect(page.locator(".desk-characters a")).toHaveCount(5);
+  await expect(page.locator(".desk-identity")).toContainText("已绑定 5 个角色");
+  await expect(page.locator(".desk-summary a")).toHaveCount(1);
   await expect(page.locator(".desk-review")).toHaveCount(0);
   expect(reads.some((p) => p.startsWith("/api/v1/approval/items"))).toBe(false);
   expect(reads.some((p) => p.startsWith("/api/v1/exchange/"))).toBe(false);
@@ -387,44 +385,47 @@ test("普通成员不读取审批队列，不加载关闭模块", async ({ page 
   expect(reads.some((p) => p.startsWith("/api/v1/wallet/"))).toBe(false);
 });
 
-test("本人联盟PAP与全部角色钱包，同排卡片等高", async ({ page }) => {
+test("审批视图的最近兑换紧接常用入口，钱包位于下一层", async ({ page }) => {
   const reads = await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/workspace");
-  const pap = page
-    .locator(".desk-panel")
-    .filter({ has: page.getByRole("heading", { name: "联盟 PAP" }) });
+  const pap = page.locator('.desk-summary a[href="/attendance?view=alliance-pap"]');
   await expect(
     pap.getByRole("img", { name: "本月联盟 PAP: 3 / 3 PAP" }),
   ).toBeVisible();
   await expect(pap).toContainText("达标");
   await expect(pap).not.toContainText("72");
-  await expect(page.locator(".desk-isk strong")).toHaveText("1,234,567,890.12");
+  await expect(page.locator(".desk-isk strong")).toHaveText("1,234,567,890");
   await expect(page.locator(".desk-wallet-list li")).toHaveCount(3);
   await expect(page.locator(".desk-wallet-list li").first()).toContainText(
     "Main Pilot",
   );
+  await expect(page.locator(".desk-wallet-value").first()).toHaveText(
+    "余额（ISK） 1,234,567,890",
+  );
   await expect(page.getByText("已读取 2/5 个角色钱包")).toBeVisible();
-  const sizes = await page
-    .locator(".desk-personal > .desk-panel")
-    .evaluateAll((nodes) =>
-      nodes.map((n) => ({
-        top: n.getBoundingClientRect().top,
-        height: n.getBoundingClientRect().height,
-      })),
-    );
-  expect(sizes).toHaveLength(2);
-  expect(sizes[0]).toEqual(sizes[1]);
   const tasks = page.locator(".desk-taskflow");
-  const brief = page.locator(".desk-brief");
-  await expect(brief.getByRole("heading", { name: "我的角色" })).toBeInViewport();
-  await expect(brief.locator(".desk-balance strong")).toBeInViewport();
+  const brief = page.locator(".desk-summary");
+  const shortcuts = page.locator(".desk-launch");
+  const orders = page.locator(".desk-orders-panel");
+  const wallet = page.locator(".desk-wallet");
+  await expect(brief.locator(".desk-identity")).toBeInViewport();
+  await expect(brief.locator(".desk-summary-value strong").first()).toBeInViewport();
   const taskRect = await tasks.boundingBox();
+  const shortcutRect = await shortcuts.boundingBox();
+  const ordersRect = await orders.boundingBox();
   const briefRect = await brief.boundingBox();
-  expect(briefRect!.x).toBeGreaterThanOrEqual(taskRect!.x + taskRect!.width);
-  expect(briefRect!.y).toBeCloseTo(taskRect!.y, 0);
-  await expect(page.locator(".desk-wallet-list li").nth(1)).toContainText(
-    "0.00",
+  expect(taskRect!.y).toBeGreaterThanOrEqual(briefRect!.y + briefRect!.height);
+  expect(shortcutRect!.x).toBeGreaterThanOrEqual(taskRect!.x + taskRect!.width);
+  expect(shortcutRect!.y).toBeCloseTo(taskRect!.y, 0);
+  expect(ordersRect!.x).toBeCloseTo(shortcutRect!.x, 0);
+  expect(ordersRect!.y - (shortcutRect!.y + shortcutRect!.height)).toBeCloseTo(14, 0);
+  expect((await wallet.boundingBox())!.y).toBeGreaterThanOrEqual(
+    Math.max(taskRect!.y + taskRect!.height, ordersRect!.y + ordersRect!.height),
+  );
+  await expect(page.locator(".desk-wallet-value").nth(1)).toHaveText(
+    "余额（ISK） 0",
   );
   await expect(page.locator(".desk-wallet-list")).not.toContainText(
     "Corporation wallet",
@@ -437,14 +438,17 @@ test("本人联盟PAP与全部角色钱包，同排卡片等高", async ({ page 
     .map((p) => new URL(p, "http://local"));
   expect(requests.length).toBeGreaterThan(0);
   await expect(page.locator(".desk-wallet-speed")).toContainText("赚钱速度");
-  await expect(pap.locator(".desk-more")).toHaveAttribute(
+  await expect(pap).toHaveAttribute(
     "href",
     "/attendance?view=alliance-pap",
   );
   await page.setViewportSize({ width: 390, height: 844 });
   const stackedTask = await tasks.boundingBox();
-  const stackedBrief = await brief.boundingBox();
-  expect(stackedBrief!.y).toBeGreaterThanOrEqual(stackedTask!.y + stackedTask!.height);
+  const stackedShortcuts = await shortcuts.boundingBox();
+  const stackedOrders = await orders.boundingBox();
+  expect(stackedShortcuts!.y).toBeGreaterThanOrEqual(stackedTask!.y + stackedTask!.height);
+  expect(stackedOrders!.y).toBeGreaterThanOrEqual(stackedShortcuts!.y + stackedShortcuts!.height);
+  expect((await wallet.boundingBox())!.y).toBeGreaterThanOrEqual(stackedOrders!.y + stackedOrders!.height);
 });
 
 test("钱包无快照与PAP失败不冒充零值", async ({ page }) => {
@@ -459,11 +463,9 @@ test("钱包无快照与PAP失败不冒充零值", async ({ page }) => {
     ] } } }),
   );
   await page.goto("/workspace");
-  const pap = page
-    .locator(".desk-panel")
-    .filter({ has: page.getByRole("heading", { name: "联盟 PAP" }) });
-  await expect(pap.getByRole("alert")).toContainText("数据暂不可用");
-  await expect(pap.locator(".desk-balance")).toHaveCount(0);
+  const pap = page.locator('.desk-summary a[href="/attendance?view=alliance-pap"]');
+  await expect(pap).toContainText("数据暂不可用");
+  await expect(pap.locator(".desk-summary-value strong")).toHaveText("—");
   await expect(page.locator(".desk-isk strong")).toHaveText("—");
   await expect(
     page.getByText("暂无余额记录", { exact: true }).first(),
@@ -486,16 +488,16 @@ test("全部钱包精确合计，缺少单角色快照只显示已读取余额",
   );
   await page.route("**/api/v1/wallet/summary?**", (r) =>
     r.fulfill({ json: { data: { items: [
-      { owner_id: "124", balance: "0.1", observed_at: "2026-09-21T03:00:00Z", income: "1", expense: "0" },
-      { owner_id: "125", balance: "0.2", observed_at: "2026-09-21T03:00:00Z", income: "0", expense: "1" },
+      { owner_id: "124", balance: "0.7", observed_at: "2026-09-21T03:00:00Z", income: "1", expense: "0" },
+      { owner_id: "125", balance: "0.5", observed_at: "2026-09-21T03:00:00Z", income: "0", expense: "1" },
     ] } } }),
   );
   await page.goto("/workspace");
   await expect(page.locator(".desk-isk")).toContainText("全部角色合计（ISK）");
-  await expect(page.locator(".desk-isk strong")).toHaveText("0.30");
+  await expect(page.locator(".desk-isk strong")).toHaveText("1");
   await page.route("**/api/v1/wallet/summary?**", (r) =>
     r.fulfill({ json: { data: { items: [
-      { owner_id: "124", balance: "0.1", observed_at: "2026-09-21T03:00:00Z", income: "1", expense: "0" },
+      { owner_id: "124", balance: "0.7", observed_at: "2026-09-21T03:00:00Z", income: "1", expense: "0" },
       { owner_id: "125", balance: null, observed_at: null, income: "0", expense: "0" },
     ] } } }),
   );
@@ -503,7 +505,7 @@ test("全部钱包精确合计，缺少单角色快照只显示已读取余额",
   await expect(page.locator(".desk-isk")).toContainText(
     "已读取余额合计（ISK）",
   );
-  await expect(page.locator(".desk-isk strong")).toHaveText("0.10");
+  await expect(page.locator(".desk-isk strong")).toHaveText("0");
 });
 
 test("部分失败不显示错误零值，空状态独立展示", async ({ page }) => {
@@ -520,12 +522,72 @@ test("部分失败不显示错误零值，空状态独立展示", async ({ page 
   await expect(page.getByText("暂无兑换记录")).toBeVisible();
 });
 
-test("有业务审批权限的非站点管理员也不显示工作台审批待办", async ({ page }) => {
+test("有业务审批权限的专员可查看待办并进入已授权详情", async ({ page }) => {
   const reads = await setup(page, { allowed: true, administrator: false });
   await page.goto("/workspace");
-  await expect(page.locator(".desk-characters a")).toHaveCount(5);
-  await expect(page.locator(".desk-review")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "待审批 27" })).toBeVisible();
+  await expect(page.locator(".desk-queue a").first()).toHaveAttribute(
+    "href", "/approvals?source=welfare&id=1",
+  );
+  expect(reads.some((p) => p.startsWith("/api/v1/approval/items?view=pending"))).toBe(true);
+});
+
+test("普通成员首屏显示常用入口与最近兑换，钱包在下一层", async ({ page }, info) => {
+  const reads = await setup(page, { allowed: false });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: info.project.name === "desktop" ? 1440 : 390, height: 950 });
+  await page.goto("/workspace");
+  await expect(page.locator(".desk-summary a")).toHaveCount(3);
+  await expect(page.locator(".desk-orders")).toContainText("巡洋舰配装奖励");
+  const sections = page.locator(".desk-body > * h2");
+  await expect(sections).toHaveText(["常用入口", "最近兑换", "个人钱包"]);
+  const shortcuts = (await page.locator(".desk-launch").boundingBox())!;
+  const orders = (await page.locator(".desk-orders-panel").boundingBox())!;
+  if (info.project.name === "desktop") {
+    expect(orders.y).toBeCloseTo(shortcuts.y, 0);
+    expect(orders.x).toBeGreaterThanOrEqual(shortcuts.x + shortcuts.width);
+  } else {
+    expect(orders.y).toBeGreaterThanOrEqual(shortcuts.y + shortcuts.height);
+  }
   expect(reads.some((p) => p.startsWith("/api/v1/approval/items"))).toBe(false);
+  await page.screenshot({ path: info.outputPath("member-workspace.png"), fullPage: true });
+});
+
+test("窄栏中的兑换名称、金额和状态留在卡片内", async ({ page }, info) => {
+  await setup(page, { language: "en" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const longName = "CruiserFitting".repeat(10);
+  await page.route("**/api/v1/exchange/rewards/orders?**", (route) =>
+    route.fulfill({ json: { data: {
+      items: [{
+        id: "7", version: "1", type_id: "34", name: longName, quantity: 1,
+        recipient_id: "124", recipient_name: "Member".repeat(9),
+        coins_minor: Number.MAX_SAFE_INTEGER, isk_per_coin: 10_000,
+        isk_value: 1_000_000, state: "cancel_requested", note: "",
+        created_at: "2026-09-21T03:00:00Z",
+      }],
+      next_cursor: "",
+    } } }),
+  );
+  await page.goto("/workspace");
+  const order = page.locator(".desk-orders li");
+  await expect(order).toContainText(longName);
+  for (const width of [1100, 390, 320, 280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const clippedFields = await order.evaluate((row) => {
+      const bounds = row.getBoundingClientRect();
+      return Array.from(row.children).filter((field) => {
+        const content = document.createRange();
+        content.selectNodeContents(field);
+        return Array.from(content.getClientRects()).some(
+          (rect) => rect.left < bounds.left - 1 || rect.right > bounds.right + 1,
+        );
+      }).map((field) => field.textContent);
+    });
+    expect(clippedFields, `width ${width}px`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.locator(".desk-orders-panel").screenshot({ path: info.outputPath("narrow-redemptions.png") });
 });
 
 test("联盟PAP要求配置与军团PAP统计分开", async ({ page }, info) => {
@@ -572,14 +634,13 @@ test("联盟PAP要求配置与军团PAP统计分开", async ({ page }, info) => 
   await expect(
     page.getByRole("heading", { name: "军团 PAP 明细", exact: true }),
   ).toBeVisible();
-  mkdirSync("../docs/ui/reviews/workspace", { recursive: true });
   await page.screenshot({
-    path: `../docs/ui/reviews/workspace/${info.project.name}-attendance-pap.png`,
+    path: info.outputPath("attendance-pap.png"),
     fullPage: true,
   });
   await page.goto("/workspace");
   await expect(
-    page.locator(".desk-panel").filter({ hasText: "联盟 PAP" }),
+    page.locator(".desk-summary").filter({ hasText: "联盟 PAP" }),
   ).toBeVisible();
 });
 
@@ -605,15 +666,19 @@ test("联盟PAP要求不可用时不伪造军团PAP达标图", async ({ page }) 
   await page.goto("/workspace");
   await expect(page.getByText("集结分要求暂不可用")).toBeVisible();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
-  await expect(page.locator(".desk-pap-number")).toHaveText("3");
-  await expect(page.locator(".desk-pap-overview [role=img]")).toHaveCount(0);
+  const pap = page.locator('.desk-summary a[href="/attendance?view=alliance-pap"]');
+  await expect(pap.locator(".desk-summary-value strong")).toHaveText("3");
+  await expect(pap.getByRole("img")).toHaveCount(0);
 });
 
 for (const language of ["zh-CN", "en"])
   test(`工作台响应式 ${language}`, async ({ page }, info) => {
     await setup(page, { language });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
     await page.goto("/workspace");
     await expect(page.locator(".desk-queue li")).toHaveCount(5);
+    await expect(page.locator('.desk-metrics button[aria-pressed="true"]'))
+      .toHaveCSS("background-color", "rgb(0, 104, 206)");
     await expect(page.getByRole("progressbar")).toHaveCount(0);
     for (const width of [1440, 768, 375, 320]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -630,16 +695,16 @@ for (const language of ["zh-CN", "en"])
           .first()
           .evaluate((el) => el.getBoundingClientRect().height),
       ).toBeGreaterThanOrEqual(44);
-      mkdirSync("../docs/ui/reviews/workspace", { recursive: true });
       await page.screenshot({
-        path: `../docs/ui/reviews/workspace/${info.project.name}-${language}-${width}.png`,
+        path: info.outputPath(`workspace-${language}-${width}.png`),
         fullPage: true,
       });
     }
   });
 
-test("联盟图表遵循配置门槛，完整钱包显示真实收支速度", async ({ page }) => {
+test("联盟图表遵循配置门槛，完整钱包显示真实收支速度", async ({ page }, info) => {
   await setup(page, { administrator: false });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.route("**/api/v1/attendance/pap-requirement", (r) =>
     r.fulfill({
       json: {
@@ -680,8 +745,57 @@ test("联盟图表遵循配置门槛，完整钱包显示真实收支速度", as
     Number(amounts[0].replaceAll(",", "")) /
       Number(amounts[1].replaceAll(",", "")),
   ).toBeCloseTo(3, 5);
-  await page.screenshot({
-    path: "../docs/ui/reviews/workspace/desktop-wallet-complete.png",
-    fullPage: true,
-  });
+  const wallet = page.locator(".desk-wallet");
+  const total = wallet.locator(".desk-isk");
+  const income = wallet.locator(".desk-wallet-speed > div").first();
+  const expense = wallet.locator(".desk-wallet-speed > div").last();
+  const monthly = wallet.locator(".desk-wallet-monthly");
+  const roles = wallet.locator(".desk-wallet-list");
+  await expect(wallet.locator(".desk-wallet-columns > span")).toHaveText([
+    "角色",
+    "余额（ISK）",
+  ]);
+  await expect(wallet.locator("time")).toHaveCount(0);
+  await expect(wallet.getByText("本月日均，不含转账", { exact: false })).toHaveCount(1);
+  await expect(roles.locator("a").first()).toHaveAttribute("href", "/wallet?owner=124");
+
+  for (const width of [1440, 375, 280]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const valueSizes = await wallet
+      .locator("strong, .desk-wallet-monthly dd, .desk-wallet-value")
+      .evaluateAll((values) => values.map((value) => getComputedStyle(value).fontSize));
+    const labelSizes = await wallet
+      .locator(".desk-isk > span, .desk-wallet-speed > div > span, dt, .desk-wallet-columns, small, .desk-more")
+      .evaluateAll((labels) => labels.map((label) => getComputedStyle(label).fontSize));
+    expect(new Set(valueSizes).size).toBe(1);
+    expect(new Set(labelSizes).size).toBe(1);
+    const balanceBox = (await total.boundingBox())!;
+    const incomeBox = (await income.boundingBox())!;
+    const expenseBox = (await expense.boundingBox())!;
+    const monthlyBox = (await monthly.boundingBox())!;
+    const firstMonthlyItem = (await monthly.locator("div").first().boundingBox())!;
+    const lastMonthlyItem = (await monthly.locator("div").last().boundingBox())!;
+    expect(incomeBox.y).toBeCloseTo(expenseBox.y, 0);
+    expect(expenseBox.x).toBeGreaterThanOrEqual(incomeBox.x + incomeBox.width);
+    expect(monthlyBox.y).toBeGreaterThan(incomeBox.y + incomeBox.height);
+    expect((await roles.boundingBox())!.y).toBeGreaterThan(monthlyBox.y + monthlyBox.height);
+    if (width === 1440) {
+      expect(incomeBox.x).toBeGreaterThanOrEqual(balanceBox.x + balanceBox.width);
+      expect(lastMonthlyItem.y).toBeCloseTo(firstMonthlyItem.y, 0);
+      expect(lastMonthlyItem.x).toBeGreaterThan(firstMonthlyItem.x);
+    } else {
+      expect(incomeBox.y).toBeGreaterThanOrEqual(balanceBox.y + balanceBox.height);
+      expect(lastMonthlyItem.x).toBeCloseTo(firstMonthlyItem.x, 0);
+      expect(lastMonthlyItem.y).toBeGreaterThan(firstMonthlyItem.y);
+    }
+    if (width === 375) {
+      expect(await income.locator("strong").evaluate((amount) => {
+        const text = document.createRange();
+        text.selectNodeContents(amount);
+        return text.getClientRects().length;
+      })).toBe(1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await wallet.screenshot({ path: info.outputPath(`wallet-${width}.png`) });
+  }
 });

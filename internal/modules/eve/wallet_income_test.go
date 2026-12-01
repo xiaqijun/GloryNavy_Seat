@@ -87,3 +87,44 @@ func TestWalletSpeedsExcludeTransfersAfterLatestVariantSelection(t *testing.T) {
 		t.Fatal(fmt.Sprint(rows), err)
 	}
 }
+
+func TestWalletTaxPaidAndMarketSaleProceeds(t *testing.T) {
+	s, ch := walletFixture(t)
+	ctx := context.Background()
+	c, err := store.New(s.pool).GetCredential(ctx, ch.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	month := now.Add(-24 * time.Hour)
+	save := func(id int64, observed, occurred time.Time, payload string) {
+		t.Helper()
+		if err := store.SaveWalletObservation(ctx, s.pool, "character", ch.ID, 0, "journal", id, ch.ID, c.OwnerHash, observed, occurred, []byte(payload)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(1, month, month, `{"ref_type":"bounty_prizes","amount":85,"tax":15}`)
+	save(1, now, month, `{"ref_type":"bounty_prizes","amount":80,"tax":20.12}`)
+	save(2, now, month, `{"ref_type":"market_transaction","amount":123456789012345.67}`)
+	save(3, now, month, `{"ref_type":"market_transaction","amount":-20000}`)
+	save(4, now, month, `{"ref_type":"transaction_tax","amount":-3.45}`)
+	save(5, now, now, `{"ref_type":"brokers_fee","amount":-7.10}`)
+	save(6, now, now, `{"ref_type":"market_provider_tax","amount":-0.10}`)
+	save(7, now, now, `{"ref_type":"market_security_tax","amount":-0.02}`)
+	save(8, now, now, `{"ref_type":"contract_brokers_fee","amount":-100}`)
+	save(9, now, now, `{"ref_type":"player_donation","amount":10000}`)
+	save(10, now, now, `{"ref_type":"market_escrow","amount":10000,"tax":-1}`)
+	save(11, now, month.Add(-time.Second), `{"ref_type":"market_transaction","amount":999,"tax":5}`)
+	for _, tc := range []struct {
+		from          time.Time
+		tax, proceeds string
+	}{{month, "20.12", "123456789012335.00"}, {month.Add(time.Second), "0", "-7.22"}, {now.Add(time.Second), "0", "0"}} {
+		rows, err := s.auth.WalletSummaries(ctx, []int64{ch.ID}, tc.from)
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("summary: %v %v", rows, err)
+		}
+		if rows[0].CorporationTaxPaid != tc.tax || rows[0].MarketSaleProceeds != tc.proceeds {
+			t.Errorf("from %v: got tax %s, proceeds %s; want %s, %s", tc.from, rows[0].CorporationTaxPaid, rows[0].MarketSaleProceeds, tc.tax, tc.proceeds)
+		}
+	}
+}

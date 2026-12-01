@@ -67,6 +67,8 @@ Implemented on 2026-09-21 and deployed with `v0.1.0-workspace-alliance-pap-20260
 
 Enable approval in MODULES alongside the required welfare/exchange sources. /approvals is shown after the workspace only when the current account can manage a source. approval.self is an authenticated host capability, not an assignable management grant. Welfare retains corporation.welfare and current valid member scope; exchange requires the current site administrator flag and a recipient still bound to the order owner. Lists, counts and details recheck access. Ordinary members cannot access management data. Administrators cannot review their own applications or cancellation requests; the original exchange decision service enforces this too.
 
+The workspace review queue and the Approval center menu use the same approval context. Site administrators and officers who can manage a review source see up to five items from the selected category. Links open the protected item details, where the source continues to enforce permissions and record scope. See the [workspace page](../ui/workspace.md) for release status.
+
 Member filters use account IDs and main character names. Multi-character eligibility and account-merge history remain owned by the source modules.
 
 ## Workflow

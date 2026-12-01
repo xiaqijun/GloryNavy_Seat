@@ -420,13 +420,15 @@ func (s *AuthorizationService) WalletData(ctx context.Context, f WalletFilter) (
 }
 
 type WalletSummary struct {
-	EarnedIncome string     `json:"earned_income,omitempty"`
-	SpentExpense string     `json:"spent_expense,omitempty"`
-	OwnerID      int64      `json:"owner_id,string"`
-	Balance      *string    `json:"balance"`
-	Observed     *time.Time `json:"observed_at"`
-	Income       string     `json:"income"`
-	Expense      string     `json:"expense"`
+	EarnedIncome       string     `json:"earned_income,omitempty"`
+	SpentExpense       string     `json:"spent_expense,omitempty"`
+	CorporationTaxPaid string     `json:"corporation_tax_paid,omitempty"`
+	MarketSaleProceeds string     `json:"market_sale_proceeds,omitempty"`
+	OwnerID            int64      `json:"owner_id,string"`
+	Balance            *string    `json:"balance"`
+	Observed           *time.Time `json:"observed_at"`
+	Income             string     `json:"income"`
+	Expense            string     `json:"expense"`
 }
 
 type WalletIncomeTrend struct {
@@ -460,6 +462,7 @@ func (s *AuthorizationService) WalletSummaries(ctx context.Context, ownerIDs []i
 			OwnerID: row.OwnerID, Balance: row.Balance, Observed: row.Observed,
 			Income: row.Income, Expense: row.Expense,
 			EarnedIncome: row.EarnedIncome, SpentExpense: row.SpentExpense,
+			CorporationTaxPaid: row.CorporationTaxPaid, MarketSaleProceeds: row.MarketSaleProceeds,
 		})
 	}
 	return out, nil

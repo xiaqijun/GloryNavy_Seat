@@ -312,7 +312,7 @@ paths:
                         type: array
                         items:
                           type: object
-                          required: [owner_id, balance, observed_at, income, expense, earned_income, spent_expense]
+                          required: [owner_id, balance, observed_at, income, expense, earned_income, spent_expense, corporation_tax_paid, market_sale_proceeds]
                           properties:
                             owner_id: {type: string, pattern: '^[0-9]+$'}
                             balance: {type: string, nullable: true}
@@ -321,6 +321,8 @@ paths:
                             expense: {type: string}
                             earned_income: {type: string, description: Positive journal total excluding direct transfers; decimal ISK}
                             spent_expense: {type: string, description: Absolute negative journal total excluding direct transfers; decimal ISK}
+                            corporation_tax_paid: {type: string, description: Positive corporation tax withheld in the period; decimal ISK}
+                            market_sale_proceeds: {type: string, description: Market sale income less sales taxes and all market order fees paid in the period including buy-order fees; signed decimal ISK}
         '400': {description: Invalid month start}
         '401': {description: No active session}
         '403': {description: Profile or capability denied}
