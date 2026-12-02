@@ -253,20 +253,18 @@ for (const language of ["zh-CN", "en"]) {
   });
 }
 
-test("page finder searches the permitted navigation and opens the result by keyboard", async ({ page }) => {
+test("grouped navigation opens pages by keyboard without a page finder", async ({ page }) => {
   await setup(page, "member");
   await page.goto("/help?lang=zh-CN");
   const nav = await openMenu(page);
-  const search = nav.getByRole("textbox", { name: "查找页面" });
-  await search.fill("/access");
-  await expect(nav.getByRole("status")).toHaveText("没有匹配的页面");
-  await search.press("Escape");
-  await expect(search).toHaveValue("");
-  await search.fill("合同");
-  const contract = nav.locator('a[href="/contracts"]');
+  await expect(nav.getByRole("textbox")).toHaveCount(0);
+  await expect(nav.getByRole("searchbox")).toHaveCount(0);
+  const finance = nav.getByRole("button", { name: "资产服务" });
+  await finance.focus();
+  await finance.press("Enter");
+  const contract = nav.getByRole("link", { name: "合同", exact: true });
   await expect(contract).toBeVisible();
-  await search.press("ArrowDown");
-  await expect(contract).toBeFocused();
+  await contract.focus();
   await contract.press("Enter");
   await expect(page).toHaveURL(/\/contracts$/);
 });

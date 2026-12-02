@@ -1,7 +1,5 @@
 // Chinese source text is the stable message key. Keep interpolation placeholders intact.
 export const english: Record<string, string> = {
-  "查找页面": "Find a page",
-  "没有匹配的页面": "No matching pages",
   "输入搜索或自行填写": "Search or enter a value",
   "选项读取失败，可手动填写": "Options could not be loaded; enter a value manually",
   "显示选项": "Show options",

@@ -9,6 +9,7 @@ async function setup(
     exchange = true,
     metrics = true,
     empty = false,
+    emptyApprovalView = "",
     language = "zh-CN",
   } = {},
 ) {
@@ -187,7 +188,7 @@ async function setup(
       };
     else if (p.endsWith("/approval/items"))
       data = {
-        items: empty
+        items: empty || u.searchParams.get("view") === emptyApprovalView
           ? []
           : Array.from({ length: 7 }, (_, i) => ({
               source: "welfare",
@@ -214,7 +215,7 @@ async function setup(
             })),
         counts: {
           pending: empty ? 0 : 27,
-          fulfillment: 8,
+          fulfillment: emptyApprovalView === "fulfillment" ? 0 : 8,
           exceptions: 2,
           information: 1,
           history: 100,
@@ -413,6 +414,12 @@ test("审批视图的钱包紧接待办，最近兑换紧接常用入口", async
   }
   const tasks = page.locator(".desk-taskflow");
   const brief = page.locator(".desk-summary");
+  const titleBar = page.getByRole("banner");
+  await expect(titleBar.getByRole("heading", { level: 1 })).toHaveText("工作台");
+  await expect(brief).toHaveCSS("border-top-width", "0px");
+  await expect(brief).toHaveCSS("box-shadow", "none");
+  await expect(brief.locator(".desk-summary-item")).toHaveCount(3);
+  await expect(brief.locator(".desk-summary-item").first()).toHaveCSS("border-top-width", "1px");
   const shortcuts = page.locator(".desk-launch");
   const orders = page.locator(".desk-orders-panel");
   const wallet = page.locator(".desk-wallet");
@@ -453,6 +460,30 @@ test("审批视图的钱包紧接待办，最近兑换紧接常用入口", async
   expect(stackedShortcuts!.y).toBeGreaterThanOrEqual(stackedTask!.y + stackedTask!.height);
   expect(stackedOrders!.y).toBeGreaterThanOrEqual(stackedShortcuts!.y + stackedShortcuts!.height);
   expect((await wallet.boundingBox())!.y).toBeGreaterThanOrEqual(stackedOrders!.y + stackedOrders!.height);
+});
+
+test("切换空待办分类时卡片宽度保持一致", async ({ page, isMobile }) => {
+  await setup(page, { metrics: false, exchange: false, emptyApprovalView: "fulfillment" });
+  if (!isMobile) await page.setViewportSize({ width: 1280, height: 510 });
+  // Force a classic scrollbar in desktop Chromium, including headless runs.
+  if (!isMobile) await page.addInitScript(() => {
+    const css = document.createElement("style");
+    css.textContent = "::-webkit-scrollbar { width: 16px; }";
+    document.documentElement.append(css);
+  });
+  await page.goto("/workspace");
+  const review = page.getByRole("region", { name: "审批待办" });
+  await expect(review.locator(".desk-queue li")).toHaveCount(5);
+  const initial = (await review.boundingBox())!;
+  await review.getByRole("button", { name: "待发放 0" }).click();
+  await expect(review.getByText("当前分类暂无待办")).toBeVisible();
+  const empty = (await review.boundingBox())!;
+  expect(empty.height).toBeLessThan(initial.height);
+  expect(empty.x).toBeCloseTo(initial.x, 1);
+  expect(empty.width).toBeCloseTo(initial.width, 1);
+  await review.getByRole("button", { name: "待审批 27" }).click();
+  await expect(review.locator(".desk-queue li")).toHaveCount(5);
+  expect((await review.boundingBox())!.width).toBeCloseTo(initial.width, 1);
 });
 
 test("审批待办为空时钱包随左栏上移", async ({ page }, info) => {

@@ -1,3 +1,8 @@
+/* Approval categories can change the document height without changing its width. */
+:root:has(.desk-page) {
+  scrollbar-gutter: stable;
+}
+
 .desk-page {
   display: grid;
   container: workspace / inline-size;
@@ -26,7 +31,7 @@
   color: var(--primary);
   stroke-width: 1.7;
 }
-.desk-page :is(.desk-summary, .desk-review, .desk-panel) {
+.desk-page :is(.desk-summary-item, .desk-review, .desk-panel) {
   border: 1px solid var(--rail-line);
   border-radius: var(--member-card-radius);
   background: var(--member-card-wash), var(--card);
@@ -44,15 +49,13 @@
 .desk-summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   min-width: 0;
 }
 .desk-summary-item {
   display: flex;
   align-items: center;
   min-width: 0;
-}
-.desk-summary-item + .desk-summary-item {
-  border-block-start: 1px solid var(--content-separator);
 }
 .desk-summary-link {
   display: flex;
@@ -117,9 +120,6 @@
   .desk-summary:has(> :nth-child(3)) > :first-child {
     grid-column: 1 / -1;
   }
-  .desk-summary > :nth-child(3) {
-    border-inline-start: 1px solid var(--content-separator);
-  }
   .desk-summary-value {
     display: grid;
   }
@@ -129,11 +129,7 @@
 }
 @container workspace (min-width: 620px) {
   .desk-summary {
-    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
-  }
-  .desk-summary-item + .desk-summary-item {
-    border-block-start: 0;
-    border-inline-start: 1px solid var(--content-separator);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 .desk-taskflow {
@@ -727,7 +723,6 @@
   }
 }
 
-/* Dashboard summaries share a flat hierarchy rather than nested metric cards. */
 .desk-avatar {
   width: 32px;
   height: 32px;
