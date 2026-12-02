@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { english } from "../src/lib/locales/en";
 
+test.use({ timezoneId: "Asia/Shanghai" });
+
 for (const language of ["zh-CN", "en"]) {
   test(`workspace uses earnings without transfers and never falls back to gross cash flow (${language})`, async ({
     page,
@@ -63,7 +65,7 @@ for (const language of ["zh-CN", "en"]) {
             expense: "80000000000",
             ...(mode !== "legacy"
               ? {
-                  earned_income: mode === "zero" || mode === "negative" ? "0" : "4510.10",
+                  earned_income: mode === "zero" || mode === "negative" ? "0" : mode === "higher" ? "5400" : "4510.10",
                   spent_expense: "0",
                   corporation_tax_paid: mode === "zero" ? "0" : "99.75",
                   market_sale_proceeds: mode === "complete" ? "3400.20" : "0",
@@ -80,7 +82,7 @@ for (const language of ["zh-CN", "en"]) {
             ...(mode !== "legacy"
               ? {
                   earned_income: "0",
-                  spent_expense: mode === "zero" ? "0" : "160.40",
+                  spent_expense: mode === "zero" ? "0" : mode === "higher" ? "180" : "160.40",
                   corporation_tax_paid: mode === "zero" ? "0" : "0.75",
                   market_sale_proceeds: mode === "zero" ? "0" : "-15.50",
                   market_transaction_net: mode === "zero" ? "0" : "-515.50",
@@ -97,6 +99,8 @@ for (const language of ["zh-CN", "en"]) {
     const speeds = page.locator(".desk-wallet-speed strong");
     const tracks = page.locator(".desk-wallet-rate-track");
     const bars = tracks.locator(":scope > span");
+    const axis = page.locator(".desk-wallet-rate-scale span");
+    const fillWidths = () => bars.evaluateAll((items) => items.map((bar) => bar.getBoundingClientRect().width));
     const monthly = page.locator(".desk-wallet-monthly");
     const totals = monthly.locator("dd");
     await expect(net).toHaveText("4,349");
@@ -120,26 +124,41 @@ for (const language of ["zh-CN", "en"]) {
       path: info.outputPath("filtered-income.png"),
       fullPage: true,
     });
+    await expect(axis).toHaveText(["0", "500"]);
+    const initialWidths = await fillWidths();
+    const trackWidth = (await tracks.first().boundingBox())!.width;
+    expect(initialWidths[0]).toBeCloseTo(trackWidth * 0.6, 0);
+    mode = "higher";
+    await page.reload();
+    await expect(speeds).toHaveText(["360", "12"]);
+    await expect(axis).toHaveText(["0", "500"]);
+    const higherWidths = await fillWidths();
+    expect(higherWidths[0]).toBeCloseTo(trackWidth * 0.72, 0);
+    expect(higherWidths[0]).toBeGreaterThan(initialWidths[0]);
+    expect(higherWidths[1]).toBeGreaterThan(initialWidths[1]);
+
     mode = "zero";
     await page.reload();
     await expect(net).toHaveText("0");
     await expect(speeds).toHaveText(["0", "0"]);
     await expect(tracks).toHaveCount(2);
-    for (const bar of await bars.all()) await expect(bar).toHaveCSS("width", "0px");
+    expect(await fillWidths()).toEqual([0, 0]);
     await expect(totals).toHaveText(["0", "0", "0", "0"]);
     mode = "negative";
     await page.reload();
     await expect(net).toHaveText("-160");
     await expect(speeds).toHaveText(["0", "10"]);
-    await expect(bars.first()).toHaveCSS("width", "0px");
+    expect((await fillWidths())[0]).toBe(0);
     const expenseWidth = (await tracks.last().boundingBox())!.width;
-    expect((await bars.last().boundingBox())!.width).toBeCloseTo(expenseWidth, 0);
+    await expect(axis).toHaveText(["0", "10"]);
+    expect((await fillWidths())[1]).toBeCloseTo(expenseWidth, 0);
     await expect(totals).toHaveText(["0", "160", "100", "-515"]);
     for (mode of ["legacy", "partial"]) {
       await page.reload();
       await expect(net).toHaveText("—");
       await expect(speeds).toHaveText(["—", "—"]);
       await expect(tracks).toHaveCount(0);
+      await expect(axis).toHaveCount(0);
       await expect(totals).toHaveText(["—", "—", "—", "—"]);
     }
   });

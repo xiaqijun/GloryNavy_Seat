@@ -42,6 +42,7 @@ import { EveImage } from "@/components/eve-image";
 import "./workspace.css";
 
 const RingProgress = lazy(() => import("@/components/charts/ring-progress"));
+const walletScaleFormat = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
 const shortcuts = [
   {
@@ -397,23 +398,21 @@ function WalletBalances({
     ...rate,
     value: rate.value === null ? null : Math.trunc(rate.value) || 0,
   }));
-  const scale = Math.max(1, ...dailyRates.map(({ value }) => Math.abs(value ?? 0)));
+  const peak = Math.max(1, ...dailyRates.map(({ value }) => Math.abs(value ?? 0)));
+  const magnitude = 10 ** Math.floor(Math.log10(peak));
+  const scale = [1, 2, 5, 10]
+    .map((step) => step * magnitude)
+    .find((limit) => limit >= peak && Number.isFinite(limit)) ?? peak;
   return (
     <div className="desk-wallet-overview">
-      <div className="desk-wallet-totals">
-        <div className="desk-isk">
-          <span>{complete ? msg("全部角色合计（ISK）") : msg("已读取余额合计（ISK）")}</span>
-          <strong>{wholeWalletISK(total)}</strong>
-          {!complete && (
-            <small role="status">
-              {msg("已读取 {0}/{1} 个角色钱包", values.length, characterCount)}
-            </small>
-          )}
-        </div>
-        <div className="desk-wallet-tally">
-          <span>{msg("本月净收支（ISK）")}</span>
-          <strong>{wholeWalletISK(monthlyNet)}</strong>
-        </div>
+      <div className="desk-isk">
+        <span>{complete ? msg("全部角色合计（ISK）") : msg("已读取余额合计（ISK）")}</span>
+        <strong>{wholeWalletISK(total)}</strong>
+        {!complete && (
+          <small role="status">
+            {msg("已读取 {0}/{1} 个角色钱包", values.length, characterCount)}
+          </small>
+        )}
       </div>
       <section className="desk-wallet-statement">
         <h3 className="desk-wallet-bill-caption"><span>{msg("本月收支")}</span><span>ISK</span></h3>
@@ -435,26 +434,34 @@ function WalletBalances({
             <dd>{wholeWalletISK(marketNet)}</dd>
           </div>
         </dl>
-      </section>
-      <div className="desk-wallet-pace">
-        <div className="desk-wallet-speed" role="group" aria-label={msg("本月钱包速度")}>
-          <small className="desk-wallet-rate-caption">
-            <span>{msg("本月日均，不含转账")}</span>
-            <span>ISK / {msg("日")}</span>
-          </small>
-          {dailyRates.map(({ id, label, icon: Icon, value }) => (
-            <div className="desk-wallet-rate" key={id} data-direction={id}>
-              <span className="desk-wallet-rate-label"><Icon size={16} aria-hidden="true" />{label}</span>
-              {value !== null && (
-                <span className="desk-wallet-rate-track" aria-hidden="true">
-                  <span style={{ width: `${(Math.abs(value) / scale) * 100}%` }} />
-                </span>
-              )}
-              <strong>{value === null ? "—" : number(value)}</strong>
-            </div>
-          ))}
+        <div className="desk-wallet-tally">
+          <span>{msg("本月净收支")}</span>
+          <strong>{wholeWalletISK(monthlyNet)}</strong>
         </div>
-      </div>
+      </section>
+      <section className="desk-wallet-speed" aria-label={msg("本月钱包速度")}>
+        <h3 className="desk-wallet-rate-caption">
+          <span>{msg("本月日均，不含转账")}</span>
+          <span>ISK / {msg("日")}</span>
+        </h3>
+        {dailyRates.map(({ id, label, icon: Icon, value }) => (
+          <div className="desk-wallet-rate" key={id} data-direction={id}>
+            <span className="desk-wallet-rate-label"><Icon size={16} aria-hidden="true" />{label}</span>
+            <strong>{value === null ? "—" : number(value)}</strong>
+            {value !== null && (
+              <span className="desk-wallet-rate-track" aria-hidden="true">
+                <span style={{ transform: `scaleX(${Math.abs(value) / scale})` }} />
+              </span>
+            )}
+          </div>
+        ))}
+        {dailyRates.some(({ value }) => value !== null) && (
+          <small className="desk-wallet-rate-scale" aria-hidden="true">
+            <span>0</span>
+            <span>{walletScaleFormat.format(scale)}</span>
+          </small>
+        )}
+      </section>
     </div>
   );
 }
@@ -621,7 +628,7 @@ function ReviewDesk({
           </button>
         ))}
       </div>
-      <Card className="desk-queue">
+      <div className="desk-queue">
         {!q.data ? (
           <p className="desk-empty" role="status">
             {q.isError ? msg("数据暂不可用") : msg("正在读取")}
@@ -631,9 +638,6 @@ function ReviewDesk({
             {q.data.items.slice(0, 5).map((item) => (
               <li key={`${item.source}:${item.id}`}>
                 <Link to={approvalLink(item.source, item.id)}>
-                  <span className="desk-task-icon">
-                    <ClipboardCheck size={19} aria-hidden="true" />
-                  </span>
                   <span className="desk-task-copy">
                     <strong>
                       {item.title ||
@@ -661,7 +665,7 @@ function ReviewDesk({
             {incomplete ? msg("暂无可显示的待办") : msg("当前分类暂无待办")}
           </p>
         )}
-      </Card>
+      </div>
     </section>
   );
 }

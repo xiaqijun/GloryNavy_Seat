@@ -102,6 +102,36 @@ test("desktop toolbar hides and restores the sidebar without losing focus", asyn
   await expect(hide).toHaveAttribute("aria-expanded", "true");
 });
 
+test("short desktop sidebar scrolls by wheel and keyboard without a visible bar", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Desktop sidebar scrolling");
+  await setup(page, "administrator");
+  await page.setViewportSize({ width: 1280, height: 360 });
+  await page.goto("/wallet?lang=zh-CN");
+  const rail = page.locator("#member-sidebar");
+  const nav = await openMenu(page);
+  const help = nav.getByRole("link", { name: "使用帮助" });
+  await expect(help).toBeAttached();
+  await expect(rail).toHaveCSS("scrollbar-width", "none");
+  const bounds = (await rail.boundingBox())!;
+  expect(await rail.evaluate((element) => element.scrollHeight)).toBeGreaterThan(bounds.height);
+  const scrollTop = () => rail.evaluate((element) => element.scrollTop);
+  await page.mouse.move(bounds.x + 40, bounds.y + 120);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(scrollTop).toBeGreaterThan(0);
+
+  const brand = rail.locator(".brand");
+  await brand.focus();
+  await expect(brand).toBeInViewport();
+  const entries = nav.locator("a:visible, button:visible");
+  const count = await entries.count();
+  for (let i = 0; i < count; i++) await page.keyboard.press("Tab");
+  await expect(help).toBeFocused();
+  await expect(help).toBeInViewport();
+
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(rail).toHaveCSS("scrollbar-width", "auto");
+});
+
 for (const language of ["zh-CN", "en"]) {
   test(`${language}: 分组、当前页、键盘、历史与手机收起`, async ({
     page,

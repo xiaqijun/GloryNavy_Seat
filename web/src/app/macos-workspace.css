@@ -1,6 +1,11 @@
 @import "../components/ui/macos-controls.css";
 @import "../modules/module-surfaces.css";
 
+/* Keep the member layout stable when page content starts or stops scrolling. */
+:root:has(.app-shell) {
+  scrollbar-gutter: stable;
+}
+
 .app-shell {
   --rail-ink: var(--foreground);
   --rail-secondary: var(--text-secondary);
@@ -21,7 +26,6 @@
   color: var(--rail-ink);
   background-color: var(--workbench-sidebar);
   border: 1px solid var(--rail-line);
-  scrollbar-color: var(--rail-line) var(--workbench-sidebar);
 }
 
 .app-shell .sidebar .brand {
@@ -215,6 +219,7 @@
     margin: var(--window-inset);
     width: auto;
     height: calc(100dvh - 2 * var(--window-inset));
+    scrollbar-width: none;
     padding: 14px 12px 10px;
     border-radius: var(--window-radius);
     box-shadow: 0 4px 18px rgb(27 38 67 / 9%);
@@ -358,6 +363,7 @@
 @media (forced-colors: active) {
   .app-shell > .sidebar {
     border-inline-end: 1px solid CanvasText;
+    scrollbar-width: auto;
   }
 
   .app-shell .workspace-navigation a[aria-current="page"] {
