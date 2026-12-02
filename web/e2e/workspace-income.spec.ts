@@ -100,7 +100,10 @@ for (const language of ["zh-CN", "en"]) {
     const tracks = page.locator(".desk-wallet-rate-track");
     const bars = tracks.locator(":scope > span");
     const axis = page.locator(".desk-wallet-rate-scale span");
-    const fillWidths = () => bars.evaluateAll((items) => items.map((bar) => bar.getBoundingClientRect().width));
+    const fillWidths = () => bars.evaluateAll(items => items.map(bar => ({
+      fill: bar.getBoundingClientRect().width,
+      track: bar.parentElement!.getBoundingClientRect().width,
+    })));
     const monthly = page.locator(".desk-wallet-monthly");
     const totals = monthly.locator("dd");
     await expect(net).toHaveText("4,349");
@@ -126,33 +129,31 @@ for (const language of ["zh-CN", "en"]) {
     });
     await expect(axis).toHaveText(["0", "500"]);
     const initialWidths = await fillWidths();
-    const trackWidth = (await tracks.first().boundingBox())!.width;
-    expect(initialWidths[0]).toBeCloseTo(trackWidth * 0.6, 0);
+    expect(initialWidths[0].fill).toBeCloseTo(initialWidths[0].track * 0.6, 0);
     mode = "higher";
     await page.reload();
     await expect(speeds).toHaveText(["360", "12"]);
     await expect(axis).toHaveText(["0", "500"]);
     const higherWidths = await fillWidths();
-    const higherTrackWidth = (await tracks.first().boundingBox())!.width;
-    expect(higherWidths[0]).toBeCloseTo(higherTrackWidth * 0.72, 0);
-    expect(higherWidths[0]).toBeGreaterThan(initialWidths[0]);
-    expect(higherWidths[1]).toBeGreaterThan(initialWidths[1]);
+    expect(higherWidths[0].fill).toBeCloseTo(higherWidths[0].track * 0.72, 0);
+    expect(higherWidths[0].fill).toBeGreaterThan(initialWidths[0].fill);
+    expect(higherWidths[1].fill).toBeGreaterThan(initialWidths[1].fill);
 
     mode = "zero";
     await page.reload();
     await expect(net).toHaveText("0");
     await expect(speeds).toHaveText(["0", "0"]);
     await expect(tracks).toHaveCount(2);
-    expect(await fillWidths()).toEqual([0, 0]);
+    expect((await fillWidths()).map(bar => bar.fill)).toEqual([0, 0]);
     await expect(totals).toHaveText(["0", "0", "0", "0"]);
     mode = "negative";
     await page.reload();
     await expect(net).toHaveText("-160");
     await expect(speeds).toHaveText(["0", "10"]);
-    expect((await fillWidths())[0]).toBe(0);
-    const expenseWidth = (await tracks.last().boundingBox())!.width;
     await expect(axis).toHaveText(["0", "10"]);
-    expect((await fillWidths())[1]).toBeCloseTo(expenseWidth, 0);
+    const negativeWidths = await fillWidths();
+    expect(negativeWidths[0].fill).toBe(0);
+    expect(negativeWidths[1].fill).toBeCloseTo(negativeWidths[1].track, 0);
     await expect(totals).toHaveText(["0", "160", "100", "-515"]);
     for (mode of ["legacy", "partial"]) {
       await page.reload();

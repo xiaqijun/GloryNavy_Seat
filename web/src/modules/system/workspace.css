@@ -11,14 +11,15 @@
 .desk-page h2 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 18px;
+  gap: 6px;
+  font-size: 0.875rem;
+  line-height: 1.4;
   font-weight: 600;
 }
 .desk-section-icon {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 1rem;
+  height: 1rem;
   color: var(--primary);
   stroke-width: 1.7;
 }
@@ -137,7 +138,7 @@
 }
 .desk-review {
   min-width: 0;
-  padding: 10px 16px 12px;
+  padding: 4px 16px 12px;
 }
 .desk-orders-panel {
   min-width: 0;
@@ -188,10 +189,12 @@
   }
   .desk-queue,
   .desk-orders {
-    flex: 1 1 0;
-    min-block-size: 4.5rem;
     overflow-y: auto;
     scrollbar-width: thin;
+  }
+  .desk-queue {
+    flex: 1 1 0;
+    min-block-size: 4.5rem;
   }
   .desk-queue li > a:focus-visible {
     outline-offset: -2px;
@@ -200,14 +203,21 @@
     min-block-size: 100%;
   }
   .desk-orders-panel > .desk-panel {
-    aspect-ratio: 4 / 3;
+    min-block-size: min(75cqi, 9rem);
+    max-block-size: min(75cqi, 26rem);
   }
-  .desk-launch,
+  .desk-orders {
+    flex: 1 1 auto;
+    min-block-size: 0;
+  }
+  .desk-launch {
+    min-block-size: min(50cqi, 10rem);
+  }
   .desk-wallet > .desk-panel {
     min-block-size: 50cqi;
   }
   .desk-body[data-review="false"] .desk-launch {
-    min-block-size: 25cqi;
+    min-block-size: min(25cqi, 10rem);
   }
   .desk-body[data-review="false"] > .desk-wallet > .desk-panel,
   .desk-body:not(:has(> .desk-side)) > .desk-wallet > .desk-panel {
@@ -222,7 +232,7 @@
 }
 .desk-section-heading {
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-block-end: 2px;
 }
 .desk-section-heading > div {
   display: flex;
@@ -342,16 +352,19 @@
   font-weight: 400;
 }
 .desk-panel {
-  padding: 14px 16px;
-  gap: 8px;
+  padding: 8px 16px 14px;
+  gap: 2px;
   min-width: 0;
+}
+.desk-panel:has(> header .desk-more) {
+  padding-block-start: 4px;
 }
 .desk-panel > header {
   justify-content: space-between;
 }
 .desk-wallet > .desk-panel {
-  gap: 14px;
-  padding: 16px 18px;
+  padding-inline: 18px;
+  padding-block-end: 16px;
 }
 .desk-wallet-overview {
   display: grid;
@@ -526,14 +539,14 @@
     background: CanvasText;
   }
 }
-@container wallet-summary (min-width: 640px) {
+@container wallet-summary (min-width: 580px) {
   .desk-wallet-overview {
     grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
     column-gap: 28px;
     align-items: start;
   }
 }
-@container wallet-summary (max-width: 639px) {
+@container wallet-summary (width < 580px) {
   .desk-wallet-speed {
     border-block-start: 1px solid var(--content-separator);
     padding-block-start: 12px;
@@ -696,4 +709,75 @@
   height: 32px;
   border-radius: 8px;
   flex-shrink: 0;
+}
+
+/* Give the wallet its content height first. Long lists use the remaining row. */
+@media (min-width: 72rem) and (min-height: 40rem) {
+  .app-shell > .main-shell:has(.desk-wallet) {
+    block-size: 100dvh;
+  }
+  .app-shell > .main-shell > main:has(.desk-wallet) {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-block-size: 0;
+  }
+  .desk-page:has(.desk-wallet) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .desk-body:has(> .desk-wallet) {
+    align-self: start;
+    max-block-size: 100%;
+  }
+  @container workspace (min-width: 820px) {
+    .desk-body[data-review="true"]:has(> .desk-side):has(> .desk-wallet) {
+      grid-template-rows: minmax(13.5rem, 1fr) max-content;
+    }
+    .desk-body[data-review="false"]:has(.desk-launch-slot):has(.desk-orders-panel):has(> .desk-wallet) {
+      grid-template-rows: 1fr max-content;
+    }
+    .desk-taskflow {
+      align-self: stretch;
+      min-block-size: 0;
+    }
+    .desk-body[data-review="false"] .desk-orders-panel {
+      display: flex;
+      flex-direction: column;
+      max-block-size: 100%;
+    }
+    .desk-taskflow > .desk-review {
+      inline-size: 100%;
+      max-block-size: 100%;
+    }
+    .desk-review {
+      overflow-y: auto;
+    }
+    .desk-queue {
+      min-block-size: 3rem;
+    }
+    .desk-wallet > .desk-panel {
+      min-block-size: min(50cqi, 38dvh);
+    }
+    .desk-body[data-review="false"] > .desk-wallet > .desk-panel,
+    .desk-body:not(:has(> .desk-side)) > .desk-wallet > .desk-panel {
+      min-block-size: min(100cqi / 3, 38dvh);
+    }
+  }
+  @media (max-height: 820px) {
+    .app-shell > .main-shell > main:has(.desk-wallet) {
+      padding-block: 12px;
+    }
+    .desk-wallet > .desk-panel {
+      padding-inline: 16px;
+      padding-block-end: 12px;
+    }
+    .desk-wallet-overview {
+      row-gap: 10px;
+    }
+    .desk-isk {
+      padding-block-end: 8px;
+    }
+    .desk-wallet-monthly > div {
+      padding-block: 4px;
+    }
+  }
 }
