@@ -30,6 +30,7 @@ import { msg, getLocale } from "@/lib/i18n";
 import { useSession, getCharacters } from "@/modules/identity";
 import type { Session } from "@/modules/identity/api";
 import { getContext, getQueue, approvalLink, lossQueueAmount, type ApprovalContext, type QueueItem } from "@/modules/approval/api";
+import { queueRewardSummary } from "@/modules/approval/reward-summary";
 import { getShop, getOrders } from "@/modules/exchange/rewards-api";
 import {
   getAlliancePAP,
@@ -192,7 +193,7 @@ function Dashboard({
         )}
         {(shortcutsPanel || ordersPanel) && (
           <div className="desk-side">
-            {shortcutsPanel}
+            {shortcutsPanel && <div className="desk-launch-slot">{shortcutsPanel}</div>}
             {ordersPanel}
           </div>
         )}
@@ -494,11 +495,18 @@ function reviewAmount(item: QueueItem): string {
     return msg(item.kind === "solo" ? "待核价" : "审核时确定");
   if (loss?.label === "incomplete") return msg("报价不完整");
   if (loss?.label === "unavailable") return msg("核价失败");
-  if (item.unit.toLowerCase() === "isk")
-    return `${loss?.label === "quote" ? `${msg("核价金额")} · ` : ""}${number((loss?.amount ?? item.amount_minor) / 100)} ISK`;
-  if (item.unit === "coin")
-    return `${number(item.amount_minor / 100)} ${msg("果壳币")}`;
-  return msg("实物奖励");
+  const rewards = queueRewardSummary(item);
+  const values = rewards.physical ? [rewards.physical] : [];
+  if (item.unit.toLowerCase() === "isk") {
+    values.push(`${loss?.label === "quote" ? `${msg("核价金额")} · ` : ""}${number((loss?.amount ?? item.amount_minor) / 100)} ISK`);
+  } else if (rewards.iskMinor > 0) {
+    values.push(`${(rewards.iskMinor / 100).toLocaleString(getLocale())} ISK`);
+  }
+  const coins = item.unit === "coin" ? item.amount_minor : rewards.coinsMinor;
+  if (coins > 0 || item.unit === "coin") {
+    values.push(`${(coins / 100).toLocaleString(getLocale())} ${msg("果壳币")}`);
+  }
+  return values.join(" · ") || "—";
 }
 
 function ReviewDesk({

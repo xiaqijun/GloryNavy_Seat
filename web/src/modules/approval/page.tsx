@@ -28,8 +28,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Modal } from "@/components/ui/dialog";
 import { msg, getLocale } from "@/lib/i18n";
 import * as welfare from "@/modules/welfare/api";
-import type { Order } from "@/modules/exchange/rewards-api";
-import type { PhysicalContent } from "@/modules/exchange/catalog-api";
+import { queueRewardSummary } from "./reward-summary";
 import * as loan from "@/modules/loan/api";
 import { getContext, getQueue, getItem, refreshSource, lossQueueAmount, type QueueItem } from "./api";
 import { capitalAmount } from "@/modules/welfare/capital-api";
@@ -1269,7 +1268,7 @@ const formatMinor = (value: number) =>
 
 function ApprovalValue({ item }: { item: QueueItem }) {
   const lossAmount = lossQueueAmount(item);
-  const order = item.source === "exchange" ? (item.payload as Order) : null;
+  const rewards = queueRewardSummary(item);
   const welfarePayload = item.source === "welfare"
     ? item.payload as welfare.Case
     : null;
@@ -1280,38 +1279,14 @@ function ApprovalValue({ item }: { item: QueueItem }) {
     ["submitted", "information", "external"].includes(item.state)
       ? estimatedAward
       : null;
-  const welfareRewards = order || lossAmount
-    ? undefined
-    : welfarePayload?.detail?.rewards;
-  const rewards = order ? order.content : welfareRewards;
-  const content: PhysicalContent | undefined =
-    rewards ||
-    (order && order.type_id !== "0"
-      ? {
-          fittings: [],
-          items: [
-            { type_id: order.type_id, name: order.name, quantity: order.quantity },
-          ],
-        }
-      : undefined);
   const cash =
     item.unit.toLowerCase() === "isk"
       ? (capitalEstimate ?? lossAmount?.amount ?? item.amount_minor)
-      : (content?.isk_minor ?? 0);
+      : rewards.iskMinor;
   const coins =
     item.unit === "coin"
       ? item.amount_minor
-      : (welfareRewards?.coins_minor ?? 0);
-  const physical = [
-    ...(content?.fittings || []).map(
-      (f) => `${f.name || `#${f.fitting_id}`} ×${f.quantity.toLocaleString(getLocale())}`,
-    ),
-    ...(content?.items || []).map(
-      (i) => `${i.name || `#${i.type_id}`} ×${i.quantity.toLocaleString(getLocale())}`,
-    ),
-  ];
-  const summary = physical.slice(0, 2).join(" · ");
-  const more = physical.length - 2;
+      : rewards.coinsMinor;
   return (
     <div className="approval-value">
       {cash > 0 && (
@@ -1326,13 +1301,12 @@ function ApprovalValue({ item }: { item: QueueItem }) {
           {formatMinor(coins)} {msg("果壳币")}
         </span>
       )}
-      {physical.length > 0 && (
+      {rewards.physical && (
         <small className={!cash && !coins ? "approval-physical-primary" : ""}>
-          {summary}
-          {more > 0 && msg(" · 另有 {0} 项", more)}
+          {rewards.physical}
         </small>
       )}
-      {!cash && !coins && !physical.length &&
+      {!cash && !coins && !rewards.physical &&
         (lossAmount?.label === "pending"
           ? msg(item.kind === "solo" ? "待核价" : "审核时确定")
           : lossAmount?.label === "incomplete"

@@ -131,6 +131,10 @@
 .desk-side {
   display: contents;
 }
+.desk-launch-slot {
+  min-width: 0;
+  container: shortcuts / inline-size;
+}
 .desk-review {
   min-width: 0;
   padding: 10px 16px 12px;
@@ -145,8 +149,14 @@
   min-width: 0;
 }
 @container workspace (min-width: 820px) {
+  .desk-summary-item {
+    aspect-ratio: 6 / 1;
+  }
+  .desk-summary-link {
+    align-self: stretch;
+  }
   .desk-body[data-review="true"]:has(> .desk-side),
-  .desk-body[data-review="false"]:has(.desk-side > .desk-launch):has(.desk-side > .desk-orders-panel) {
+  .desk-body[data-review="false"]:has(.desk-launch-slot):has(.desk-orders-panel) {
     grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
   }
   .desk-body[data-review="true"] > .desk-side {
@@ -165,6 +175,43 @@
   .desk-body[data-review="true"]:has(> .desk-side) > .desk-wallet {
     grid-column: 1;
     grid-row: 2;
+  }
+  .desk-review {
+    display: flex;
+    flex-direction: column;
+    aspect-ratio: 2 / 1;
+    padding-block-end: 8px;
+  }
+  .desk-review > :not(.desk-queue),
+  .desk-orders-panel .desk-panel > :not(.desk-orders) {
+    flex: none;
+  }
+  .desk-queue,
+  .desk-orders {
+    flex: 1 1 0;
+    min-block-size: 4.5rem;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .desk-queue li > a:focus-visible {
+    outline-offset: -2px;
+  }
+  .desk-queue > .desk-empty {
+    min-block-size: 100%;
+  }
+  .desk-orders-panel > .desk-panel {
+    aspect-ratio: 4 / 3;
+  }
+  .desk-launch,
+  .desk-wallet > .desk-panel {
+    min-block-size: 50cqi;
+  }
+  .desk-body[data-review="false"] .desk-launch {
+    min-block-size: 25cqi;
+  }
+  .desk-body[data-review="false"] > .desk-wallet > .desk-panel,
+  .desk-body:not(:has(> .desk-side)) > .desk-wallet > .desk-panel {
+    min-block-size: calc(100cqi / 3);
   }
 }
 .desk-section-heading,
@@ -494,7 +541,7 @@
 }
 .desk-shortcuts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(108px, calc((100% - 12px) / 3))), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(108px, calc((100% - 16px) / 3))), 1fr));
   gap: 8px;
 }
 .desk-shortcuts a {
@@ -519,6 +566,16 @@
   margin-left: auto;
   flex-shrink: 0;
   color: var(--muted);
+}
+@container workspace (min-width: 820px) {
+  @container shortcuts (min-width: 340px) and (max-width: 430px) {
+    .desk-shortcuts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .desk-shortcuts a > svg:last-child {
+      display: none;
+    }
+  }
 }
 .desk-page a:hover {
   color: var(--primary);

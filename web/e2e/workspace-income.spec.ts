@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { english } from "../src/lib/locales/en";
 
-test.use({ timezoneId: "Asia/Shanghai" });
+test.use({ timezoneId: "Asia/Shanghai", reducedMotion: "reduce" });
 
 for (const language of ["zh-CN", "en"]) {
   test(`workspace uses earnings without transfers and never falls back to gross cash flow (${language})`, async ({
@@ -133,7 +133,8 @@ for (const language of ["zh-CN", "en"]) {
     await expect(speeds).toHaveText(["360", "12"]);
     await expect(axis).toHaveText(["0", "500"]);
     const higherWidths = await fillWidths();
-    expect(higherWidths[0]).toBeCloseTo(trackWidth * 0.72, 0);
+    const higherTrackWidth = (await tracks.first().boundingBox())!.width;
+    expect(higherWidths[0]).toBeCloseTo(higherTrackWidth * 0.72, 0);
     expect(higherWidths[0]).toBeGreaterThan(initialWidths[0]);
     expect(higherWidths[1]).toBeGreaterThan(initialWidths[1]);
 

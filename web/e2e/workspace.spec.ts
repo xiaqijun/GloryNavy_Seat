@@ -286,6 +286,62 @@ test("工作台按授权显示审批，使用完整统计并跳转对应单据",
   );
 });
 
+test("审批待办直接显示奖励快照中的物品摘要、金额和旧兑换单品", async ({ page }) => {
+  const reads = await setup(page);
+  const rows = [
+    {
+      title: "混合成长福利", kind: "growth_fitting_82", source: "welfare", unit: "reward", amount_minor: 0,
+      payload: { detail: { rewards: {
+        fittings: [{ fitting_id: "82", name: "后勤巡洋舰配装", quantity: 2 }],
+        items: [
+          { type_id: "34", name: "三钛合金", quantity: 1500 },
+          { type_id: "35", name: "类晶体胶矿", quantity: 3 },
+        ],
+        isk_minor: 150000, coins_minor: 500,
+      } } },
+    },
+    {
+      title: "兑换申请", kind: "exchange", source: "exchange", unit: "coin", amount_minor: 1200,
+      payload: { type_id: "36", name: "类银超金属", quantity: 7 },
+    },
+    {
+      title: "历史福利", kind: "growth_fitting_83", source: "welfare", unit: "reward", amount_minor: 0,
+      payload: {},
+    },
+    {
+      title: "物资兑换", kind: "exchange", source: "exchange", unit: "coin", amount_minor: 4500,
+      payload: { type_id: "0", units: 3, content: {
+        fittings: [], items: [{ type_id: "35", name: "类晶体胶矿", quantity: 12 }],
+      } },
+    },
+  ];
+  await page.route("**/api/v1/approval/items?view=pending", route => route.fulfill({
+    json: { data: {
+      items: rows.map((row, i) => ({
+        ...row, id: String(i + 1), account_id: "someone-else", version: "1", corporation_id: "10",
+        applicant: "Member Main", recipient: "Recipient", state: "submitted", status: "",
+        reference: "", time: "2026-09-21T03:00:00Z", action: "", actions: [],
+      })),
+      counts: { pending: rows.length }, next_cursor: "", unavailable: [],
+    } },
+  }));
+
+  await page.goto("/workspace");
+  const values = page.locator(".desk-queue .desk-task-amount");
+  await expect(values).toHaveCount(rows.length);
+  const mixed = values.nth(0);
+  await expect(mixed).toContainText(/后勤巡洋舰配装\s*×\s*2.*三钛合金\s*×\s*1,500.*另有 1 项/s);
+  await expect(mixed).not.toContainText("类晶体胶矿");
+  await expect(mixed).toContainText("1,500 ISK");
+  await expect(mixed).toContainText("5 果壳币");
+  await expect(values.nth(1)).toContainText(/类银超金属\s*×\s*7/);
+  await expect(values.nth(1)).toContainText("12 果壳币");
+  await expect(values.nth(2)).toHaveText("—");
+  await expect(values.nth(3)).toContainText(/类晶体胶矿\s*×\s*12(?:\D|$)/);
+  await expect(values.nth(3)).toContainText("45 果壳币");
+  expect(reads.filter(path => path.startsWith("/api/v1/approval/items/"))).toEqual([]);
+});
+
 test("角色肖像不可用时工作台保留头像位置和角色名称", async ({ page }) => {
   await setup(page);
   await page.route("https://images.evetech.net/characters/**", route => route.abort());
@@ -469,7 +525,7 @@ test("审批视图的钱包紧接待办，最近兑换紧接常用入口", async
   expect((await wallet.boundingBox())!.y).toBeGreaterThanOrEqual(stackedOrders!.y + stackedOrders!.height);
 });
 
-test("切换空待办分类时卡片宽度保持一致", async ({ page, isMobile }) => {
+test("切换空待办分类时桌面卡片尺寸稳定，手机按内容收起", async ({ page, isMobile }) => {
   await setup(page, { metrics: false, exchange: false, emptyApprovalView: "fulfillment" });
   if (!isMobile) await page.setViewportSize({ width: 1280, height: 510 });
   // Force a classic scrollbar in desktop Chromium, including headless runs.
@@ -485,13 +541,74 @@ test("切换空待办分类时卡片宽度保持一致", async ({ page, isMobile
   await review.getByRole("button", { name: "待发放 0" }).click();
   await expect(review.getByText("当前分类暂无待办")).toBeVisible();
   const empty = (await review.boundingBox())!;
-  expect(empty.height).toBeLessThan(initial.height);
+  if (isMobile) expect(empty.height).toBeLessThan(initial.height);
+  else expect(empty.height).toBeCloseTo(initial.height, 1);
   expect(empty.x).toBeCloseTo(initial.x, 1);
   expect(empty.width).toBeCloseTo(initial.width, 1);
   await review.getByRole("button", { name: "待审批 27" }).click();
   await expect(review.locator(".desk-queue li")).toHaveCount(5);
   expect((await review.boundingBox())!.width).toBeCloseTo(initial.width, 1);
 });
+
+for (const reviewer of [true, false]) {
+  test(`工作台卡片按比例排版，窄屏完整展示（${reviewer ? "审批员" : "普通成员"}）`, async ({ page }) => {
+    await setup(page, { allowed: reviewer });
+    await page.route("**/api/v1/identity/characters", route => route.fulfill({
+      json: { data: { characters: [
+        { id: "124", name: "Main Pilot", is_main: true, status: "active" },
+        { id: "125", name: "Alt Pilot", is_main: false, status: "active" },
+      ] } },
+    }));
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("/workspace");
+    await expect(page.locator(".desk-orders li")).toHaveCount(1);
+    await expect(page.locator(".desk-isk strong")).toHaveText("1,234,567,890");
+    const proportions: [string, number][] = [
+      [".desk-summary-item", 6],
+      [".desk-launch", reviewer ? 2 : 4],
+      [".desk-orders-panel .desk-panel", 4 / 3],
+      [".desk-wallet .desk-panel", reviewer ? 2 : 3],
+    ];
+    if (reviewer) proportions.push([".desk-review", 2]);
+    for (const [selector, ratio] of proportions) {
+      const cards = page.locator(selector);
+      await expect(cards).toHaveCount(selector === ".desk-summary-item" ? 3 : 1);
+      for (const card of await cards.all()) {
+        const rect = (await card.boundingBox())!;
+        expect(Math.abs(rect.height - rect.width / ratio), selector).toBeLessThan(1);
+      }
+    }
+    if (reviewer) {
+      const last = page.locator(".desk-queue a").last();
+      await last.focus();
+      await expect(last).toBeInViewport({ ratio: 0.95 });
+    }
+    for (const width of [1440, 1200, 375, 320]) {
+      await page.setViewportSize({ width, height: 812 });
+      const protectedContent = [
+        [".desk-launch", ".desk-shortcuts a"],
+        [".desk-wallet .desk-panel", ".desk-wallet-rate-scale"],
+        [".desk-wallet .desk-panel", ".desk-wallet-tally"],
+      ];
+      for (const [panel, field] of protectedContent) {
+        const card = (await page.locator(panel).boundingBox())!;
+        const content = (await page.locator(field).last().boundingBox())!;
+        expect(content.x, `${field} at ${width}px`).toBeGreaterThanOrEqual(card.x);
+        expect(content.y).toBeGreaterThanOrEqual(card.y);
+        expect(content.x + content.width).toBeLessThanOrEqual(card.x + card.width);
+        expect(content.y + content.height).toBeLessThanOrEqual(card.y + card.height);
+      }
+      if (width < 820) {
+        for (const selector of [".desk-shortcuts", ".desk-wallet .desk-panel", ".desk-orders", ...(reviewer ? [".desk-queue"] : [])]) {
+          const content = page.locator(selector);
+          expect(await content.evaluate(el => el.scrollHeight - el.clientHeight), selector).toBeLessThanOrEqual(1);
+        }
+      }
+      await expect(page.locator(".desk-wallet-speed strong")).toHaveCount(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  });
+}
 
 test("切换成员菜单时侧栏与正文宽度保持一致", async ({ page, isMobile }) => {
   test.skip(isMobile, "Desktop sidebar layout");
@@ -531,7 +648,7 @@ test("切换成员菜单时侧栏与正文宽度保持一致", async ({ page, is
   expect(await measure()).toEqual(initial);
 });
 
-test("审批待办为空时钱包随左栏上移", async ({ page }, info) => {
+test("审批待办为空时钱包紧接审批卡", async ({ page }, info) => {
   await setup(page, { empty: true });
   await page.setViewportSize({ width: 1440, height: 950 });
   await page.goto("/workspace");
