@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { AlertTriangle, Building2, ChevronDown, Fuel, Layers3, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
@@ -59,23 +60,20 @@ function Workspace() {
   }, new Map<string, { name: string; items: api.Structure[] }>()));
   return (
     <div className="structures-page">
-      <header className="structures-heading">
-        <div className="structures-title">
-          <span className="structures-brand"><Building2 aria-hidden="true" /></span>
-          <div><h1>{msg("建筑管理")}</h1><p>{msg("按类型查看军团建筑")}</p></div>
-        </div>
+      <PageTitle>{msg("建筑管理")}</PageTitle>
+      <div className="structures-toolbar" aria-label={msg("建筑分类")}>
+        {!q.isError && !q.isPending && items.length > 0 && <>
+          <div className="structure-filter-select"><span>{msg("建筑分类")}</span><Select label={msg("建筑分类")} value={filter} onValueChange={setFilter} options={filterOptions} className="structure-filter-control" /></div>
+          <span className="structures-total"><Layers3 size={15} aria-hidden="true" />{msg("共 {0} 个建筑", filtered.length)}</span>
+        </>}
         <Button variant="outline" disabled={q.isFetching} onClick={() => void q.refetch()}>
           <RefreshCw size={16} aria-hidden="true" /> {msg("刷新")}
         </Button>
-      </header>
+      </div>
       {!q.isError && !q.isPending && fuelAlerts.length > 0 && <div className="structure-fuel-overview" role="status">
         <span className="structure-fuel-overview-icon"><AlertTriangle size={18} aria-hidden="true" /></span>
         <div><strong>{msg("燃料告警")}</strong><span>{msg("有 {0} 座建筑的燃料需要关注", fuelAlerts.length)}</span></div>
         <Button size="sm" variant="outline" onClick={() => setFilter("fuel_alerts")}>{msg("只看告警")}</Button>
-      </div>}
-      {!q.isError && !q.isPending && items.length > 0 && <div className="structures-toolbar" aria-label={msg("建筑分类")}>
-        <div className="structure-filter-select"><span>{msg("建筑分类")}</span><Select label={msg("建筑分类")} value={filter} onValueChange={setFilter} options={filterOptions} className="structure-filter-control" /></div>
-        <span className="structures-total"><Layers3 size={15} aria-hidden="true" />{msg("共 {0} 个建筑", filtered.length)}</span>
       </div>}
       {q.isError && <div className="structures-feedback" role="alert"><p>{q.error.message}</p><Button variant="outline" onClick={() => void q.refetch()}>{msg("重试")}</Button></div>}
       {!q.isError && q.isPending && <p role="status">{msg("正在读取")}</p>}

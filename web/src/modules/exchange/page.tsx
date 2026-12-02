@@ -1,8 +1,9 @@
+import { PageTitle } from "@/app/page-title";
 import { msg, getLocale } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "react-router-dom";
-import { Coins } from "lucide-react";
+
 import { useSession } from "@/modules/identity";
 import { getData } from "@/lib/http";
 import { Card } from "@/components/ui/card";
@@ -26,12 +27,7 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
   });
   return (
     <div className="exchange-page">
-      <header className="exchange-heading">
-        <span className="exchange-mark">
-          <Coins aria-hidden="true" />
-        </span>
-        <h1>{msg("兑换中心")}</h1>
-      </header>
+      <PageTitle>{msg("兑换中心")}</PageTitle>
       {q.isError ? (
         <div role="alert">
           {q.error.message}

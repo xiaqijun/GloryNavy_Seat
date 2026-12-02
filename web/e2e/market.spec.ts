@@ -128,6 +128,15 @@ test("物品估价、比例和多级导航", async ({ page }, info) => {
   mkdirSync("../docs/ui/reviews/market", { recursive: true });
   for (const width of info.project.name === "desktop" ? [1440] : [375, 320]) {
     await page.setViewportSize({ width, height: 1000 });
+    if (width <= 760) {
+      const details = page.locator(".market-table-wrap");
+      expect(
+        await details.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true);
+      await expect(
+        details.locator('td[data-label="中间价 / ISK"]').first(),
+      ).toHaveText("5,020.00");
+    }
     await page.screenshot({
       path: `../docs/ui/reviews/market/${width}.png`,
       fullPage: true,

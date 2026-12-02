@@ -1901,3 +1901,23 @@
     justify-self: end;
   }
 }
+
+@container welfare-space (max-width: 560px) {
+  .welfare-project-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding-inline: 0; }
+  .welfare-project-nav > button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 7px 0;
+    text-align: center;
+    text-wrap: balance;
+    font-size: 13px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 600px) {
+  .losses-page .welfare-loss-list > .welfare-loss-row { gap: 8px; min-height: 80px; }
+  .losses-page .welfare-loss-list .welfare-loss-row > .eve-image { width: 44px; height: 44px; }
+  .losses-page .welfare-loss-list .welfare-loss-row-content { row-gap: 5px; }
+}

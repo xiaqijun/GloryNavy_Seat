@@ -94,7 +94,7 @@
   }
 }
 .feedback-filters > .ui-select-trigger {
-  width: 180px;
+  width: clamp(110px, 12vw, 160px);
   max-width: 100%;
 }
 .feedback-pagination {
@@ -458,38 +458,26 @@
 }
 
 .feedback-list .feedback-row { min-height: 66px; padding: 12px 16px; }
-@media (min-width: 1100px) {
-  .feedback-page {
-    grid-template-columns: minmax(170px, 195px) minmax(0, 1fr);
-    align-items: start;
-  }
-  .feedback-heading { grid-column: 1 / -1; }
-  .feedback-filters {
-    grid-column: 1;
-    grid-row: 2 / span 2;
-    display: grid;
-    align-content: start;
-    gap: 8px;
-    padding-inline-end: 14px;
-    border-inline-end: 1px solid var(--border);
-  }
-  .feedback-filters > .ui-select-trigger { width: 100%; }
-  .feedback-filters > button:not(.ui-select-trigger) { justify-self: end; }
-  .feedback-page > :not(.feedback-heading, .feedback-filters) { grid-column: 2; }
-}
-@media (max-width: 700px) {
-  .feedback-filters { gap: 8px; }
-  .feedback-filters > .ui-select-trigger { flex: 1 1 104px; width: auto; }
+.feedback-page { container-type: inline-size; }
+.feedback-heading { gap: 8px 16px; }
+@container (max-width: 690px) {
+  .feedback-heading { align-items: stretch; }
+  .feedback-filters { flex: 1 1 100%; gap: 8px; }
+  .feedback-filters > .ui-select-trigger { flex: 1 1 100px; min-width: 100px; width: auto; }
+  .feedback-actions { justify-content: flex-start; margin-inline-start: 0; }
 }
 
-@media (max-width: 700px) {
-  .feedback-page .feedback-heading {
-    flex-direction: row;
-    align-items: center;
+@container (max-width: 520px) {
+  .feedback-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   }
-  .feedback-page .feedback-actions {
-    flex: 0 1 auto;
-    width: auto;
-    max-width: 100%;
+  .feedback-filters:has(> .ui-select-trigger:nth-child(3)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .feedback-filters > .ui-select-trigger {
+    min-width: 0;
+    width: 100%;
+  }
+  .feedback-filters > button:not(.ui-select-trigger) { justify-self: end; }
 }

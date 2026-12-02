@@ -565,3 +565,24 @@
   .exchange-account-balance { padding: 14px 16px; }
   .exchange-account-totals { padding: 12px 16px; }
 }
+
+@media (max-width: 660px) {
+  .exchange-account-balance > div {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    flex: 1;
+    align-items: baseline;
+    column-gap: 8px;
+  }
+  .exchange-account-balance strong { justify-self: end; text-align: end; max-width: 100%; overflow-wrap: anywhere; }
+  .exchange-account-balance small { grid-column: 1 / -1; }
+  .exchange-page > .exchange-toolbar:has(.exchange-search) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .exchange-page > .exchange-toolbar > .exchange-search { grid-column: 1 / -1; width: 100%; }
+  .exchange-page > .exchange-toolbar:has(.exchange-search) > .exchange-spacer { display: none; }
+  .exchange-page > .exchange-toolbar:has(.exchange-search) > a { justify-self: start; }
+}

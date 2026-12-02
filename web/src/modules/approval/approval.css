@@ -338,7 +338,8 @@
 }
 .approval-more summary {
   cursor: pointer;
-  min-height: 24px;
+  min-height: 44px;
+  padding-block: 11px;
 }
 .approval-more > div {
   display: flex;
@@ -638,4 +639,14 @@
   .approval-table tr:hover td {
     background: transparent;
   }
+}
+
+@container (max-width: 560px) {
+  .approval-filters:has(.approval-more:not([open])) > .approval-refresh {
+    grid-column: 1;
+    justify-self: start;
+    margin: 0;
+  }
+  .approval-filters > .approval-more:not([open]) { grid-column: 2 / -1; }
+  .approval-more input { min-height: 44px; }
 }

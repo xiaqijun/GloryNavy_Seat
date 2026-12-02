@@ -112,7 +112,10 @@
 .member-feedback[role="alert"] {
   color: var(--danger-text);
 }
+.member-directory-settings { margin-inline-end: auto; }
+.member-pager:empty { display: none; }
 .member-pager {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: flex-end;

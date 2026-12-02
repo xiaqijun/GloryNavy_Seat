@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { msg } from "@/lib/i18n";
 import { Modal } from "@/components/ui/dialog";
 import { PAPEvent, PAPPanel } from "./pap-panel";
@@ -137,12 +138,7 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
       value={view}
       onValueChange={(v) => patch({ view: v, event: "" })}
     >
-      <header className="attendance-heading">
-        <span className="attendance-mark">
-          <CalendarCheck2 aria-hidden="true" />
-        </span>
-        <h1>{msg("军团考勤")}</h1>
-      </header>
+      <PageTitle>{msg("军团考勤")}</PageTitle>
       <Tabs.List className="attendance-tabs" aria-label={msg("考勤视图")}>
         <Tabs.Trigger value="events">
           <ListChecks size={17} aria-hidden="true" />

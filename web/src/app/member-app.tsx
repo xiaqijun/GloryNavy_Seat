@@ -8,6 +8,7 @@ import { getModuleCatalog } from "@/app/catalog";
 import { selectPages } from "@/app/module-registry";
 import { frontendModules } from "@/app/modules";
 import { SidebarNavigation } from "@/app/sidebar-navigation";
+import { PageTitleOutlet } from "@/app/page-title-context";
 import { PageBoundary } from "@/app/page-boundary";
 import { AccountEntry, useSession } from "@/modules/identity";
 import { useManagementAccess } from "@/modules/access";
@@ -31,6 +32,8 @@ export default function MemberApp() {
   // them together so the first protected page does not pay two network RTTs.
   const management = useManagementAccess(!!memberSession.data?.session);
   const location = useLocation();
+  const pathname = location.pathname.toLowerCase().replace(/\/+$/, "") || "/";
+  const [titleOutlet, setTitleOutlet] = useState<HTMLDivElement | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const approvalSession = useSession(
     pages.some((p) => p.permission === "approval.self"),
@@ -64,12 +67,13 @@ export default function MemberApp() {
     .map((page) => page.id)
     .join("|");
   const administratorPage = pages.find(
-    (page) => page.path === location.pathname && page.administratorOnly,
+    (page) => page.path === pathname && page.administratorOnly,
   );
   const currentPage = visiblePages.find(
-    (page) => page.path === location.pathname,
+    (page) => page.path === pathname,
   );
   const currentPageVisible = !!currentPage;
+  const PageIcon = currentPage?.icon;
   // Only load a route after the session and its page-level access are known.
   useEffect(() => {
     if (memberSession.data?.session && currentPage)
@@ -79,7 +83,7 @@ export default function MemberApp() {
     if (!memberSession.data?.session || !visibleNavigationIds) return;
     return warmNavigationPages(
       visiblePages,
-      location.pathname,
+      pathname,
       () => queryClient.isFetching() > 0,
     );
     // The authorization-derived page IDs are the warmup queue's identity.
@@ -87,21 +91,21 @@ export default function MemberApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memberSession.data?.session?.user_id, visibleNavigationIds]);
   const guardHome =
-    location.pathname === "/workspace" &&
+    pathname === "/workspace" &&
     pages.some((page) => page.id === "eve.account");
   const homeSession = useSession(guardHome);
   const standalone =
     (guardHome && !homeSession.data?.session) ||
     frontendModules
       .flatMap((m) => m.pages)
-      .some((p) => p.path === location.pathname && p.layout === "standalone");
-  const previousPath = useRef(location.pathname);
+      .some((p) => p.path === pathname && p.layout === "standalone");
+  const previousPath = useRef(pathname);
   useEffect(() => {
-    if (previousPath.current === location.pathname) return;
-    previousPath.current = location.pathname;
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
     document.getElementById("main")?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: "instant" });
-  }, [location.pathname]);
+  }, [pathname]);
   if (memberSession.isError)
     return <p role="alert">{memberSession.error.message}</p>;
   if (!memberSession.data) return <p role="status">{msg("正在加载")}</p>;
@@ -135,8 +139,8 @@ export default function MemberApp() {
             </span>
           </Link>
           <SidebarNavigation
-            key={location.pathname}
-            pathname={location.pathname}
+            key={pathname}
+            pathname={pathname}
             pages={visiblePages.filter((page) => page.navigation !== false)}
           />
         </aside>
@@ -161,12 +165,20 @@ export default function MemberApp() {
               >
                 {sidebarOpen ? <PanelLeftClose aria-hidden="true" /> : <PanelLeftOpen aria-hidden="true" />}
               </IconAction>
-              <span className="environment-tag">
-                <Globe2 size={14} aria-hidden="true" />
-                {msg("国际服 · Tranquility")}
-              </span>
+              {currentPage && PageIcon && (
+                <div className="window-page-title" id="window-page-heading" key={currentPage.id}>
+                  <PageIcon className="window-page-icon" size={20} aria-hidden="true" />
+                  <div className="window-title-outlet" ref={setTitleOutlet}>
+                    <span className="window-title-fallback">{currentPage.label}</span>
+                  </div>
+                </div>
+              )}
             </div>
             <div className="topbar-actions">
+              <span className="environment-tag" title={msg("国际服 · Tranquility")}>
+                <Globe2 size={14} aria-hidden="true" />
+                <span>{msg("国际服 · Tranquility")}</span>
+              </span>
               <ThemeSwitch />
               <LanguageSwitch />
               {pages.some((page) => page.id === "eve.account") && (
@@ -175,7 +187,7 @@ export default function MemberApp() {
             </div>
           </header>
         )}
-        <main id="main" tabIndex={-1}>
+        <main id="main" tabIndex={-1} aria-labelledby={currentPage && !standalone ? "window-page-heading" : undefined}>
           {catalog.isPending ? (
             <p role="status" className="muted">
               {msg("正在加载")}{" "}
@@ -225,7 +237,7 @@ export default function MemberApp() {
               </IconAction>
             </div>
           ) : (
-            <PageBoundary key={location.pathname}>
+            <PageBoundary key={pathname}>
               <Suspense
                 fallback={
                   <p role="status" className="muted">
@@ -237,7 +249,15 @@ export default function MemberApp() {
                   {pages
                     .filter((page) => !page.administratorOnly || canOpen(page))
                     .map(({ id, path, component: Page }) => (
-                      <Route key={id} path={path} element={<Page />} />
+                      <Route
+                        key={id}
+                        path={path}
+                        element={
+                          <PageTitleOutlet.Provider value={!standalone && currentPage ? titleOutlet : null}>
+                            <Page />
+                          </PageTitleOutlet.Provider>
+                        }
+                      />
                     ))}
                   <Route
                     path="*"

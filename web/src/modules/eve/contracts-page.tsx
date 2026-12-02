@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { SearchInput } from "@/components/search-input";
 import { normalizeSearch, useSearchDraft } from "@/lib/use-search-draft";
 import { msg } from "@/lib/i18n";
@@ -127,8 +128,9 @@ function ContractWorkspace({ user }: { user: string }) {
   };
   return (
     <div className="contracts-page">
-      <div className="page-heading">
-        <div className="contract-page-title">
+      <PageTitle>{contract ? msg("合同详情") : msg("合同")}</PageTitle>
+      {(contract || member) && (
+        <div className="page-heading contract-page-title">
           {contract && (
             <IconAction
               label={msg("返回合同列表")}
@@ -146,9 +148,8 @@ function ContractWorkspace({ user }: { user: string }) {
               <ArrowLeft size={18} />
             </Link>
           )}
-          <h1>{contract ? msg("合同详情") : msg("合同")}</h1>
         </div>
-      </div>
+      )}
       {owners.isPending ? (
         <Feedback text={msg("正在读取合同范围")} />
       ) : owners.isError ? (

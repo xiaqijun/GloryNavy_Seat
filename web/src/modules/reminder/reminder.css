@@ -1,5 +1,5 @@
 .reminder-page{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;min-width:0}
-.reminder-page>[data-slot="card"]{min-width:0;padding-block:0}
+.reminder-channel>[data-slot="card"]{min-width:0;padding-block:0}
 .reminder-config,.reminder-records{padding:1rem;min-width:0}
 .reminder-title{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem}
 .reminder-title h2{display:flex;align-items:center;gap:.5rem;font-size:1rem;font-weight:600;margin:0}
@@ -47,11 +47,35 @@
   gap: 14px;
   align-items: start;
 }
-.reminder-page > :is(.page-heading, p, [role="alert"], [data-slot="card"]:has(.reminder-records, .qq-structure-fields)) {
+.reminder-page > :is(.reminder-channel-links, #reminder-history, #reminder-qq, p, [role="alert"]) {
   grid-column: 1 / -1;
 }
-.reminder-page > .page-heading { margin-bottom: 0; }
-.reminder-page > [data-slot="card"] {
+.reminder-channel-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-block-end: 6px;
+  border-block-end: 1px solid var(--border);
+}
+.reminder-channel-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  color: var(--primary);
+  font-weight: 600;
+}
+.reminder-channel-links a:hover { background: var(--color-secondary); }
+.reminder-channel-links a:focus-visible, .reminder-channel:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.reminder-channel {
+  min-width: 0;
+  scroll-margin-block-start: 8rem;
+}
+.reminder-channel > [data-slot="card"] {
   container: reminder-card / inline-size;
   box-shadow: none;
 }

@@ -1,8 +1,9 @@
+import { PageTitle } from "@/app/page-title";
 import { msg } from "@/lib/i18n";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate } from "react-router-dom";
-import { Crosshair } from "lucide-react";
+
 import { useSession } from "@/modules/identity";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -30,12 +31,9 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
   const corp = root.data?.corporations.find((c) => c.id === selected)?.id || root.data?.corporations[0]?.id || "";
   return (
     <div className="welfare-page losses-page">
-      <header className="welfare-heading">
-        <span className="welfare-brand">
-          <Crosshair aria-hidden="true" />
-        </span>
-        <h1>{msg("舰船损失")}</h1>
-        {root.data && (
+      <PageTitle>{msg("舰船损失")}</PageTitle>
+      {root.data && (
+        <header className="welfare-heading">
           <Select
             label={msg("军团")}
             value={corp}
@@ -45,8 +43,8 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
               label: c.name,
             }))}
           />
-        )}
-      </header>
+        </header>
+      )}
       {root.isError ? (
         <p role="alert">
           {root.error.message}

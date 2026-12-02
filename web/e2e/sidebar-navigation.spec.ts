@@ -252,3 +252,41 @@ for (const language of ["zh-CN", "en"]) {
     await expect(nav.locator('a[href="/wallet"]')).toBeVisible();
   });
 }
+
+test("page finder searches the permitted navigation and opens the result by keyboard", async ({ page }) => {
+  await setup(page, "member");
+  await page.goto("/help?lang=zh-CN");
+  const nav = await openMenu(page);
+  const search = nav.getByRole("textbox", { name: "查找页面" });
+  await search.fill("/access");
+  await expect(nav.getByRole("status")).toHaveText("没有匹配的页面");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await search.fill("合同");
+  const contract = nav.locator('a[href="/contracts"]');
+  await expect(contract).toBeVisible();
+  await search.press("ArrowDown");
+  await expect(contract).toBeFocused();
+  await contract.press("Enter");
+  await expect(page).toHaveURL(/\/contracts$/);
+});
+
+test("top title card keeps the selected theme and language on navigation", async ({ page }, info) => {
+  await setup(page, "member");
+  await page.goto("/help?lang=zh-CN&topic=wallet");
+  const card = page.locator(".topbar");
+  await expect(card.getByRole("heading", { level: 1 })).toHaveText("使用帮助");
+  await card.getByRole("combobox", { name: "主题" }).click();
+  await page.getByRole("option", { name: "暗色", exact: true }).click();
+  await card.getByRole("button", { name: "切换为英文" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page).toHaveURL(/topic=wallet/);
+  const nav = await openMenu(page);
+  await nav.locator('a[href="/workspace"]').click();
+  await expect(card.getByRole("heading", { level: 1 })).toBeVisible();
+  const title = await card.getByRole("heading", { level: 1 }).innerText();
+  await expect(page).toHaveTitle(title + " · GloryNavy");
+  await expect(card.getByRole("combobox", { name: "Theme" })).toBeVisible();
+  await card.screenshot({ path: info.outputPath("workspace-title-card-dark-en.png") });
+});

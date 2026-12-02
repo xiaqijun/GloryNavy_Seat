@@ -31,6 +31,7 @@ export function PublicStrength() {
     retry: 1,
   });
   const combat = activity.data?.combat;
+  const retryActivity = activity.isError || (!activity.isPending && !combat);
   const [openedAt] = useState(Date.now);
   const now = Math.max(openedAt, activity.dataUpdatedAt);
   const current = combat?.months.find(
@@ -87,24 +88,20 @@ export function PublicStrength() {
         {(data?.stale || combat?.stale || (activity.isError && combat)) && (
           <span role="status">{msg("最近可用快照")}</span>
         )}
-        {(activity.isError || (!activity.isPending && !combat)) && (
+        {(query.isError || retryActivity) && (
           <button
+            type="button"
             className="landing-data-retry"
-            onClick={() => void activity.refetch()}
+            disabled={(query.isError && query.isFetching) || (retryActivity && activity.isFetching)}
+            onClick={() => {
+              if (query.isError) void query.refetch();
+              if (retryActivity) void activity.refetch();
+            }}
           >
             <RefreshCw size={14} aria-hidden="true" />
             {msg("重试")}
           </button>
         )}
-        {query.isError ? (
-          <button
-            className="landing-data-retry"
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw size={14} aria-hidden="true" />
-            {msg("重试")}
-          </button>
-        ) : null}
       </div>
     </div>
   );

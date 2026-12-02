@@ -1,10 +1,10 @@
+import { PageTitle } from "@/app/page-title";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   Activity,
   ArrowUpRight,
   Award,
-  ChartNoAxesCombined,
   Coins,
   Landmark,
   ShieldCheck,
@@ -404,56 +404,53 @@ function OperationsWorkspace({ user }: { user: string }) {
   };
   return (
     <div className="operations-page">
-      <header className="operations-heading">
-        <div className="operations-title">
-          <span className="operations-mark">
-            <ChartNoAxesCombined aria-hidden="true" />
-          </span>
-          <div>
-            <h1>{msg("军团运营")}</h1>
-            <p>{corp?.name ?? msg("军团数据")}</p>
+      <PageTitle>{msg("军团运营")}</PageTitle>
+      <div className="operations-controls">
+        <nav className="operations-views" aria-label={msg("运营视图")}>
+          {views.map(({ id, label }) => {
+            const target = new URLSearchParams(params);
+            if (id === "overview") target.delete("view");
+            else target.set("view", id);
+            return (
+              <Link
+                key={id}
+                to={{ search: target.toString() }}
+                aria-current={activeView === id ? "page" : undefined}
+              >
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
+        <header className="operations-heading">
+          <div className="operations-title">
+            {corpOptions.length <= 1 && <p>{corp?.name ?? msg("军团数据")}</p>}
           </div>
-        </div>
-        <div className="operations-actions">
-          {corpOptions.length > 1 && (
-            <Select
-              label={msg("选择军团")}
-              value={selectedCorpId}
-              onValueChange={setSelectedCorp}
-              options={corpOptions}
-            />
-          )}
-          <IconAction
-            label={msg("刷新运营数据")}
-            disabled={refreshing}
-            aria-busy={refreshing}
-            onClick={refresh}
-          >
-            <RefreshCw className={refreshing ? "is-spinning" : ""} />
-          </IconAction>
-        </div>
-      </header>
+          <div className="operations-actions">
+            {corpOptions.length > 1 && (
+              <Select
+                label={msg("选择军团")}
+                value={selectedCorpId}
+                onValueChange={setSelectedCorp}
+                options={corpOptions}
+              />
+            )}
+            <IconAction
+              label={msg("刷新运营数据")}
+              disabled={refreshing}
+              aria-busy={refreshing}
+              onClick={refresh}
+            >
+              <RefreshCw className={refreshing ? "is-spinning" : ""} />
+            </IconAction>
+          </div>
+        </header>
+      </div>
       {context.isError ? (
         <Feedback error={context.error} retry={() => void context.refetch()} />
       ) : !context.data ? (
         <Feedback />
       ) : null}
-      <nav className="operations-views" aria-label={msg("运营视图")}>
-        {views.map(({ id, label }) => {
-          const target = new URLSearchParams(params);
-          if (id === "overview") target.delete("view");
-          else target.set("view", id);
-          return (
-            <Link
-              key={id}
-              to={{ search: target.toString() }}
-              aria-current={activeView === id ? "page" : undefined}
-            >
-              {label}
-            </Link>
-          );
-        })}
-      </nav>
       {activeView === "overview" && (
         <>
           <section className="operations-metrics" aria-label={msg("运营指标")}>

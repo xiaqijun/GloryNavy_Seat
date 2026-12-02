@@ -1,6 +1,7 @@
+import { PageTitle } from "@/app/page-title";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, BookOpen, Printer, Search } from "lucide-react";
+import { ArrowRight, BookOpen, Printer } from "lucide-react";
 import { SearchInput } from "@/components/search-input";
 import { IconAction } from "@/components/ui/icon-action";
 import { Select } from "@/components/ui/select";
@@ -69,24 +70,11 @@ export default function HelpPage() {
 
   return (
     <section className="help-page">
-      <header className="help-heading">
-        <div>
-          <h1>{msg("使用帮助")}</h1>
-          <p>{msg(guide.intro)}</p>
-        </div>
-        {!searching && (
-          <IconAction label={msg("打印本节")} onClick={() => window.print()}>
-            <Printer size={18} />
-          </IconAction>
-        )}
-      </header>
+      <PageTitle>{msg("使用帮助")}</PageTitle>
       <div className="help-search">
-        <label htmlFor="help-search">
-          <Search size={18} aria-hidden="true" />
-          {msg("搜索帮助")}
-        </label>
         <SearchInput
           id="help-search"
+          aria-label={msg("搜索帮助")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onClear={() => setQuery("")}
@@ -192,9 +180,14 @@ export default function HelpPage() {
             aria-labelledby="help-article-title"
           >
             <header className="help-article-heading">
-              <h2 id="help-article-title" tabIndex={-1} ref={heading}>
-                {msg(article.title)}
-              </h2>
+              <div className="help-article-title-line">
+                <h2 id="help-article-title" tabIndex={-1} ref={heading}>
+                  {msg(article.title)}
+                </h2>
+                <IconAction label={msg("打印本节")} onClick={() => window.print()}>
+                  <Printer size={18} />
+                </IconAction>
+              </div>
               <p>{msg(article.summary)}</p>
               {article.links.length > 0 && (
                 <div className="help-business-links">

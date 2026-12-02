@@ -387,7 +387,7 @@ test("普通成员不读取审批队列，不加载关闭模块", async ({ page 
 
 test("审批视图的钱包紧接待办，最近兑换紧接常用入口", async ({ page }) => {
   const reads = await setup(page);
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/workspace");
   const pap = page.locator('.desk-summary a[href="/attendance?view=alliance-pap"]');
@@ -398,6 +398,19 @@ test("审批视图的钱包紧接待办，最近兑换紧接常用入口", async
   await expect(pap).not.toContainText("72");
   await expect(page.locator(".desk-isk strong")).toHaveText("1,234,567,890");
   await expect(page.getByText("已读取 2/5 个角色钱包")).toBeVisible();
+  const shell = page.locator(".app-shell > .main-shell");
+  await expect(shell).toHaveCSS("border-top-width", "0px");
+  await expect(shell).toHaveCSS("border-radius", "0px");
+  await expect(shell).toHaveCSS("box-shadow", "none");
+  const cards = page.locator(
+    ".desk-review, .desk-launch, .desk-orders-panel .desk-panel, .desk-wallet .desk-panel",
+  );
+  await expect(cards).toHaveCount(4);
+  for (const card of await cards.all()) {
+    await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(card).toHaveCSS("border-radius", "20px");
+    await expect(card).not.toHaveCSS("background-image", "none");
+  }
   const tasks = page.locator(".desk-taskflow");
   const brief = page.locator(".desk-summary");
   const shortcuts = page.locator(".desk-launch");
@@ -680,7 +693,7 @@ for (const language of ["zh-CN", "en"])
     await page.goto("/workspace");
     await expect(page.locator(".desk-queue li")).toHaveCount(5);
     await expect(page.locator('.desk-metrics button[aria-pressed="true"]'))
-      .toHaveCSS("background-color", "rgb(0, 104, 206)");
+      .toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(page.getByRole("progressbar")).toHaveCount(0);
     for (const width of [1440, 768, 375, 320]) {
       await page.setViewportSize({ width, height: 1000 });

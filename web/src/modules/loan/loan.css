@@ -720,9 +720,7 @@
     align-items: start;
     gap: 16px 20px;
   }
-  .loan-heading { align-self: center; min-width: 0; }
-  .loan-page > .loan-tabs { grid-column: 2; grid-row: 1; }
-  .loan-page > :not(.loan-heading, .loan-tabs) { grid-column: 1 / -1; }
+  .loan-page > * { grid-column: 1 / -1; }
 }
 
 .loan-business-layout[hidden] { display: none; }
@@ -798,4 +796,25 @@
     padding: 0 0 0 16px;
   }
   .loan-overview-layout .loan-form-message { grid-column: 1 / -1; }
+}
+
+@media (max-width: 600px) {
+  .loan-page .loan-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+  }
+  .loan-heading .loan-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .loan-heading .loan-tabs > button {
+    min-width: 0;
+    padding-inline: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .loan-heading .loan-tabs > button:last-child:nth-child(3) { grid-column: 1 / -1; }
 }

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { msg, getLocale } from "@/lib/i18n";
 import { ConfirmDialog as Confirm } from "@/components/ui/dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -64,7 +65,7 @@ export default function ManagementPage() {
   if (!allowed)
     return (
       <div className="access-page">
-        <h1>{msg("权限管理")}</h1>
+        <PageTitle>{msg("权限管理")}</PageTitle>
         <Feedback>{msg("没有权限管理权限")}</Feedback>
       </div>
     );
@@ -148,31 +149,31 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
   const matchingRoles = roles.data?.filter(role => role.name.toLocaleLowerCase(getLocale()).includes(searchName)) ?? [];
   return (
     <div className="access-page">
-      <div className="page-heading">
-        <h1>{msg("权限管理")}</h1>
-        <IconAction
-          label={msg("刷新权限管理")}
-          disabled={busy}
-          onClick={() => void refresh()}
-        >
-          <RefreshCw aria-hidden="true" />
-        </IconAction>
-      </div>
+      <PageTitle>{msg("权限管理")}</PageTitle>
       <Tabs.Root value={tab} onValueChange={setTab}>
-        <Tabs.List className="access-tabs" aria-label={msg("权限管理分区")}>
-          <Tabs.Trigger value="roles">
-            <ShieldCheck size={18} aria-hidden="true" />
-            {msg("角色配置")}{" "}
-          </Tabs.Trigger>
-          <Tabs.Trigger value="members">
-            <UsersRound size={18} aria-hidden="true" />
-            {msg("成员授权")}{" "}
-          </Tabs.Trigger>
-          <Tabs.Trigger value="audit">
-            <ClipboardList size={18} aria-hidden="true" />
-            {msg("操作记录")}{" "}
-          </Tabs.Trigger>
-        </Tabs.List>
+        <div className="access-toolbar">
+          <Tabs.List className="access-tabs" aria-label={msg("权限管理分区")}>
+            <Tabs.Trigger value="roles">
+              <ShieldCheck size={18} aria-hidden="true" />
+              {msg("角色配置")}{" "}
+            </Tabs.Trigger>
+            <Tabs.Trigger value="members">
+              <UsersRound size={18} aria-hidden="true" />
+              {msg("成员授权")}{" "}
+            </Tabs.Trigger>
+            <Tabs.Trigger value="audit">
+              <ClipboardList size={18} aria-hidden="true" />
+              {msg("操作记录")}{" "}
+            </Tabs.Trigger>
+          </Tabs.List>
+          <IconAction
+            label={msg("刷新权限管理")}
+            disabled={busy}
+            onClick={() => void refresh()}
+          >
+            <RefreshCw aria-hidden="true" />
+          </IconAction>
+        </div>
         {roles.isError || permissions.isError ? (
           <Feedback retry={() => void refresh()}>
             {roles.error?.message ?? permissions.error?.message}

@@ -174,6 +174,9 @@ test("multiple characters preserve login identity, main selection and unlink bou
   if (testInfo.project.name === "desktop") {
     for (const width of [375, 320]) {
       await page.setViewportSize({ width, height: 800 });
+      const settings = await page.locator(".account-settings").boundingBox();
+      const characterList = await roster.boundingBox();
+      expect(characterList!.y).toBeLessThan(settings!.y);
       const mobileHeights = await roster
         .getByRole("button")
         .evaluateAll((buttons) =>

@@ -128,8 +128,26 @@
   --glass-edge: #44574e;
   --glass-shadow: 0 10px 32px rgb(0 0 0 / 25%);
 }
-/* Scope the console palette to the member shell, including portaled dialogs and menus. */
-:root:has(.app-shell) {
+/* Shared SeAT palette and materials, inherited by portaled controls on both surfaces. */
+:root:has(.app-shell, .public-home) {
+  --darwin-card-radius: 12px;
+  --workbench-desktop: #fafafb;
+  --workbench-pane: #f0f2f7;
+  --workbench-sidebar: #edf0f7;
+  --workbench-sidebar-material: rgb(243 246 253 / 70%);
+  --workbench-toolbar: var(--card);
+  --workbench-tint-blue: #a4bce9;
+  --workbench-tint-violet: #b9abdc;
+  --rail-hover: #e0e7f3;
+  --rail-selected: #fff;
+  --rail-selected-ink: #243b5b;
+  --window-inset: clamp(10px, 1.15vw, 18px);
+  --window-radius: 22px;
+  --member-card-radius: calc(var(--window-radius) - 2px);
+  --member-card-shadow: 0 1px 2px rgb(31 45 72 / 5%), 0 4px 16px rgb(31 45 72 / 4%);
+  --member-card-wash:
+    radial-gradient(ellipse 82% 120px at top left, color-mix(in srgb, var(--workbench-tint-blue) 18%, transparent), transparent),
+    radial-gradient(ellipse 48% 80px at top right, color-mix(in srgb, var(--workbench-tint-violet) 7%, transparent), transparent);
   --background: #f5f5f7;
   --card: #fff;
   --foreground: #202023;
@@ -164,7 +182,17 @@
   --glass-shadow: 0 8px 30px rgb(26 39 68 / 12%);
 }
 
-:root[data-theme="dark"]:has(.app-shell) {
+:root[data-theme="dark"]:has(.app-shell, .public-home) {
+  --workbench-desktop: #202126;
+  --member-card-shadow: 0 1px 2px rgb(0 0 0 / 20%), 0 4px 16px rgb(0 0 0 / 12%);
+  --workbench-pane: #232630;
+  --workbench-sidebar: #292e3b;
+  --workbench-sidebar-material: rgb(37 43 58 / 72%);
+  --workbench-tint-blue: #324e76;
+  --workbench-tint-violet: #59476c;
+  --rail-hover: #363f53;
+  --rail-selected: #424e68;
+  --rail-selected-ink: #f2f6ff;
   --background: #1b1b1e;
   --card: #2b2f39;
   --foreground: #f2f2f5;

@@ -167,19 +167,18 @@ test("administrator member directory, pagination and character contract navigati
   ).toBeVisible();
   await expect(page.locator(".member-list-row").first()).toBeVisible();
   const geometry = await page.locator(".members-page").evaluate((workspace) => {
-    const heading = workspace.querySelector(".member-heading")!.getBoundingClientRect();
     const browser = workspace.querySelector(".member-browser")!.getBoundingClientRect();
     const directory = workspace.querySelector(".member-directory")!.getBoundingClientRect();
     const preview = workspace.querySelector(".member-directory-preview")?.getBoundingClientRect();
     return {
       width: workspace.clientWidth,
-      headingEnd: heading.right,
+      workspaceEnd: workspace.getBoundingClientRect().right,
       browserEnd: browser.right,
       directoryEnd: directory.right,
       previewStart: preview?.left ?? null,
     };
   });
-  expect(Math.abs(geometry.headingEnd - geometry.browserEnd)).toBeLessThan(2);
+  expect(Math.abs(geometry.workspaceEnd - geometry.browserEnd)).toBeLessThan(2);
   if (geometry.width >= 840) {
     expect(geometry.previewStart).not.toBeNull();
     expect(geometry.previewStart).toBeGreaterThan(geometry.directoryEnd);

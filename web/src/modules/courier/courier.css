@@ -49,11 +49,20 @@
   .courier-form > .courier-modes { justify-self: end; }
 }
 
-@container courier-workspace (min-width: 340px) and (max-width: 619px) {
+@container courier-workspace (min-width: 270px) and (max-width: 619px) {
   .courier-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .courier-form > * { grid-column: 1 / -1; }
   .courier-form > .courier-location { grid-column: auto; }
 }
 @container courier-workspace (max-width: 619px) {
   .courier-form textarea { height: 112px; }
+  .courier-form > .courier-location > .ui-select-trigger { min-width: 0; width: 100%; }
+  .courier-location .ui-select-value {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .courier-form > .courier-modes { width: fit-content; max-width: 100%; }
 }

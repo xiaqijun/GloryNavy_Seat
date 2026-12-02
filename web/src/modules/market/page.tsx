@@ -1,9 +1,9 @@
+import { PageTitle } from "@/app/page-title";
 import { msg, getLocale } from "@/lib/i18n";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Navigate } from "react-router-dom";
 import {
-  Calculator,
   FileText,
   Settings2,
   ArrowDownLeft,
@@ -64,11 +64,8 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
   });
   return (
     <div className="market-page">
+      <PageTitle>{msg("物品估价")}</PageTitle>
       <header className="market-heading">
-        <span className="market-symbol">
-          <Calculator aria-hidden="true" />
-        </span>
-        <h1>{msg("物品估价")}</h1>
         <span className="market-location">{msg("吉他 4-4")}</span>
         {q.data?.administrator && (
           <IconAction label={msg("估价比例")} onClick={() => setEditor(true)}>
@@ -171,17 +168,17 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
             ))}
           </div>
           <div className="market-table-wrap">
-            <table>
+            <table role="table">
               <caption className="sr-only">
                 {msg("吉他 4-4 物品估价明细，金额均为数量合计")}{" "}
               </caption>
               <thead>
                 <tr>
-                  <th>{msg("物品")}</th>
-                  <th>{msg("数量")}</th>
-                  <th>{msg("收购价 / ISK")}</th>
-                  <th>{msg("中间价 / ISK")}</th>
-                  <th>{msg("出售价 / ISK")}</th>
+                  <th scope="col">{msg("物品")}</th>
+                  <th scope="col">{msg("数量")}</th>
+                  <th scope="col">{msg("收购价 / ISK")}</th>
+                  <th scope="col">{msg("中间价 / ISK")}</th>
+                  <th scope="col">{msg("出售价 / ISK")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -213,14 +210,14 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td data-label={msg("数量")}>
                       {l.quantity === "0"
                         ? "—"
                         : Number(l.quantity).toLocaleString()}
                     </td>
-                    <td>{money(l.buy)}</td>
-                    <td>{money(l.mid)}</td>
-                    <td>{money(l.sell)}</td>
+                    <td data-label={msg("收购价 / ISK")}>{money(l.buy)}</td>
+                    <td data-label={msg("中间价 / ISK")}>{money(l.mid)}</td>
+                    <td data-label={msg("出售价 / ISK")}>{money(l.sell)}</td>
                   </tr>
                 ))}
               </tbody>

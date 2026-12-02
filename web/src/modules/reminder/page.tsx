@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -20,9 +21,45 @@ export default function ReminderPage() {
   const qqAvailable = modules.data?.some(module => module.id === "community") && modules.data?.some(module => module.id === "structures");
   const access = useQuery({ queryKey: ["access", "me", user], queryFn: ({ signal }) => getAccountAccess(signal), enabled: !!user });
   const config = useQuery({ queryKey: ["reminder", "settings", user], queryFn: ({ signal }) => api.settings(signal), enabled: access.data?.administrator === true });
-  return <div className="reminder-page"><div className="page-heading"><h1>{msg("提醒")}</h1></div>
-    {access.error ? <p role="alert">{access.error.message}</p> : access.data && !access.data.administrator ? <p role="alert">{msg("仅管理员可访问")}</p> : access.data?.administrator && current ? <>{qqAvailable && <QQStructure user={user} csrf={current.csrf_token} />}<EmailSettings user={user} csrf={current.csrf_token} />{config.error ? <div role="alert"><p>{config.error.message}</p><Button onClick={() => void config.refetch()}>{msg("重试")}</Button></div> : config.data ? <><Editor key={`${user}:${config.data.revision}`} initial={config.data} user={user} csrf={current.csrf_token} /><Records events={config.data.available_events} user={user} csrf={current.csrf_token} /></> : <p role="status">{msg("正在加载")}</p>}</> : <p role="status">{msg("正在加载")}</p>}
-  </div>;
+  return (
+    <div className="reminder-page">
+      <PageTitle>{msg("提醒")}</PageTitle>
+      {access.error ? (
+        <p role="alert">{access.error.message}</p>
+      ) : access.data && !access.data.administrator ? (
+        <p role="alert">{msg("仅管理员可访问")}</p>
+      ) : access.data?.administrator && current ? (
+        <>
+          <nav className="reminder-channel-links" aria-label={msg("提醒")}>
+            {qqAvailable && <a href="#reminder-qq">{msg("QQ群建筑提醒")}</a>}
+            <a href="#reminder-email">{msg("邮箱推送")}</a>
+            <a href="#reminder-game">{msg("游戏内邮件")}</a>
+            {config.data && <a href="#reminder-history">{msg("发送记录")}</a>}
+          </nav>
+          {qqAvailable && (
+            <section id="reminder-qq" className="reminder-channel" aria-label={msg("QQ群建筑提醒")} tabIndex={-1}>
+              <QQStructure user={user} csrf={current.csrf_token} />
+            </section>
+          )}
+          <section id="reminder-email" className="reminder-channel" aria-label={msg("邮箱推送")} tabIndex={-1}>
+            <EmailSettings user={user} csrf={current.csrf_token} />
+          </section>
+          <section id="reminder-game" className="reminder-channel" aria-label={msg("游戏内邮件")} tabIndex={-1}>
+            {config.error ? (
+              <div role="alert"><p>{config.error.message}</p><Button onClick={() => void config.refetch()}>{msg("重试")}</Button></div>
+            ) : config.data ? (
+              <Editor key={`${user}:${config.data.revision}`} initial={config.data} user={user} csrf={current.csrf_token} />
+            ) : <p role="status">{msg("正在加载")}</p>}
+          </section>
+          {config.data && (
+            <section id="reminder-history" className="reminder-channel" aria-label={msg("发送记录")} tabIndex={-1}>
+              <Records events={config.data.available_events} user={user} csrf={current.csrf_token} />
+            </section>
+          )}
+        </>
+      ) : <p role="status">{msg("正在加载")}</p>}
+    </div>
+  );
 }
 function Editor({ initial, user, csrf }: { initial: api.Settings; user: string; csrf: string }) {
   const [sender, setSender] = useState(initial.sender_id === "0" ? "" : initial.sender_id);

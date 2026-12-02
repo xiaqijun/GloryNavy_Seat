@@ -32,9 +32,13 @@
 .sentry-charging-indicator.is-off { color: var(--muted); }
 .sentry-key-actions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .sentry-key-actions .button-motion { flex: 0 0 auto; }
+.sentry-key-actions > strong { max-width: 18rem; overflow-wrap: anywhere; color: var(--muted); font-size: .85rem; }
+.sentry-usage-actions:has(.sentry-key-actions + .sentry-key-actions) { justify-content: flex-start; }
+.sentry-usage-actions:has(.sentry-key-actions + .sentry-key-actions) .sentry-key-actions { padding: 4px 8px; border-inline-start: 2px solid var(--border); }
 .sentry-state { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 24px; border: 1px dashed var(--border); border-radius: 12px; color: var(--muted); max-width: 960px; }
 .sentry-usage { display: grid; gap: 16px; max-width: 1120px; min-width: 0; }
 .sentry-usage-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.sentry-title-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .sentry-usage-heading h2 { margin: 0; font-size: 20px; font-weight: 650; }
 .sentry-usage-heading p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 .sentry-usage-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
@@ -71,6 +75,7 @@
 .sentry-connection-summary .ui-descriptions-item { grid-template-columns: minmax(6rem, 36%) minmax(0, 1fr); }
 @media (max-width: 640px) {
   .sentry-usage-heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .sentry-title-actions { width: 100%; }
   .sentry-usage-actions,
   .sentry-usage-settings { justify-content: flex-start; }
   .sentry-key-actions .button-motion { flex: 0 1 auto; }

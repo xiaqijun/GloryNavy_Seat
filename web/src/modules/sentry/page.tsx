@@ -44,7 +44,7 @@ function Workspace({ csrf }: { csrf: string }) {
   // Keep the protected list response in page memory so copying remains
   // available after a query refresh; create/rotate responses update it too.
   const [secrets, setSecrets] = useState<Record<string, string>>({});
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
   const autoCreateStarted = useRef(false);
   const requestKey = useRef(crypto.randomUUID());
   const q = useQuery({ queryKey: ["sentry", "keys"], queryFn: ({ signal }) => api.list(signal) });
@@ -54,7 +54,7 @@ function Workspace({ csrf }: { csrf: string }) {
       autoCreateStarted.current = true;
       requestKey.current = crypto.randomUUID();
       if (key.secret) setSecrets((values) => ({ ...values, [key.id]: key.secret! }));
-      setCopied(false);
+      setCopied(null);
       void queryClient.invalidateQueries({ queryKey: ["sentry", "keys"] });
     },
     onError: () => {
@@ -66,7 +66,7 @@ function Workspace({ csrf }: { csrf: string }) {
     mutationFn: (id: string) => api.rotate(csrf, id),
     onSuccess: (key) => {
       if (key.secret) setSecrets((values) => ({ ...values, [key.id]: key.secret! }));
-      setCopied(false);
+      setCopied(null);
       void queryClient.invalidateQueries({ queryKey: ["sentry", "keys"] });
     },
   });
@@ -96,18 +96,18 @@ function Workspace({ csrf }: { csrf: string }) {
   };
 
   const refreshKey = (id: string) => {
-    setCopied(false);
+    setCopied(null);
     rotate.mutate(id);
   };
 
-  const copySecret = async (value: string) => {
+  const copySecret = async (id: string, value: string) => {
     if (!navigator.clipboard?.writeText) {
       toast.error(msg("当前浏览器不支持复制"));
       return;
     }
     try {
       await navigator.clipboard.writeText(value);
-      setCopied(true);
+      setCopied(id);
       toast.success(msg("密钥已复制"));
     } catch {
       toast.error(msg("复制失败，请手动复制"));
@@ -117,7 +117,7 @@ function Workspace({ csrf }: { csrf: string }) {
   const copyCardSecret = (id: string) => {
     const value = items.find((key) => key.id === id)?.secret || secrets[id];
     if (value) {
-      void copySecret(value);
+      void copySecret(id, value);
       return;
     }
     toast.info(msg("旧密钥未保存完整内容，请手动更新一次，之后可随时复制"));
@@ -128,9 +128,10 @@ function Workspace({ csrf }: { csrf: string }) {
       <PageHeading title={msg("预警平台")} className="sentry-heading" />
       {q.isError && <div className="sentry-state" role="alert">{q.error.message}<Button variant="outline" onClick={() => void q.refetch()}>{msg("重试")}</Button></div>}
       {!q.isError && items.length === 0 && create.isError && <div className="sentry-state" role="alert"><span>{msg("密钥准备失败")}</span><Button variant="outline" onClick={retryAutoCreate}>{msg("重试")}</Button></div>}
-      <AlertUsagePanel csrf={csrf} keyActions={items.map((key) => <span className="sentry-key-actions" key={key.id}>
-        <Button variant="outline" onClick={() => copyCardSecret(key.id)} aria-label={msg("复制密钥")}><Copy aria-hidden="true" />{msg(copied ? "已复制" : "复制密钥")}</Button>
-        <Button onClick={() => refreshKey(key.id)} disabled={key.status !== "active" || rotate.isPending} aria-busy={rotate.isPending}><RefreshCw aria-hidden="true" />{msg("更新密钥")}</Button>
+      <AlertUsagePanel csrf={csrf} keyActions={items.map((key) => <span className="sentry-key-actions" key={key.id} role="group" aria-label={key.name || key.prefix}>
+        {items.length > 1 && <strong>{key.name || key.prefix}</strong>}
+        <Button onClick={() => copyCardSecret(key.id)} aria-label={msg("复制密钥")}><Copy aria-hidden="true" />{msg(copied === key.id ? "已复制" : "复制密钥")}</Button>
+        <Button variant="outline" onClick={() => refreshKey(key.id)} disabled={key.status !== "active" || rotate.isPending} aria-busy={rotate.isPending}><RefreshCw aria-hidden="true" />{msg("更新密钥")}</Button>
       </span>)} />
     </div>
   );
@@ -174,8 +175,11 @@ function AlertUsagePanel({ csrf, keyActions }: { csrf: string; keyActions: React
   return (
     <section className="sentry-usage" aria-labelledby="sentry-usage-title">
       <div className="sentry-usage-heading">
-        <div>
+        <div className="sentry-title-actions">
           <h2 id="sentry-usage-title">{msg("预警果壳币消费")}</h2>
+          <IconAction label={msg("刷新消费记录")} disabled={usage.isFetching || page.isFetching || rewards.isFetching} onClick={refresh}>
+            <RefreshCw size={18} aria-hidden="true" />
+          </IconAction>
         </div>
         <div className="sentry-usage-actions">
           {keyActions}
@@ -191,9 +195,6 @@ function AlertUsagePanel({ csrf, keyActions }: { csrf: string; keyActions: React
               <ChargingIndicator enabled={pricing.data.charging_enabled} />
             ) : null}
           </div>
-          <IconAction label={msg("刷新消费记录")} disabled={usage.isFetching || page.isFetching || rewards.isFetching} onClick={refresh}>
-            <RefreshCw size={18} aria-hidden="true" />
-          </IconAction>
         </div>
       </div>
       {usage.isError ? (

@@ -1,0 +1,14 @@
+.account-page .account-session-exit {
+  justify-self: start;
+}
+@container account-page (min-width: 780px) {
+  .account-page .account-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(230px, 25%);
+  }
+}
+
+@container (min-width: 260px) and (max-width: 420px) {
+  .account-characters .account-roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

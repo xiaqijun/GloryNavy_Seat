@@ -335,21 +335,24 @@ test("contract filters, details and pagination survive return", async ({
 }) => {
   await setup(page);
   await page.goto("/contracts");
+  const title = page.locator(".topbar").getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("合同");
   await expect(page.getByRole("table", { name: "合同列表" })).toBeVisible();
   await page.getByRole("button", { name: "下一页合同", exact: true }).click();
   await expect(page.getByText("第 2 页")).toBeVisible();
   await page
     .getByRole("button", { name: "查看合同 9002", exact: true })
     .click();
-  await expect(
-    page.getByRole("heading", { name: "合同详情", exact: true }),
-  ).toBeVisible();
+  await expect(title).toHaveText("合同详情");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByText("蓝图复制品")).toBeVisible();
   await expect(page.getByText("123,456,789,012,345.67").first()).toBeVisible();
   await expect(
     page.getByText("明细尚未同步完成，当前内容可能不完整。"),
   ).toBeVisible();
   await page.getByRole("button", { name: "返回合同列表" }).click();
+  await expect(title).toHaveText("合同");
+  await expect(page.getByRole("table", { name: "合同列表" })).toBeVisible();
   await expect(page.getByText("第 2 页")).toBeVisible();
   await page.getByRole("button", { name: "上一页合同", exact: true }).click();
   await expect(page.getByText("第 1 页")).toBeVisible();

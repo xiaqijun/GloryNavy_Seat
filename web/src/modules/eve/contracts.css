@@ -775,3 +775,12 @@
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+@container contract-workspace (max-width: 680px) {
+  .contract-subject .contract-title-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-align: start;
+  }
+}

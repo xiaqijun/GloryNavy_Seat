@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { SearchInput } from "@/components/search-input";
 import { normalizeSearch, useSearchDraft } from "@/lib/use-search-draft";
 import { RepaymentSummary } from "@/modules/loan/repayment";
@@ -374,12 +375,7 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
     );
   return (
     <div className="approval-page">
-      <header className="approval-heading">
-        <span className="approval-mark">
-          <ClipboardCheck size={22} />
-        </span>
-        <h1>{msg("审批中心")}</h1>
-      </header>
+      <PageTitle>{msg("审批中心")}</PageTitle>
       <div className="approval-layout">
         <nav className="approval-tabs" aria-label={msg("审批视图")}>
           {views.map(({ id, label, icon: Icon }) => (

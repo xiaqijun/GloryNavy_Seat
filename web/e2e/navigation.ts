@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 export async function openNavigation(page: Page, group?: string) {
-  await expect(page.locator("main h1")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const toggle = page.getByRole("button", { name: "菜单", exact: true });
   if (await toggle.isVisible()) {
     if ((await toggle.getAttribute("aria-expanded")) !== "true")

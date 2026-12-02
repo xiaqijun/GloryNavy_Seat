@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { CapitalOverview, CapitalPreview, CapitalCaseContent, useCapitalCheck } from "./capital";
 import { CapitalContractPicker } from "./capital-contract-picker";
 import { capitalAmount, capitalMoney } from "./capital-api";
@@ -102,12 +103,9 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
     );
   return (
     <div className="welfare-page">
-      <header className="welfare-heading">
-        <span className="welfare-brand">
-          <HeartHandshake aria-hidden="true" />
-        </span>
-        <h1>{msg("军团福利")}</h1>
-        {root.data && (
+      <PageTitle>{msg("军团福利")}</PageTitle>
+      {root.data && (
+        <header className="welfare-heading">
           <Select
             label={msg("军团")}
             value={corp}
@@ -117,8 +115,8 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
               label: c.name,
             }))}
           />
-        )}
-      </header>
+        </header>
+      )}
       {!root.data ? (
         <p role="status">{msg("正在读取")}</p>
       ) : !corp ? (

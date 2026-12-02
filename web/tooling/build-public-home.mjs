@@ -89,7 +89,7 @@ try {
       "",
       `> ${publicSiteMetadata().description}`,
       "",
-      "这是 EVE Online 玩家军团网站，游戏及舰船素材归 CCP 所有。",
+      "这是 EVE Online 玩家军团网站。EVE Online 及官方舰船素材归 CCP 所有。",
       "",
       "## 公开介绍",
       `- [军团介绍](${publicSiteURL}#strength)：2016 年在晨曦成立，2021 年 8 月在宁静重建。`,

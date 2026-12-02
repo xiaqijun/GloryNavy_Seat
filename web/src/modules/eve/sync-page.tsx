@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { msg } from "@/lib/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -63,7 +64,7 @@ export default function SyncPage() {
   if (!access.data.administrator && !access.data.can_manage_sync)
     return (
       <div>
-        <h1>{msg("ESI 同步")}</h1>
+        <PageTitle>{msg("ESI 同步")}</PageTitle>
         <p className="sync-feedback">{msg("没有同步管理权限")}</p>
       </div>
     );
@@ -85,9 +86,7 @@ function SyncWorkspace({ user, csrf }: { user: string; csrf: string }) {
       value={view}
       onValueChange={(v) => setParams(v === "tasks" ? {} : { view: v })}
     >
-      <div className="page-heading">
-        <h1>{msg("ESI 同步")}</h1>
-      </div>
+      <PageTitle>{msg("ESI 同步")}</PageTitle>
       <Tabs.List className="sync-tabs" aria-label={msg("同步管理视图")}>
         <Tabs.Trigger className="sync-tab" value="tasks">
           <ListChecks size={16} aria-hidden="true" />

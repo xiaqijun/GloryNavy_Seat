@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { SearchInput } from "@/components/search-input";
 import { normalizeSearch, useSearchDraft } from "@/lib/use-search-draft";
 import { msg } from "@/lib/i18n";
@@ -101,20 +102,17 @@ function MembersWorkspace({ actor }: { actor: string }) {
   };
   return (
     <div className="members-page" ref={workspace}>
-      <div className="page-heading member-heading">
-        <div>
-          {member && (
-            <IconAction
-              label={msg("返回成员列表")}
-              onClick={() => patch({ member: "", character: "" })}
-            >
-              <ArrowLeft />
-            </IconAction>
-          )}
-          <h1>{member ? msg("成员资料") : msg("成员")}</h1>
+      <PageTitle>{member ? msg("成员资料") : msg("成员")}</PageTitle>
+      {member && (
+        <div className="page-heading member-heading">
+          <IconAction
+            label={msg("返回成员列表")}
+            onClick={() => patch({ member: "", character: "" })}
+          >
+            <ArrowLeft />
+          </IconAction>
         </div>
-        {!member && <CorporationCleanupButton actor={actor} />}
-      </div>
+      )}
       <MemberDirectory actor={actor} params={params} patch={patch} split={split} />
     </div>
   );
@@ -214,7 +212,16 @@ function MemberDirectory({
                   ))
                 )}
               </div>
-              <div className="member-pager">
+            </>
+          )}
+          <div className="member-pager">
+            {!member && (
+              <div className="member-directory-settings">
+                <CorporationCleanupButton actor={actor} />
+              </div>
+            )}
+            {query.isSuccess && (
+              <>
                 <span>
                   {msg("第")} {trail.length + 1} {msg("页")}
                 </span>
@@ -243,9 +250,9 @@ function MemberDirectory({
                 >
                   <ChevronRight />
                 </IconAction>
-              </div>
-            </>
-          )}
+              </>
+            )}
+          </div>
         </Card>
       )}
       {member ? (

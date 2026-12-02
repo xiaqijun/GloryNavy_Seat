@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useSearchParams } from "react-router-dom";
@@ -72,8 +73,43 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
   const refresh = () => qc.invalidateQueries({ queryKey: ["feedback"] });
   return (
     <section className="feedback-page">
+      <PageTitle>{msg("意见反馈")}</PageTitle>
       <header className="feedback-heading">
-        <h1>{msg("意见反馈")}</h1>
+        <div className="feedback-filters">
+          {q.data?.administrator && (
+            <Select
+              label={msg("反馈范围")}
+              value={scope}
+              onValueChange={(v) => filter(setScope, v)}
+              options={[
+                { value: "mine", label: msg("我的反馈") },
+                { value: "all", label: msg("全部反馈") },
+              ]}
+            />
+          )}
+          <Select
+            label={msg("反馈类型")}
+            value={kind}
+            onValueChange={(v) => filter(setKind, v)}
+            options={[{ value: "", label: msg("全部类型") }, ...options(kinds)]}
+          />
+          <Select
+            label={msg("处理状态")}
+            value={status}
+            onValueChange={(v) => filter(setStatus, v)}
+            options={[
+              { value: "", label: msg("全部状态") },
+              ...options(statuses),
+            ]}
+          />
+          <IconAction
+            label={msg("刷新")}
+            disabled={q.isFetching}
+            onClick={() => void refresh()}
+          >
+            <RefreshCw size={18} />
+          </IconAction>
+        </div>
         <div className="feedback-actions">
           <Button onClick={() => setCompose(true)}>
             <Plus />
@@ -82,41 +118,6 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
           {q.data?.administrator && <Button variant="outline" onClick={()=>setRewardSettings(true)}>{msg("奖励设置")}</Button>}
         </div>
       </header>
-      <div className="feedback-filters">
-        {q.data?.administrator && (
-          <Select
-            label={msg("反馈范围")}
-            value={scope}
-            onValueChange={(v) => filter(setScope, v)}
-            options={[
-              { value: "mine", label: msg("我的反馈") },
-              { value: "all", label: msg("全部反馈") },
-            ]}
-          />
-        )}
-        <Select
-          label={msg("反馈类型")}
-          value={kind}
-          onValueChange={(v) => filter(setKind, v)}
-          options={[{ value: "", label: msg("全部类型") }, ...options(kinds)]}
-        />
-        <Select
-          label={msg("处理状态")}
-          value={status}
-          onValueChange={(v) => filter(setStatus, v)}
-          options={[
-            { value: "", label: msg("全部状态") },
-            ...options(statuses),
-          ]}
-        />
-        <IconAction
-          label={msg("刷新")}
-          disabled={q.isFetching}
-          onClick={() => void refresh()}
-        >
-          <RefreshCw size={18} />
-        </IconAction>
-      </div>
       {q.isError ? (
         <div className="feedback-error" role="alert">
           {q.error.message}

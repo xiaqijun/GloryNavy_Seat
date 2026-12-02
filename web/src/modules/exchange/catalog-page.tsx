@@ -1,7 +1,8 @@
+import { PageTitle } from "@/app/page-title";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Library, Plus, Pencil, Search, Settings2, Coins } from "lucide-react";
+import { Plus, Pencil, Search, Settings2, Coins } from "lucide-react";
 import { msg } from "@/lib/i18n";
 import { useSession } from "@/modules/identity";
 import { Card } from "@/components/ui/card";
@@ -77,12 +78,7 @@ export default function CatalogPage() {
   };
   return (
     <div className="exchange-page">
-      <header className="exchange-heading">
-        <span className="exchange-mark">
-          <Library />
-        </span>
-        <h1>{msg("奖励库")}</h1>
-      </header>
+      <PageTitle>{msg("奖励库")}</PageTitle>
       {q.isError ? (
         <p role="alert">
           {q.error.message}

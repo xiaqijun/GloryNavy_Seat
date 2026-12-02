@@ -19,7 +19,8 @@
   flex-wrap: nowrap;
 }
 .attendance-page > .attendance-tabs {
-  flex: 1 1 410px;
+  flex: 0 1 auto;
+  max-width: 100%;
 }
 .attendance-section:has(> .attendance-events) {
   gap: 0;
@@ -77,24 +78,33 @@
 }
 .attendance-tabs {
   display: flex;
-  border-bottom: 1px solid var(--border);
-  gap: 24px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--content-recess);
 }
 .attendance-tabs > button {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 48px;
-  padding: 0 4px;
-  border-bottom: 2px solid transparent;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   color: var(--muted);
   font-weight: 600;
   font-size: 14px;
 }
 .attendance-tabs > button[data-state="active"] {
-  color: var(--primary);
-  border-color: var(--primary);
+  color: var(--foreground);
+  border-color: var(--border);
+  background: var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+}
+.attendance-tabs > button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -3px;
 }
 .attendance-page [role="tabpanel"] {
   min-width: 0;
@@ -903,7 +913,7 @@
 
 .attendance-tabs {
   flex-wrap: wrap;
-  gap: 8px 20px;
+  gap: 2px;
 }
 .attendance-tabs > button {
   min-width: 0;
@@ -1004,6 +1014,7 @@
 @container (max-width: 560px) {
   .attendance-page > .attendance-tabs {
     display: grid;
+    flex-basis: 100%;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 2px;
   }
@@ -1025,4 +1036,8 @@
   .attendance-section:has(> .attendance-events) > .attendance-toolbar .attendance-spacer {
     display: none;
   }
+}
+
+@container (max-width: 470px) {
+  :lang(en) .attendance-page > .attendance-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

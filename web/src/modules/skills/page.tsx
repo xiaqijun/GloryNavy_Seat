@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { msg, getLocale } from "@/lib/i18n";
 import { PlanEditor } from "./plan-editor";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -138,29 +139,30 @@ function Workspace({
         r.id === search),
   );
   const errors = [ctx.error, snapshot.error].filter(Boolean);
+  const characterControls = (
+    <div className="skills-actions">
+      <AccountCharacterSelect
+        label={msg("查看角色")}
+        value={character?.id ?? ""}
+        characters={chars}
+        onChange={(v) => {
+          setSelected(v);
+          setGroup("");
+        }}
+      />
+      <IconAction
+        label={msg("刷新技能数据")}
+        disabled={ctx.isFetching || snapshot.isFetching}
+        onClick={() => void qc.invalidateQueries({ queryKey: ["skills"] })}
+      >
+        <RefreshCw size={18} />
+      </IconAction>
+    </div>
+  );
   return (
     <div className="skills-page">
-      <header className="skills-header">
-        <h1>{msg("技能管理")}</h1>
-        <div className="skills-actions">
-          <AccountCharacterSelect
-            label={msg("查看角色")}
-            value={character?.id ?? ""}
-            characters={chars}
-            onChange={(v) => {
-              setSelected(v);
-              setGroup("");
-            }}
-          />
-          <IconAction
-            label={msg("刷新技能数据")}
-            disabled={ctx.isFetching || snapshot.isFetching}
-            onClick={() => void qc.invalidateQueries({ queryKey: ["skills"] })}
-          >
-            <RefreshCw size={18} />
-          </IconAction>
-        </div>
-      </header>
+      <PageTitle>{msg("技能管理")}</PageTitle>
+      {!character && characterControls}
       {member && <p className="muted">{msg("成员数据 · 只读技能记录")}</p>}
       {errors.map((e, i) => (
         <p role="alert" key={i}>
@@ -177,15 +179,9 @@ function Workspace({
         <>
           <Card className="skill-summary">
             <div className="skill-identity">
-              <EveImage
-                kind="character"
-                id={character.id}
-                className="skill-avatar"
-              />
-              <div>
-                <strong>{character.name}</strong>
-                {data && <Meta value={data.skills_meta} />}
-              </div>
+              <EveImage kind="character" id={character.id} className="skill-avatar" />
+              {characterControls}
+              {data && <Meta value={data.skills_meta} />}
             </div>
             <dl>
               <div>

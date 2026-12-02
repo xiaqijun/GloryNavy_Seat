@@ -171,3 +171,15 @@ test("administrator can open guide; anonymous visitor returns to public home", a
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator(".help-page")).toHaveCount(0);
 });
+
+test("article printing belongs to the active topic and the browser tab names the page", async ({ page }) => {
+  await setup(page);
+  await page.goto("/help?lang=zh-CN&topic=wallet");
+  const article = page.getByRole("article");
+  const print = article.getByRole("button", { name: "打印本节" });
+  await expect(print).toBeVisible();
+  await expect(page).toHaveTitle("使用帮助 · GloryNavy");
+  await page.emulateMedia({ media: "print" });
+  await expect(print).toBeHidden();
+  await expect(article.getByRole("heading", { level: 2 })).toBeVisible();
+});

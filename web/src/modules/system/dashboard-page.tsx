@@ -12,7 +12,8 @@ import {
   Crosshair,
   GraduationCap,
   HeartHandshake,
-  LayoutDashboard,
+  LayoutGrid,
+  type LucideIcon,
   PackageCheck,
   RefreshCw,
   Ship,
@@ -20,6 +21,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import { PageTitle } from "@/app/page-title";
 import { getModuleCatalog } from "@/app/catalog";
 import { Card } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -97,10 +99,12 @@ function Failure({ retry }: { retry: () => void }) {
   );
 }
 function Panel({
+  icon: Icon,
   title,
   to,
   children,
 }: {
+  icon: LucideIcon;
   title: string;
   to?: string;
   children: ReactNode;
@@ -108,7 +112,7 @@ function Panel({
   return (
     <Card className="desk-panel">
       <header>
-        <h2>{title}</h2>
+        <h2><Icon className="desk-section-icon" aria-hidden="true" />{title}</h2>
         {to && (
           <Link className="desk-more" to={to}>
             {msg("查看全部")}
@@ -154,7 +158,7 @@ function Dashboard({
   const hasExchange = modules.includes("exchange");
   const shortcutsPanel = entries.length > 0 && (
     <Card className="desk-panel desk-launch">
-      <h2>{msg("常用入口")}</h2>
+      <h2><LayoutGrid className="desk-section-icon" aria-hidden="true" />{msg("常用入口")}</h2>
       <div className="desk-shortcuts">
         {entries.map(({ to, label, icon: Icon }) => (
           <Link key={to} to={to}>
@@ -173,12 +177,7 @@ function Dashboard({
   );
   return (
     <div className="desk-page">
-      <header className="desk-heading">
-        <span className="desk-mark">
-          <LayoutDashboard aria-hidden="true" />
-        </span>
-        <h1>{msg("工作台")}</h1>
-      </header>
+      <PageTitle>{msg("工作台")}</PageTitle>
       <div className="desk-summary">
         <Characters user={session.user_id} main={main} />
         {hasExchange && <CoinBalance user={session.user_id} />}
@@ -336,7 +335,7 @@ function WalletSummary({ user }: { user: string }) {
   });
   const characterCount = characters.data?.characters.length ?? 0;
   return (
-    <Panel title={msg("个人钱包")} to="/wallet">
+    <Panel icon={Wallet} title={msg("个人钱包")} to="/wallet">
       {q.isError || characters.isError ? (
         <Failure
           retry={() => {
@@ -568,14 +567,14 @@ function ReviewDesk({
   };
   if (!allowed)
     return (
-      <Panel title={msg("审批待办")}>
+      <Panel icon={ClipboardCheck} title={msg("审批待办")}>
         <Failure retry={refresh} />
       </Panel>
     );
   return (
     <section className="desk-review" aria-labelledby="desk-review-title">
       <header className="desk-section-heading">
-        <h2 id="desk-review-title">{msg("审批待办")}</h2>
+        <h2 id="desk-review-title"><ClipboardCheck className="desk-section-icon" aria-hidden="true" />{msg("审批待办")}</h2>
         <div>
           <Link className="desk-more" to={`/approvals?view=${view}`}>
             {msg("审批中心")}
@@ -673,7 +672,7 @@ function RecentOrders({ user }: { user: string }) {
     refetchInterval: 30000,
   });
   return (
-    <Panel title={msg("最近兑换")} to="/exchange">
+    <Panel icon={PackageCheck} title={msg("最近兑换")} to="/exchange">
       {q.isError && <Failure retry={() => void q.refetch()} />}
       {!q.data ? (
         !q.isError && (

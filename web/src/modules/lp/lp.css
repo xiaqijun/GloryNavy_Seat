@@ -17,10 +17,9 @@
     grid-template-columns: minmax(218px, 0.25fr) minmax(0, 1fr);
     align-items: start;
   }
-  .lp-heading { grid-column: 1 / -1; }
   .lp-filters {
     grid-column: 1;
-    grid-row: 2 / span 3;
+    grid-row: 1 / span 3;
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
   }
@@ -39,6 +38,7 @@
   }
   .lp-corporation > :is(label, span) { grid-column: 1 / -1; }
 }
-@media (min-width: 370px) and (max-width: 560px) {
-  .lp-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  .lp-filters > label:last-child { grid-column: 1 / -1; }
+  .lp-results details > summary { min-height: 44px; padding-block: 10px; }
 }

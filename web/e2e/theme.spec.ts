@@ -71,15 +71,22 @@ test("theme follows the system and explicit preferences survive navigation and r
   await expect(html).toHaveAttribute("data-theme", "dark");
 });
 
-test("member window uses separate desktop panes and a full-width mobile layout", async ({ page, isMobile }, info) => {
+test("member content reaches the desktop window edges and fills mobile width", async ({ page, isMobile }, info) => {
   await setup(page);
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/feedback");
   await expect(page.getByRole("button", { name: "提交反馈", exact: true })).toBeVisible();
   const sidebar = page.locator("#member-sidebar");
   const content = page.locator(".main-shell");
-  const surface = isMobile ? page.locator(".app-shell") : content;
-  await expect(surface).toHaveCSS("background-color", "rgb(240, 242, 247)");
+  const surface = page.locator(isMobile ? ".app-shell" : "body");
+  await expect(surface).toHaveCSS("background-color", isMobile ? "rgb(240, 242, 247)" : "rgb(250, 250, 251)");
+  const toolbar = content.locator(":scope > .topbar");
+  await expect(toolbar.getByRole("heading", { level: 1 })).toHaveText("意见反馈");
+  await expect(toolbar.getByRole("combobox", { name: "主题" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "切换为英文" })).toBeVisible();
+  await expect(toolbar).toHaveCSS("border-radius", "20px");
+  await expect(toolbar).toHaveCSS("border-bottom-width", "1px");
+  await expect(toolbar).toHaveCSS("background-color", "rgb(255, 255, 255)");
   const rail = (await sidebar.boundingBox())!;
   const pane = (await content.boundingBox())!;
   if (isMobile) {
@@ -87,9 +94,11 @@ test("member window uses separate desktop panes and a full-width mobile layout",
     expect(pane.width).toBe(rail.width);
   } else {
     expect(pane.x - rail.x - rail.width).toBeGreaterThanOrEqual(10);
-    expect(pane.y).toBe(rail.y);
+    expect(pane.y).toBe(0);
+    expect(pane.x + pane.width).toBe(await page.evaluate(() => document.documentElement.clientWidth));
     await expect(sidebar).toHaveCSS("border-top-right-radius", "22px");
-    await expect(content).toHaveCSS("border-top-left-radius", "22px");
+    await expect(content).toHaveCSS("border-top-left-radius", "0px");
+    await expect(content).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(sidebar).toHaveCSS("backdrop-filter", "blur(22px)");
     await page.emulateMedia({ contrast: "more" });
     await expect(sidebar).toHaveCSS("backdrop-filter", "none");
@@ -98,7 +107,8 @@ test("member window uses separate desktop panes and a full-width mobile layout",
   }
   await page.screenshot({ path: info.outputPath("member-window-light.png") });
   await select(page, "暗色");
-  await expect(surface).toHaveCSS("background-color", "rgb(35, 38, 48)");
+  await expect(surface).toHaveCSS("background-color", isMobile ? "rgb(35, 38, 48)" : "rgb(32, 33, 38)");
+  await expect(toolbar).toHaveCSS("background-color", "rgb(43, 47, 57)");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("member-window-dark.png") });
 });
@@ -232,19 +242,42 @@ test("real browser tabs synchronize preferences and invalid values use the syste
   await other.close();
 });
 
-test("public home uses the same preference with readable dark content sections", async ({ page }, info) => {
-  await setup(page);
-  await page.emulateMedia({ colorScheme: "dark" });
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
-  await expect(page.getByRole("combobox", { name: "主题", exact: true })).toBeVisible();
-  await expect(page.locator(".landing-introduction")).toHaveCSS("background-color", "rgb(16, 28, 28)");
-  await page.locator("#strength").scrollIntoViewIfNeeded();
-  await page.screenshot({ path: info.outputPath("dark-home.png"), fullPage: false });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  expect(errors).toEqual([]);
-});
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`public home shares the member toolbar and content palette in ${colorScheme} mode`, async ({ page }, info) => {
+    await setup(page);
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+
+    await page.goto("/feedback");
+    const memberAction = page.getByRole("button", { name: "提交反馈", exact: true });
+    await expect(memberAction).toBeVisible();
+    const actionColor = await memberAction.evaluate(el => getComputedStyle(el).backgroundColor);
+    const toolbar = await page.locator(".main-shell > .topbar").evaluate(el => {
+      const style = getComputedStyle(el);
+      const pane = document.createElement("span").style;
+      pane.color = style.getPropertyValue("--workbench-pane").trim();
+      return { pane: pane.color, surface: style.backgroundColor, border: style.borderTopColor, radius: style.borderTopLeftRadius };
+    });
+    expect(toolbar.pane).toBeTruthy();
+
+    await page.goto("/#strength");
+    await expect(page.getByRole("combobox", { name: "主题", exact: true })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+    const header = page.locator(".landing-header");
+    await expect(header).toHaveCSS("background-color", toolbar.surface);
+    await expect(header).toHaveCSS("border-top-color", toolbar.border);
+    await expect(header).toHaveCSS("border-top-left-radius", toolbar.radius);
+    await expect(page.locator("#strength")).toHaveCSS("background-color", toolbar.pane);
+    await expect(page.getByRole("link", { name: "进入工作台" })).toHaveCSS("background-color", actionColor);
+    await expect(page.locator("#home").getByRole("link", { name: "加入我们", exact: true })).toHaveCSS("background-color", actionColor);
+    await expect(page.getByRole("link", { name: "查看公开战绩" })).toHaveCSS("color", actionColor);
+    await page.locator("#strength").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`${colorScheme}-home.png`), fullPage: false });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
 
 test("existing PAP chart repaints immediately when the theme changes", async ({ page }, info) => {
   await setup(page);

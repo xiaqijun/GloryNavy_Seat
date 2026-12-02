@@ -104,7 +104,7 @@ export function stateLayouts(options: {
           .getByRole("alert")
           .filter({ hasText: options.errorText ?? message }),
       ).toHaveCount(0);
-      await expect(page.locator("main h1")).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       if (options.empty !== undefined) {
         await page.route(options.endpoint, (route) =>
           route.fulfill({ json: { data: options.empty } }),

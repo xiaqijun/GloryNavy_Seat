@@ -38,6 +38,9 @@ test("structure cards keep the name, location and expandable services together",
       services: [{ name: "Market Hub", state: "online" }],
     }] },
   });
+  const toolbar = page.locator(".structures-toolbar");
+  await expect(toolbar.getByRole("combobox", { name: "建筑分类" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "刷新" })).toBeEnabled();
   const card = page.getByRole("article").filter({ hasText: "Northstar Keepstar" });
   await expect(card.getByText("Jita", { exact: true })).toBeVisible();
   await card.locator("summary").focus();
@@ -74,4 +77,25 @@ test("sentry balance and pricing sheet remain readable during keyboard dismissal
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(pricing).toBeVisible();
+});
+
+test("copy feedback identifies the selected sentry key", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} } }));
+  const keys = ["North", "South"].map((name, index) => ({
+    id: String(index + 1), name, prefix: name, permissions: ["monitor"], status: "active",
+    version: 1, created_at: observed, updated_at: observed, secret: "fixture-" + name,
+  }));
+  await openModule(page, "sentry", {
+    "sentry/keys": { items: keys },
+    "sentry/alert-usage": { available_minor: 0, alert_reserved_minor: 0, alert_settled_minor: 0, alert_released_minor: 0, alert_refunded_minor: 0, monitor_reward_minor: 0, as_of: observed },
+    "sentry/alert-consumptions": { items: [], next_cursor: "", as_of: observed },
+    "sentry/monitor-rewards": { items: [], total_minor: 0, total_count: 0, as_of: observed },
+    "sentry/time-pricing": { can_edit: false, charging_enabled: false },
+  });
+  const north = page.getByRole("group", { name: "North", exact: true });
+  const south = page.getByRole("group", { name: "South", exact: true });
+  await south.getByRole("button", { name: "复制密钥" }).click();
+  await expect(south.getByRole("button", { name: "复制密钥" })).toHaveText("已复制");
+  await expect(north.getByRole("button", { name: "复制密钥" })).toHaveText("复制密钥");
+  await expectContained(page);
 });

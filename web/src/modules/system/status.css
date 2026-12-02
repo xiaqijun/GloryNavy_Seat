@@ -47,6 +47,14 @@
   padding: 16px 20px;
 }
 
+.system-status-layout .system-details-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.system-status-layout .system-details-heading h2 { margin: 0; }
+
 .system-status-layout .details > div {
   gap: 16px;
   padding-block: 12px;

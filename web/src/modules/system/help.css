@@ -2,24 +2,15 @@
   min-width: 0;
   container: help / inline-size;
 }
-.help-heading {
+.help-article-title-line {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-.help-heading h1 {
-  margin: 0 0 8px;
-}
-.help-heading p {
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.6;
+  gap: 12px;
 }
 .help-search {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   padding: 9px 14px;
@@ -29,19 +20,12 @@
   border-radius: 12px 12px 0 0;
   background: var(--surface-subtle);
 }
-.help-search label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
 .help-search input {
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 10px 48px 10px 12px;
+  padding: 10px 48px 10px 36px;
   font: inherit;
   background: var(--background);
 }
@@ -246,8 +230,6 @@
   .help-article, .help-results { border-inline-start: 0; }
 }
 @container help (max-width: 475px) {
-  .help-heading { gap: 8px; margin-bottom: 12px; }
-  .help-heading p { font-size: 14px; }
   .help-search { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .help-article-heading h2 { font-size: 20px; }
 }
@@ -258,7 +240,7 @@
   body:has(.help-page) .sidebar,
   body:has(.help-page) .topbar,
   body:has(.help-page) .navigation-toggle,
-  .help-heading,
+  .help-article-title-line button,
   .help-search,
   .help-directory,
   .help-mobile-directory,

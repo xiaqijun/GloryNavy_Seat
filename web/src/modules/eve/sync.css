@@ -4,10 +4,9 @@
   min-width: 0;
   container-type: inline-size;
 }
-.sync-page:has(> .sync-tabs) { display: flex; flex-wrap: wrap; align-items: center; }
 .sync-page > .page-heading { margin: 0; }
-.sync-page > .sync-tabs { margin-inline-start: auto; }
-.sync-page > .sync-panel { flex: 0 0 100%; min-width: 0; }
+.sync-page > .sync-tabs { justify-self: start; max-width: 100%; }
+.sync-page > .sync-panel { min-width: 0; }
 .sync-page .sync-list-content { padding: 0; }
 .sync-page .sync-toolbar {
   padding: 12px 14px;
@@ -21,7 +20,6 @@
 .sync-page .sync-table-row { padding-block: 7px; }
 .sync-page .sync-pagination { padding: 8px 14px; }
 @container (max-width: 540px) {
-  .sync-page > .sync-tabs { flex-basis: 100%; margin: 0; }
   .sync-page .sync-toolbar form { flex: 1 1 60%; }
 }
 .sync-list-content {

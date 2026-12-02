@@ -1,5 +1,7 @@
 // Chinese source text is the stable message key. Keep interpolation placeholders intact.
 export const english: Record<string, string> = {
+  "查找页面": "Find a page",
+  "没有匹配的页面": "No matching pages",
   "输入搜索或自行填写": "Search or enter a value",
   "选项读取失败，可手动填写": "Options could not be loaded; enter a value manually",
   "显示选项": "Show options",
@@ -1038,7 +1040,8 @@ export const english: Record<string, string> = {
   "已复制军团名称": "Corporation name copied",
   "复制军团名称": "Copy corporation name",
   "复制失败，请手动复制：Glory Navy": "Copy failed. Please copy manually: Glory Navy",
-  "EVE Online 玩家军团网站。EVE 及舰船素材归 CCP 所有。": "An EVE Online player corporation. EVE and ship artwork belong to CCP.",
+  "EVE Online 玩家军团网站。EVE Online 及官方舰船素材归 CCP 所有。":
+    "An EVE Online player corporation website. EVE Online and official ship artwork belong to CCP.",
 
   "月度目标 {0} PAP": "Monthly target: {0} PAP",
   "本月日均": "Daily average this month",

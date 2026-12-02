@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { SearchInput } from "@/components/search-input";
 import { normalizeSearch } from "@/lib/use-search-draft";
 import { msg, getLocale } from "@/lib/i18n";
@@ -52,12 +53,9 @@ function Workspace({ user }: { user: string }) {
     owners[0];
   return (
     <div className="wallet-page">
-      <header className="wallet-heading">
-        <span className="wallet-brand">
-          <Wallet aria-hidden="true" />
-        </span>
-        <h1>{msg("钱包")}</h1>
-        {owners.length > 0 && (
+      <PageTitle>{msg("钱包")}</PageTitle>
+      {owners.length > 0 && (
+        <header className="wallet-heading">
           <Select
             label={msg("钱包归属")}
             value={owner ? `${owner.kind}:${owner.id}` : ""}
@@ -75,8 +73,8 @@ function Workspace({ user }: { user: string }) {
               ),
             }))}
           />
-        )}
-      </header>
+        </header>
+      )}
       {q.isError && (
         <p role="alert">
           {q.error.message}{" "}

@@ -7,8 +7,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(.app-shell > .main-shell > main) > :is(article, div, form, section),
-  .landing-hero-body {
+  :where(.app-shell > .main-shell > main) > :is(article, div, form, section) {
     animation: workspace-view-in var(--motion-standard) var(--motion-arrive) backwards;
   }
 

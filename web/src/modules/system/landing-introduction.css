@@ -1,0 +1,256 @@
+#strength {
+  background: var(--workbench-pane);
+  color: var(--foreground);
+}
+
+#strength .landing-introduction-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 0.94fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 86px);
+}
+
+#strength .landing-introduction-heading {
+  --art-inset: clamp(24px, 3vw, 44px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: clamp(284px, 43svh, 460px);
+  padding: var(--art-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--member-card-radius);
+  overflow: hidden;
+  background:
+    linear-gradient(to top, #0a1222ed, #0a122266 32%, transparent 65%),
+    #182332 url("/images/glory-navy-formation.webp") center 45% / cover no-repeat;
+  box-shadow: var(--member-card-shadow);
+  color: #fff;
+}
+
+#strength .landing-emblem {
+  position: absolute;
+  top: var(--art-inset);
+  left: var(--art-inset);
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+#strength .landing-introduction-heading h2 {
+  font-size: clamp(36px, 4.25vw, 62px);
+  line-height: 1.13;
+  letter-spacing: -0.04em;
+  color: inherit;
+}
+
+#strength .landing-motto {
+  max-width: 32em;
+  margin-top: 10px;
+  color: #edf2f9;
+  font-size: clamp(15px, 1.2vw, 18px);
+  line-height: 1.55;
+}
+
+#strength .landing-history {
+  display: grid;
+  margin: 0;
+  padding: 0;
+}
+
+#strength .landing-history > div {
+  position: relative;
+  padding-inline-start: 28px;
+}
+
+#strength .landing-history > div:not(:last-child) {
+  padding-bottom: clamp(24px, 4.5svh, 50px);
+}
+
+#strength .landing-history > div:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 5px;
+  top: 0.85em;
+  height: 100%;
+  border-inline-start: 1px solid var(--border);
+}
+
+#strength .landing-history > div::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 1px;
+  top: 0.65em;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--workbench-pane);
+  border-radius: 50%;
+  outline: 1px solid var(--primary);
+  background: var(--primary);
+}
+
+#strength .landing-history dt {
+  font-size: clamp(30px, 3.45vw, 52px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+}
+
+#strength .landing-history dd {
+  max-width: 28em;
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: clamp(15px, 1.2vw, 18px);
+  line-height: 1.6;
+}
+
+#strength .landing-strength {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "stats link" "status status";
+  align-items: center;
+  gap: 0 clamp(18px, 4vw, 60px);
+  margin-top: clamp(24px, 4svh, 44px);
+  padding: clamp(16px, 2.6svh, 28px) 0 0;
+  border-top: 1px solid var(--border);
+}
+
+#strength .landing-strength-heading {
+  grid-area: link;
+  display: flex;
+  justify-content: flex-end;
+}
+
+#strength .landing-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--primary);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+#strength .landing-text-link svg {
+  flex-shrink: 0;
+}
+
+#strength .landing-stats {
+  grid-area: stats;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+#strength .landing-stat {
+  min-width: 0;
+}
+
+#strength .landing-stat dt {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#strength .landing-stat dd {
+  margin: 4px 0 0;
+  font-size: clamp(24px, 2.3vw, 34px);
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  text-align: start;
+}
+
+#strength .landing-data-footer {
+  grid-area: status;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+#strength .landing-data-footer:not(:empty) {
+  margin-top: 16px;
+}
+
+#strength .landing-data-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  #strength .landing-introduction-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 25px;
+  }
+
+  #strength .landing-introduction-heading {
+    --art-inset: 20px;
+    min-height: clamp(196px, 38vw, 272px);
+    background-position: center 38%;
+  }
+
+  #strength .landing-emblem {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
+
+  #strength .landing-history > div {
+    padding-inline-start: 22px;
+  }
+
+  #strength .landing-history > div:not(:last-child) {
+    padding-bottom: 16px;
+  }
+
+  #strength .landing-history dt {
+    font-size: 26px;
+  }
+
+  #strength .landing-history dd {
+    margin-top: 4px;
+  }
+
+  #strength .landing-strength {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stats" "link" "status";
+  }
+
+  #strength .landing-strength-heading {
+    justify-content: flex-start;
+    margin-top: 6px;
+  }
+}
+
+@media (forced-colors: active) {
+  #strength .landing-introduction-heading {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+
+  #strength .landing-motto {
+    color: CanvasText;
+  }
+
+  #strength .landing-history > div::after {
+    border-color: Canvas;
+    outline-color: CanvasText;
+  }
+}

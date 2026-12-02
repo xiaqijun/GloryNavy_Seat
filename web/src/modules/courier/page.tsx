@@ -1,7 +1,8 @@
+import { PageTitle } from "@/app/page-title";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Navigate } from "react-router-dom";
-import { Check, Copy, ExternalLink, RefreshCw, Truck } from "lucide-react";
+import { Check, Copy, ExternalLink, RefreshCw } from "lucide-react";
 import { useSession } from "@/modules/identity";
 import { msg, getLocale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -53,7 +54,8 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
   }
   const field = (label: string, value: string) => <div className="courier-copy" key={label}><label><span>{label}</span><input aria-label={label} value={value} readOnly onFocus={e => e.target.select()} /></label><IconAction label={copied === `${label}:${value}` ? msg("已复制") : msg("复制 {0}", label)} disabled={!ready} onClick={() => void copy(label, value)}>{copied === `${label}:${value}` ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}</IconAction></div>;
   return <div className="courier-page">
-    <header className="courier-heading"><Truck aria-hidden="true" /><h1>{msg("快递服务")}</h1><a href="https://hallogistics.space/" target="_blank" rel="noreferrer">HA Logistics <ExternalLink size={16} aria-hidden="true" /></a><IconAction label={msg("刷新路线")} disabled={q.isFetching} onClick={() => void q.refetch()}><RefreshCw aria-hidden="true" /></IconAction></header>
+    <PageTitle>{msg("快递服务")}</PageTitle>
+    <header className="courier-heading"><a href="https://hallogistics.space/" target="_blank" rel="noreferrer">HA Logistics <ExternalLink size={16} aria-hidden="true" /></a><IconAction label={msg("刷新路线")} disabled={q.isFetching} onClick={() => void q.refetch()}><RefreshCw aria-hidden="true" /></IconAction></header>
     {q.isPending && <p role="status">{msg("正在读取")}</p>}
     {q.isError && <p role="alert">{msg("路线读取失败，请刷新后重试")}</p>}
     {q.data && !available.length && <p role="status">{msg("暂无可用路线")}</p>}

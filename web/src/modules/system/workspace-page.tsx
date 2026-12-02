@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { msg, getLocale } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -19,23 +20,24 @@ export default function Workspace({ system = false }: { system?: boolean }) {
     queryFn: ({ signal }) => getSystemStatus(signal),
   });
   const ready = query.isSuccess && !query.isError;
+  const refreshControl = (
+    <IconAction
+      label={query.isFetching ? msg("正在刷新") : msg("刷新状态")}
+      disabled={query.isFetching}
+      aria-busy={query.isFetching}
+      onClick={() => void query.refetch()}
+    >
+      {query.isFetching ? (
+        <Hourglass aria-hidden="true" />
+      ) : (
+        <RefreshCw aria-hidden="true" />
+      )}
+    </IconAction>
+  );
   return (
     <>
-      <div className="page-heading">
-        <h1>{system ? msg("系统状态") : msg("军团工作台")}</h1>
-        <IconAction
-          label={query.isFetching ? msg("正在刷新") : msg("刷新状态")}
-          disabled={query.isFetching}
-          aria-busy={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          {query.isFetching ? (
-            <Hourglass aria-hidden="true" />
-          ) : (
-            <RefreshCw aria-hidden="true" />
-          )}
-        </IconAction>
-      </div>
+      <PageTitle>{system ? msg("系统状态") : msg("军团工作台")}</PageTitle>
+      {!system && <div className="page-heading">{refreshControl}</div>}
       {query.isError && (
         <div role="alert" className="error-panel">
           <p>
@@ -104,7 +106,10 @@ export default function Workspace({ system = false }: { system?: boolean }) {
       {system ? (
         <Card className="system-details-card">
           <CardContent>
-            <h2>{msg("运行信息")}</h2>
+            <div className="system-details-heading">
+              <h2>{msg("运行信息")}</h2>
+              {refreshControl}
+            </div>
             <dl className="details">
               <div>
                 <dt>{msg("服务版本")}</dt>

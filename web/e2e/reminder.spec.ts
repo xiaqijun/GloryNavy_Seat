@@ -54,7 +54,11 @@ for (const lang of ["zh-CN", "en"]) {
     const game = page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: tr("游戏内邮件") }) });
     const toggle = game.getByRole("checkbox", { name: tr("启用推送") });
     await expect(toggle).not.toBeChecked();
+    await page.getByRole("link", { name: tr("游戏内邮件"), exact: true }).click();
+    await expect(page.locator("#reminder-game")).toBeInViewport();
     await game.getByRole("button", { name: tr("全选"), exact: true }).click();
+    await page.getByRole("link", { name: tr("发送记录"), exact: true }).click();
+    await expect(page.locator("#reminder-history")).toBeInViewport();
     await expect(page.getByRole("checkbox", { name: tr("待领取合同"), exact: true })).toBeChecked();
     await toggle.check(); state.fail = true;
     await game.getByRole("button", { name: tr("保存"), exact: true }).click();

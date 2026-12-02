@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { assetSlotLabel } from "@/lib/eve-terminology";
 import { msg, getLocale } from "@/lib/i18n";
 import { Modal, ConfirmDialog } from "@/components/ui/dialog";
@@ -148,26 +149,7 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
   };
   return (
     <div className="fitting-library">
-      <header className="library-heading">
-        <h1>{msg("舰船配置")}</h1>
-        <div className="library-actions">
-          <IconAction
-            label={msg("刷新方案")}
-            disabled={loading}
-            onClick={() =>
-              void qc.invalidateQueries({ queryKey: ["fittings"] })
-            }
-          >
-            <RefreshCw size={18} />
-          </IconAction>
-          {context.data?.can_manage && tab === "corporation" && corp && (
-            <Button onClick={() => setImporting("new")}>
-              <Upload size={18} />
-              {msg("导入配置")}{" "}
-            </Button>
-          )}
-        </div>
-      </header>
+      <PageTitle>{msg("舰船配置")}</PageTitle>
       {member && tab === "personal" && (
         <p className="muted">{msg("成员个人方案 · 只读")}</p>
       )}
@@ -252,6 +234,23 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
                   ...groups.map((g) => ({ value: g, label: g })),
                 ]}
               />
+            )}
+          </div>
+          <div className="library-actions">
+            <IconAction
+              label={msg("刷新方案")}
+              disabled={loading}
+              onClick={() =>
+                void qc.invalidateQueries({ queryKey: ["fittings"] })
+              }
+            >
+              <RefreshCw size={18} />
+            </IconAction>
+            {context.data?.can_manage && tab === "corporation" && corp && (
+              <Button onClick={() => setImporting("new")}>
+                <Upload size={18} />
+                {msg("导入配置")}{" "}
+              </Button>
             )}
           </div>
         </div>

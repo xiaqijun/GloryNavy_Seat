@@ -1,0 +1,11 @@
+.public-home .landing-hero .landing-tagline {
+  margin-bottom: 6px;
+}
+
+.public-home .landing-hero-invitation {
+  max-inline-size: 34em;
+  margin-block-end: clamp(16px, 3vh, 30px);
+  color: var(--landing-muted);
+  font-size: clamp(15px, 1.1vw, 17px);
+  line-height: 1.6;
+}

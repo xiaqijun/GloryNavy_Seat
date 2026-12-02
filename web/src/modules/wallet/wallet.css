@@ -462,3 +462,17 @@
     font-size: 12px;
   }
 }
+
+@media (max-width: 600px) {
+  .wallet-page .wallet-records > .wallet-tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+    width: 100%;
+  }
+  .wallet-page .wallet-tabs > button {
+    justify-content: center;
+    white-space: normal;
+  }
+  .wallet-history tbody td:first-child { color: var(--muted); font-size: 12px; }
+  .wallet-history tbody :is(.wallet-journal-type, .wallet-item) { font-weight: 600; }
+}

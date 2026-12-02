@@ -1,6 +1,7 @@
+import { PageTitle } from "@/app/page-title";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Check, ChevronRight, Copy, Landmark, RefreshCw, ShieldCheck } from "lucide-react";
+import { Check, ChevronRight, Copy, RefreshCw, ShieldCheck } from "lucide-react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { initialRepayment, repaymentInput } from "./repayment-model";
 import { RepaymentFields } from "./repayment";
@@ -73,13 +74,17 @@ function Workspace({ csrf, userId }: { csrf: string; userId: string }) {
   const loanRecords = (
     <section className="loan-list loan-business-loans"><div className="loan-section-head"><h2>{msg("我的贷款")}</h2></div>{list.isPending ? <p role="status">{msg("正在读取")}</p> : list.data?.items.length ? <div className="loan-table-wrap"><table className="loan-cases-table"><thead><tr><th>{msg("编号")}</th><th>{msg("状态")}</th><th>{msg("本金")}</th><th>{msg("总应还")}</th><th>{msg("操作")}</th></tr></thead><tbody>{list.data.items.map((item) => <CaseRow key={item.id} officers={officers} csrf={csrf} userId={userId} item={item} administrator={Boolean(context.data?.administrator)} guarantors={guarantorCandidates.data?.items ?? []} characters={characterOptions} pool={context.data?.pools.find(p => p.id === item.pool_id)} defaultHaircutBPS={Number(pools[0]?.config?.collateral_haircut_bps) || 7000} onDone={refresh} />)}</tbody></table></div> : <p className="loan-empty-inline">{msg("暂无贷款记录")}</p>}</section>
   );
-  return <Tabs.Root className="loan-page" value={activeView} onValueChange={setView} data-view={activeView}><header className="loan-heading"><div className="loan-title"><span className="loan-mark"><Landmark aria-hidden="true" /></span><div><h1>{msg("贷款")}</h1></div></div><div className="loan-heading-actions"><IconAction label={msg("刷新")} disabled={context.isFetching || list.isFetching || contributions.isFetching} onClick={refresh}><RefreshCw size={18} aria-hidden="true" /></IconAction></div></header>
-    <Tabs.List className="loan-tabs" aria-label={msg("贷款页面")}>
-      <Tabs.Trigger value="dashboard">{msg("贷款看板")}</Tabs.Trigger>
-      <Tabs.Trigger value="business">{msg("贷款办理")}</Tabs.Trigger>
-      {context.data?.can_manage_pool && <Tabs.Trigger value="risk">{msg("风控设置")}</Tabs.Trigger>}
-      <Tabs.Trigger value="evaluations">{msg("评估记录")}</Tabs.Trigger>
-    </Tabs.List>
+  return <Tabs.Root className="loan-page" value={activeView} onValueChange={setView} data-view={activeView}>
+    <PageTitle>{msg("贷款")}</PageTitle>
+    <header className="loan-heading">
+      <Tabs.List className="loan-tabs" aria-label={msg("贷款页面")}>
+        <Tabs.Trigger value="dashboard">{msg("贷款看板")}</Tabs.Trigger>
+        <Tabs.Trigger value="business">{msg("贷款办理")}</Tabs.Trigger>
+        {context.data?.can_manage_pool && <Tabs.Trigger value="risk">{msg("风控设置")}</Tabs.Trigger>}
+        <Tabs.Trigger value="evaluations">{msg("评估记录")}</Tabs.Trigger>
+      </Tabs.List>
+      <IconAction label={msg("刷新")} disabled={context.isFetching || list.isFetching || contributions.isFetching} onClick={refresh}><RefreshCw size={18} aria-hidden="true" /></IconAction>
+    </header>
     <Tabs.Content value="dashboard" className="loan-business-layout loan-overview-layout">
       {accountActions}
       {loanRecords}

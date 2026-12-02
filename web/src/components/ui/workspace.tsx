@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { useId, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Collapsible } from "radix-ui";
@@ -60,10 +61,11 @@ export function PageHeading({ title, subtitle, kicker, actions, className }: {
   actions?: ReactNode;
   className?: string;
 }) {
+  if (!kicker && !subtitle && !actions) return <PageTitle className={className}>{title}</PageTitle>;
   return <header className={cn("workspace-page-heading", className)}>
     <div className="workspace-page-title">
       {kicker ? <span className="workspace-page-kicker">{kicker}</span> : null}
-      <h1>{title}</h1>
+      <PageTitle>{title}</PageTitle>
       {subtitle ? <p>{subtitle}</p> : null}
     </div>
     {actions ? <div className="workspace-page-actions">{actions}</div> : null}

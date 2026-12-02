@@ -1,9 +1,9 @@
+import { PageTitle } from "@/app/page-title";
 import { msg } from "@/lib/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   Hash,
-  House,
   LoaderCircle,
   LogOut,
   RefreshCw,
@@ -14,7 +14,7 @@ import {
 import { useState } from "react";
 import { AlertDialog } from "radix-ui";
 import { Button } from "@/components/ui/button";
-import { Link, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { EveImage } from "@/components/eve-image";
 import { IconAction } from "@/components/ui/icon-action";
@@ -34,6 +34,7 @@ import { MergeAccount } from "@/modules/identity/merge-account";
 import { EmailAccount } from "@/modules/reminder/email-account";
 import { getModuleCatalog } from "@/app/catalog";
 import "@/modules/reminder/reminder.css";
+import "./account.css";
 
 export default function AccountPage() {
   const toast = useToast();
@@ -160,26 +161,7 @@ export default function AccountPage() {
   if (auth.isSuccess && !session) return <Navigate to="/" replace />;
   return (
     <div className="account-page">
-      <div className="page-heading">
-        <h1>{msg("我的角色")}</h1>
-        <div className="account-actions">
-          <IconAction label={msg("返回工作台")} asChild>
-            <Link to="/workspace">
-              <House aria-hidden="true" />
-            </Link>
-          </IconAction>
-          {session && (
-            <IconAction
-              label={msg("退出登录")}
-              disabled={busy}
-              aria-busy={exit.isPending}
-              onClick={() => exit.mutate()}
-            >
-              <LogOut aria-hidden="true" />
-            </IconAction>
-          )}
-        </div>
-      </div>
+      <PageTitle>{msg("我的角色")}</PageTitle>
       {(callbackError || update.error || authorize.error) && !confirmUnlink && (
         <p role="alert" className="login-error account-error">
           {update.error?.message ?? authorize.error?.message ?? callbackError}
@@ -196,17 +178,6 @@ export default function AccountPage() {
         </p>
       )}
       <div className="account-layout">
-        {session && (
-          <div className="account-settings">
-            <CommunityProfile
-              userID={session.user_id}
-              csrf={session.csrf_token}
-            />
-            {modules.data?.some((module) => module.id === "reminder") && (
-              <EmailAccount user={session.user_id} csrf={session.csrf_token} />
-            )}
-          </div>
-        )}
         <div className="account-characters">
           {auth.isPending ||
           status.isPending ||
@@ -401,6 +372,27 @@ export default function AccountPage() {
             )
           )}
         </div>
+        {session && (
+          <aside className="account-settings" aria-label={msg("社区资料")}>
+            <CommunityProfile
+              userID={session.user_id}
+              csrf={session.csrf_token}
+            />
+            {modules.data?.some((module) => module.id === "reminder") && (
+              <EmailAccount user={session.user_id} csrf={session.csrf_token} />
+            )}
+            <Button
+              variant="outline"
+              className="account-session-exit"
+              disabled={busy}
+              aria-busy={exit.isPending}
+              onClick={() => exit.mutate()}
+            >
+              <LogOut aria-hidden="true" />
+              {msg("退出登录")}
+            </Button>
+          </aside>
+        )}
       </div>
     </div>
   );

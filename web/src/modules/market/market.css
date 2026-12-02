@@ -362,3 +362,50 @@
   }
   .market-page:has(> section) .market-total { padding: 12px; }
 }
+
+@media (max-width: 760px) {
+  .market-totals { gap: 0; }
+  .market-total {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    align-items: baseline;
+    gap: 2px 8px;
+    padding: 10px 12px;
+  }
+  .market-total > strong { margin: 0; font-size: 18px; text-align: end; }
+  .market-total > p { grid-column: 1 / -1; text-align: end; }
+  .market-table-wrap table, .market-table-wrap tbody { display: block; min-width: 0; }
+  .market-table-wrap thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .market-table-wrap tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px;
+  }
+  .market-table-wrap tbody tr + tr { border-block-start: 1px solid var(--border); }
+  .market-table-wrap tbody td {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .market-table-wrap tbody td:first-child { grid-column: span 2; }
+  .market-table-wrap tbody td::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12px;
+    margin-block-end: 3px;
+  }
+  .market-table-wrap tbody td:first-child::before { display: none; }
+  .market-item { min-width: 0; align-items: start; gap: 7px; }
+  .market-item > .eve-image { flex: none; }
+  .market-item > div { min-width: 0; }
+}

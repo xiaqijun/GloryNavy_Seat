@@ -1,3 +1,4 @@
+import { PageTitle } from "@/app/page-title";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate } from "react-router-dom";
@@ -67,7 +68,7 @@ function QueryPage({user}:{user:string}) {
   const refresh=()=> { if(catalog.isError || !catalog.data) void catalog.refetch(); else if(prices.isError && offers.data && !offers.isError) void prices.refetch(); else void offers.refetch(); };
   const columns=[msg("兑换物品"),msg("点数"),msg("ISK 与材料成本"),msg("产出估值"),msg("预计收益"),msg("单位点数收益")];
   return <div className="lp-page">
-    <header className="lp-heading"><Coins aria-hidden="true"/><h1>{msg("LP 兑换查询")}</h1><IconAction label={msg("刷新数据")} disabled={pending} onClick={refresh}><RefreshCw aria-hidden="true"/></IconAction></header>
+    <PageTitle>{msg("LP 兑换查询")}</PageTitle>
     <section className="lp-panel lp-filters" aria-label={msg("查询条件")}>
       <label><span className="lp-filter-label"><Flag size={16} aria-hidden="true"/>{msg("NPC 阵营")}</span><Select label={msg("NPC 阵营")} value={faction} options={[{value:"",label:msg("全部阵营")},...(catalog.data?.factions||[]).map(f=>({value:String(f.id),label:displayName(f)}))]} onValueChange={v=>{setFaction(v);setCorpQuery("");if(v && !catalog.data?.corporations.some(c=>String(c.id)===corp && String(c.faction_id)===v)){chooseCorp(String(catalog.data?.corporations.find(c=>String(c.faction_id)===v)?.id || ""));}}}/></label>
       <div className="lp-corporation"><label htmlFor="lp-corp-search">{msg("NPC 军团")}</label><input id="lp-corp-search" aria-label={msg("搜索 NPC 军团")} value={corpQuery} onChange={e=>setCorpQuery(e.target.value)} placeholder={msg("搜索名称或 ID")}/><Select label={msg("NPC 军团")} value={corp} options={corporations.map(c=>({value:String(c.id),label:displayName(c),leading:<EveImage id={String(c.id)} kind="corporation" className="lp-corporation-icon"/>}))} disabled={!corporations.length} onValueChange={chooseCorp}/>{!catalog.isPending && !catalog.isError && !corporations.length && <span role="status">{msg("没有匹配的军团")}</span>}</div>
@@ -78,7 +79,7 @@ function QueryPage({user}:{user:string}) {
     {!taxValid && <p role="alert">{msg("税费须为 0 至 100")}</p>}
     {error && <div className="lp-error" role="alert"><span>{error.message}</span><Button variant="outline" disabled={pending} onClick={refresh}>{msg("重试")}</Button></div>}
     <section className="lp-panel lp-results" aria-label={msg("兑换项目")} aria-busy={pending}>
-      <div className="lp-toolbar"><label className="lp-search"><Search size={18} aria-hidden="true"/><input aria-label={msg("搜索兑换物品")} placeholder={msg("物品中文名、英文名或 ID")} value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}}/></label><Select label={msg("排序")} value={sort} options={[{value:"efficiency",label:msg("单位点数收益")},{value:"profit",label:msg("预计收益")},{value:"lp",label:msg("LP 成本")},{value:"name",label:msg("物品名称")}]} onValueChange={v=>{setSort(v);setPage(1);}}/><span>{msg("{0} 项",rows.length)}</span></div>
+      <div className="lp-toolbar"><label className="lp-search"><Search size={18} aria-hidden="true"/><input aria-label={msg("搜索兑换物品")} placeholder={msg("物品中文名、英文名或 ID")} value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}}/></label><Select label={msg("排序")} value={sort} options={[{value:"efficiency",label:msg("单位点数收益")},{value:"profit",label:msg("预计收益")},{value:"lp",label:msg("LP 成本")},{value:"name",label:msg("物品名称")}]} onValueChange={v=>{setSort(v);setPage(1);}}/><span>{msg("{0} 项",rows.length)}</span><IconAction label={msg("刷新数据")} disabled={pending} onClick={refresh}><RefreshCw aria-hidden="true"/></IconAction></div>
       {pending && <p role="status" className="lp-state">{catalog.isFetching || offers.isFetching ? msg("正在读取 LP 商店…") : msg("正在查询市场价格…")}</p>}
       {!pending && !offers.isError && offers.data && rows.length===0 && <p className="lp-state" role="status">{query ? msg("没有匹配的兑换项目") : msg("该军团暂无兑换项目")}</p>}
       {rows.length>0 && <table><thead><tr>{columns.map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead><tbody>{rows.slice((current-1)*25,current*25).map(row=> <tr key={row.offer.offer_id}>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpRight, Check, Copy } from "lucide-react";
 import { LanguageSwitch } from "@/components/language-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
@@ -13,6 +13,8 @@ import {
   JoiningSteps,
 } from "./landing-sections";
 import "./landing.css";
+import "./landing-introduction.css";
+import "./landing-editorial.css";
 
 const landingSections = [
   { id: "home", label: "首页" },
@@ -24,6 +26,7 @@ const landingSections = [
 
 export default function LandingPage() {
   const root = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
   const [activeSection, setActiveSection] = useState("home");
   const session = useSession();
   const loginError = useLoginError();
@@ -50,8 +53,19 @@ export default function LandingPage() {
     let headerHeight = 0;
     let positions: { id: string; top: number }[] = [];
     let active = "";
+    let destination: string | undefined;
+    let navigationFrame = 0;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const selectSection = (current: string) => {
+      if (current === active) return;
+      active = current;
+      for (const section of sections)
+        section.dataset.active = String(section.id === current);
+      setActiveSection(current);
+    };
     const update = () => {
       frame = 0;
+      if (destination) return;
       const boundary =
         window.scrollY +
         headerHeight +
@@ -60,14 +74,57 @@ export default function LandingPage() {
       for (const position of positions) {
         if (position.top <= boundary) current = position.id;
       }
-      if (current === active) return;
-      active = current;
-      for (const section of sections)
-        section.dataset.active = String(section.id === current);
-      setActiveSection(current);
+      selectSection(current);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
+    };
+    const interruptNavigation = () => {
+      if (!destination) return;
+      cancelAnimationFrame(navigationFrame);
+      destination = undefined;
+      delete element.dataset.chapterScrolling;
+      schedule();
+    };
+    const interruptOnScrollKey = (event: KeyboardEvent) => {
+      if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " ", "Escape"].includes(event.key))
+        interruptNavigation();
+    };
+    const interruptOnScrollbar = (event: PointerEvent) => {
+      if (event.target === html) interruptNavigation();
+    };
+    const chooseChapter = (event: MouseEvent) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
+      const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href^='#']") : null;
+      const section = sections.find(section => section.id === anchor?.hash.slice(1));
+      if (!anchor || !section) return;
+      event.preventDefault();
+      cancelAnimationFrame(navigationFrame);
+      if (location.hash !== anchor.hash)
+        void navigate({ search: location.search, hash: anchor.hash }, { preventScrollReset: true });
+      destination = section.id;
+      selectSection(section.id);
+      element.dataset.chapterScrolling = "true";
+      const startY = window.scrollY;
+      const targetY = () => Math.max(0, positions.find(position => position.id === section.id)!.top - headerHeight);
+      const distance = Math.abs(targetY() - startY);
+      const duration = Math.min(540, 240 + distance * 0.12);
+      const started = performance.now();
+      const move = (now: number) => {
+        const t = reducedMotion.matches || distance < 2 ? 1 : Math.min(1, (now - started) / duration);
+        const progress = t * t * (3 - 2 * t);
+        window.scrollTo({ top: startY + (targetY() - startY) * progress, behavior: "instant" });
+        if (t < 1) {
+          navigationFrame = requestAnimationFrame(move);
+          return;
+        }
+        interruptNavigation();
+        if (event.detail === 0 && document.activeElement === anchor) {
+          section.tabIndex = -1;
+          section.focus({ preventScroll: true });
+        }
+      };
+      move(started);
     };
     // Measure only when layout changes, not on every scroll frame.
     const measure = () => {
@@ -87,6 +144,7 @@ export default function LandingPage() {
       if (!layoutFrame) layoutFrame = requestAnimationFrame(measure);
     };
     const followHash = () => {
+      interruptNavigation();
       // Keep old links after merging history and strength into one page.
       const id =
         location.hash === "#about" ? "strength" : location.hash.slice(1);
@@ -105,18 +163,32 @@ export default function LandingPage() {
     };
     // This page is lazy-loaded; the initial hash can precede its DOM.
     measure();
-    const initialFrame = requestAnimationFrame(followHash);
+    const initialFrame = requestAnimationFrame(() => { if (!destination) followHash(); });
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", scheduleMeasure);
-    window.addEventListener("hashchange", schedule);
+    element.addEventListener("click", chooseChapter);
+    window.addEventListener("popstate", interruptNavigation);
+    window.addEventListener("hashchange", followHash);
+    window.addEventListener("wheel", interruptNavigation, { passive: true });
+    window.addEventListener("touchmove", interruptNavigation, { passive: true });
+    window.addEventListener("pointerdown", interruptOnScrollbar, { passive: true });
+    window.addEventListener("keydown", interruptOnScrollKey);
     const observer = new ResizeObserver(scheduleMeasure);
     observer.observe(header);
     sections.forEach((section) => observer.observe(section));
     return () => {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", scheduleMeasure);
-      window.removeEventListener("hashchange", schedule);
+      element.removeEventListener("click", chooseChapter);
+      window.removeEventListener("popstate", interruptNavigation);
+      window.removeEventListener("hashchange", followHash);
+      window.removeEventListener("wheel", interruptNavigation);
+      window.removeEventListener("touchmove", interruptNavigation);
+      window.removeEventListener("pointerdown", interruptOnScrollbar);
+      window.removeEventListener("keydown", interruptOnScrollKey);
       observer.disconnect();
+      cancelAnimationFrame(navigationFrame);
+      delete element.dataset.chapterScrolling;
       cancelAnimationFrame(frame);
       cancelAnimationFrame(layoutFrame);
       cancelAnimationFrame(initialFrame);
@@ -124,7 +196,7 @@ export default function LandingPage() {
         html.style.setProperty("--landing-header-height", previousHeight);
       else html.style.removeProperty("--landing-header-height");
     };
-  }, []);
+  }, [navigate]);
 
   async function copyRecruitmentGroup() {
     try {
@@ -331,7 +403,7 @@ export default function LandingPage() {
             <footer className="landing-footer">
               <span>GloryNavy</span>
               <p>
-                {msg("EVE Online 玩家军团网站。EVE 及舰船素材归 CCP 所有。")}
+                {msg("EVE Online 玩家军团网站。EVE Online 及官方舰船素材归 CCP 所有。")}
               </p>
             </footer>
           </div>

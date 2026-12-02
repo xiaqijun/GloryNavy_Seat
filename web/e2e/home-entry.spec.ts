@@ -193,15 +193,19 @@ test("anonymous workspace returns to the public home", async ({ page }) => {
 
 test("member navigation reuses fresh session and module catalog", async ({ page }) => {
   const requests = await setup(page, "signed-in");
-  await page.goto("/workspace");
+  await page.goto("/workspace/");
   await expect(page.getByRole("heading", { name: "工作台", exact: true })).toBeVisible();
+  const title = page.locator(".topbar h1");
+  await expect(title).toHaveText("工作台");
   const initialSessionCalls = requests.sessionCalls();
   const initialModuleCalls = requests.moduleCalls();
-  await page.locator('.desk-panel').filter({
-    has: page.getByRole("heading", { name: "我的角色" }),
-  }).getByRole("link", { name: "查看全部" }).click();
+  await page.locator('.desk-summary a[href="/account"]').click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { name: "我的角色" })).toBeVisible();
+  await expect(title).toHaveText("我的角色");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await page.goBack();
+  await expect(title).toHaveText("工作台");
   expect(requests.sessionCalls()).toBe(initialSessionCalls);
   expect(requests.moduleCalls()).toBe(initialModuleCalls);
 });
@@ -385,12 +389,13 @@ test('legacy hash, short viewport, visible requirements and copy',async({page,co
  await expect(page.locator('.landing-requirements li')).toHaveCount(5);
  await expect(page.locator('.landing-requirements summary')).toHaveCount(0);
  for (const requirement of await page.locator('.landing-requirements li').all()) await expect(requirement).toBeVisible();
+ await expect(page.locator('.landing-pager')).toHaveCSS('position','static');
  await page.locator('.landing-requirements li').last().scrollIntoViewIfNeeded();
  await expect(page.locator('.landing-requirements li').last()).toBeInViewport();
  await page.locator('.landing-brand').click(); await expect(page.locator('#home')).toHaveAttribute('data-active','true');
  await page.goto('/?error=cancelled'); await expect(page.getByRole('alert')).toHaveText('已取消登录，可以重新尝试。');
 });
-test('touch scrolling advances a page',async({browser})=>{
+test('touch swipes scroll naturally through chapters',async({browser})=>{
  const context=await browser.newContext({viewport:{width:375,height:812},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  const page=await context.newPage(); await setup(page,'anonymous'); await page.goto('/');
  await expect(page.locator('#home')).toHaveAttribute('data-active','true');
@@ -398,7 +403,12 @@ test('touch scrolling advances a page',async({browser})=>{
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:180,y:700}]});
  for(let y=650;y>=220;y-=50) await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:180,y}]});
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
- await expect(page.locator('#strength')).toHaveAttribute('data-active','true');
+ await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(150);
+ await expect.poll(() => page.evaluate(() => {
+   const top = document.querySelector('.landing-topbar')!.getBoundingClientRect().height;
+   const section = document.elementFromPoint(innerWidth / 2, top + (innerHeight - top) * 0.4)?.closest('.landing-page');
+   return section?.getAttribute('data-active');
+ })).toBe('true');
  await context.close();
 });
 
@@ -409,22 +419,91 @@ test('cross-page scrolling stays readable and accepts a new destination', async 
   await page.goto('/');
   await expect(page.locator('#home')).toHaveAttribute('data-active', 'true');
   const samples = await page.evaluate(async () => {
-    const readings: { y: number; opacity: number; shifted: boolean }[] = [];
+    const readings: { y: number; opacity: number; shifted: boolean; selected: string | null }[] = [];
     document.querySelector<HTMLAnchorElement>('.landing-nav a[href="#join"]')!.click();
     const started = performance.now();
     while (performance.now() - started < 1600) {
       await new Promise(requestAnimationFrame);
-      const content = document.querySelector('.landing-page[data-active="true"] > .landing-page-content')!;
+      const visible = document.elementFromPoint(innerWidth / 2, innerHeight / 2)!.closest('.landing-page')!;
+      const content = visible.querySelector('.landing-page-content')!;
       const style = getComputedStyle(content);
-      readings.push({ y: scrollY, opacity: Number(style.opacity), shifted: style.transform !== 'none' });
+      const selected = document.querySelector('.landing-nav [aria-current="location"]')?.getAttribute('href') ?? null;
+      readings.push({ y: scrollY, opacity: Number(style.opacity), shifted: style.transform !== 'none', selected });
     }
     return readings;
   });
   expect(new Set(samples.map(({ y }) => y)).size).toBeGreaterThan(8);
   expect(samples.every(({ opacity, shifted }) => opacity === 1 && !shifted)).toBe(true);
+  expect(samples.filter(({ y }) => y > 0).every(({ selected }) => selected === '#join')).toBe(true);
   await expect.poll(() => page.locator('#join').evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(80);
   await page.locator('.landing-brand').click();
   await page.locator('.landing-nav a[href="#fleet"]').click();
   await expect.poll(() => page.locator('#fleet').evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(80);
   await expect(page.locator('#fleet')).toHaveAttribute('data-active', 'true');
+  await page.goBack();
+  await expect(page).toHaveURL(/#home$/);
+  await expect(page.locator('#home')).toHaveAttribute('data-active', 'true');
+  await page.goForward();
+  await expect(page).toHaveURL(/#fleet$/);
+  await expect.poll(() => page.locator('#fleet').evaluate(el => Math.round(el.getBoundingClientRect().top))).toBe(80);
+});
+
+test('wheel input can interrupt an explicit chapter transition', async ({ page }) => {
+  await setup(page, 'anonymous');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await expect(page.locator('#home')).toHaveAttribute('data-active', 'true');
+  await page.mouse.move(700, 420);
+  await page.evaluate(() => document.querySelector<HTMLAnchorElement>('.landing-nav a[href="#join"]')!.click());
+  await page.waitForFunction(() => scrollY > 10);
+  await page.mouse.wheel(0, -350);
+  await expect(page.locator('#join')).toHaveAttribute('data-active', 'false');
+  await expect.poll(() => page.locator('#join').evaluate(el => el.getBoundingClientRect().top >= innerHeight / 2)).toBe(true);
+});
+
+for (const viewport of [{ width: 375, height: 812 }, { width: 1100, height: 520 }]) {
+  test(`reading between chapter starts at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    await setup(page, 'anonymous');
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/#join');
+    await expect(page.locator('#join')).toHaveAttribute('data-active', 'true');
+    await expect(page.locator('html')).toHaveCSS('scroll-snap-type', 'none');
+    const positions = await page.evaluate(async () => {
+      const section = document.querySelector('#join')!;
+      const header = document.querySelector('.landing-topbar')!;
+      const start = scrollY + section.getBoundingClientRect().top - header.getBoundingClientRect().height;
+      window.scrollTo({ top: start + 120, behavior: 'instant' });
+      await new Promise(requestAnimationFrame);
+      return { actual: scrollY, intended: Math.min(start + 120, document.documentElement.scrollHeight - innerHeight) };
+    });
+    expect(Math.abs(positions.actual - positions.intended)).toBeLessThan(2);
+    const offsetAfterClick = await page.evaluate(() => {
+      document.querySelector<HTMLAnchorElement>('.landing-nav a[href="#fleet"]')!.click();
+      return document.querySelector('#fleet')!.getBoundingClientRect().top -
+        document.querySelector('.landing-topbar')!.getBoundingClientRect().bottom;
+    });
+    expect(Math.abs(offsetAfterClick)).toBeLessThan(2);
+    await expect(page.locator('#fleet')).toHaveAttribute('data-active', 'true');
+    await expect(page.locator('.landing-page-number')).toContainText('03');
+    await expect(page.locator('.landing-pager a[href="#support"]')).toHaveCount(1);
+  });
+}
+
+test("one retry restores both unavailable public statistics", async ({ page }) => {
+  await setup(page, "anonymous");
+  const failing = "**/api/v1/eve/public/*";
+  await page.route(failing, route => route.fulfill({ status: 503, json: { error: { message: "Unavailable" } } }));
+  await page.goto("/#strength");
+  const footer = page.locator(".landing-data-footer");
+  await expect(footer).toContainText("公开资料暂不可用");
+  await expect(footer).toContainText("公开战绩暂不可用");
+  const retry = footer.getByRole("button", { name: "重试" });
+  await expect(retry).toHaveCount(1);
+  await page.unroute(failing);
+  await retry.click();
+  await expect(page.locator(".landing-stat dd").first()).toHaveText("379");
+  await expect(page.locator(".landing-stat dd").nth(1)).toHaveText("105");
+  await expect(retry).toHaveCount(0);
 });

@@ -17,3 +17,14 @@ The original composition was preserved when encoding the PNG as WebP (quality 85
 - `home-avatar.png`: unchanged 1400×980 transparent PNG, 226,273 bytes. Official historical NetEase EVE ship gallery [Avatar / 神使级](https://evepc.163.com/jczt/amdg/20200709/33139_891741.html); [original image](https://nie.res.netease.com/r/pic/20200716/e704099c-21e8-4861-8de8-c0fe4273829b.png). Identical to the local source reference. Copyright belongs to its original owners; this is not an AI-redrawn ship or proof of corporation assets. Chinese publication source does not change Tranquility integration.
 - `home-space.webp`: generated with built-in image_gen on 2026-09-23; native 1672×941, 78,044 bytes, WebP conversion only. Sparse dark space and warm amber cloud on right, with no ship, planet, UI or text. Hero, close-up and recruitment footer reuse the same asset. Original: `C:/Users/xiaqi/.codex/generated_images/01a0ca37-7fb6-7e71-8fb8-1998871818f3/exec-4084f8bd-d701-4e0c-8553-10b98dbd3496.png`.
 - Existing corporation logo reused unchanged. Homepage frontend controls and copy are live HTML.
+
+## Recruitment artwork
+
+`/images/glory-navy-formation.webp` is an original fleet formation concept illustration created for the Glory Navy recruitment homepage. Created with ImageGen, the scene shows a graphite-blue command ship and its escorts leaving an industrial dock toward the light on the right. The lower left is reserved for the HTML chapter heading. The 1536 × 1024 WebP was encoded at quality 86 and is 95,284 bytes.
+
+<details>
+<summary>ImageGen prompt</summary>
+
+Create a new cinematic wide landscape 3:2 editorial illustration for the introduction page of the Chinese EVE Online player corporation Glory Navy. Original fictional spacecraft and structures. Show a fleet undocking together into open space: framed by a massive battered dark industrial orbital dock arch on the upper left, an imposing blocky command ship viewed from behind and a little below in the upper middle-right, flanked by two sharply readable smaller escort silhouettes, several tiny escorts receding toward a distant copper sunrise. Crisp hard-surface plating, pinprick station lights and restrained blue-white engine exhausts, an atmospheric sense of scale and calm disciplined departure, space documentary photography, realistic materials and strong silhouettes. A thin, off-axis warm sunrise near the right edge against blue-black space, no planets or moons dominating the frame. Keep the lower-left quarter relatively dark and calm for webpage title overlay. Main silhouettes visible on wider and mobile center crops. No lettering, no logos, no UI, no watermark, no explosions. The image should stand on its own as an original fleet departure, with an editorial palette of graphite, deep indigo and restrained amber.
+
+</details>
