@@ -190,7 +190,7 @@ async function setup(
       data = {
         items: empty || u.searchParams.get("view") === emptyApprovalView
           ? []
-          : Array.from({ length: 7 }, (_, i) => ({
+          : Array.from({ length: u.searchParams.get("view") === "pending" ? 12 : 7 }, (_, i) => ({
               source: "welfare",
               id: String(i + 1),
               version: "1",
@@ -432,10 +432,15 @@ test("普通成员不读取审批队列，不加载关闭模块", async ({ page 
     exchange: false,
     metrics: false,
   });
+  await page.setViewportSize({ width: 2560, height: 1350 });
   await page.goto("/workspace");
   await expect(page.locator(".desk-identity")).toContainText("已绑定 5 个角色");
   await expect(page.locator(".desk-summary a")).toHaveCount(1);
   await expect(page.locator(".desk-review")).toHaveCount(0);
+  await expect(page.locator(".desk-body h2")).toHaveText(["常用入口"]);
+  const body = (await page.locator(".desk-body").boundingBox())!;
+  const shortcuts = (await page.locator(".desk-launch").boundingBox())!;
+  expect(shortcuts.width).toBeCloseTo(body.width, 0);
   expect(reads.some((p) => p.startsWith("/api/v1/approval/items"))).toBe(false);
   expect(reads.some((p) => p.startsWith("/api/v1/exchange/"))).toBe(false);
   expect(reads.some((p) => p.startsWith("/api/v1/attendance/"))).toBe(false);
@@ -605,41 +610,96 @@ for (const reviewer of [true, false]) {
   });
 
   test(`工作台卡片按比例排版，窄屏完整展示（${reviewer ? "审批员" : "普通成员"}）`, async ({ page }) => {
-    await setup(page, { allowed: reviewer });
+    await setup(page, { allowed: reviewer, emptyApprovalView: "fulfillment" });
     await mockCompleteWalletCharacters(page);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/workspace");
     await expect(page.locator(".desk-orders li")).toHaveCount(1);
     await expect(page.locator(".desk-isk strong")).toHaveText("1,234,567,890");
-    const proportions: [string, number][] = [
-      [".desk-summary-item", 6],
-      [".desk-wallet .desk-panel", reviewer ? 2 : 3],
-    ];
-    if (reviewer) proportions.push([".desk-review", 2]);
-    for (const [selector, ratio] of proportions) {
-      const cards = page.locator(selector);
-      await expect(cards).toHaveCount(selector === ".desk-summary-item" ? 3 : 1);
-      for (const card of await cards.all()) {
-        const rect = (await card.boundingBox())!;
-        expect(Math.abs(rect.height - rect.width / ratio), selector).toBeLessThan(1);
-      }
+    const summaries = page.locator(".desk-summary-item");
+    await expect(summaries).toHaveCount(3);
+    for (const summary of await summaries.all()) {
+      const rect = (await summary.boundingBox())!;
+      expect(Math.abs(rect.height - rect.width / 6)).toBeLessThan(1);
     }
     if (reviewer) {
+      const card = (await page.locator(".desk-review").boundingBox())!;
+      expect(Math.abs(card.height - Math.min(card.width / 2, 352))).toBeLessThan(1);
       const last = page.locator(".desk-queue a").last();
       await last.focus();
       await expect(last).toBeInViewport({ ratio: 0.95 });
     }
-    for (const [width, height] of [[1920, 990], [2560, 1350], [3840, 2070]]) {
+    for (const [width, height] of [[1440, 1000], [1920, 990], [2560, 1350], [3840, 2070]]) {
       await page.setViewportSize({ width, height });
+      if (width > 1440) {
+        await expect(page.locator(".desk-body h2")).toHaveText(reviewer
+          ? ["审批待办", "个人钱包", "常用入口", "最近兑换"]
+          : ["个人钱包", "常用入口", "最近兑换"]);
+      }
+      const wallet = (await page.locator(".desk-wallet .desk-panel").boundingBox())!;
+      const net = (await page.locator(".desk-wallet-tally").boundingBox())!;
+      const scale = (await page.locator(".desk-wallet-rate-scale").boundingBox())!;
+      const walletGap = wallet.y + wallet.height - Math.max(net.y + net.height, scale.y + scale.height);
+      expect(walletGap, `wallet bottom padding at ${width}px`).toBeGreaterThanOrEqual(0);
+      expect(walletGap, `wallet bottom padding at ${width}px`).toBeLessThanOrEqual(32);
+      if (width === 1440) continue;
       const shortcuts = page.locator(".desk-launch");
       const orders = page.locator(".desk-orders-panel .desk-panel");
+      const launchRect = (await shortcuts.boundingBox())!;
+      const ordersRect = (await orders.boundingBox())!;
+      const summaryCells = await summaries.evaluateAll(cards => cards.map(card => {
+        const { left, right, height } = card.getBoundingClientRect();
+        return { left, right, height };
+      }));
+      const summaryRow = (await page.locator(".desk-summary").boundingBox())!;
+      expect(summaryCells[0].left).toBeCloseTo(summaryRow.x, 0);
+      expect(summaryCells[2].right).toBeCloseTo(summaryRow.x + summaryRow.width, 0);
+      for (const [index, cell] of summaryCells.entries()) {
+        expect(cell.height, `summary ${index} at ${width}px`).toBeLessThanOrEqual(88);
+        if (index) expect(cell.left - summaryCells[index - 1].right).toBeCloseTo(8, 0);
+      }
+      if (reviewer) {
+        const reviewRect = (await page.locator(".desk-review").boundingBox())!;
+        expect(wallet.height, `compact wallet at ${width}px`).toBeLessThanOrEqual(380);
+        expect(wallet.y).toBeCloseTo(reviewRect.y, 0);
+        expect(wallet.x).toBeGreaterThan(reviewRect.x + reviewRect.width);
+        expect(ordersRect.x).toBeCloseTo(wallet.x, 0);
+        expect(ordersRect.y - launchRect.y - launchRect.height).toBeCloseTo(18, 0);
+        expect(reviewRect.y + reviewRect.height).toBeCloseTo(ordersRect.y + ordersRect.height, 0);
+        expect(height - reviewRect.y - reviewRect.height).toBeLessThanOrEqual(48);
+        expect(launchRect.x).toBeCloseTo(wallet.x, 0);
+        expect(launchRect.y - wallet.y - wallet.height).toBeGreaterThan(0);
+        expect(launchRect.y - wallet.y - wallet.height).toBeLessThanOrEqual(20);
+      } else {
+        expect(launchRect.y).toBeCloseTo(wallet.y, 0);
+        expect(launchRect.x).toBeGreaterThan(wallet.x + wallet.width);
+        expect(ordersRect.x).toBeCloseTo(launchRect.x, 0);
+        expect(ordersRect.y - launchRect.y - launchRect.height).toBeGreaterThan(0);
+        expect(ordersRect.y - launchRect.y - launchRect.height).toBeLessThanOrEqual(20);
+        expect(ordersRect.y + ordersRect.height).toBeCloseTo(wallet.y + wallet.height, 0);
+        expect(height - wallet.y - wallet.height).toBeLessThanOrEqual(48);
+      }
       const cardHeight = (await orders.boundingBox())!.height;
       const wrapperHeight = (await page.locator(".desk-orders-panel").boundingBox())!.height;
-      expect((await shortcuts.boundingBox())!.height, `shortcuts at ${width}px`).toBeLessThanOrEqual(161);
-      expect(cardHeight, `single order at ${width}px`).toBeLessThanOrEqual(145);
+      expect((await shortcuts.boundingBox())!.height, `shortcuts at ${width}px`).toBeLessThanOrEqual(220);
+      expect(cardHeight, `orders at ${width}px`).toBeGreaterThanOrEqual(144);
       expect(Math.abs(wrapperHeight - cardHeight), `orders wrapper at ${width}px`).toBeLessThanOrEqual(1);
       await expect(page.locator(".desk-shortcuts a").last()).toBeInViewport({ ratio: 0.99 });
       await expect(orders.locator("li")).toBeInViewport({ ratio: 0.99 });
+      if (reviewer && width >= 2560) {
+        const review = page.getByRole("region", { name: "审批待办" });
+        const card = (await review.boundingBox())!;
+        const last = review.locator(".desk-queue li").last();
+        await last.scrollIntoViewIfNeeded();
+        await expect(last).toBeInViewport({ ratio: 0.99 });
+        const row = (await last.boundingBox())!;
+        expect(card.y + card.height - row.y - row.height, `review contains last row at ${width}px`).toBeGreaterThanOrEqual(0);
+        await review.getByRole("button", { name: "待发放 0" }).click();
+        await expect(review.getByText("当前分类暂无待办")).toBeVisible();
+        expect((await page.locator(".desk-wallet").boundingBox())!.y).toBeCloseTo(wallet.y, 0);
+        await review.getByRole("button", { name: "待审批 27" }).click();
+        await expect(review.locator(".desk-queue li")).toHaveCount(12);
+      }
     }
     for (const width of [1440, 1200, 375, 320]) {
       await page.setViewportSize({ width, height: 812 });
@@ -667,6 +727,29 @@ for (const reviewer of [true, false]) {
     }
   });
 }
+
+test("宽屏和手机的键盘顺序跟随卡片排布", async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 2560, height: 1350 });
+  await page.goto("/workspace");
+  const records = page.locator(".desk-queue a");
+  await expect(records).toHaveCount(12);
+  await records.last().focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".desk-wallet .desk-more")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".desk-shortcuts a").first()).toBeFocused();
+  await page.locator(".desk-shortcuts a").last().focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".desk-orders-panel .desk-more")).toBeFocused();
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.locator(".desk-body h2")).toHaveText(["审批待办", "常用入口", "最近兑换", "个人钱包"]);
+  await expect(records).toHaveCount(5);
+  await records.last().focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".desk-shortcuts a").first()).toBeFocused();
+});
 
 test("切换成员菜单时侧栏与正文宽度保持一致", async ({ page, isMobile }) => {
   test.skip(isMobile, "Desktop sidebar layout");
@@ -719,6 +802,100 @@ test("审批待办为空时钱包紧接审批卡", async ({ page }, info) => {
   expect(orders.y - shortcuts.y - shortcuts.height).toBeCloseTo(14, 0);
   expect(orders.height).toBeLessThanOrEqual(145);
   await page.locator(".desk-body").screenshot({ path: info.outputPath("short-review.png") });
+});
+
+test("切换待办分类时桌面审批卡和后续卡片固定，手机按当前内容排版", async ({ page }) => {
+  await setup(page);
+  await mockCompleteWalletCharacters(page);
+  let maximum = 0;
+  await page.route("**/api/v1/approval/items?**", route => {
+    const view = new URL(route.request().url()).searchParams.get("view");
+    const pending = Math.min(maximum, 2);
+    const count = view === "exceptions" ? maximum : view === "pending" ? pending : 0;
+    const items = Array.from({ length: count }, (_, index) => ({
+      source: "welfare", id: String(index + 1), version: "1", account_id: "someone-else",
+      corporation_id: "10", applicant: "Member Main", kind: "solo", state: "submitted",
+      status: "", recipient: "Recipient", title: "PVP补损", reference: "WF-test",
+      amount_minor: 1000, unit: "isk", time: "2026-09-21T03:00:00Z", action: "", actions: [], payload: {},
+    }));
+    return route.fulfill({ json: { data: {
+      items, counts: { pending, fulfillment: 0, exceptions: maximum, information: 0, history: 99 },
+      next_cursor: "", unavailable: [],
+    } } });
+  });
+  for (const count of [10, 2, 1, 0]) {
+    maximum = count;
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("/workspace");
+    const review = page.getByRole("region", { name: "审批待办" });
+    await expect(review.getByRole("button", { name: `异常 ${count}` })).toBeVisible();
+    await review.getByRole("button", { name: `异常 ${count}` }).click();
+    await expect(review.locator(".desk-queue li")).toHaveCount(Math.min(count, 5));
+    const regularCard = (await review.boundingBox())!;
+    expect(regularCard.height).toBeCloseTo(Math.min(regularCard.width / 2, 352), 0);
+    const wallet = page.locator(".desk-wallet");
+    const top = (await wallet.boundingBox())!.y;
+    await review.getByRole("button", { name: "待发放 0" }).click();
+    await expect(review.getByText("当前分类暂无待办")).toBeVisible();
+    expect((await review.boundingBox())!.height).toBeCloseTo(regularCard.height, 0);
+    expect((await wallet.boundingBox())!.y).toBeCloseTo(top, 0);
+    await page.setViewportSize({ width: 2560, height: 1350 });
+    await expect(page.locator(".desk-body h2")).toHaveText(["审批待办", "个人钱包", "常用入口", "最近兑换"]);
+    await expect(review.getByRole("button", { name: "待发放 0" })).toHaveAttribute("aria-pressed", "true");
+    await expect(review.getByText("当前分类暂无待办")).toBeVisible();
+    const emptyCard = (await review.boundingBox())!;
+    const nextCard = (await page.locator(".desk-orders-panel .desk-panel").boundingBox())!;
+    expect(nextCard.y + nextCard.height).toBeCloseTo(emptyCard.y + emptyCard.height, 0);
+    expect((await wallet.boundingBox())!.y).toBeCloseTo(emptyCard.y, 0);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.locator(".desk-body h2")).toHaveText(["审批待办", "常用入口", "最近兑换", "个人钱包"]);
+    await expect(review.getByRole("button", { name: "待发放 0" })).toHaveAttribute("aria-pressed", "true");
+    await review.getByRole("button", { name: `异常 ${count}` }).click();
+    await expect(review.locator(".desk-queue li")).toHaveCount(Math.min(count, 5));
+    expect(await review.locator(".desk-queue").evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  }
+
+  for (const [width, height] of [[1920, 990], [2560, 1350], [3840, 2070]]) {
+    maximum = 24;
+    await page.setViewportSize({ width, height });
+    await page.goto("/workspace");
+    const review = page.getByRole("region", { name: "审批待办" });
+    const orders = page.locator(".desk-orders-panel .desk-panel");
+    const queue = review.locator(".desk-queue");
+    await expect(orders.locator("li")).toHaveCount(1);
+    await review.getByRole("button", { name: "异常 24" }).click();
+    await expect(queue.locator("li")).toHaveCount(20);
+    const initial = (await review.boundingBox())!;
+    const ordersTop = (await orders.boundingBox())!.y;
+    for (const [category, count] of [["待审批 2", 2], ["待发放 0", 0], ["异常 24", 20]] as const) {
+      await review.getByRole("button", { name: category }).click();
+      await expect(queue.locator("li")).toHaveCount(count);
+      if (count === 0) await expect(queue.getByText("当前分类暂无待办")).toBeVisible();
+      const card = (await review.boundingBox())!;
+      expect(card.height, `审批高度 ${width}px ${category}`).toBeCloseTo(initial.height, 0);
+      expect(card.width).toBeCloseTo(initial.width, 0);
+      expect(card.x).toBeCloseTo(initial.x, 0);
+      expect(card.y).toBeCloseTo(initial.y, 0);
+      expect((await orders.boundingBox())!.y, `最近兑换位置 ${width}px ${category}`).toBeCloseTo(ordersTop, 0);
+    }
+    if (width === 1920) {
+      expect(await queue.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(1);
+      const last = queue.locator("li").last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 0.99 });
+      expect(await queue.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+      for (const remaining of [2, 0]) {
+        maximum = remaining;
+        await page.reload();
+        await review.getByRole("button", { name: `异常 ${remaining}` }).click();
+        await expect(queue.locator("li")).toHaveCount(remaining);
+        await expect(orders.locator("li")).toHaveCount(1);
+        expect((await review.boundingBox())!.height, `刷新后剩余 ${remaining} 条时的审批高度`).toBeCloseTo(initial.height, 0);
+        expect((await orders.boundingBox())!.y, `刷新后剩余 ${remaining} 条时的最近兑换位置`).toBeCloseTo(ordersTop, 0);
+      }
+    }
+  }
 });
 
 test("钱包无快照与PAP失败不冒充零值", async ({ page }) => {
@@ -823,6 +1000,9 @@ test("普通成员首屏显示常用入口与最近兑换，钱包在下一层",
 
 test("窄栏中的兑换名称、金额和状态留在卡片内", async ({ page }, info) => {
   await setup(page, { language: "en" });
+  await page.route("**/api/v1/identity/characters", route =>
+    route.fulfill({ json: { data: { characters: [] } } }),
+  );
   await page.emulateMedia({ reducedMotion: "reduce" });
   const longName = "CruiserFitting".repeat(10);
   await page.route("**/api/v1/exchange/rewards/orders?**", (route) =>
@@ -848,6 +1028,16 @@ test("窄栏中的兑换名称、金额和状态留在卡片内", async ({ page 
   await lastState.scrollIntoViewIfNeeded();
   await expect(lastState).toBeInViewport({ ratio: 0.99 });
   expect(await list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.setViewportSize({ width: 2560, height: 1350 });
+  await expect(page.locator(".desk-body h2")).toHaveText(["Review tasks", "Personal wallet", "Quick access", "Recent redemptions"]);
+  const wallet = page.locator(".desk-wallet .desk-panel");
+  await expect(wallet.locator(".desk-empty")).toBeVisible();
+  const review = (await page.locator(".desk-review").boundingBox())!;
+  expect((await wallet.boundingBox())!.y).toBeCloseTo(review.y, 0);
+  expect((await wallet.boundingBox())!.x).toBeGreaterThan(review.x + review.width);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.locator(".desk-queue li").first()).toBeInViewport({ ratio: 0.98 });
   expect(await page.evaluate(() => scrollY)).toBe(0);
   for (const width of [1100, 390, 320, 280]) {
     await page.setViewportSize({ width, height: 900 });

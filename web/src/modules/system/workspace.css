@@ -151,36 +151,38 @@
 }
 @container workspace (min-width: 820px) {
   .desk-summary-item {
-    aspect-ratio: 6 / 1;
+    inline-size: 100%;
+    /* Three equal tiles and two 8px gaps; let wrapped text grow beyond this minimum. */
+    min-block-size: min(calc((100cqi - 16px) / 18), 5.5rem);
   }
   .desk-summary-link {
     align-self: stretch;
   }
-  .desk-body[data-review="true"]:has(> .desk-side),
-  .desk-body[data-review="false"]:has(.desk-launch-slot):has(.desk-orders-panel) {
+  .desk-body[data-layout="review"]:has(> .desk-side),
+  .desk-body[data-layout="member"]:has(.desk-launch-slot):has(.desk-orders-panel) {
     grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
   }
-  .desk-body[data-review="true"] > .desk-side {
+  .desk-body[data-layout="review"] > .desk-side {
     display: grid;
     align-content: start;
     gap: 14px;
     min-width: 0;
   }
-  .desk-body[data-review="true"]:has(> .desk-side):has(> .desk-wallet) {
+  .desk-body[data-layout="review"]:has(> .desk-side):has(> .desk-wallet) {
     grid-template-rows: max-content 1fr;
   }
-  .desk-body[data-review="true"]:has(> .desk-wallet) > .desk-side {
+  .desk-body[data-layout="review"]:has(> .desk-wallet) > .desk-side {
     grid-column: 2;
     grid-row: 1 / span 2;
   }
-  .desk-body[data-review="true"]:has(> .desk-side) > .desk-wallet {
+  .desk-body[data-layout="review"]:has(> .desk-side) > .desk-wallet {
     grid-column: 1;
     grid-row: 2;
   }
   .desk-review {
     display: flex;
     flex-direction: column;
-    aspect-ratio: 2 / 1;
+    block-size: min(50cqi, 22rem);
     padding-block-end: 8px;
   }
   .desk-review > :not(.desk-queue),
@@ -213,16 +215,33 @@
   .desk-launch {
     min-block-size: min(50cqi, 10rem);
   }
-  .desk-wallet > .desk-panel {
-    min-block-size: 50cqi;
-  }
-  .desk-body[data-review="false"] .desk-launch {
+  .desk-body[data-layout="member"] .desk-launch {
     min-block-size: min(25cqi, 10rem);
   }
-  .desk-body[data-review="false"] > .desk-wallet > .desk-panel,
-  .desk-body:not(:has(> .desk-side)) > .desk-wallet > .desk-panel {
-    min-block-size: calc(100cqi / 3);
-  }
+}
+
+/* The two columns stack independently. */
+.desk-body[data-layout="wide"] {
+  align-self: start;
+}
+.desk-body[data-layout="wide"]:has(> :nth-child(2)) {
+  grid-template-columns: minmax(0, 1fr) minmax(380px, min(34vw, 640px));
+}
+.desk-body[data-layout="wide"] > :is(.desk-taskflow, .desk-side) {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  min-inline-size: 0;
+  gap: 18px;
+}
+.desk-body[data-layout="wide"] .desk-wallet {
+  grid-column: auto;
+}
+.desk-body[data-layout="wide"] .desk-review {
+  block-size: clamp(20rem, 30dvh, 24rem);
+}
+.desk-body[data-layout="wide"] .desk-queue {
+  min-block-size: 0;
 }
 .desk-section-heading,
 .desk-panel > header {
@@ -713,33 +732,95 @@
 
 /* Give the wallet its content height first. Long lists use the remaining row. */
 @media (min-width: 72rem) and (min-height: 40rem) {
-  .app-shell > .main-shell:has(.desk-wallet) {
+  .app-shell > .main-shell:has(:is(.desk-wallet, .desk-body[data-layout="wide"])) {
     block-size: 100dvh;
   }
-  .app-shell > .main-shell > main:has(.desk-wallet) {
+  .app-shell > .main-shell > main:has(:is(.desk-wallet, .desk-body[data-layout="wide"])) {
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     min-block-size: 0;
   }
-  .desk-page:has(.desk-wallet) {
+  .desk-page:has(:is(.desk-wallet, .desk-body[data-layout="wide"])) {
     grid-template-rows: auto minmax(0, 1fr);
   }
-  .desk-body:has(> .desk-wallet) {
+  .desk-body:not([data-layout="wide"]):has(> .desk-wallet) {
     align-self: start;
     max-block-size: 100%;
   }
+  .desk-body[data-layout="wide"] {
+    align-self: stretch;
+    min-block-size: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .desk-body[data-layout="wide"] > :is(.desk-taskflow, .desk-side) {
+    align-self: stretch;
+    min-block-size: 0;
+  }
+  .desk-body[data-layout="wide"] .desk-review {
+    flex: 1 1 0;
+    block-size: auto;
+    min-block-size: 10rem;
+  }
+  .desk-body[data-layout="wide"] .desk-wallet {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+  .desk-body[data-layout="wide"] > .desk-side > .desk-wallet {
+    flex: none;
+  }
+  .desk-body[data-layout="wide"] .desk-wallet > .desk-panel {
+    flex: 1 1 auto;
+  }
+  .desk-body[data-layout="wide"] > .desk-wallet .desk-wallet-overview {
+    flex: 1 1 auto;
+    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content minmax(max-content, 1fr) max-content;
+    gap: 16px;
+  }
+  .desk-body[data-layout="wide"] > .desk-wallet .desk-wallet-statement {
+    display: flex;
+    flex-direction: column;
+  }
+  .desk-body[data-layout="wide"] > .desk-wallet .desk-wallet-monthly {
+    flex: 1 1 auto;
+    display: grid;
+    align-content: space-evenly;
+  }
+  .desk-body[data-layout="wide"] > .desk-wallet .desk-wallet-speed {
+    border-block-start: 1px solid var(--content-separator);
+    padding-block-start: 12px;
+  }
+  .desk-body[data-layout="wide"] .desk-launch {
+    min-block-size: 0;
+  }
+  .desk-body[data-layout="wide"] .desk-shortcuts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .desk-body[data-layout="wide"] .desk-orders-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-block-size: 10rem;
+  }
+  .desk-body[data-layout="wide"] .desk-orders-panel > .desk-panel {
+    flex: 1 1 0;
+    min-block-size: 0;
+    max-block-size: none;
+  }
   @container workspace (min-width: 820px) {
-    .desk-body[data-review="true"]:has(> .desk-side):has(> .desk-wallet) {
-      grid-template-rows: minmax(13.5rem, 1fr) max-content;
+    .desk-body[data-layout="review"]:has(> .desk-side):has(> .desk-wallet) {
+      grid-template-rows: minmax(10rem, max-content) minmax(max-content, 1fr);
     }
-    .desk-body[data-review="false"]:has(.desk-launch-slot):has(.desk-orders-panel):has(> .desk-wallet) {
+    .desk-body[data-layout="member"]:has(.desk-launch-slot):has(.desk-orders-panel):has(> .desk-wallet) {
       grid-template-rows: 1fr max-content;
     }
     .desk-taskflow {
       align-self: stretch;
       min-block-size: 0;
     }
-    .desk-body[data-review="false"] .desk-orders-panel {
+    .desk-body[data-layout="member"] .desk-orders-panel {
       display: flex;
       flex-direction: column;
       max-block-size: 100%;
@@ -754,12 +835,16 @@
     .desk-queue {
       min-block-size: 3rem;
     }
-    .desk-wallet > .desk-panel {
-      min-block-size: min(50cqi, 38dvh);
+  }
+  @media (max-height: 1100px) {
+    .desk-body[data-layout="wide"] > .desk-wallet .desk-wallet-overview {
+      grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+      grid-template-rows: auto;
+      column-gap: 20px;
     }
-    .desk-body[data-review="false"] > .desk-wallet > .desk-panel,
-    .desk-body:not(:has(> .desk-side)) > .desk-wallet > .desk-panel {
-      min-block-size: min(100cqi / 3, 38dvh);
+    .desk-body[data-layout="wide"] > .desk-wallet .desk-wallet-speed {
+      border-block-start: 0;
+      padding-block-start: 0;
     }
   }
   @media (max-height: 820px) {

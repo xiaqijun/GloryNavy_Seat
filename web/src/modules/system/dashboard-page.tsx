@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Link, Navigate } from "react-router-dom";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
   ArrowDownLeft,
@@ -74,6 +74,8 @@ const queueViews = [
   { id: "exceptions", label: msg("异常"), icon: TriangleAlert },
   { id: "information", label: msg("待补充"), icon: Users },
 ];
+const reviewPreviewLimit = 5;
+const wideReviewPreviewLimit = 20;
 const orderStates = {
   pending: msg("待发放"),
   cancel_requested: msg("取消待审核"),
@@ -148,6 +150,17 @@ function Dashboard({
   session: Session;
   modules: string[];
 }) {
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState<boolean | null>(null);
+  useLayoutEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+    const measure = () => setWide(workspace.clientWidth >= 1280);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(workspace);
+    return () => observer.disconnect();
+  }, []);
   const main = session.main_character || session.character;
   const entries = shortcuts.filter((s) => modules.includes(s.module));
   const approval = useQuery({
@@ -158,6 +171,15 @@ function Dashboard({
   });
   const hasReview = modules.includes("approval") && approval.data?.allowed === true;
   const hasExchange = modules.includes("exchange");
+  const showWallet = modules.includes("wallet");
+  const wideColumns = wide === true && (showWallet || hasReview);
+  const layout = wideColumns ? "wide" : hasReview ? "review" : "member";
+  const walletInSide = wideColumns && hasReview && showWallet;
+  const walletPanel = showWallet && (
+    <div key="wallet" className="desk-wallet">
+      <WalletSummary user={session.user_id} />
+    </div>
+  );
   const shortcutsPanel = entries.length > 0 && (
     <Card className="desk-panel desk-launch">
       <h2><LayoutGrid className="desk-section-icon" aria-hidden="true" />{msg("常用入口")}</h2>
@@ -178,31 +200,31 @@ function Dashboard({
     </div>
   );
   return (
-    <div className="desk-page">
+    <div className="desk-page" ref={workspaceRef}>
       <PageTitle>{msg("工作台")}</PageTitle>
       <div className="desk-summary">
         <Characters user={session.user_id} main={main} />
         {hasExchange && <CoinBalance user={session.user_id} />}
         {modules.includes("attendance") && <PAPSummary user={session.user_id} />}
       </div>
-      <div className="desk-body" data-review={hasReview}>
-        {hasReview && (
-          <div className="desk-taskflow">
-            <ReviewDesk user={session.user_id} context={approval} />
-          </div>
-        )}
-        {(shortcutsPanel || ordersPanel) && (
-          <div className="desk-side">
-            {shortcutsPanel && <div className="desk-launch-slot">{shortcutsPanel}</div>}
-            {ordersPanel}
-          </div>
-        )}
-        {modules.includes("wallet") && (
-          <div className="desk-wallet">
-            <WalletSummary user={session.user_id} />
-          </div>
-        )}
-      </div>
+      {wide !== null && (
+        <div className="desk-body" data-layout={layout}>
+          {hasReview && (
+            <div className="desk-taskflow">
+              <ReviewDesk user={session.user_id} context={approval} expanded={wideColumns} />
+            </div>
+          )}
+          {wideColumns && !hasReview && walletPanel}
+          {(shortcutsPanel || ordersPanel || walletInSide) && (
+            <div className="desk-side">
+              {walletInSide && walletPanel}
+              {shortcutsPanel && <div className="desk-launch-slot">{shortcutsPanel}</div>}
+              {ordersPanel}
+            </div>
+          )}
+          {!wideColumns && walletPanel}
+        </div>
+      )}
     </div>
   );
 }
@@ -512,9 +534,11 @@ function reviewAmount(item: QueueItem): string {
 function ReviewDesk({
   user,
   context,
+  expanded,
 }: {
   user: string;
   context: UseQueryResult<ApprovalContext>;
+  expanded: boolean;
 }) {
   const [view, setView] = useState("pending");
   const [knownCounts, setKnownCounts] = useState<{
@@ -587,7 +611,10 @@ function ReviewDesk({
       </Panel>
     );
   return (
-    <section className="desk-review" aria-labelledby="desk-review-title">
+    <section
+      className="desk-review"
+      aria-labelledby="desk-review-title"
+    >
       <header className="desk-section-heading">
         <h2 id="desk-review-title"><ClipboardCheck className="desk-section-icon" aria-hidden="true" />{msg("审批待办")}</h2>
         <div>
@@ -643,7 +670,7 @@ function ReviewDesk({
           </p>
         ) : q.data.items.length ? (
           <ul>
-            {q.data.items.slice(0, 5).map((item) => (
+            {q.data.items.slice(0, expanded ? wideReviewPreviewLimit : reviewPreviewLimit).map((item) => (
               <li key={`${item.source}:${item.id}`}>
                 <Link to={approvalLink(item.source, item.id)}>
                   <span className="desk-task-copy">
