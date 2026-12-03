@@ -1,5 +1,9 @@
 # Linux 生产部署
 
+## 2026-12-03 工作台短屏分列（仅前端）
+
+生产静态前端为 `v0.1.0-workspace-short-screen-20261203`，来自已推送的干净 main `fb7f2db`。正式包 153 个前端文件与测试构建一致，标准边缘脚本完成校验与原子切换。公网页面、入口资源和匿名权限已复核，上一版 `v0.1.0-workspace-laptop-scale-20261203` 保留在边缘节点。[发布记录](history/workspace-short-screen-release-20261203.md)
+
 ## 2026-12-03 工作台笔记本缩放适配（仅前端）
 
 生产静态前端为 `v0.1.0-workspace-laptop-scale-20261203`，来自已推送的干净 main `f6051ae`。正式包 153 个前端文件与测试构建一致，标准边缘脚本完成校验与原子切换。公网页面、笔记本适配样式和匿名权限已复核，上一版 `v0.1.0-workspace-recent-first-20261203` 保留在边缘节点。[发布记录](history/workspace-laptop-scale-release-20261203.md)

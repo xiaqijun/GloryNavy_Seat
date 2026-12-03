@@ -1,6 +1,6 @@
 # 项目文档
 
-工作台笔记本缩放适配已发布：[2026-12-03 系统 120% 缩放与生产验证](history/workspace-laptop-scale-release-20261203.md)。
+工作台短屏分列已发布：[2026-12-03 底部入口可见性与生产验证](history/workspace-short-screen-release-20261203.md)。
 
 QQ 机器人切回官方：[中文指南](integrations/qq-official.zh-CN.md) / [English](integrations/qq-official.en.md)，隔离数据库验证已通过，当前运行配置见[项目状态](project-status.md)。
 
