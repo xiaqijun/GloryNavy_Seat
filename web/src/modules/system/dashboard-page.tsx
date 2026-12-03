@@ -155,7 +155,7 @@ function Dashboard({
   useLayoutEffect(() => {
     const workspace = workspaceRef.current;
     if (!workspace) return;
-    const measure = () => setWide(workspace.clientWidth >= 1280);
+    const measure = () => setWide(workspace.clientWidth >= 820);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(workspace);

@@ -243,6 +243,30 @@
 .desk-body[data-layout="wide"] .desk-queue {
   min-block-size: 0;
 }
+@container workspace (min-width: 820px) and (width < 1280px) {
+  .desk-body[data-layout="wide"]:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 38cqi, 420px);
+  }
+  .desk-body[data-layout="wide"] > .desk-side {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .desk-body[data-layout="wide"] > .desk-side .desk-wallet-overview {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+    gap: 12px;
+  }
+  .desk-body[data-layout="wide"] > .desk-side .desk-wallet-speed {
+    border-block-start: 0;
+    padding-block-start: 0;
+  }
+  .desk-body[data-layout="wide"] > .desk-side .desk-wallet-rate {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .desk-body[data-layout="wide"] .desk-shortcuts a > svg:last-child {
+    display: none;
+  }
+}
 .desk-section-heading,
 .desk-panel > header {
   display: flex;
