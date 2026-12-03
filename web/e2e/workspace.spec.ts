@@ -637,9 +637,11 @@ for (const reviewer of [true, false]) {
     }
     for (const [width, height] of [[1280, 720], [1366, 768], [1440, 1000], [1920, 990], [2560, 1350], [3840, 2070]]) {
       await page.setViewportSize({ width, height });
+      const shortDesktop = reviewer && height <= 900;
+      await expect(page.locator(".desk-taskflow .desk-launch-slot")).toHaveCount(shortDesktop ? 1 : 0);
       await page.locator(".desk-side").evaluate(el => { el.scrollTop = 0; });
       await expect(page.locator(".desk-body h2")).toHaveText(reviewer
-        ? ["审批待办", "个人钱包", "最近兑换", "常用入口"]
+        ? shortDesktop ? ["审批待办", "常用入口", "个人钱包", "最近兑换"] : ["审批待办", "个人钱包", "最近兑换", "常用入口"]
         : ["个人钱包", "最近兑换", "常用入口"]);
       const wallet = (await page.locator(".desk-wallet .desk-panel").boundingBox())!;
       const net = (await page.locator(".desk-wallet-tally").boundingBox())!;
@@ -670,10 +672,16 @@ for (const reviewer of [true, false]) {
         expect(wallet.x).toBeGreaterThan(reviewRect.x + reviewRect.width);
         expect(ordersRect.x).toBeCloseTo(wallet.x, 0);
         expect(ordersRect.y - wallet.y - wallet.height).toBeCloseTo(18, 0);
-        expect(reviewRect.y + reviewRect.height).toBeCloseTo(sideRect.y + sideRect.height, 0);
-        expect(height - reviewRect.y - reviewRect.height).toBeLessThanOrEqual(48);
-        expect(launchRect.x).toBeCloseTo(wallet.x, 0);
-        expect(launchRect.y - ordersRect.y - ordersRect.height).toBeCloseTo(18, 0);
+        if (shortDesktop) {
+          expect(launchRect.x).toBeCloseTo(reviewRect.x, 0);
+          expect(launchRect.y - reviewRect.y - reviewRect.height).toBeCloseTo(18, 0);
+          expect(launchRect.y + launchRect.height).toBeCloseTo(sideRect.y + sideRect.height, 0);
+        } else {
+          expect(reviewRect.y + reviewRect.height).toBeCloseTo(sideRect.y + sideRect.height, 0);
+          expect(launchRect.x).toBeCloseTo(wallet.x, 0);
+          expect(launchRect.y - ordersRect.y - ordersRect.height).toBeCloseTo(18, 0);
+        }
+        expect(height - sideRect.y - sideRect.height).toBeLessThanOrEqual(48);
       } else {
         expect(ordersRect.y).toBeCloseTo(wallet.y, 0);
         expect(ordersRect.x).toBeGreaterThan(wallet.x + wallet.width);
@@ -713,6 +721,7 @@ for (const reviewer of [true, false]) {
       await expect(page.locator(".desk-body")).toHaveAttribute(
         "data-layout", width >= 1200 ? "wide" : reviewer ? "review" : "member",
       );
+      await expect(page.locator(".desk-taskflow .desk-launch-slot")).toHaveCount(reviewer && width >= 1200 ? 1 : 0);
       const protectedContent = [
         [".desk-launch", ".desk-shortcuts a"],
         [".desk-wallet .desk-panel", ".desk-wallet-rate-scale"],
@@ -747,33 +756,42 @@ test.describe("笔记本 1080p 系统 120% 缩放", () => {
       test.skip(isMobile, "Laptop viewport layout");
       await setup(page, { allowed: reviewer });
       await mockCompleteWalletCharacters(page);
+      await page.route("**/api/v1/exchange/rewards/orders?**", route => route.fulfill({ json: { data: {
+        items: Array.from({ length: 5 }, (_, index) => ({
+          id: String(index + 1), version: "1", type_id: "34", name: "GNV.救世两套炮与舰船配装奖励", quantity: 1,
+          recipient_id: "124", recipient_name: "Main Pilot", coins_minor: 10000, isk_per_coin: 10000,
+          isk_value: 1000000, state: "fulfilled", note: "", created_at: "2026-09-21T03:00:00Z",
+        })), next_cursor: "",
+      } } }));
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/workspace");
       await expect(page.locator(".desk-wallet-tally strong")).toHaveText("2,000,000,000");
-      await expect(page.locator(".desk-orders li")).toHaveCount(1);
+      await expect(page.locator(".desk-orders li")).toHaveCount(5);
       await expect(page.locator(".desk-shortcuts a")).toHaveCount(6);
 
-      for (const height of [900, 860, 820, 780, 760]) {
-        await page.setViewportSize({ width: 1600, height });
+      for (const [width, height] of [[1600, 900], [1600, 860], [1600, 820], [1600, 780], [1600, 740], [1600, 700], [1536, 740], [1440, 760], [1280, 720]]) {
+        await page.setViewportSize({ width, height });
         await expect(page.locator(".desk-body")).toHaveAttribute("data-layout", "wide");
+        await expect(page.locator(".desk-taskflow .desk-launch-slot")).toHaveCount(reviewer ? 1 : 0);
         const side = page.locator(".desk-side");
         await expect.poll(() => side.evaluate(el => el.scrollHeight - el.clientHeight),
-          { message: `1600×${height}: all auxiliary cards fit without rail scrolling` },
+          { message: `${width}×${height}: all auxiliary cards fit without rail scrolling` },
         ).toBeLessThanOrEqual(1);
         for (const selector of [
           ".desk-summary", ".desk-wallet-tally", ".desk-wallet-rate-scale",
-          ".desk-orders-panel h2", ".desk-orders li", ".desk-shortcuts a",
+          ".desk-orders-panel h2", ".desk-shortcuts a",
         ]) {
           for (const element of await page.locator(selector).all()) {
             await expect(element).toBeInViewport({ ratio: 0.99 });
           }
         }
+        await expect(page.locator(".desk-orders li").first()).toBeInViewport({ ratio: 0.99 });
         const size = await page.evaluate(() => ({
           width: document.documentElement.scrollWidth,
           height: document.documentElement.scrollHeight,
           scroll: scrollY,
         }));
-        expect(size.width).toBeLessThanOrEqual(1600);
+        expect(size.width).toBeLessThanOrEqual(width);
         expect(size.height).toBeLessThanOrEqual(height + 1);
         expect(size.scroll).toBe(0);
       }
@@ -794,6 +812,17 @@ test("宽屏和手机的键盘顺序跟随卡片排布", async ({ page }) => {
   await expect(page.locator(".desk-orders-panel .desk-more")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.locator(".desk-shortcuts a").first()).toBeFocused();
+
+  await page.setViewportSize({ width: 1600, height: 740 });
+  await expect(page.locator(".desk-taskflow .desk-launch-slot")).toHaveCount(1);
+  await records.last().focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".desk-shortcuts a").first()).toBeFocused();
+  await page.locator(".desk-shortcuts a").last().focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".desk-wallet .desk-more")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".desk-orders-panel .desk-more")).toBeFocused();
 
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.locator(".desk-body h2")).toHaveText(["审批待办", "常用入口", "最近兑换", "个人钱包"]);

@@ -152,14 +152,23 @@ function Dashboard({
 }) {
   const workspaceRef = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState<boolean | null>(null);
+  const [shortDesktop, setShortDesktop] = useState(false);
   useLayoutEffect(() => {
     const workspace = workspaceRef.current;
     if (!workspace) return;
-    const measure = () => setWide(workspace.clientWidth >= 820);
+    const shortScreen = window.matchMedia("(min-width: 72rem) and (min-height: 40rem) and (max-height: 900px)");
+    const measure = () => {
+      setWide(workspace.clientWidth >= 820);
+      setShortDesktop(shortScreen.matches);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(workspace);
-    return () => observer.disconnect();
+    shortScreen.addEventListener("change", measure);
+    return () => {
+      observer.disconnect();
+      shortScreen.removeEventListener("change", measure);
+    };
   }, []);
   const main = session.main_character || session.character;
   const entries = shortcuts.filter((s) => modules.includes(s.module));
@@ -175,6 +184,7 @@ function Dashboard({
   const wideColumns = wide === true && (showWallet || hasReview);
   const layout = wideColumns ? "wide" : hasReview ? "review" : "member";
   const walletInSide = wideColumns && hasReview && showWallet;
+  const shortcutsInMain = walletInSide && hasExchange && shortDesktop;
   const walletPanel = showWallet && (
     <div key="wallet" className="desk-wallet">
       <WalletSummary user={session.user_id} />
@@ -199,6 +209,7 @@ function Dashboard({
       <RecentOrders user={session.user_id} />
     </div>
   );
+  const shortcutsSlot = shortcutsPanel && <div className="desk-launch-slot">{shortcutsPanel}</div>;
   return (
     <div className="desk-page" ref={workspaceRef}>
       <PageTitle>{msg("工作台")}</PageTitle>
@@ -208,18 +219,19 @@ function Dashboard({
         {modules.includes("attendance") && <PAPSummary user={session.user_id} />}
       </div>
       {wide !== null && (
-        <div className="desk-body" data-layout={layout}>
+        <div className="desk-body" data-layout={layout} data-shortcuts={shortcutsInMain ? "main" : undefined}>
           {hasReview && (
             <div className="desk-taskflow">
               <ReviewDesk user={session.user_id} context={approval} expanded={wideColumns} />
+              {shortcutsInMain && shortcutsSlot}
             </div>
           )}
           {wideColumns && !hasReview && walletPanel}
-          {(shortcutsPanel || ordersPanel || walletInSide) && (
+          {((!shortcutsInMain && shortcutsPanel) || ordersPanel || walletInSide) && (
             <div className="desk-side">
               {walletInSide && walletPanel}
               {wideColumns && ordersPanel}
-              {shortcutsPanel && <div className="desk-launch-slot">{shortcutsPanel}</div>}
+              {!shortcutsInMain && shortcutsSlot}
               {!wideColumns && ordersPanel}
             </div>
           )}
