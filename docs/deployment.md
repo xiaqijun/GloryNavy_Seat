@@ -1,5 +1,9 @@
 # Linux 生产部署
 
+## 2026-12-03 工作台最近兑换顺序修正（仅前端）
+
+生产静态前端为 `v0.1.0-workspace-recent-first-20261203`，来自已推送的干净 main `7e8f5b0`。标准边缘脚本完成校验与原子切换，生产文件和公网入口资源已复核。上一版 `v0.1.0-workspace-1k-layout-20261203` 保留在边缘节点。[发布记录](history/workspace-recent-first-release-20261203.md)
+
 ## 2026-12-03 工作台 1K 桌面统一布局（仅前端）
 
 生产静态前端为 `v0.1.0-workspace-1k-layout-20261203`，来自已推送的干净 main `afdd80d`。正式包的 153 个前端文件与测试构建一致，标准边缘脚本完成校验与原子切换。公网页面、资源、新增桌面断点及匿名权限已复核，上一版 `v0.1.0-workspace-wide-layout-20261203` 保留在边缘节点。[发布记录](history/workspace-1k-layout-release-20261203.md)
