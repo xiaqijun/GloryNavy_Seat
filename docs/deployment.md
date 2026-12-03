@@ -1,5 +1,9 @@
 # Linux 生产部署
 
+## 2026-12-03 工作台宽屏布局与紧凑钱包（仅前端）
+
+生产静态前端为 `v0.1.0-workspace-wide-layout-20261203`，来自已推送的干净 main `db4b7ce`。通过现有专用 SSH 连接上传，标准边缘脚本完成校验与原子切换。上一版 `v0.1.0-workspace-compact-20261203` 保留在边缘节点。正式包与测试构建逐字节一致，公网页面、资源和匿名权限已复核。[发布记录](history/workspace-wide-layout-release-20261203.md)
+
 ## 2026-12-01 个人钱包余额（仅前端）
 
 公网静态前端为 `v0.1.0-wallet-bounty-balance-20261201`，来自已推送的 main `48f0e5a`。上一版 `v0.1.0-sentry-shared-console-20261130` 可通过标准边缘脚本恢复。验收见[发布记录](history/wallet-bounty-balance-release-20261201.md)。

@@ -1,5 +1,7 @@
 # 项目文档
 
+工作台宽屏布局与紧凑钱包已发布：[2026-12-03 发布与验证记录](history/workspace-wide-layout-release-20261203.md)。
+
 QQ 机器人切回官方：[中文指南](integrations/qq-official.zh-CN.md) / [English](integrations/qq-official.en.md)，隔离数据库验证已通过，当前运行配置见[项目状态](project-status.md)。
 
 预警计费：[2026-10-24 累计取整修复与迁移边界](history/sentry-billing-rounding-20261024.md)（待发布；不修改历史余额）。
