@@ -1,5 +1,9 @@
 # Linux 生产部署
 
+## 2026-12-03 工作台 1K 桌面统一布局（仅前端）
+
+生产静态前端为 `v0.1.0-workspace-1k-layout-20261203`，来自已推送的干净 main `afdd80d`。正式包的 153 个前端文件与测试构建一致，标准边缘脚本完成校验与原子切换。公网页面、资源、新增桌面断点及匿名权限已复核，上一版 `v0.1.0-workspace-wide-layout-20261203` 保留在边缘节点。[发布记录](history/workspace-1k-layout-release-20261203.md)
+
 ## 2026-12-03 工作台宽屏布局与紧凑钱包（仅前端）
 
 生产静态前端为 `v0.1.0-workspace-wide-layout-20261203`，来自已推送的干净 main `db4b7ce`。通过现有专用 SSH 连接上传，标准边缘脚本完成校验与原子切换。上一版 `v0.1.0-workspace-compact-20261203` 保留在边缘节点。正式包与测试构建逐字节一致，公网页面、资源和匿名权限已复核。[发布记录](history/workspace-wide-layout-release-20261203.md)
