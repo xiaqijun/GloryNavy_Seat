@@ -889,4 +889,39 @@
       padding-block: 4px;
     }
   }
+  @media (max-height: 900px) {
+    /* Keep the three auxiliary cards visible after laptop display scaling. */
+    @container workspace (min-width: 1100px) {
+      .desk-summary-item {
+        min-block-size: 54px;
+      }
+      .desk-body[data-layout="wide"] > .desk-side {
+        gap: 12px;
+      }
+      .desk-body[data-layout="wide"] .desk-orders-panel {
+        min-block-size: 9rem;
+      }
+      .desk-body[data-layout="wide"] > .desk-side .desk-wallet-monthly > div {
+        padding-block: 1px;
+      }
+      .desk-body[data-layout="wide"] > .desk-side .desk-wallet-bill-caption {
+        margin-block-end: 4px;
+      }
+      .desk-body[data-layout="wide"] > .desk-side .desk-wallet-tally {
+        margin-block-start: 4px;
+        padding-block-start: 4px;
+      }
+    }
+    @container workspace (min-width: 1100px) and (width < 1280px) {
+      .desk-body[data-layout="wide"]:has(> :nth-child(2)) {
+        grid-template-columns: minmax(0, 1fr) clamp(420px, 40cqi, 480px);
+      }
+      @container wallet-summary (min-width: 440px) {
+        .desk-body[data-layout="wide"] > .desk-side .desk-wallet-rate {
+          grid-template-columns: minmax(0, 1fr) fit-content(68%);
+          gap: 6px 12px;
+        }
+      }
+    }
+  }
 }

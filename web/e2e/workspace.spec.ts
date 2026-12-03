@@ -738,6 +738,49 @@ for (const reviewer of [true, false]) {
   });
 }
 
+test.describe("笔记本 1080p 系统 120% 缩放", () => {
+  // Physical 1920×1080 becomes 1600×900 CSS pixels before browser and taskbar chrome.
+  test.use({ viewport: { width: 1600, height: 780 }, deviceScaleFactor: 1.2 });
+
+  for (const reviewer of [true, false]) {
+    test(`卡片与常用入口无需滚动即可看到（${reviewer ? "审批员" : "普通成员"}）`, async ({ page, isMobile }) => {
+      test.skip(isMobile, "Laptop viewport layout");
+      await setup(page, { allowed: reviewer });
+      await mockCompleteWalletCharacters(page);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/workspace");
+      await expect(page.locator(".desk-wallet-tally strong")).toHaveText("2,000,000,000");
+      await expect(page.locator(".desk-orders li")).toHaveCount(1);
+      await expect(page.locator(".desk-shortcuts a")).toHaveCount(6);
+
+      for (const height of [900, 860, 820, 780, 760]) {
+        await page.setViewportSize({ width: 1600, height });
+        await expect(page.locator(".desk-body")).toHaveAttribute("data-layout", "wide");
+        const side = page.locator(".desk-side");
+        await expect.poll(() => side.evaluate(el => el.scrollHeight - el.clientHeight),
+          { message: `1600×${height}: all auxiliary cards fit without rail scrolling` },
+        ).toBeLessThanOrEqual(1);
+        for (const selector of [
+          ".desk-summary", ".desk-wallet-tally", ".desk-wallet-rate-scale",
+          ".desk-orders-panel h2", ".desk-orders li", ".desk-shortcuts a",
+        ]) {
+          for (const element of await page.locator(selector).all()) {
+            await expect(element).toBeInViewport({ ratio: 0.99 });
+          }
+        }
+        const size = await page.evaluate(() => ({
+          width: document.documentElement.scrollWidth,
+          height: document.documentElement.scrollHeight,
+          scroll: scrollY,
+        }));
+        expect(size.width).toBeLessThanOrEqual(1600);
+        expect(size.height).toBeLessThanOrEqual(height + 1);
+        expect(size.scroll).toBe(0);
+      }
+    });
+  }
+});
+
 test("宽屏和手机的键盘顺序跟随卡片排布", async ({ page }) => {
   await setup(page);
   await page.setViewportSize({ width: 2560, height: 1350 });
