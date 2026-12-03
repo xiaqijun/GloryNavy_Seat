@@ -218,8 +218,9 @@ function Dashboard({
           {(shortcutsPanel || ordersPanel || walletInSide) && (
             <div className="desk-side">
               {walletInSide && walletPanel}
+              {wideColumns && ordersPanel}
               {shortcutsPanel && <div className="desk-launch-slot">{shortcutsPanel}</div>}
-              {ordersPanel}
+              {!wideColumns && ordersPanel}
             </div>
           )}
           {!wideColumns && walletPanel}
