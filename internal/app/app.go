@@ -940,6 +940,11 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 	if pool != nil && slices.Contains(enabled, "community") {
 		backgrounds = append(backgrounds, communityService.RunQQGateway, communityService.RunQQGroupAdmission)
 	}
+	if pool != nil && slices.Contains(enabled, "community") && slices.Contains(enabled, "sentry") {
+		backgrounds = append(backgrounds, func(ctx context.Context) {
+			sentryService.RunAccountNicknameSync(ctx, communityService.Nicknames, logger)
+		})
+	}
 	if esiSync != nil {
 		backgrounds = append(backgrounds, esiSync.Run)
 	}

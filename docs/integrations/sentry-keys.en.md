@@ -8,6 +8,8 @@ Keys created before this migration have no recoverable plaintext and require one
 
 ## API
 
+With the Sentry and community modules enabled, SeAT publishes site nicknames for accounts previously issued a Sentry key. The worker runs at startup and one minute after each pass. It sends up to 200 accounts per authenticated `PUT /api/v1/integrations/seat/account-nicknames`, with `{"accounts":[{"account_id":"…","nickname":"…"}]}` and a successful `{"ok":true}` response. An empty nickname clears the previous label. A failed lookup leaves remote names intact and is retried on the next pass. Client activity and the charging switch are independent of this worker.
+
 - `GET/POST /api/v1/sentry/keys`: read or create the current account key.
 - `POST /api/v1/sentry/keys/{id}/rotate`: manually update a key, store the encrypted plaintext, and return the full content; the list can return it for later copying.
 - `GET/PUT /api/v1/sentry/time-pricing`: administrators read or save alert and monitoring reward prices (Nutshell Coin/hour) and the charging switch.
