@@ -8,6 +8,8 @@
 
 ## API
 
+哨兵与社区模块启用后，SeAT 在服务启动时及每轮完成一分钟后，使用现有服务令牌向 Sentry 的 `PUT /api/v1/integrations/seat/account-nicknames` 同步已签发过哨兵密钥的账号昵称。每批最多 200 个账号，请求为 `{"accounts":[{"account_id":"…","nickname":"…"}]}`，成功返回 `{"ok":true}`。空昵称会清除先前显示的昵称。读取失败时保留远端已有资料，下轮重试。此任务独立于客户端在线状态和收费开关。
+
 - `GET/POST /api/v1/sentry/keys`：读取或创建当前账号密钥。
 - `POST /api/v1/sentry/keys/{id}/rotate`：手动更新密钥，加密保存并返回完整内容；之后列表仍可读取并复制。
 - `GET/PUT /api/v1/sentry/time-pricing`：管理员读取或保存预警价格、监控奖励价格（果壳币/小时）及收费开关。
