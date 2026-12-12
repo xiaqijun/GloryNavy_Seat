@@ -1,5 +1,9 @@
 # Linux 生产部署
 
+## 2026-12-13 公开首页与军团全息徽标（仅前端）
+
+生产静态前端已切换至 `v0.1.0-gnv-hologram-20261213`，来自干净且已推送的 main `28cde05`。正式前端 158 个文件与测试构建一致，边缘节点校验了 160 个清单项，额外保留 74 个上一版资源。原版本 `v0.1.0-workspace-short-screen-20261203` 仍可回退。[发布记录](history/gnv-hologram-release-20261213.md)
+
 ## 2026-12-03 工作台短屏分列（仅前端）
 
 生产静态前端为 `v0.1.0-workspace-short-screen-20261203`，来自已推送的干净 main `fb7f2db`。正式包 153 个前端文件与测试构建一致，标准边缘脚本完成校验与原子切换。公网页面、入口资源和匿名权限已复核，上一版 `v0.1.0-workspace-laptop-scale-20261203` 保留在边缘节点。[发布记录](history/workspace-short-screen-release-20261203.md)
