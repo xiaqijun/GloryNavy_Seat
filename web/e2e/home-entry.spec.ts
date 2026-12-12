@@ -363,13 +363,16 @@ test("the hologram revolves continuously past the back and across zero", async (
   const degrees = async () => Number(await emblem.getAttribute("aria-valuenow"));
   await expect(emblem).toBeVisible();
   await expect.poll(degrees).not.toBe(16);
+  // Keep time spent on browser round-trips out of each simulated quarter turn.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60_000));
+  await page.clock.runFor(64);
   const start = await degrees();
   for (let step = 1; step <= 4; step++) {
     await page.clock.fastForward(3000);
     const distance = (await degrees() - start + 360) % 360;
     const expected = step * 90;
     const difference = Math.abs(distance - expected);
-    expect(Math.min(difference, 360 - difference)).toBeLessThan(15);
+    expect(Math.min(difference, 360 - difference)).toBeLessThanOrEqual(2);
   }
 });
 
