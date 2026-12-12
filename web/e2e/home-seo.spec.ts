@@ -63,9 +63,11 @@ test("initial HTTP document contains public content, one canonical and linked en
   expect(html).toContain("674743797");
   expect(html).toContain("2016");
   expect(html).toContain("2021.08");
-  expect(html).toContain("晨曦启航，曾集结 80 余人的单军团舰队。");
+  expect(html).toContain("从晨曦到宁静");
+  expect(html).toContain("80 多人的「小马队」");
+  expect(html).toContain("我们欢迎五湖四海的新老朋友加入。");
   expect(html).toContain("古斯塔斯异常");
-  expect(html).toContain("出勤积累 PAP，结算果壳币兑换物资。");
+  expect(html).toContain("参加军团活动积累 PAP，结算成果壳币");
   expect(html).toContain("EVE Online 及官方舰船素材归 CCP 所有");
   expect(html).toContain("福利条件与额度以站内当前规则为准。");
   expect(html).not.toContain('id="boot-fallback"');
@@ -158,8 +160,8 @@ test("hydration keeps the document and metadata coherent, including English", as
     "Glory Navy | EVE Online corporation recruitment & member services",
   );
   await expect(page.locator("#strength .landing-history")).toContainText("over 80 pilots");
-  await expect(page.locator("#fleet")).toContainText("Guristas anomaly and deadspace training.");
-  await expect(page.locator("#support")).toContainText("Earn PAP, convert to Nutshell Coins and redeem supplies.");
+  await expect(page.locator("#fleet")).toContainText("Guristas anomalies and deadspace sites");
+  await expect(page.locator("#support")).toContainText("convert it to Nutshell Coins");
   await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute(
     "content",
     "en_US",

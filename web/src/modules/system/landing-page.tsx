@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowUp, ArrowUpRight, Check, Copy } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, Check, Copy, Compass } from "lucide-react";
 import { LanguageSwitch } from "@/components/language-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { useSession } from "@/modules/identity";
 import { EveSignInButton } from "@/modules/eve/login-components";
 import { useLoginError } from "@/modules/eve/use-login-error";
 import { msg } from "@/lib/i18n";
+import { EmblemHologram } from "./emblem-hologram";
 import {
   PublicStrength,
   FleetChapters,
@@ -109,9 +110,13 @@ export default function LandingPage() {
       const targetY = () => Math.max(0, positions.find(position => position.id === section.id)!.top - headerHeight);
       const distance = Math.abs(targetY() - startY);
       const duration = Math.min(540, 240 + distance * 0.12);
-      const started = performance.now();
+      let previousFrame = performance.now();
+      let elapsed = 0;
       const move = (now: number) => {
-        const t = reducedMotion.matches || distance < 2 ? 1 : Math.min(1, (now - started) / duration);
+        // A slow paint should not skip a chapter before input can interrupt.
+        elapsed += Math.max(0, Math.min(32, now - previousFrame));
+        previousFrame = now;
+        const t = reducedMotion.matches || distance < 2 ? 1 : Math.min(1, elapsed / duration);
         const progress = t * t * (3 - 2 * t);
         window.scrollTo({ top: startY + (targetY() - startY) * progress, behavior: "instant" });
         if (t < 1) {
@@ -124,7 +129,7 @@ export default function LandingPage() {
           section.focus({ preventScroll: true });
         }
       };
-      move(started);
+      move(previousFrame);
     };
     // Measure only when layout changes, not on every scroll frame.
     const measure = () => {
@@ -208,7 +213,7 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="public-home" ref={root}>
+    <div className="public-home" data-chapter={activeSection} ref={root}>
       <a className="skip-link" href="#main">
         {msg("跳转到主要内容")}
       </a>
@@ -226,10 +231,10 @@ export default function LandingPage() {
               width="42"
               height="42"
             />
-            <span>GloryNavy</span>
+            <span lang="en">Glory Navy</span>
           </a>
           <nav className="landing-nav" aria-label={msg("军团介绍导航")}>
-            {landingSections.slice(1).map(({ id, label }) => (
+            {landingSections.map(({ id, label }) => (
               <a
                 key={id}
                 href={`#${id}`}
@@ -266,32 +271,38 @@ export default function LandingPage() {
               </p>
             </div>
           )}
+          <div className="landing-scene">
+            <img
+              className="landing-formation"
+              src="/images/glory-navy-sunrise.webp"
+              alt=""
+              fetchPriority="high"
+            />
+          </div>
           <div className="landing-hero-body landing-width landing-page-content">
             <div className="landing-hero-copy">
-              <p className="landing-eyebrow">EVE ONLINE · TRANQUILITY</p>
-              <h1 id="landing-title">GloryNavy</h1>
-              <p className="landing-tagline">{msg("荣耀海军")}</p>
+              <p className="landing-kicker" lang="en">
+                EVE Online <span aria-hidden="true">/</span> Tranquility
+              </p>
+              <h1 id="landing-title" aria-label="GloryNavy">{msg("荣耀海军")}</h1>
+              <p className="landing-tagline">
+                {msg("从晨曦到宁静，下一场会战等你入队。")}
+              </p>
               <div className="landing-hero-actions">
                 <a className="landing-primary" href="#join">
                   {msg("加入我们")}
-                  <ArrowUpRight size={18} aria-hidden="true" />
+                  <ArrowRight size={18} aria-hidden="true" />
                 </a>
                 <a className="landing-secondary" href="#strength">
+                  <Compass size={18} aria-hidden="true" />
                   {msg("探索军团")}
-                  <ArrowDown size={16} aria-hidden="true" />
                 </a>
               </div>
             </div>
-            <div className="landing-hero-stage">
-              <img
-                className="landing-titan"
-                src="/images/home-avatar.png"
-                alt={msg("EVE Online 神使级泰坦")}
-                width="1400"
-                height="980"
-                fetchPriority="high"
-              />
-            </div>
+            <EmblemHologram />
+          </div>
+          <div className="landing-width landing-telemetry">
+            <PublicStrength />
           </div>
         </section>
         <section
@@ -302,28 +313,21 @@ export default function LandingPage() {
           <div className="landing-width landing-page-content">
             <div className="landing-introduction-grid">
               <div className="landing-introduction-heading">
-                <h2 id="strength-title">{msg("军团介绍")}</h2>
-                <p className="landing-motto">{msg("荣耀海军（Glory Navy），EVE Online 宁静服玩家军团。")}</p>
-                <img
-                  className="landing-emblem"
-                  src="/images/glory-navy-logo.png"
-                  width="128"
-                  height="128"
-                  alt=""
-                />
+                <span className="landing-kicker" aria-hidden="true">Corporation history</span>
+                <h2 id="strength-title">{msg("从晨曦到宁静")}</h2>
+                <p className="landing-motto">{msg("欢迎，这里是荣耀海军（Glory Navy）。")}</p>
               </div>
               <dl className="landing-history">
                 <div>
                   <dt>2016</dt>
-                  <dd>{msg("晨曦启航，曾集结 80 余人的单军团舰队。")}</dd>
+                  <dd>{msg("荣耀海军成立于晨曦服，投身 00 主权争夺战。我们曾以单军团之力，集结一支 80 多人的「小马队」。")}</dd>
                 </div>
                 <div>
                   <dt>2021.08</dt>
-                  <dd>{msg("宁静重建，专注 00 精英 PVP。")}</dd>
+                  <dd>{msg("一群老战友在宁静服重建荣耀海军。我们专注小而精的 00 PVP，老玩家带队实战，工业团队保障后勤。")}</dd>
                 </div>
               </dl>
             </div>
-            <PublicStrength />
           </div>
         </section>
         <FleetChapters />
@@ -336,8 +340,9 @@ export default function LandingPage() {
           <div className="landing-width landing-page-content">
             <div className="landing-join-inner">
               <div>
+                <span className="landing-kicker" aria-hidden="true">Recruitment</span>
                 <h2 id="join-title">{msg("加入荣耀海军")}</h2>
-                <p>{msg("欢迎新老舰长。")}</p>
+                <p>{msg("我们欢迎五湖四海的新老朋友加入。")}</p>
               </div>
               <div className="landing-join-action">
                 <div className="landing-group-number">
@@ -379,8 +384,8 @@ export default function LandingPage() {
                       : ""}
                 </span>
               </div>
+              <JoiningSteps />
             </div>
-            <JoiningSteps />
             <section
               className="landing-requirements"
               aria-labelledby="requirements-title"
@@ -388,7 +393,7 @@ export default function LandingPage() {
               <h3 id="requirements-title">{msg("入团要求")}</h3>
               <ul>
                 <li>{msg("心智成熟、诚实守信，与军团成员友善相处。")}</li>
-                <li>{msg("热爱 PVP，不畏惧 00、战斗与舰船损失。")}</li>
+                <li>{msg("热爱 PVP，愿意积极参与战斗，不畏惧 00 和舰船损失。")}</li>
                 <li>{msg("上线保持 Mumble 语音协作；现实不便时除外。")}</li>
                 <li>
                   {msg("尊重队友和对手，不辱骂、不嘲讽，用战绩证明实力。")}
@@ -410,15 +415,13 @@ export default function LandingPage() {
         </section>
       </main>
       <nav className="landing-pager" aria-label={msg("首页翻页")}>
-        {activeIndex > 0 ? (
+        {activeIndex > 0 && (
           <a
             href={`#${landingSections[activeIndex - 1].id}`}
             aria-label={msg("上一屏")}
           >
             <ArrowUp size={17} aria-hidden="true" />
           </a>
-        ) : (
-          <span className="landing-pager-placeholder" aria-hidden="true" />
         )}
         <span
           className="landing-page-number"
@@ -428,17 +431,20 @@ export default function LandingPage() {
           )}
         >
           {String(activeIndex + 1).padStart(2, "0")}
-          <span aria-hidden="true"> / 05</span>
+          <span className="landing-progress" aria-hidden="true">
+            {landingSections.map(({ id }, index) => (
+              <i key={id} data-current={index === activeIndex} />
+            ))}
+          </span>
+          <span aria-hidden="true">05</span>
         </span>
-        {activeIndex < landingSections.length - 1 ? (
+        {activeIndex < landingSections.length - 1 && (
           <a
             href={`#${landingSections[activeIndex + 1].id}`}
             aria-label={msg("下一屏")}
           >
             <ArrowDown size={17} aria-hidden="true" />
           </a>
-        ) : (
-          <span className="landing-pager-placeholder" aria-hidden="true" />
         )}
       </nav>
     </div>

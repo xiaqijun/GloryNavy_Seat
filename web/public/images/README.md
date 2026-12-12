@@ -1,4 +1,21 @@
-# Login artwork
+# Glory Navy website artwork
+
+## Recruitment homepage (2026-12-12)
+
+The hero uses the lightning bolt and twelve stars from the existing Glory Navy corporation emblem. The geometry is defined in [emblem-projection.ts](../../src/modules/system/emblem-projection.ts). The 1200 × 630 social preview `glory-navy-hologram.png` shows the same emblem and orbital sunrise. The original logo remains the site icon and static fallback.
+
+The history and activity sections use unchanged 1400 × 980 transparent PNGs from the [NetEase EVE ship gallery](https://evepc.163.com/spaceship/). Each link below points to the original file listed in its public catalogue. Rights remain with the original owners. These are static illustrations and do not imply ownership by the corporation.
+
+- `home-machariel.png` [Machariel / 马克瑞级](https://nie.res.netease.com/r/pic/20200716/59e28b0f-5730-4a0d-9dc3-7b13905be247.png)
+- `home-nyx.png` [Nyx / 夜神级](https://nie.res.netease.com/r/pic/20200716/8bd34f4d-3720-48d3-b99c-79b98c0201f6.png)
+- `home-rorqual.png` [Rorqual / 长须鲸级](https://nie.res.netease.com/r/pic/20200716/7f4a0298-e257-491d-878c-612f9cc4a51e.png)
+
+## Other orbital artwork (2026-12-12)
+
+The original ImageGen illustrations preserve the original dimensions in WebP.
+
+- `glory-navy-sunrise.webp` (1672 × 941) is the ship-free background of the hero and joining sections.
+- `glory-navy-support.webp` (2172 × 724) provides the pilot and supplies on the outer two member support cards. The center card shows Nyx.
 
 ## Corporation logo
 

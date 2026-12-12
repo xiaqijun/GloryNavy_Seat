@@ -3,12 +3,16 @@ import { useState } from "react";
 import {
   ArrowUpRight,
   RefreshCw,
+  UsersRound,
+  Crosshair,
+  Gem,
+  ArrowRight,
+  Headset,
+  ShieldCheck,
+  PackageOpen,
   Swords,
   Compass,
   Pickaxe,
-  GraduationCap,
-  ShieldCheck,
-  Gift,
 } from "lucide-react";
 import { msg, getLocale } from "@/lib/i18n";
 import { getPublicCorporation } from "./public-corporation-api";
@@ -42,6 +46,7 @@ export function PublicStrength() {
       notation: "compact",
       maximumFractionDigits: 1,
     });
+  const icons = [UsersRound, Crosshair, Gem];
   const stats = [
     [
       data ? data.member_count.toLocaleString(getLocale()) : "—",
@@ -73,12 +78,21 @@ export function PublicStrength() {
         className="landing-stats"
         aria-busy={query.isPending || activity.isPending}
       >
-        {stats.map(([value, label]) => (
-          <div key={label} className="landing-stat landing-reveal">
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
+        {stats.map(([value, label], index) => {
+          const Icon = icons[index];
+          return (
+            <div key={label} className="landing-stat">
+              <dt>
+                <Icon size={17} aria-hidden="true" />
+                {label}
+              </dt>
+              <dd>
+                {value}
+                {index === 2 && value !== "—" && <small> ISK</small>}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
       <div className="landing-data-footer">
         {query.isError && <span role="status">{msg("公开资料暂不可用")}</span>}
@@ -92,7 +106,10 @@ export function PublicStrength() {
           <button
             type="button"
             className="landing-data-retry"
-            disabled={(query.isError && query.isFetching) || (retryActivity && activity.isFetching)}
+            disabled={
+              (query.isError && query.isFetching) ||
+              (retryActivity && activity.isFetching)
+            }
             onClick={() => {
               if (query.isError) void query.refetch();
               if (retryActivity) void activity.refetch();
@@ -107,76 +124,146 @@ export function PublicStrength() {
   );
 }
 
+const operations = [
+  {
+    icon: Swords,
+    title: "PVP 舰队",
+    text: "从小队收割、堵门、反收割到旗舰会战，跟随军团 FC 出征，在实战中磨合。",
+    tip: "出发前先看舰队公告，确认集结星系和建制，再上 Mumble 听指挥。",
+    art: "/images/home-nyx.png",
+    ship: "夜神级",
+  },
+  {
+    icon: Compass,
+    title: "PVE 教学",
+    text: "跟随教学舰队挑战古斯塔斯异常与死亡空间，学习配装、走位和脱离时机。",
+    tip: "第一次进死亡空间？把配装发到群里，让老队员帮你看一眼。",
+    art: "/images/home-machariel.png",
+    ship: "马克瑞级",
+  },
+  {
+    icon: Pickaxe,
+    title: "工业生产",
+    text: "加入军团的「大鱼」矿队，开采月矿、冰矿和异常矿，为舰队生产备料。",
+    tip: "加入矿队前，先问清要采哪种矿、驾驶哪条船、在哪儿交矿。",
+    art: "/images/home-rorqual.png",
+    ship: "长须鲸级",
+  },
+] as const;
+
+const services = [
+  {
+    icon: Headset,
+    title: "新人帮助",
+    text: "从第一条船的配装到第一次跟队，老玩家在群内答疑，提供一对一指导。",
+  },
+  {
+    icon: ShieldCheck,
+    title: "补损与福利",
+    text: "在 SeAT 申请舰船补损、成长福利与旗舰补贴，随时查看办理进度。",
+  },
+  {
+    icon: PackageOpen,
+    title: "PAP 与奖励",
+    text: "参加军团活动积累 PAP，结算成果壳币，兑换舰船、装备和物资。",
+  },
+] as const;
+
 export function FleetChapters({
   variant = "fleet",
 }: {
   variant?: "fleet" | "support";
 }) {
-  const support = variant === "support";
-  return (
-    <section
-      id={variant}
-      className={`landing-page landing-activities${support ? " landing-support" : ""}`}
-      aria-labelledby={`${variant}-title`}
-    >
-      <div className="landing-width landing-page-content">
-        <h2 id={`${variant}-title`}>
-          {msg(support ? "成员保障" : "军团活动")}
-        </h2>
-        <div className="landing-activity-grid">
-          {[
-            {
-              icon: Swords,
-              title: "PVP 舰队",
-              text: "收割、堵门、反收割与旗舰作战。",
-            },
-            {
-              icon: Compass,
-              title: "PVE 教学",
-              text: "古斯塔斯异常与死亡空间教学。",
-            },
-            {
-              icon: Pickaxe,
-              title: "工业生产",
-              text: "月矿、冰矿与异常矿舰队。",
-            },
-            {
-              icon: GraduationCap,
-              title: "新人帮助",
-              text: "群内答疑，一对一指导。",
-            },
-            {
-              icon: ShieldCheck,
-              title: "补损与福利",
-              text: "舰船补损、成长福利、旗舰补贴。",
-            },
-            {
-              icon: Gift,
-              title: "PAP 与奖励",
-              text: "出勤积累 PAP，结算果壳币兑换物资。",
-            },
-          ]
-            .slice(support ? 3 : 0, support ? 6 : 3)
-            .map(({ icon: Icon, title, text }, index) => (
-              <article
-                className={`landing-activity${!support && index === 0 ? " landing-activity-featured" : ""}`}
-                key={title}
-              >
-                <span className="landing-activity-icon">
-                  <Icon size={28} aria-hidden="true" />
-                </span>
-                <div className="landing-activity-copy">
-                  <h3>{msg(title)}</h3>
+  const [selected, setSelected] = useState(0);
+  if (variant === "support") {
+    return (
+      <section
+        id="support"
+        className="landing-page landing-support"
+        aria-labelledby="support-title"
+      >
+        <div className="landing-width landing-page-content">
+          <span className="landing-kicker" aria-hidden="true">
+            Member support
+          </span>
+          <h2 id="support-title">{msg("成员保障")}</h2>
+          <div className="landing-services">
+            {services.map(({ icon: Icon, title, text }) => (
+              <article className="landing-activity" key={title}>
+                <div className="landing-support-art" aria-hidden="true" />
+                <div className="landing-service-copy">
+                  <h3>
+                    <Icon size={23} aria-hidden="true" />
+                    {msg(title)}
+                  </h3>
                   <p>{msg(text)}</p>
                 </div>
               </article>
             ))}
-        </div>
-        {support && (
+          </div>
           <p className="landing-policy">
             {msg("福利条件与额度以站内当前规则为准。")}
           </p>
-        )}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      id="fleet"
+      className="landing-page landing-activities"
+      aria-labelledby="fleet-title"
+    >
+      <div className="landing-width landing-page-content">
+        <div>
+          <span className="landing-kicker" aria-hidden="true">
+            Fleet operations
+          </span>
+          <h2 id="fleet-title">{msg("军团活动")}</h2>
+        </div>
+        <div
+          className="landing-choices"
+          role="group"
+          aria-labelledby="fleet-title"
+        >
+          {operations.map(({ icon: Icon, title, text }, index) => (
+            <button
+              type="button"
+              className="landing-activity"
+              key={title}
+              aria-pressed={selected === index}
+              aria-controls="operation-preview"
+              onClick={() => setSelected(index)}
+            >
+              <Icon size={22} aria-hidden="true" />
+              <span>
+                <strong>{msg(title)}</strong>
+                <span>{msg(text)}</span>
+              </span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+        <figure id="operation-preview" className="landing-hero-stage">
+          <div className="landing-operation-art">
+            {operations.map(({ art, ship }, index) => (
+              <img
+                key={art}
+                data-selected={index === selected}
+                alt={msg(ship)}
+                aria-hidden={index !== selected}
+                src={art}
+                loading={index === 0 ? "eager" : "lazy"}
+                fetchPriority="low"
+              />
+            ))}
+          </div>
+          <figcaption aria-live="polite" aria-atomic="true">
+            <span>{msg("出发准备")}</span>
+            {msg(operations[selected].tip)}
+          </figcaption>
+        </figure>
       </div>
     </section>
   );
@@ -190,9 +277,9 @@ export function JoiningSteps() {
       </h2>
       <ol>
         {[
-          ["01", "认识我们", "联系招募群管理员。"],
-          ["02", "加入军团", "游戏内申请 Glory Navy。"],
-          ["03", "准备出发", "登录本站，绑定角色。"],
+          ["01", "认识我们", "加入 QQ 招募群，联系群内管理员。"],
+          ["02", "加入军团", "在游戏中搜索 Glory Navy，提交入团申请。"],
+          ["03", "准备出发", "使用 EVE 账号登录 SeAT，绑定常用角色。"],
         ].map(([num, title, text]) => (
           <li key={num} className="landing-reveal">
             <span aria-hidden="true">{num}</span>

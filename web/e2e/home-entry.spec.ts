@@ -132,7 +132,7 @@ test("public home does not read private module or business data", async ({
   ).toBe(true);
   await expect(page.locator(".landing-stats")).toContainText("379");
   await expect(page.locator(".landing-stat dt")).toHaveText(["军团角色", "本月击毁", "击毁价值"]);
-  await expect(page.locator(".landing-stat dd")).toHaveText(["379", "105", "12.3B"]);
+  await expect(page.locator(".landing-stat dd")).toHaveText(["379", "105", "12.3B ISK"]);
   await expect(page.locator(".landing-combat-chart")).toHaveCount(0);
   await expect(page.locator(".landing-stat dd[title], .landing-stat p")).toHaveCount(0);
 });
@@ -259,11 +259,10 @@ for (const width of [320, 375, 768, 1440]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const locale of ["zh-CN", "en"]) {
       await page.goto(`/?lang=${locale}`);
-      await expect(page.locator(".landing-titan")).toBeVisible();
-      await expect(page.locator(".landing-titan")).toHaveJSProperty(
-        "naturalWidth",
-        1400,
-      );
+      await expect(page.locator(".gnv-hologram[data-ready=true] canvas")).toBeVisible();
+      await expect(page.getByRole("button", {
+        name: locale === "en" ? "Play hologram" : "播放全息投影",
+      })).toBeVisible();
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -299,6 +298,127 @@ for (const width of [320, 375, 768, 1440]) {
   });
 }
 
+test("the hologram adapts to orientation and keeps both actions in view", async ({ page }) => {
+  await setup(page, "anonymous");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1600, height: 700 });
+  await page.goto("/");
+  const cover = page.locator("#home .gnv-hologram canvas");
+  for (const [width, height] of [
+    [1600, 700],
+    [844, 390],
+    [390, 844],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(cover).toBeVisible();
+    await expect(page.getByRole("button", { name: "播放全息投影" })).toBeInViewport({ ratio: 1 });
+    const emblem = await cover.boundingBox();
+    const title = await page.locator("#landing-title").boundingBox();
+    expect(emblem!.width).toBeGreaterThan(width * 0.35);
+    if (width < height) expect(emblem!.y + emblem!.height).toBeLessThan(title!.y);
+    for (const target of ["join", "strength"]) {
+      await expect(page.locator(`#home a[href="#${target}"]`)).toBeInViewport({ ratio: 1 });
+    }
+  }
+  await expect(page.locator("#home .landing-stat")).toHaveCount(3);
+  await page.locator('#home a[href="#strength"]').click();
+  await expect(page.locator("#strength")).toHaveAttribute("data-active", "true");
+  await expect(page.locator("#strength .landing-history dt")).toHaveText(["2016", "2021.08"]);
+});
+
+test("public hologram pauses, rotates with the keyboard and resumes", async ({ page }) => {
+  await setup(page, "anonymous");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const emblem = page.getByRole("slider", { name: "旋转荣耀海军全息徽标" });
+  await expect(emblem).toBeVisible();
+  await expect(page.locator("#home .ship-carousel, #home .landing-titan")).toHaveCount(0);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /glory-navy-hologram.png$/);
+  await page.getByRole("button", { name: "暂停全息投影" }).click();
+  await emblem.press("Enter");
+  await expect(emblem).toHaveAttribute("aria-valuenow", "0");
+  await emblem.press("ArrowLeft");
+  await expect(emblem).toHaveAttribute("aria-valuenow", "355");
+  await emblem.press("ArrowRight");
+  await expect(emblem).toHaveAttribute("aria-valuenow", "0");
+  for (const angle of [90, 180, 270, 0]) {
+    await emblem.press("PageUp");
+    await expect(emblem).toHaveAttribute("aria-valuenow", String(angle));
+  }
+  await emblem.press("End");
+  await expect(emblem).toHaveAttribute("aria-valuenow", "359");
+  await page.getByRole("button", { name: "播放全息投影" }).click();
+  await expect(page.getByRole("button", { name: "暂停全息投影" })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.getByRole("button", { name: "播放全息投影" })).toBeVisible();
+});
+
+test("the hologram revolves continuously past the back and across zero", async ({ page }) => {
+  await page.clock.install();
+  await setup(page, "anonymous");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const emblem = page.locator(".gnv-hologram[data-paused=false] canvas");
+  const degrees = async () => Number(await emblem.getAttribute("aria-valuenow"));
+  await expect(emblem).toBeVisible();
+  await expect.poll(degrees).not.toBe(16);
+  const start = await degrees();
+  for (let step = 1; step <= 4; step++) {
+    await page.clock.fastForward(3000);
+    const distance = (await degrees() - start + 360) % 360;
+    const expected = step * 90;
+    const difference = Math.abs(distance - expected);
+    expect(Math.min(difference, 360 - difference)).toBeLessThan(15);
+  }
+});
+
+test("dragging the hologram changes its depth view without changing chapters", async ({ page }) => {
+  await setup(page, "anonymous");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const emblem = page.getByRole("slider");
+  await expect(emblem).toBeVisible();
+  const box = (await emblem.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.6, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.3, y, { steps: 4 });
+  await page.mouse.up();
+  expect(Number(await emblem.getAttribute("aria-valuenow"))).toBeCloseTo(268, -1);
+  await expect(page.locator("#home")).toHaveAttribute("data-active", "true");
+});
+
+test("the static badge remains available without a rendering context", async ({ page }) => {
+  await setup(page, "anonymous");
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { value: () => null });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "荣耀海军军团徽标" })).toBeVisible();
+  await expect(page.locator(".gnv-hologram button")).toHaveCount(0);
+});
+
+test("fleet selections change the scene and preparation advice without leaving the chapter", async ({page}) => {
+  await setup(page, "anonymous");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#fleet");
+  for (const [title, tip, image] of [
+    ["PVE 教学", "第一次进死亡空间", "home-machariel.png"],
+    ["工业生产", "在哪儿交矿", "home-rorqual.png"],
+    ["PVP 舰队", "集结星系", "home-nyx.png"],
+  ]) {
+    const choice = page.getByRole("button", {name: new RegExp(title)});
+    await choice.click();
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#operation-preview figcaption")).toContainText(tip);
+    const art = page.locator('#operation-preview img[data-selected="true"]');
+    await expect(art).toHaveAttribute("src", "/images/" + image);
+    await expect.poll(() => art.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+    await expect(page).toHaveURL(/#fleet$/);
+  }
+});
+
 test("activities remain readable through navigation and leaving the page", async ({ page }) => {
   await setup(page, "signed-in");
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -317,6 +437,8 @@ test("activities remain readable through navigation and leaving the page", async
     }
     await expect(page.locator(".pin-spacer")).toHaveCount(0);
   }
+  // Finish the menu animation before starting an independent native scroll.
+  await expect(page.locator(".public-home")).not.toHaveAttribute("data-chapter-scrolling", "true");
   await page.evaluate(() => document.querySelector("#support")!.scrollIntoView({ behavior: "instant", block: "start" }));
   await expect(page.locator('.landing-nav a[aria-current="location"]')).toHaveAttribute("href", "#support");
   await page.setViewportSize({ width: 1440, height: 1400 });

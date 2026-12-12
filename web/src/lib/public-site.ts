@@ -2,12 +2,12 @@ import { msg } from "./i18n";
 
 export const publicSiteURL = "https://seat.glorynavy.com/";
 export const publicSiteLogo = `${publicSiteURL}images/glory-navy-logo.png`;
-export const publicSiteImage = `${publicSiteURL}images/home-avatar.png`;
+export const publicSiteImage = `${publicSiteURL}images/glory-navy-hologram.png`;
 
 export function publicSiteMetadata() {
   const title = msg("荣耀海军 Glory Navy｜EVE Online 军团招募与成员服务");
   const description = msg(
-    "荣耀海军（Glory Navy）是 EVE Online 宁静服玩家军团。了解 PVP 舰队、PVE 教学、工业生产、新人帮助、成员福利与入团要求，加入 QQ 招募群 674743797。",
+    "荣耀海军（Glory Navy）是 EVE Online 宁静服的 00 PVP 军团。2016 年成立于晨曦服，2021 年在宁静服重建。了解军团舰队、PVE 教学、工业生产、成员福利及入团要求，加入 QQ 招募群 674743797。",
   );
   return { title, description };
 }
@@ -99,13 +99,13 @@ export function pageHeadItems(
     },
     { tag: "meta", attrs: { property: "og:image", content: publicSiteImage } },
     { tag: "meta", attrs: { property: "og:image:type", content: "image/png" } },
-    { tag: "meta", attrs: { property: "og:image:width", content: "1400" } },
-    { tag: "meta", attrs: { property: "og:image:height", content: "980" } },
+    { tag: "meta", attrs: { property: "og:image:width", content: "1200" } },
+    { tag: "meta", attrs: { property: "og:image:height", content: "630" } },
     {
       tag: "meta",
       attrs: {
         property: "og:image:alt",
-        content: msg("EVE Online 神使级泰坦"),
+        content: msg("荣耀海军军团徽标"),
       },
     },
     {
@@ -122,7 +122,7 @@ export function pageHeadItems(
       tag: "meta",
       attrs: {
         name: "twitter:image:alt",
-        content: msg("EVE Online 神使级泰坦"),
+        content: msg("荣耀海军军团徽标"),
       },
     },
     {
