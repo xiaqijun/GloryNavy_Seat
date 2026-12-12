@@ -1,8 +1,8 @@
 # 项目协作规则
 
-2026-10-29 用户要求官方 QQ Bot 切换 WebSocket：本地改造以 `docs/integrations/qq-official.zh-CN.md` 为准，发布状态以 `docs/project-status.md` 为准。此方向覆盖下文“仅官方回调为活动入口”，保留身份隔离、配置 revision、账号锁、历史数据与游戏邮件边界。
+2026-10-29 用户要求官方 QQ Bot 切换 WebSocket：本地改造以 `docs/integrations/qq-official.zh-CN.md` 为准，发布状态以 `docs/project-status.md` 为准。当前活动接入使用官方 WebSocket。保留身份隔离、配置 revision、账号锁、历史数据与游戏邮件边界。
 
-2026-10-28 用户要求切回官方 QQ Bot：覆盖下方 2026-10-17 第三方接入约定。仅官方回调/配置为活动入口，OneBot URL 保留鉴权后返回 410；旧配置、数字绑定与提醒回执保留历史，不能当作官方 OpenID。Goose 109 默认停用官方与 OneBot，管理员显式启用；revision 防覆盖、AppID 变更清理当前官方映射并失效旧确认/验证码，绑定须复核已验签配置和活跃账号锁。保存新配置或有官方绑定后不可 Down；不自动恢复 QQ 审批提醒或替换游戏邮件。见 docs/integrations/qq-official.zh-CN.md，发布仍以项目状态为准。
+2026-10-28 切回官方 QQ Bot 后延续的限制。原官方 HTTP 回调返回 410，OneBot URL 保留鉴权后返回 410；旧配置、数字绑定与提醒回执保留历史，不能当作官方 OpenID。Goose 109 默认停用官方与 OneBot，管理员显式启用；revision 防覆盖、AppID 变更清理当前官方映射并失效旧确认/验证码，绑定须复核已验签配置和活跃账号锁。保存新配置或有官方绑定后不可 Down；不自动恢复 QQ 审批提醒或替换游戏邮件。见 docs/integrations/qq-official.zh-CN.md，发布仍以项目状态为准。
 
 2026-10-26 反馈撤销：Goose 108 增加 withdrawn；仅当前拥有者可撤销 submitted 且 accepted_at 为空的反馈，不需管理员审批、不删除原始证据、不改奖励。重新提交需原因，待办使用新的 returned 状态事件引用；有撤销历史后禁止 Down 或回退忽略该状态的程序。
 
@@ -17,7 +17,7 @@
 
 ## 2026-09-24 已发布更新（覆盖下文旧限制）
 
-生产前后端为 `v0.1.0-pap-supplement-20260929`、Goose 54；QQ 官方 Bot 配置、考勤补录与补录后补发集结分已发布，真实 QQ 平台回调、游戏合同交付和成员页面在线时长仍待联调。新在线采样优先派发、每批 100 个目标，相邻有效样本最多估算 300 秒；失败、离线、授权代次或军团变化仍断开。发布状态和验收边界以 `docs/project-status.md` 为准。
+该阶段生产前后端为 `v0.1.0-pap-supplement-20260929`、Goose 54；QQ 官方 Bot 配置、考勤补录与补录后补发集结分已发布，当时真实 QQ 平台回调、游戏合同交付和成员页面在线时长仍待联调。在线采样优先派发、每批 100 个目标，相邻有效样本最多估算 300 秒；失败、离线、授权代次或军团变化仍断开。发布状态和验收边界以 `docs/project-status.md` 为准。
 
 Goose 47 奖励库可组合配装/物品/PLEX/ISK，果壳币独立；合同快照包含 isk_minor，精确金额与物品一起核验。新奖励默认每 6 小时持久自动核价，旧奖励保留手动价；失败保价、旧订单冻结、revision 防覆盖。含 ISK 快照后禁止回退忽略现金字段的程序。
 
@@ -29,7 +29,7 @@ Goose 98 多类型提醒只读来源事实，按模块注册注入服务，SQL �
 
 ## 审批中心
 
-approval 为已发布的只读聚合模块，开发前读取 docs/integrations/approval.zh-CN.md。来源私有 store 经宿主注入 reviewqueue.Source，中心不复制审批状态、付款或币账。启用时原福利/兑换管理入口集中到 /approvals，个人记录/配置及主动发币保留；停用时兼容旧入口。approval.self 不授予管理范围，原业务 API 继续鉴权；管理员不得审批本人或审核自己的取消，exchange.DecideOrder 已补齐。无新 Goose 迁移，是否上线以 project-status 为准。
+approval 为已发布的只读聚合模块，修改审批中心或接入新审批来源时查看 `docs/integrations/approval.zh-CN.md`。来源私有 store 经宿主注入 reviewqueue.Source，中心不复制审批状态、付款或币账。启用时原福利/兑换管理入口集中到 /approvals，个人记录/配置及主动发币保留；停用时兼容旧入口。approval.self 不授予管理范围，原业务 API 继续鉴权；管理员不得审批本人或审核自己的取消，exchange.DecideOrder 已补齐。无新 Goose 迁移，是否上线以 project-status 为准。
 
 ## 已确认方向
 
@@ -43,12 +43,12 @@ approval 为已发布的只读聚合模块，开发前读取 docs/integrations/a
 - 新增业务前读取 `docs/architecture.md` 与 `docs/module-development.md`。Go 模块使用 `internal/modules/<id>`，通过宿主注册；前端页面与导航使用统一模块声明。
 - SQL 和生成代码归模块私有 `internal/store`；跨模块经注入的业务服务接口协作，不直接导入其他模块 store。
 - 接口默认受保护，由宿主强制鉴权；access 实施 SeAT 风格军团策略和本站 RBAC，未知能力拒绝。业务端点还必须检查目标对象，参考 access 的军团概览接口；不能只依赖 access.self。前端可见性不代替权限。
-- 2026-10-17 用户明确要求切换第三方 QQ 机器人：使用独立 NapCatQQ 服务与 OneBot 11，覆盖下方旧“仅官方 Bot”限制。数字 QQ 绑定与旧 OpenID 分开；首次保存 OneBot 配置后禁用官方回调，旧确认需重新验证码核验。管理员配置、签名回调、账号合并与迁移边界见 `docs/integrations/qq-onebot.zh-CN.md`，发布/真实联调以 project-status 为准。
+- 历史兼容（2026-10-17 的 NapCatQQ 与 OneBot 11 接入已由官方 WebSocket 取代）。数字 QQ 绑定与旧 OpenID 分开；旧版首次保存 OneBot 配置后禁用官方回调，旧确认需重新验证码核验。管理员配置、签名回调、账号合并与迁移边界见 `docs/integrations/qq-onebot.zh-CN.md`，发布/真实联调以 project-status 为准。
 - 已确认认证需求：EVE SSO / ESI 授权，手动填写 QQ 号与 KOOK 昵称用于后续社区确认；不等同于 QQ/KOOK OAuth 或已验证身份。QQ 机器人仅按官方 Bot API v2 接入；AppID、API 地址、群 OpenID、显示名称和启用状态由管理员在 `/account` 配置，App Secret 使用只写字段并由服务端加密保存。
 - 成员模型考虑一人多个 EVE 游戏账号：一个本站账号可绑定多个游戏角色，QQ/KOOK 资料按本站账号管理，令牌/职务/同步按角色独立保存。多角色绑定、主角色与解绑已实现，说明见 `docs/architecture.md`；普通登录不得隐式绑号，同名或相同社区资料不得触发自动合并。
 - 多角色参照 SeAT 的一个用户、一个主角色、多个小号模型，实施前读取 `docs/integrations/seat-multi-character.zh-CN.md`。主角色、登录角色、查看角色分离；本项目的显式绑定、归属冲突和独立 token 生命周期规则优先于 SeAT 的具体迁移行为。
 - Goose 30 账号合并采用独立 SSO 验证、会话绑定的短期预览及显式确认，见 `docs/integrations/account-merge.zh-CN.md`。用户确认 PAP、币和订单一起合并，保留原流水/审计及首次 `original_account_id`；不复制源账号的社区资料和本站权限。新增账号级数据须登记模块私有合并服务，迁移已有数据不取决于模块 UI 是否启用；普通添加角色仍拒绝归属冲突。
-- 资料完整度与社区确认状态分离，修改对应资料应使旧确认失效。EVE 身份登录与本站会话已实现，QQ/KOOK 手填资料与完整度门禁已实现，QQ 官方 Bot 配置与回调入口已实现，真实平台联调待完成；旧认证 SQL 草稿已清理，正式结构只读 `migrations/` 与模块私有 store。
+- 资料完整度与社区确认状态分离，修改对应资料应使旧确认失效。EVE 身份登录与本站会话已实现，QQ/KOOK 手填资料与完整度门禁已实现，QQ 接入与联调状态见 `docs/project-status.md`；旧认证 SQL 草稿已清理，正式结构只读 `migrations/` 与模块私有 store。
 
 ## UI 设计与 Skill 协作
 
@@ -68,7 +68,7 @@ approval 为已发布的只读聚合模块，开发前读取 docs/integrations/a
 - 当前能力维护在 `docs/project-status.md`，待做事项及验收条件集中到 `docs/backlog.md`，历史交付证据归 `docs/history/`；不将旧阶段“未发布”当成现状。文档清理保留来源、许可和发布/恢复证据。
 
 - 功能新增、修改、移除和影响使用的修复，必须在同一次交付中更新相关文档，不等待用户再次提醒。维护映射见 `CONTRIBUTING.md`。
-- 文档总入口为 `docs/README.md`，当前能力与待办以 `docs/project-status.md` 为准；行为变更记录到 `CHANGELOG.md` 的未发布部分，不虚构正式发布。
+- 文档总入口为 `docs/README.md`；行为变更记录到 `CHANGELOG.md` 的未发布部分，不虚构正式发布。
 - API、配置、迁移、权限、模块边界和 UI 变化分别同步对应契约与说明；EVE 接入说明已有中英文时同步两版。页面适配不扩大为全局规则。
 - 区分已实现、已验证、待真实联调和后续计划。阶段文档保留当时记录，过期步骤链接到当前指南；不要把历史测试当作本轮验证。
 - 文档只写占位符或明确的本地开发示例，不写真实密钥、令牌或生产连接串。交付前检查受影响文档的命令、配置名和相对链接。
@@ -77,7 +77,7 @@ approval 为已发布的只读聚合模块，开发前读取 docs/integrations/a
 
 ## 当前文档与待办基线
 
-- 生产版本、已上线能力见 `docs/project-status.md`；完整待办见 `docs/backlog.md`。联盟 PAP 支持手动与自动增量兑换，生产保留既有 manual 配置；勿将定时同步等同于已自动兑币。
+- 联盟 PAP 支持手动与自动增量兑换，生产保留既有 manual 配置；勿将定时同步等同于已自动兑币。
 - 公开运维元数据已按 SEC-01 在线复核；真实合同交付、配装写入、成员在线统计页面和完整首页动效验收分别按待办记录，不把历史模拟测试当成真实验证。
 - 下方带日期/Goose 的说明保留兼容边界；已被“最新统一发放约定”覆盖的旧手动流程不作为新增功能依据。
 
@@ -103,7 +103,7 @@ approval 为已发布的只读聚合模块，开发前读取 docs/integrations/a
 
 - Goose 42 补损取消采用申请人 request_cancel、非本人管理者 approve_cancel/reject_cancel；取消待审继续核对合同。确认需要游戏未付款勾选及缓存证据复核，缺失合同不自动证明未付款；仅释放 KM 资格，永久保留交付合同占用与审计。存在 cancel_requested 时禁止回退旧程序，见福利中英文指南。
 
-- Goose 41：自动合同结算新编号统一 EX/SRP/PVP-YYYYMMDD-大写 UUID v4，UTC 创建日期，数据库生成并永久保存，账号合并不改号。既有 GNV-EX/GNV-WF 原编号兼容；旧文档固定 GNV 前缀描述只适用历史单。其他福利 WF 编号不新增自动交付。产生新编号后禁止回退旧匹配逻辑/Down。
+- 历史编号（Goose 41，Goose 94 起新单按上文短编号规则）。当时自动合同结算采用 EX/SRP/PVP-YYYYMMDD-大写 UUID v4，UTC 创建日期，数据库生成并永久保存，账号合并不改号。既有 GNV-EX/GNV-WF 原编号兼容；旧文档固定 GNV 前缀描述只适用历史单。其他福利 WF 编号不新增自动交付。产生该版编号后禁止回退旧匹配逻辑/Down。
 
 - 2026-09-21 补损新规则：srp/solo 配置独立 loss_rate_bps 与 loss_cap_minor，批准冻结策略、已批准金额不重算。现金交付按完整 GNV-WF-案件编号自动匹配接收角色合同缓存，校验当前绑定/福利管理权限、军团、收款方向、精确金额、状态/指纹、全局唯一占用；未完成不算发放。execute/void/complete/link_delivery 不再用于新补损操作，已手工关联历史按旧证据继续核对。无新迁移，前后端需一起发布，最新中英文福利文档优先于下方旧人工交付说明。
 
@@ -115,7 +115,7 @@ approval 为已发布的只读聚合模块，开发前读取 docs/integrations/a
 
 - PVP (`solo`) 补损核价已复用 market：购舰合同价优先，未填合同则船体＋击毁全部物品（毁损＋掉落）按吉他中间价及统一比例；报价快照归福利，网络在事务前。缺价不批准小计，人工改价须明确选择并说明原因；批准后不得重核价。军团补损仍人工金额＋有效出勤，交付合同独立确认。最新规则见 `docs/integrations/welfare.zh-CN.md`，旧人工计价描述不能覆盖本条。
 
-- welfare 为 Goose 31 本地首版，开发前读取 `docs/integrations/welfare.zh-CN.md`。补损/成长/旗舰使用人工核价与交付凭证；资格默认待核实，Active 月人工确认，不把附录待定参数设成默认规则。`corporation.welfare` 不从游戏职务自动获得，规则/主动发币/冲正仅当前站点管理员，禁止自审自交付。发币经宿主注入 exchange 的 `WelfareGrantTx`，同事务写单据/币账/审计；固定来源、幂等、全额冲正。福利账号合并参与方始终注册，冲突预留阻止合并，保留首次归属；已有福利记录后不能回退到遗漏参与方的旧程序。
+- 修改福利模块时查看 `docs/integrations/welfare.zh-CN.md`。Goose 31 首版使用人工核价与交付凭证。现行核价与人工复核条件按福利指南，交付按上文统一发放约定。资格默认待核实，Active 月人工确认，不把附录待定参数设成默认规则。`corporation.welfare` 不从游戏职务自动获得，规则/主动发币/冲正仅当前站点管理员，禁止自审自交付。发币经宿主注入 exchange 的 `WelfareGrantTx`，同事务写单据/币账/审计；固定来源、幂等、全额冲正。福利账号合并参与方始终注册，冲突预留阻止合并，保留首次归属；已有福利记录后不能回退到遗漏参与方的旧程序。
 
 - attendance/PAP 为 Goose 24，Goose 25 独立 exchange 模块，Goose 26 支持 PAP 手动或自动兑换果壳币，默认手动（来源业务与币流水同事务；更正按原比例，兑换配置/手动兑币仅站点管理员）；开发前读取 `docs/integrations/attendance.zh-CN.md`。活动与在线统计分离，按账号对角色区间取并集，不把缺样/失败当离线。
 - 活动历史账号归属不随解绑转移；在线数据随凭据删除、按采样时军团过滤。点名仅使用操作者本人角色，人工修订不被自动抓取覆盖。回退旧版必须先阻塞 online 目标并取消其队列作业。
@@ -127,7 +127,7 @@ approval 为已发布的只读聚合模块，开发前读取 docs/integrations/a
 
 - 成长福利新项目使用 growth_fitting_<fitting_id>，由军团配置库选择，奖励支持配装舰船、SDE 物品和果壳币组合。配置仅管理员，申请保存版本快照，完成交付时与币账审计同事务；每项目每账号一次，历史资格仍人工核实。旧四舰型兼容但不自动映射历史。新增记录后不可回退到忽略奖励快照/入币的旧程序，详见福利中英文文档。
 
-- Goose 37 统一实物奖励库归 exchange：配装＋物品，不含币；成长福利经宿主注入引用并冻结版本，币单独配置。库内容编辑下架清零库存，历史订单按原快照处理；跨内容版本取消只退款不补新库存。旧数据原地兼容，已有礼包后不可回退旧程序，详见兑换中英文指南。
+- 统一实物奖励库归 exchange。Goose 37 初版为配装和物品，Goose 47 起支持 PLEX 和 ISK，果壳币仍独立配置。成长福利经宿主注入引用并冻结版本，币单独配置。库内容编辑下架清零库存，历史订单按原快照处理；跨内容版本取消只退款不补新库存。旧数据原地兼容，已有礼包后不可回退旧程序，详见兑换中英文指南。
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
