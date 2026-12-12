@@ -7,18 +7,28 @@ import "./emblem-hologram.css";
 const secondsPerRevolution = 12;
 const wrap = (degrees: number) => ((degrees % 360) + 360) % 360;
 
+// Travel around an ellipse at a steady phase. Each face stays readable for
+// longer, while dragging and keyboard input still use the actual angle.
+const faceSpeed = 0.52;
+const radians = Math.PI / 180;
+
 export function EmblemHologram() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(true);
   const [angle, setAngle] = useState(16);
   const drag = useRef<{ id: number; x: number; start: number } | null>(null);
-  const pose = useRef({ time: 0, degrees: 16 });
+  const pose = useRef({ time: 0, degrees: 16, x: 0, y: 0 });
+  const pointer = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => {
-      if (motion.matches) setAngle(wrap(Math.round(pose.current.degrees)));
+      if (motion.matches) {
+        pointer.current = { x: 0, y: 0 };
+        pose.current.x = pose.current.y = 0;
+        setAngle(wrap(Math.round(pose.current.degrees)));
+      }
       setPaused(motion.matches);
     };
     update();
@@ -31,17 +41,23 @@ export function EmblemHologram() {
     const ctx = element?.getContext("2d");
     if (!element || !ctx) return;
     const model = pose.current;
+    const start = model.degrees * radians;
+    let phase = Math.atan2(Math.sin(start), faceSpeed * Math.cos(start));
     let visible = false, frame = 0, last = 0;
     const paint = () => {
       if (!paused) element.setAttribute("aria-valuenow", String(wrap(Math.round(model.degrees))));
-      drawEmblem(ctx, model.time, model.degrees * Math.PI / 180);
+      drawEmblem(ctx, model.time, model.degrees * radians, model.x, model.y);
     };
     const tick = (now: number) => {
       if (now - last >= 1000 / 30 - 1) {
         const dt = last ? (now - last) / 1000 : 0;
         last = now;
         model.time += dt;
-        model.degrees = wrap(model.degrees + dt * 360 / secondsPerRevolution);
+        phase = (phase + dt * 2 * Math.PI / secondsPerRevolution) % (2 * Math.PI);
+        model.degrees = wrap(Math.atan2(faceSpeed * Math.sin(phase), Math.cos(phase)) / radians);
+        const ease = 1 - Math.exp(-dt * 7);
+        model.x += (pointer.current.x - model.x) * ease;
+        model.y += (pointer.current.y - model.y) * ease;
         paint();
       }
       frame = requestAnimationFrame(tick);
@@ -82,7 +98,7 @@ export function EmblemHologram() {
     setAngle(next);
     setPaused(true);
     const ctx = canvas.current?.getContext("2d");
-    if (ctx) drawEmblem(ctx, pose.current.time, next * Math.PI / 180);
+    if (ctx) drawEmblem(ctx, pose.current.time, next * radians, pose.current.x, pose.current.y);
   }
 
   const toggleLabel = paused ? msg("播放全息投影") : msg("暂停全息投影");
@@ -106,10 +122,16 @@ export function EmblemHologram() {
         }}
         onPointerMove={(event) => {
           const active = drag.current;
+          if (!active && !paused && event.pointerType === "mouse") {
+            const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+            pointer.current.x = (event.clientX - left) / width - 0.5;
+            pointer.current.y = (event.clientY - top) / height - 0.5;
+          }
           if (!active || active.id !== event.pointerId || !event.currentTarget.hasPointerCapture(active.id)) return;
           const dx = event.clientX - active.x;
           if (Math.abs(dx) > 2 || paused) turn(active.start + dx * 360 / event.currentTarget.clientWidth);
         }}
+        onPointerLeave={() => { pointer.current = { x: 0, y: 0 }; }}
         onLostPointerCapture={() => { drag.current = null; }}
         onKeyDown={(event) => {
           const degrees = pose.current.degrees;

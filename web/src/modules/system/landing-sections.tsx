@@ -6,7 +6,7 @@ import {
   UsersRound,
   Crosshair,
   Gem,
-  ArrowRight,
+  Navigation,
   Headset,
   ShieldCheck,
   PackageOpen,
@@ -132,6 +132,7 @@ const operations = [
     tip: "出发前先看舰队公告，确认集结星系和建制，再上 Mumble 听指挥。",
     art: "/images/home-nyx.png",
     ship: "夜神级",
+    designation: "Nyx",
   },
   {
     icon: Compass,
@@ -140,6 +141,7 @@ const operations = [
     tip: "第一次进死亡空间？把配装发到群里，让老队员帮你看一眼。",
     art: "/images/home-machariel.png",
     ship: "马克瑞级",
+    designation: "Machariel",
   },
   {
     icon: Pickaxe,
@@ -148,6 +150,7 @@ const operations = [
     tip: "加入矿队前，先问清要采哪种矿、驾驶哪条船、在哪儿交矿。",
     art: "/images/home-rorqual.png",
     ship: "长须鲸级",
+    designation: "Rorqual",
   },
 ] as const;
 
@@ -175,6 +178,7 @@ export function FleetChapters({
   variant?: "fleet" | "support";
 }) {
   const [selected, setSelected] = useState(0);
+  const operation = operations[selected];
   if (variant === "support") {
     return (
       <section
@@ -216,7 +220,7 @@ export function FleetChapters({
       aria-labelledby="fleet-title"
     >
       <div className="landing-width landing-page-content">
-        <div>
+        <div className="landing-operation-heading">
           <span className="landing-kicker" aria-hidden="true">
             Fleet operations
           </span>
@@ -227,7 +231,7 @@ export function FleetChapters({
           role="group"
           aria-labelledby="fleet-title"
         >
-          {operations.map(({ icon: Icon, title, text }, index) => (
+          {operations.map(({ icon: Icon, title }, index) => (
             <button
               type="button"
               className="landing-activity"
@@ -236,17 +240,16 @@ export function FleetChapters({
               aria-controls="operation-preview"
               onClick={() => setSelected(index)}
             >
-              <Icon size={22} aria-hidden="true" />
-              <span>
-                <strong>{msg(title)}</strong>
-                <span>{msg(text)}</span>
-              </span>
-              <ArrowRight size={18} aria-hidden="true" />
+              <Icon size={20} aria-hidden="true" />
+              {msg(title)}
             </button>
           ))}
         </div>
         <figure id="operation-preview" className="landing-hero-stage">
           <div className="landing-operation-art">
+            <span className="landing-ship-id" aria-hidden="true">
+              <i />{msg(operation.ship)}<span lang="en">{operation.designation}</span>
+            </span>
             {operations.map(({ art, ship }, index) => (
               <img
                 key={art}
@@ -260,8 +263,15 @@ export function FleetChapters({
             ))}
           </div>
           <figcaption aria-live="polite" aria-atomic="true">
-            <span>{msg("出发准备")}</span>
-            {msg(operations[selected].tip)}
+            {operations.map(({ title, text }, index) => (
+              <p className="landing-operation-summary" key={title} hidden={selected !== index}>
+                {msg(text)}
+              </p>
+            ))}
+            <div className="landing-briefing">
+              <strong><Navigation size={16} aria-hidden="true" />{msg("出发准备")}</strong>
+              <p>{msg(operation.tip)}</p>
+            </div>
           </figcaption>
         </figure>
       </div>
@@ -277,9 +287,9 @@ export function JoiningSteps() {
       </h2>
       <ol>
         {[
-          ["01", "认识我们", "加入 QQ 招募群，联系群内管理员。"],
-          ["02", "加入军团", "在游戏中搜索 Glory Navy，提交入团申请。"],
-          ["03", "准备出发", "使用 EVE 账号登录 SeAT，绑定常用角色。"],
+          ["01", "联系招募", "加入 QQ 招募群，联系群内管理员。"],
+          ["02", "游戏申请", "在游戏中搜索 Glory Navy，提交入团申请。"],
+          ["03", "绑定角色", "入团后用 EVE 登录 SeAT，绑定常用角色。"],
         ].map(([num, title, text]) => (
           <li key={num} className="landing-reveal">
             <span aria-hidden="true">{num}</span>

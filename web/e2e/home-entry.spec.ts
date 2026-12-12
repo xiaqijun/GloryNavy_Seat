@@ -116,7 +116,7 @@ test("public home does not read private module or business data", async ({
   await setup(page, "anonymous");
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "GloryNavy", exact: true }),
+    page.getByRole("heading", { name: "荣耀海军", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "使用 EVE Online 登录" }),
@@ -277,7 +277,7 @@ for (const width of [320, 375, 768, 1440]) {
         await expect(panel).toBeVisible();
       }
       await expect(
-        page.getByRole("heading", { name: "GloryNavy", exact: true }),
+        page.getByRole("heading", { name: locale === "en" ? "Glory Navy" : "荣耀海军", exact: true }),
       ).toHaveCSS("opacity", "1");
       // Navigation remains reachable, with every target below the sticky header.
       for (const id of ["strength", "fleet", "support", "join"]) {
@@ -367,13 +367,25 @@ test("the hologram revolves continuously past the back and across zero", async (
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60_000));
   await page.clock.runFor(64);
   const start = await degrees();
-  for (let step = 1; step <= 4; step++) {
-    await page.clock.fastForward(3000);
-    const distance = (await degrees() - start + 360) % 360;
-    const expected = step * 90;
-    const difference = Math.abs(distance - expected);
-    expect(Math.min(difference, 360 - difference)).toBeLessThanOrEqual(2);
-  }
+  const distance = async () => (await degrees() - start + 360) % 360;
+  await page.clock.fastForward(3000);
+  const quarter = await distance();
+  expect(quarter).toBeGreaterThan(45);
+  expect(quarter).toBeLessThan(135);
+  await page.clock.fastForward(3000);
+  expect(Math.abs(await distance() - 180)).toBeLessThanOrEqual(3);
+  await page.clock.fastForward(3000);
+  expect(Math.abs(await distance() - quarter - 180)).toBeLessThanOrEqual(3);
+  await page.clock.fastForward(3000);
+  const full = await distance();
+  expect(Math.min(full, 360 - full)).toBeLessThanOrEqual(3);
+  // Start from a known face to check that it lingers before passing the rim.
+  await page.getByRole("slider").press("Enter");
+  await page.getByRole("button", { name: "播放全息投影" }).click();
+  await page.clock.runFor(48);
+  await page.clock.fastForward(1500);
+  expect(await degrees()).toBeLessThan(36);
+  expect(await degrees()).toBeGreaterThan(20);
 });
 
 test("dragging the hologram changes its depth view without changing chapters", async ({ page }) => {
@@ -631,4 +643,38 @@ test("one retry restores both unavailable public statistics", async ({ page }) =
   await expect(page.locator(".landing-stat dd").first()).toHaveText("379");
   await expect(page.locator(".landing-stat dd").nth(1)).toHaveText("105");
   await expect(retry).toHaveCount(0);
+});
+
+test("scrolling updates the share link without adding history entries", async ({page}) => {
+  await setup(page, "anonymous");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?view=public#home");
+  await expect(page.locator("#home")).toHaveAttribute("data-active", "true");
+  const entries = await page.evaluate(() => history.length);
+  for (const [key, id] of [["PageDown", "strength"], ["End", "join"]]) {
+    await page.keyboard.press(key);
+    await expect(page.locator("#" + id)).toHaveAttribute("data-active", "true");
+    await expect(page).toHaveURL("/?view=public#" + id);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+  }
+  await page.locator(".landing-nav a[href='#fleet']").click();
+  await expect(page).toHaveURL("/?view=public#fleet");
+  await page.goBack();
+  await expect(page.locator("#join")).toHaveAttribute("data-active", "true");
+});
+
+test("short phones show the selected activity's briefing without another swipe", async ({page}) => {
+  await setup(page, "anonymous");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const lang of ["zh-CN", "en"]) {
+    await page.goto("/?lang=" + lang + "#fleet");
+    await expect(page.locator("#fleet")).toHaveAttribute("data-active", "true");
+    for (const button of await page.locator("#fleet .landing-activity").all()) {
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".landing-briefing")).toBeInViewport({ratio:1});
+      await expect(page.locator("#fleet .landing-operation-summary:visible")).toHaveCount(1);
+    }
+  }
 });

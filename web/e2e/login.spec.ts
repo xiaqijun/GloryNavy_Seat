@@ -51,7 +51,7 @@ test("protected pages return to the public home without a standalone login", asy
   await expect(
     page.getByRole("button", { name: "使用 EVE Online 登录" }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "GloryNavy", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "荣耀海军", exact: true })).toBeVisible();
   await expect(page.locator(".sidebar, .topbar")).toHaveCount(0);
 });
 

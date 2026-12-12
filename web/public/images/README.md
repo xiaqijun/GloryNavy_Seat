@@ -1,5 +1,9 @@
 # Glory Navy website artwork
 
+## Recruitment preview (2026-12-13)
+
+The preview reuses the original ship plates. The support panorama combines the pilot and supplies from `glory-navy-support.webp` with the Avatar against `home-space.webp`. The recruitment formation uses the Avatar and Machariel over the existing sunrise. The activity switcher retains the three original gallery images. No new assets are required.
+
 ## Recruitment homepage (2026-12-12)
 
 The hero uses the lightning bolt and twelve stars from the existing Glory Navy corporation emblem. The geometry is defined in [emblem-projection.ts](../../src/modules/system/emblem-projection.ts). The 1200 × 630 social preview `glory-navy-hologram.png` shows the same emblem and orbital sunrise. The original logo remains the site icon and static fallback.

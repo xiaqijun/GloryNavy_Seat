@@ -19,22 +19,23 @@ const stars = Array.from({ length: 12 }, (_, i) => {
 
 // Two outward-facing reliefs share one rim. Rotate the entire assembly,
 // including the edge markings, in a single perspective coordinate system.
-export function drawEmblem(c: CanvasRenderingContext2D, seconds: number, yaw: number) {
+export function drawEmblem(c: CanvasRenderingContext2D, seconds: number, yaw: number, lookX = 0, lookY = 0) {
   const w = c.canvas.width, h = c.canvas.height;
   c.resetTransform();
   c.clearRect(0, 0, w, h);
   const unit = Math.min(w / 650, h / 604);
   c.setTransform(unit, 0, 0, unit, w / 2, h / 2);
   c.lineJoin = "round";
-  const tilt = -0.075 + 0.035 * Math.sin(seconds * 0.68);
-  const cy = -36 + 4 * Math.sin(seconds * 1.15);
+  const tilt = -0.075 + 0.035 * Math.sin(seconds * 0.68) + lookY * 0.13;
+  const cy = -36 + 4 * Math.sin(seconds * 1.15) + lookY * 13;
+  const cx = lookX * 32;
   const cos = Math.cos(yaw), sin = Math.sin(yaw);
   const near = cos >= 0 ? 1 : -1;
   const rim = 7;
   const project = (x: number, y: number, z: number): Point => {
     const depth = z * cos - x * sin;
     const factor = 980 / (980 - depth * Math.cos(tilt) - y * Math.sin(tilt));
-    return [(x * cos + z * sin) * factor,
+    return [cx + (x * cos + z * sin) * factor,
       cy + (y * Math.cos(tilt) - depth * Math.sin(tilt)) * factor];
   };
   function path(points: Point[], fill: Brush | null, line = "", width = 1) {
@@ -64,6 +65,14 @@ export function drawEmblem(c: CanvasRenderingContext2D, seconds: number, yaw: nu
   light.addColorStop(0.17, "#ffad385c");
   light.addColorStop(1, "#ff8a0000");
   path([[-62, base], [-227, -95], [227, -95], [62, base]], light);
+  // The emitter stays fixed while its inner beams track the moving rim.
+  const reach = 56 + Math.abs(cos) * 122;
+  for (const sign of [-1, 1]) {
+    const x = cx + sign * reach;
+    path([[sign * 23, base], [x - 16, cy], [x + 16, cy]], light);
+    path([[sign * 37, base], [x, cy]], null, "#ffe4a45c", 1.4);
+  }
+  glow(cx, cy + 193, 126, 44, "#ffb03b85");
   for (let i = 0; i < 37; i++) {
     const x = Math.sin(i * 234.1 + seconds * 0.16);
     const spread = i % 6 ? 1.5 : 14;
@@ -218,7 +227,7 @@ export function drawEmblem(c: CanvasRenderingContext2D, seconds: number, yaw: nu
   }
   if (Math.abs(scan - cy) < 201) {
     const beam = 45 + 193 * Math.abs(cos);
-    glow(0, scan, beam, 9, "#ffbb485c");
-    glow(0, scan, beam + 4, 1.25, "#fff8d9cf");
+    glow(cx, scan, beam, 9, "#ffbb485c");
+    glow(cx, scan, beam + 4, 1.25, "#fff8d9cf");
   }
 }

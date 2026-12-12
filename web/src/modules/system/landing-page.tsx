@@ -50,6 +50,9 @@ export default function LandingPage() {
       "--landing-header-height",
     );
     let frame = 0;
+    let shareTimer = 0;
+    const supportsScrollEnd = 'onscrollend' in document;
+    let manualScroll = false;
     let layoutFrame = 0;
     let headerHeight = 0;
     let positions: { id: string; top: number }[] = [];
@@ -80,6 +83,33 @@ export default function LandingPage() {
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
+    // A gesture can span long pauses between paints. Don't time out the
+    // intent before its first scroll. Focus and layout restoration are not
+    // gestures, and explicit links still push their own history entries.
+    const stopSharing = () => {
+      window.clearTimeout(shareTimer);
+      manualScroll = false;
+    };
+    const syncShareLink = () => {
+      if (!manualScroll || destination) return;
+      stopSharing();
+      // scrollend may arrive before the frame scheduled by the last scroll.
+      cancelAnimationFrame(frame);
+      update();
+      const hash = "#" + active;
+      if (!element.isConnected || location.pathname !== "/" || location.hash === hash) return;
+      if (active === "home" && (!location.hash || location.hash === "#main")) return;
+      if (location.hash && location.hash !== "#main" &&
+        !sections.some(({ id }) => "#" + id === location.hash)) return;
+      void navigate({ search: location.search, hash }, { replace: true, preventScrollReset: true });
+    };
+    const onScroll = () => {
+      schedule();
+      if (manualScroll && !supportsScrollEnd) {
+        window.clearTimeout(shareTimer);
+        shareTimer = window.setTimeout(syncShareLink, 300);
+      }
+    };
     const interruptNavigation = () => {
       if (!destination) return;
       cancelAnimationFrame(navigationFrame);
@@ -87,14 +117,25 @@ export default function LandingPage() {
       delete element.dataset.chapterScrolling;
       schedule();
     };
+    const beginManualScroll = () => {
+      interruptNavigation();
+      window.clearTimeout(shareTimer);
+      manualScroll = true;
+    };
     const interruptOnScrollKey = (event: KeyboardEvent) => {
-      if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " ", "Escape"].includes(event.key))
-        interruptNavigation();
+      if (event.key === "Escape" && destination) {
+        beginManualScroll();
+        syncShareLink();
+      }
+      if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key))
+        beginManualScroll();
     };
     const interruptOnScrollbar = (event: PointerEvent) => {
-      if (event.target === html) interruptNavigation();
+      if (event.target === html) beginManualScroll();
+      else stopSharing();
     };
     const chooseChapter = (event: MouseEvent) => {
+      stopSharing();
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href^='#']") : null;
       const section = sections.find(section => section.id === anchor?.hash.slice(1));
@@ -150,6 +191,7 @@ export default function LandingPage() {
     };
     const followHash = () => {
       interruptNavigation();
+      stopSharing();
       // Keep old links after merging history and strength into one page.
       const id =
         location.hash === "#about" ? "strength" : location.hash.slice(1);
@@ -169,26 +211,29 @@ export default function LandingPage() {
     // This page is lazy-loaded; the initial hash can precede its DOM.
     measure();
     const initialFrame = requestAnimationFrame(() => { if (!destination) followHash(); });
-    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("scrollend", syncShareLink);
     window.addEventListener("resize", scheduleMeasure);
     element.addEventListener("click", chooseChapter);
     window.addEventListener("popstate", interruptNavigation);
     window.addEventListener("hashchange", followHash);
-    window.addEventListener("wheel", interruptNavigation, { passive: true });
-    window.addEventListener("touchmove", interruptNavigation, { passive: true });
+    window.addEventListener("wheel", beginManualScroll, { passive: true });
+    window.addEventListener("touchmove", beginManualScroll, { passive: true });
     window.addEventListener("pointerdown", interruptOnScrollbar, { passive: true });
     window.addEventListener("keydown", interruptOnScrollKey);
     const observer = new ResizeObserver(scheduleMeasure);
     observer.observe(header);
     sections.forEach((section) => observer.observe(section));
     return () => {
-      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("scrollend", syncShareLink);
+      stopSharing();
       window.removeEventListener("resize", scheduleMeasure);
       element.removeEventListener("click", chooseChapter);
       window.removeEventListener("popstate", interruptNavigation);
       window.removeEventListener("hashchange", followHash);
-      window.removeEventListener("wheel", interruptNavigation);
-      window.removeEventListener("touchmove", interruptNavigation);
+      window.removeEventListener("wheel", beginManualScroll);
+      window.removeEventListener("touchmove", beginManualScroll);
       window.removeEventListener("pointerdown", interruptOnScrollbar);
       window.removeEventListener("keydown", interruptOnScrollKey);
       observer.disconnect();
@@ -284,9 +329,12 @@ export default function LandingPage() {
               <p className="landing-kicker" lang="en">
                 EVE Online <span aria-hidden="true">/</span> Tranquility
               </p>
-              <h1 id="landing-title" aria-label="GloryNavy">{msg("荣耀海军")}</h1>
+              <h1 id="landing-title">{msg("荣耀海军")}</h1>
               <p className="landing-tagline">
-                {msg("从晨曦到宁静，下一场会战等你入队。")}
+                {msg("从晨曦到宁静，为战斗而集结。")}
+              </p>
+              <p className="landing-positioning">
+                {msg("00 主权战、舰队 PVP 与工业生产，欢迎新老舰长。")}
               </p>
               <div className="landing-hero-actions">
                 <a className="landing-primary" href="#join">
@@ -311,6 +359,13 @@ export default function LandingPage() {
           aria-labelledby="strength-title"
         >
           <div className="landing-width landing-page-content">
+            <figure className="landing-history-plate">
+              <img src="/images/home-machariel.png" alt={msg("马克瑞级")} loading="lazy" />
+              <figcaption>
+                <strong>80+</strong>
+                <span>{msg("晨曦服 · 单军团「小马队」")}</span>
+              </figcaption>
+            </figure>
             <div className="landing-introduction-grid">
               <div className="landing-introduction-heading">
                 <span className="landing-kicker" aria-hidden="true">Corporation history</span>
@@ -320,11 +375,11 @@ export default function LandingPage() {
               <dl className="landing-history">
                 <div>
                   <dt>2016</dt>
-                  <dd>{msg("荣耀海军成立于晨曦服，投身 00 主权争夺战。我们曾以单军团之力，集结一支 80 多人的「小马队」。")}</dd>
+                  <dd><strong>{msg("晨曦启航")}</strong>{msg("荣耀海军成立于晨曦服，投身 00 主权争夺战。我们曾以单军团之力，集结一支 80 多人的「小马队」。")}</dd>
                 </div>
                 <div>
                   <dt>2021.08</dt>
-                  <dd>{msg("一群老战友在宁静服重建荣耀海军。我们专注小而精的 00 PVP，老玩家带队实战，工业团队保障后勤。")}</dd>
+                  <dd><strong>{msg("宁静重建")}</strong>{msg("一群老战友在宁静服重建荣耀海军。我们专注小而精的 00 PVP，老玩家带队实战，工业团队保障后勤。")}</dd>
                 </div>
               </dl>
             </div>
@@ -337,6 +392,12 @@ export default function LandingPage() {
           className="landing-page landing-join"
           aria-labelledby="join-title"
         >
+          <div className="landing-rally" aria-hidden="true">
+            <img src="/images/home-avatar.png" loading="lazy" alt="" />
+            <img src="/images/home-machariel.png" loading="lazy" alt="" />
+            <img src="/images/home-machariel.png" loading="lazy" alt="" />
+            <img src="/images/home-machariel.png" loading="lazy" alt="" />
+          </div>
           <div className="landing-width landing-page-content">
             <div className="landing-join-inner">
               <div>
@@ -364,12 +425,12 @@ export default function LandingPage() {
                       : msg("复制 QQ 群号")}
                   </button>
                   <a
-                    className="landing-secondary"
+                    className="landing-community"
                     href="https://kook.vip/h9CYhU"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    {msg("加入 KOOK")}
+                    {msg("加入 KOOK 社区")}
                     <ArrowUpRight size={18} aria-hidden="true" />
                   </a>
                 </div>
@@ -406,7 +467,7 @@ export default function LandingPage() {
               </ul>
             </section>
             <footer className="landing-footer">
-              <span>GloryNavy</span>
+              <span>Glory Navy</span>
               <p>
                 {msg("EVE Online 玩家军团网站。EVE Online 及官方舰船素材归 CCP 所有。")}
               </p>

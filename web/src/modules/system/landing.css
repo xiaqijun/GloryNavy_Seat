@@ -10,7 +10,9 @@ html:has(.public-home[data-chapter-scrolling]) { scroll-snap-type: none; }
 
 .public-home {
   --gutter: max(6.8vw, (100vw - 1600px) / 2);
-  --horizon: #070e15;
+  --horizon: #0c1826;
+  --hero-shade: #1128447a;
+  --bar: #122237;
   --signal: #ffc071;
   --trace: rgb(204 222 242 / 21%);
   --secondary-ink: #c3ced9;
@@ -20,7 +22,9 @@ html:has(.public-home[data-chapter-scrolling]) { scroll-snap-type: none; }
   overflow-x: clip;
 }
 html[data-theme="dark"] .public-home {
-  --horizon: #04090e;
+  --horizon: #03070c;
+  --hero-shade: #01050ae0;
+  --bar: #050a10;
   --signal: #ffb35f;
   --secondary-ink: #b2bfcb;
 }
@@ -78,17 +82,17 @@ html[data-theme="dark"] .public-home {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: #070e15f7;
+  background: var(--bar);
   border-bottom: 1px solid var(--trace);
   color: #fff;
 }
 @supports (backdrop-filter: blur(16px)) {
   @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
     .landing-topbar {
-      background: rgb(6 13 21 / 77%);
+      background: color-mix(in srgb, var(--bar) 81%,transparent);
       backdrop-filter: blur(16px);
     }
-    .public-home[data-chapter-scrolling] .landing-topbar { backdrop-filter: none; background: #070e15f5; }
+    .public-home[data-chapter-scrolling] .landing-topbar { backdrop-filter: none; background: var(--bar); }
   }
 }
 .landing-header {
@@ -186,6 +190,7 @@ html[data-theme="dark"] .public-home {
 .public-home .landing-primary:focus-visible { outline-color: #fff; }
 .landing-primary svg { transition: translate .2s; }
 .landing-hero-actions .landing-primary:hover svg { translate: 4px; }
+html[data-theme="dark"] .landing-formation { filter: brightness(.72) saturate(.9); }
 .landing-login:disabled { opacity: .7; cursor: wait; }
 .landing-pager {
   position: fixed;

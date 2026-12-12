@@ -23,7 +23,7 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, #06101a94,transparent 56%),
+    linear-gradient(90deg, var(--hero-shade),transparent 63%),
     linear-gradient(0deg,var(--horizon) 0%,rgb(5 12 19 / 75%) 12%,transparent 39%);
 }
 .landing-error-wrap { position: relative; top: 12px; z-index: 1; }
@@ -72,7 +72,27 @@ html[lang="en"] .public-home .landing-hero h1 {
   font-size: clamp(17px,1.35vw,26px);
   line-height: 1.65;
   letter-spacing: .075em;
-  color: #d5dce4;
+  color: #fff;
+  font-weight: 560;
+}
+.public-home .landing-positioning {
+  margin-top: .55em;
+  font-size: clamp(15px, 1.08vw, 21px);
+  line-height: 1.65;
+  letter-spacing: .02em;
+  color: var(--secondary-ink);
+  max-width: min(32em, 40vw);
+  text-wrap: balance;
+}
+@media (max-aspect-ratio: 1/1) {
+  .public-home .landing-positioning { max-width: 32em; font-size: 14px; }
+}
+@media (max-height: 675px) {
+  .public-home .landing-positioning { font-size: 13px; line-height: 1.45; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .public-home .landing-hero .landing-tagline { margin-top: 8px; font-size: 15px; }
+  .public-home .landing-hero .landing-positioning { margin-top: 4px; }
 }
 html[lang="en"] .public-home .landing-tagline {
   letter-spacing: .01em;
@@ -80,7 +100,7 @@ html[lang="en"] .public-home .landing-tagline {
   text-wrap: balance;
 }
 .landing-hero-actions {
-  margin-top: clamp(30px,5svh,68px);
+  margin-top: clamp(24px,4.3svh,58px);
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
