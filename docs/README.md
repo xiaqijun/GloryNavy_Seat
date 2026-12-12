@@ -1,5 +1,7 @@
 # 项目文档
 
+开发与迁移时按模块查阅[业务兼容与回退边界](agent-compatibility.md)。
+
 工作台短屏分列已发布：[2026-12-03 底部入口可见性与生产验证](history/workspace-short-screen-release-20261203.md)。
 
 QQ 机器人切回官方：[中文指南](integrations/qq-official.zh-CN.md) / [English](integrations/qq-official.en.md)，隔离数据库验证已通过，当前运行配置见[项目状态](project-status.md)。
