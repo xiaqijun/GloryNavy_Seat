@@ -81,7 +81,7 @@
 
 ## Skill 参考与适配记录
 
-本次参考本机 ui-ux-pro-max SKILL.md 的 Master + Overrides 组织方式及 quick-reference.md 的视觉层级、响应式、对比度和错误清晰度要求。
+本次参考 `ui-ux-pro-max` 技能的 Master + Overrides 组织方式及包内 `references/quick-reference.md` 的视觉层级、响应式、对比度和错误清晰度要求。
 
 - 定向检索 `accessible authentication --domain ux`：命中 Accessible Authentication、ARIA Labels、Compact Control Semantics，采用 OAuth 可达性、交互名称和原生控件要求；密码/粘贴建议与当前 SSO 页面无直接关系，不添加密码表单。
 - 定向检索 `loading error state --stack react`：命中 ErrorHandling 的错误边界与异步错误处理；采用两者职责分离，不将状态提升等无关建议写为本页强制要求。
