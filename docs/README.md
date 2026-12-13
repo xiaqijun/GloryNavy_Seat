@@ -2,7 +2,7 @@
 
 开发与迁移时按模块查阅[业务兼容与回退边界](agent-compatibility.md)。
 
-公开军团首页已更新，见[五屏招募体验](ui/homepage.md)和[2026-12-13 生产验证](history/gnv-recruit-release-20261213.md)。
+公开军团首页已更新，见[章节场景与公开战绩](ui/homepage.md)、[最新生产验证](history/gnv-arrival-release-20261213.md)和[上一版五屏招募记录](history/gnv-recruit-release-20261213.md)。
 
 工作台短屏分列已发布：[2026-12-03 底部入口可见性与生产验证](history/workspace-short-screen-release-20261203.md)。
 
