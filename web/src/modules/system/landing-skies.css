@@ -1,0 +1,89 @@
+/* Crossfade behind the whole document, never through a chapter's text. */
+.public-home { isolation: isolate; }
+.landing-worlds {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.landing-worlds .landing-sky {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity .48s ease-out;
+}
+.landing-worlds [data-lit="true"],
+.public-home[data-chapter="fleet"]:has(#fleet[data-sector="pvp"]) .landing-sky[data-sector="pvp"],
+.public-home[data-chapter="fleet"]:has(#fleet[data-sector="pve"]) .landing-sky[data-sector="pve"],
+.public-home[data-chapter="fleet"]:has(#fleet[data-sector="industry"]) .landing-sky[data-sector="industry"] {
+  opacity: 1;
+  transition-duration: .64s;
+}
+.landing-nebula {
+  background: linear-gradient(90deg,var(--horizon) 7%,#0a1421e3 35%,transparent 82%),
+    url("/images/home-space.webp") right center / cover;
+}
+.landing-sector img, .landing-harbour img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 75% center;
+}
+.landing-sector::after, .landing-harbour::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg,var(--horizon),#071324c9 33%,transparent 67%),
+    linear-gradient(0deg,#0208129e,transparent 24%,transparent 86%,#0612237a);
+}
+.landing-harbour::after {
+  background: linear-gradient(90deg,var(--horizon) 4%,#071526d9 37%,transparent 82%),
+    linear-gradient(0deg,var(--horizon),transparent 64%);
+}
+.landing-hangar {
+  background:
+    radial-gradient(ellipse at 80% 5%,#49869940,transparent 45%),
+    radial-gradient(ellipse at 5% 80%,#20445766,transparent 55%),
+    linear-gradient(165deg,#101e30, #162736 49%,#060f19);
+}
+html[data-theme="dark"] .landing-worlds { background: #02070e; }
+html[data-theme="dark"] .landing-sky:not(.landing-scene) { filter: brightness(.73); }
+
+@media (max-width: 960px) {
+  .landing-nebula {
+    background: linear-gradient(0deg,var(--horizon) 42%,transparent 85%),
+      url("/images/home-space.webp") 78% top / auto 65% no-repeat;
+  }
+  .landing-sector, .landing-harbour { background: var(--horizon); }
+  .landing-sector img, .landing-harbour img {
+    position: absolute;
+    right: 0;
+    height: 61%;
+    object-position: 86% center;
+  }
+  .landing-sector img { bottom: 0; }
+  .landing-sector::after {
+    background: linear-gradient(0deg,#020914a1,transparent 18%,#04101e45 32%,#081426d9 46%,var(--horizon) 60%);
+  }
+  .landing-harbour img { top: 0; height: 50%; }
+  .landing-harbour::after {
+    background: linear-gradient(90deg,#04101eeb,transparent 110%),
+      linear-gradient(0deg,var(--horizon) 50%,transparent 85%);
+  }
+}
+@media (max-width: 960px) and (max-height: 700px) {
+  .landing-hero-stage figcaption { text-shadow: 0 1px 5px #02070e,0 1px 8px #02070e; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing-sector img, .landing-harbour img {
+    transform: scale(1.055);
+    transform-origin: 75% center;
+    transition: transform 1.15s cubic-bezier(.16,.66,.21,1);
+  }
+  .landing-harbour[data-lit="true"] img,
+  .public-home[data-chapter="fleet"] .landing-sector img { transform: none; }
+}
+@media (scripting: none) {
+  .landing-worlds { position: absolute; height: 100svh; }
+}

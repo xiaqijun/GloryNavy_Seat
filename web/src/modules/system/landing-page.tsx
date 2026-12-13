@@ -8,6 +8,8 @@ import { EveSignInButton } from "@/modules/eve/login-components";
 import { useLoginError } from "@/modules/eve/use-login-error";
 import { msg } from "@/lib/i18n";
 import { EmblemHologram } from "./emblem-hologram";
+import { LandingRecord, useLandingActivity } from "./landing-record";
+import { LandingSkies } from "./landing-skies";
 import {
   PublicStrength,
   FleetChapters,
@@ -29,6 +31,7 @@ export default function LandingPage() {
   const root = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const [activeSection, setActiveSection] = useState("home");
+  const readings = useLandingActivity();
   const session = useSession();
   const loginError = useLoginError();
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
@@ -46,6 +49,10 @@ export default function LandingPage() {
     );
     const header = element.querySelector<HTMLElement>(".landing-topbar")!;
     const html = document.documentElement;
+    // A reload can replace the Chinese prerender with taller English
+    // chapters. Pixel restoration would override the shared anchor.
+    const previousRestoration = history.scrollRestoration;
+    history.scrollRestoration = "manual";
     const previousHeight = html.style.getPropertyValue(
       "--landing-header-height",
     );
@@ -55,7 +62,14 @@ export default function LandingPage() {
     let manualScroll = false;
     let layoutFrame = 0;
     let headerHeight = 0;
-    let positions: { id: string; top: number }[] = [];
+    let positions: { id: string; top: number; height: number }[] = [];
+    let viewportHeight = 0;
+    // Within a long chapter keep the reading position. At its start always
+    // align the title with the current header, even after a breakpoint change.
+    let readOffset = 0;
+    let readingY = window.scrollY;
+    const scrollRange = (height: number) =>
+      Math.max(0, height - (viewportHeight - headerHeight));
     let active = "";
     let destination: string | undefined;
     let navigationFrame = 0;
@@ -69,16 +83,20 @@ export default function LandingPage() {
     };
     const update = () => {
       frame = 0;
-      if (destination) return;
+      if (destination || layoutFrame || !positions.length) return;
       const boundary =
         window.scrollY +
         headerHeight +
         (window.innerHeight - headerHeight) * 0.4;
-      let current = "home";
+      let current = positions[0];
       for (const position of positions) {
-        if (position.top <= boundary) current = position.id;
+        if (position.top <= boundary) current = position;
       }
-      selectSection(current);
+      readingY = window.scrollY;
+      const distance = readingY + headerHeight - current.top;
+      const range = scrollRange(current.height);
+      readOffset = range > 1 ? Math.min(1, Math.max(0, distance / range)) : 0;
+      selectSection(current.id);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -165,7 +183,8 @@ export default function LandingPage() {
           return;
         }
         interruptNavigation();
-        if (event.detail === 0 && document.activeElement === anchor) {
+        readOffset = 0;
+        if (document.activeElement === anchor) {
           section.tabIndex = -1;
           section.focus({ preventScroll: true });
         }
@@ -175,15 +194,32 @@ export default function LandingPage() {
     // Measure only when layout changes, not on every scroll frame.
     const measure = () => {
       layoutFrame = 0;
+      const previous = positions.find(position => position.id === active);
+      const oldHeader = headerHeight;
+      const oldViewport = viewportHeight;
+      viewportHeight = window.innerHeight;
       const nextHeight = header.getBoundingClientRect().height;
       if (nextHeight !== headerHeight) {
         headerHeight = nextHeight;
         html.style.setProperty("--landing-header-height", `${headerHeight}px`);
       }
-      positions = sections.map((section) => ({
-        id: section.id,
-        top: section.getBoundingClientRect().top + window.scrollY,
-      }));
+      positions = sections.map((section) => {
+        const {top, height} = section.getBoundingClientRect();
+        return { id: section.id, top: top + window.scrollY, height };
+      });
+      const current = positions.find(position => position.id === active);
+      // A native jump can land on another section between resize and this
+      // frame. Don't undo that input when restoring the old reading position.
+      const jumped = Math.abs(window.scrollY - readingY) > 1 && positions.some(
+        ({ id, top }) => id !== active && Math.abs(top - headerHeight - window.scrollY) < 1,
+      );
+      if (!destination && !jumped && previous && current &&
+          (oldHeader !== headerHeight || previous.top !== current.top ||
+           previous.height !== current.height || oldViewport !== viewportHeight)) {
+        const target = current.top - headerHeight + readOffset * scrollRange(current.height);
+        if (Math.abs(window.scrollY - target) > 1)
+          window.scrollTo({ top: target, behavior: "instant" });
+      }
       schedule();
     };
     const scheduleMeasure = () => {
@@ -202,6 +238,8 @@ export default function LandingPage() {
           `${location.pathname}${location.search}#strength`,
         );
       if (id && sections.some((section) => section.id === id)) {
+        readOffset = 0;
+        selectSection(id);
         element
           .querySelector<HTMLElement>(`#${id}`)
           ?.scrollIntoView({ behavior: "instant", block: "start" });
@@ -210,7 +248,18 @@ export default function LandingPage() {
     };
     // This page is lazy-loaded; the initial hash can precede its DOM.
     measure();
-    const initialFrame = requestAnimationFrame(() => { if (!destination) followHash(); });
+    let initialFrame = 0;
+    const restoreAnchor = () => {
+      cancelAnimationFrame(initialFrame);
+      initialFrame = requestAnimationFrame(() => {
+        if (!manualScroll && !destination && location.hash) followHash();
+      });
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) restoreAnchor();
+    };
+    restoreAnchor();
+    window.addEventListener("pageshow", onPageShow);
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("scrollend", syncShareLink);
     window.addEventListener("resize", scheduleMeasure);
@@ -225,6 +274,8 @@ export default function LandingPage() {
     observer.observe(header);
     sections.forEach((section) => observer.observe(section));
     return () => {
+      history.scrollRestoration = previousRestoration;
+      window.removeEventListener("pageshow", onPageShow);
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("scrollend", syncShareLink);
       stopSharing();
@@ -259,6 +310,7 @@ export default function LandingPage() {
 
   return (
     <div className="public-home" data-chapter={activeSection} ref={root}>
+      <LandingSkies chapter={activeSection} />
       <a className="skip-link" href="#main">
         {msg("跳转到主要内容")}
       </a>
@@ -316,14 +368,6 @@ export default function LandingPage() {
               </p>
             </div>
           )}
-          <div className="landing-scene">
-            <img
-              className="landing-formation"
-              src="/images/glory-navy-sunrise.webp"
-              alt=""
-              fetchPriority="high"
-            />
-          </div>
           <div className="landing-hero-body landing-width landing-page-content">
             <div className="landing-hero-copy">
               <p className="landing-kicker" lang="en">
@@ -350,7 +394,7 @@ export default function LandingPage() {
             <EmblemHologram />
           </div>
           <div className="landing-width landing-telemetry">
-            <PublicStrength />
+            <PublicStrength {...readings} />
           </div>
         </section>
         <section
@@ -381,6 +425,7 @@ export default function LandingPage() {
                   <dt>2021.08</dt>
                   <dd><strong>{msg("宁静重建")}</strong>{msg("一群老战友在宁静服重建荣耀海军。我们专注小而精的 00 PVP，老玩家带队实战，工业团队保障后勤。")}</dd>
                 </div>
+                <LandingRecord {...readings} />
               </dl>
             </div>
           </div>

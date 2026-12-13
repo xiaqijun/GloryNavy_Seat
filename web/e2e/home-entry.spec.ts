@@ -1,5 +1,101 @@
 import { test, expect, type Page } from "@playwright/test";
 
+async function expectChapterStart(page: Page, id: string) {
+  await expect(page.locator(".public-home")).toHaveAttribute("data-chapter", id);
+  await expect.poll(() => page.evaluate((chapter) => {
+    const top = document.getElementById(chapter)!.getBoundingClientRect().top;
+    return Math.abs(top - document.querySelector(".landing-topbar")!.getBoundingClientRect().bottom);
+  }, id)).toBeLessThan(2);
+  await expect(page.locator(".landing-nav [aria-current]")).toHaveAttribute("href", "#" + id);
+}
+
+test("the recruitment anchor survives a layout change and a language reload", async ({ page }) => {
+  await setup(page, "anonymous");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/?view=public#join");
+  await expectChapterStart(page, "join");
+  for (const [width, height] of [[390,844], [1600,900], [360,740]]) {
+    await page.setViewportSize({ width, height });
+    await expectChapterStart(page, "join");
+    await expect(page.locator(".landing-group-number")).toBeInViewport();
+  }
+  await page.getByRole("button", {name: "切换为英文"}).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expectChapterStart(page, "join");
+  await expect(page).toHaveURL("/?view=public#join");
+  await page.mouse.wheel(0, 220);
+  await expect.poll(() => page.locator("#join").evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(-50);
+  await page.setViewportSize({ width: 375, height: 770 });
+  await expect(page.locator("#join")).toHaveAttribute("data-active", "true");
+  await expect.poll(() => page.locator("#join").evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(-30);
+});
+
+test("selected activity survives reload, language change and history", async ({page}) => {
+  await setup(page, "anonymous");
+  await page.emulateMedia({reducedMotion: "reduce"});
+  await page.goto("/?view=public#fleet");
+  await expectChapterStart(page, "fleet");
+  const choices = page.locator(".landing-choices button");
+  await choices.nth(1).click();
+  await expect(page).toHaveURL("/?view=public&activity=pve#fleet");
+  await choices.nth(2).click();
+  await expect(page).toHaveURL("/?view=public&activity=industry#fleet");
+  await page.goBack();
+  await expect(choices.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await page.goForward();
+  await page.reload();
+  await expect(choices.nth(2)).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "切换为英文" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expectChapterStart(page, "fleet");
+  await expect(choices.nth(2)).toHaveAttribute("aria-pressed", "true");
+  await choices.first().click();
+  await expect(page).toHaveURL("/?view=public#fleet");
+});
+
+test("the record highlights the real peak only for a complete six-month window", async ({ page }) => {
+  await setup(page, "anonymous");
+  const now = new Date();
+  const months = Array.from({length: 6}, (_, i) => ({
+    month: new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-5+i,1)).toISOString().slice(0,7),
+    kills: (i === 2 ? 1452 : 0) as number | null, value: null,
+  }));
+  await page.route("**/api/v1/eve/public/activity", route => route.fulfill({json:{data:{
+    corporation_id: 98530802, online: null, combat: {months, updated_at: now.toISOString(), stale: false},
+  }}}));
+  await page.goto("/#strength");
+  const record = page.locator(".landing-record");
+  await expect(record).toContainText("1,452");
+  await expect(record.locator("time")).toHaveAttribute("datetime", months[2].month);
+  await expect(record).not.toContainText("ISK");
+  await expect(page.locator(".landing-stat dd").nth(1)).toHaveText("0");
+  months[0].kills = null;
+  await page.reload();
+  await expect(page.locator(".landing-stats")).toHaveAttribute("aria-busy","false");
+  await expect(record).toHaveCount(0);
+});
+
+test("the scene fades behind stationary text and stops moving on request", async ({ page }) => {
+  await setup(page, "anonymous");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/#fleet");
+  await expectChapterStart(page, "fleet");
+  const sky = page.locator('.landing-sector[data-sector="pve"]');
+  const ship = page.locator('.landing-operation-art img[data-selected="true"]');
+  await page.locator(".landing-choices button").nth(1).click();
+  await expect(sky).toHaveCSS("opacity", "1");
+  await expect(ship).toHaveCSS("animation-name", "landing-approach");
+  await expect(page.locator("#fleet figcaption")).toHaveCSS("transform", "none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(ship).toHaveCSS("animation-name", "none");
+  await expect(sky).toHaveCSS("transition-duration", "0s");
+  await page.locator(".landing-brand").click();
+  await page.locator(".landing-hero-actions .landing-primary").click();
+  await expectChapterStart(page, "join");
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".landing-contact-buttons button")).toBeFocused();
+});
+
 test("language switching reloads anchored pages in both directions", async ({ page }) => {
   await setup(page, "anonymous");
   let documents = 0;
@@ -324,7 +420,7 @@ test("the hologram adapts to orientation and keeps both actions in view", async 
   await expect(page.locator("#home .landing-stat")).toHaveCount(3);
   await page.locator('#home a[href="#strength"]').click();
   await expect(page.locator("#strength")).toHaveAttribute("data-active", "true");
-  await expect(page.locator("#strength .landing-history dt")).toHaveText(["2016", "2021.08"]);
+  await expect(page.locator("#strength .landing-history > div:not(.landing-record) dt")).toHaveText(["2016", "2021.08"]);
 });
 
 test("public hologram pauses, rotates with the keyboard and resumes", async ({ page }) => {

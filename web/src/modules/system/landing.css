@@ -1,8 +1,9 @@
 html:has(.public-home) {
+  overflow-anchor: none;
   scroll-behavior: smooth;
   scroll-padding-top: var(--landing-header-height, 80px);
 }
-@media (min-width: 761px) and (min-height: 641px) {
+@media (min-width: 961px) and (min-height: 641px) {
   html:has(.public-home) { scroll-snap-type: y mandatory; }
 }
 html:has(.public-home[data-chapter-scrolling]) { scroll-snap-type: none; }
@@ -55,6 +56,7 @@ html[data-theme="dark"] .public-home {
   padding-block: clamp(36px, 6svh, 90px) calc(var(--ledge) + 66px);
 }
 .landing-page-content { position: relative; }
+.landing-page:focus { outline: none; }
 .public-home .landing-page h2 {
   font-size: clamp(38px, 3.85vw, 72px);
   line-height: 1.18;

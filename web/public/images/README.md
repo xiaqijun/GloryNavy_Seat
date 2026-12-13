@@ -1,5 +1,9 @@
 # Glory Navy website artwork
 
+## Chapter scenery (2026-12-13)
+
+The four original, AI-generated environments were encoded as 1672 × 941 WebP files. `gnv-pvp.webp` depicts an eclipse, `gnv-pve.webp` an orbital ruin, `gnv-industry.webp` an asteroid belt and `gnv-join.webp` a station at night. These illustrative backdrops are separate from the existing CCP ship renders. They make no claims about locations, holdings or specific battles.
+
 ## Recruitment preview (2026-12-13)
 
 The preview reuses the original ship plates. The support panorama combines the pilot and supplies from `glory-navy-support.webp` with the Avatar against `home-space.webp`. The recruitment formation uses the Avatar and Machariel over the existing sunrise. The activity switcher retains the three original gallery images. No new assets are required.

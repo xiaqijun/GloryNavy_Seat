@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
   RefreshCw,
@@ -16,9 +17,9 @@ import {
 } from "lucide-react";
 import { msg, getLocale } from "@/lib/i18n";
 import { getPublicCorporation } from "./public-corporation-api";
-import { getPublicActivity } from "./public-activity-api";
+import { compactISK, type LandingActivity } from "./landing-record";
 
-export function PublicStrength() {
+export function PublicStrength({ activity, now }: LandingActivity) {
   const query = useQuery({
     queryKey: ["public", "corporation"],
     queryFn: ({ signal }) => getPublicCorporation(signal),
@@ -27,25 +28,11 @@ export function PublicStrength() {
     retry: 1,
   });
   const data = query.data;
-  const activity = useQuery({
-    queryKey: ["public", "corporation-activity"],
-    queryFn: ({ signal }) => getPublicActivity(signal),
-    staleTime: 15_000,
-    refetchInterval: 30_000,
-    retry: 1,
-  });
   const combat = activity.data?.combat;
   const retryActivity = activity.isError || (!activity.isPending && !combat);
-  const [openedAt] = useState(Date.now);
-  const now = Math.max(openedAt, activity.dataUpdatedAt);
   const current = combat?.months.find(
-    (m) => m.month === new Date(now).toISOString().slice(0, 7),
+    (m) => m.month === now.toISOString().slice(0, 7),
   );
-  const shortNumber = (value: number) =>
-    value.toLocaleString("en-US", {
-      notation: "compact",
-      maximumFractionDigits: 1,
-    });
   const icons = [UsersRound, Crosshair, Gem];
   const stats = [
     [
@@ -54,7 +41,7 @@ export function PublicStrength() {
     ],
     [current?.kills?.toLocaleString(getLocale()) ?? "—", msg("本月击毁")],
     [
-      current?.value != null ? shortNumber(current.value) : "—",
+      current?.value != null ? compactISK(current.value) : "—",
       msg("击毁价值"),
     ],
   ];
@@ -172,12 +159,30 @@ const services = [
   },
 ] as const;
 
+const sectors = ["pvp", "pve", "industry"];
+
 export function FleetChapters({
   variant = "fleet",
 }: {
   variant?: "fleet" | "support";
 }) {
   const [selected, setSelected] = useState(0);
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  // The static HTML always starts on PvP. Read the shared selection after
+  // hydration and whenever browser history changes.
+  useEffect(() => {
+    if (variant === "support") return;
+    const value = new URLSearchParams(search).get("activity") ?? "";
+    setSelected(Math.max(0, sectors.indexOf(value)));
+  }, [search, variant]);
+  const selectActivity = (index: number) => {
+    if (selected === index) return;
+    const params = new URLSearchParams(search);
+    if (index === 0) params.delete("activity");
+    else params.set("activity", sectors[index]);
+    void navigate({ search: params.toString(), hash: "#fleet" }, { preventScrollReset: true });
+  };
   const operation = operations[selected];
   if (variant === "support") {
     return (
@@ -216,6 +221,7 @@ export function FleetChapters({
   return (
     <section
       id="fleet"
+      data-sector={sectors[selected]}
       className="landing-page landing-activities"
       aria-labelledby="fleet-title"
     >
@@ -238,7 +244,7 @@ export function FleetChapters({
               key={title}
               aria-pressed={selected === index}
               aria-controls="operation-preview"
-              onClick={() => setSelected(index)}
+              onClick={() => selectActivity(index)}
             >
               <Icon size={20} aria-hidden="true" />
               {msg(title)}

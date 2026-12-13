@@ -1,4 +1,4 @@
-/* Public chapters share the sky, but each uses a different composition. */
+/* Chapter layouts. The shared backdrops live in landing-skies.css. */
 .public-home .landing-page:not(.landing-hero) {
   --copy: clamp(15px, 1.12vw, 20px);
   --space: clamp(22px, 4svh, 54px);
@@ -9,18 +9,6 @@
   color: var(--secondary-ink);
   line-height: 1.72;
   font-size: var(--copy);
-}
-.landing-introduction::before, .landing-activities::before, .landing-join::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  mask-image: linear-gradient(transparent,black 15%,black 83%,transparent);
-}
-.landing-introduction::before {
-  background: linear-gradient(90deg, var(--horizon) 6%, #091521c9 36%, transparent 77%),
-    url("/images/home-space.webp") right center / cover;
 }
 .landing-introduction .landing-page-content {
   display: grid;
@@ -46,8 +34,8 @@
   padding-left: 1.7em;
   font-size: var(--copy);
 }
-.landing-history > div:first-child { padding-bottom: var(--space); }
-.landing-history > div:first-child::before {
+.landing-history > div:not(:last-child) { padding-bottom: var(--space); }
+.landing-history > div:not(:last-child)::before {
   content: "";
   position: absolute;
   inset: .85em auto auto 0;
@@ -78,13 +66,25 @@
   line-height: 1.35;
   margin-bottom: .4em;
 }
+.landing-record time { white-space: nowrap; }
+html[lang="en"] .landing-record time { font-size: .77em; }
+.landing-record a {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 .6em;
+  font-variant-numeric: tabular-nums;
+  color: var(--signal);
+}
+.landing-record a span { color: #e2ecf6; }
+.landing-record a:hover { text-decoration: underline; text-underline-offset: .22em; }
 .landing-history-plate {
   position: relative;
   grid-area: 1/2;
   height: min(56svh, 42vw);
   isolation: isolate;
 }
-.landing-history-plate::before,.landing-operation-art::before {
+.landing-history-plate::before {
   content: "";
   position: absolute;
   inset: 7% 6%;
@@ -120,10 +120,6 @@
 }
 
 /* A single, unframed ship plate. The controls and briefing stay together. */
-.landing-activities::before {
-  background: linear-gradient(90deg, var(--horizon) 5%, #0a1624c2 36%, #08131f22 84%),
-    url("/images/glory-navy-sunrise.webp") center 58% / cover;
-}
 .landing-activities .landing-page-content { isolation: isolate; }
 .landing-choices {
   display: flex;
@@ -167,10 +163,6 @@
   isolation: isolate;
   pointer-events: none;
 }
-.landing-operation-art::before {
-  transform: rotate(15deg) scaleY(.69);
-  border-color: #fdd29a59;
-}
 .landing-operation-art img {
   width: 100%;
   height: 124%;
@@ -178,13 +170,13 @@
   inset: -12% 0 auto;
   object-fit: contain;
   opacity: 0;
-  transform: translate3d(5%,0,0) scale(.95);
-  transition: opacity .22s ease, transform .42s ease;
+  transform: translate3d(-6%,2%,0) scale(1.04);
+  transition: opacity .22s ease, transform .38s ease;
 }
 .landing-operation-art [data-selected="true"] {
   opacity: 1;
   transform: none;
-  transition: opacity .34s .1s ease, transform .6s cubic-bezier(.2,.75,.23,1);
+  transition: opacity .38s .08s ease;
 }
 .landing-ship-id {
   display: flex;
@@ -290,10 +282,6 @@ html[lang="en"] .landing-ship-id span { display: none; }
 .public-home .landing-policy { font-size: 14px; color: var(--secondary-ink); margin-top: 20px; }
 
 /* The recruiting group is the first action. The full requirements stay open. */
-.landing-join::before {
-  background: linear-gradient(95deg,var(--horizon) 3%,#06121cf0 31%,#05112040 80%),
-    url("/images/glory-navy-sunrise.webp") center / cover;
-}
 .landing-rally {
   position: absolute;
   inset: 0 0 auto 45%;
@@ -381,14 +369,18 @@ html[lang="en"] .landing-ship-id span { display: none; }
 }
 .landing-footer span { color: #fff; font-weight: 700; }
 html[data-theme="dark"] .landing-requirements { background: #060e19f5; }
-html[data-theme="dark"] :is(.landing-introduction,.landing-activities,.landing-join)::before { opacity: .68; }
 @media (prefers-reduced-motion: no-preference) {
-  .landing-page[data-active="true"] :is(.landing-history-plate,.landing-rally) {
-    animation: enter-formation .85s cubic-bezier(.2,.72,.3,1);
+  /* Animate only the hulls. The caption, figure and controls stay put. */
+  .landing-page[data-active="true"] :is(.landing-history-plate img,.landing-rally img,.landing-operation-art img[data-selected="true"]) {
+    animation: landing-approach 1s cubic-bezier(.18,.72,.22,1) var(--stagger,0s) backwards;
   }
-  @keyframes enter-formation {
-    from { transform: translate3d(2.5%, -1.5%, 0); }
-    to { transform: none; }
+  .landing-history-plate { --approach: 10%, -5%; }
+  .landing-rally img:nth-child(2) { --approach: 28%, 8%; --stagger: .1s; }
+  .landing-rally img:nth-child(3) { --approach: 32%, -8%; --stagger: .18s; }
+  .landing-rally img:nth-child(4) { --approach: -22%, 10%; --stagger: .24s; }
+  @keyframes landing-approach {
+    from { transform: translate(var(--approach, 17%, 6%)) scale(.82) rotate(-3deg); }
+    to { transform: translate(0,0) scale(1) rotate(0); }
   }
 }
 
@@ -419,15 +411,10 @@ html[data-theme="dark"] :is(.landing-introduction,.landing-activities,.landing-j
   .public-home .landing-page:not(.landing-hero) { --space: clamp(18px, 3svh, 30px); }
   .public-home .landing-join { padding-bottom: 20px; }
   .landing-introduction .landing-page-content { grid-template-columns: 1fr; }
-  .landing-introduction::before {
-    background: linear-gradient(transparent 12%, #08131fbd 43%,var(--horizon) 90%),
-      url("/images/home-space.webp") right 28% / cover;
-  }
   .public-home .landing-history-plate { grid-area: auto; height: min(31svh, 44vw); margin-bottom: 32px; }
   .landing-history-plate img { width: 88%; left: 16%; }
   .landing-history-plate figcaption { left: 0; bottom: 2%; }
   .landing-introduction-grid { grid-area: auto; }
-  .landing-activities::before { background-position: 70% 40%; }
   .landing-choices { width: 100%; justify-content: space-between; margin-block: 15px; }
   .landing-hero-stage { display: flex; flex-direction: column-reverse; gap: 12px; }
   .landing-hero-stage figcaption { width: 100%; min-height: 0; }
@@ -462,7 +449,7 @@ html[data-theme="dark"] :is(.landing-introduction,.landing-activities,.landing-j
 }
 @media (max-width: 640px) {
   .public-home .landing-page:not(.landing-hero) { --copy: 14px; padding-top: 28px; }
-  .public-home .landing-history-plate { margin-bottom: 25px; height: min(30svh, 39vw); }
+  .public-home .landing-history-plate { margin-bottom: 20px; height: min(27svh, 36vw); }
   .landing-history-plate img { width: 90%; left: 19%; top: -18%; }
   .landing-history-plate figcaption { font-size: 12px; bottom: 0; max-width: 14em; text-wrap: balance; }
   .landing-history > div { grid-template-columns: 1fr; gap: 6px; padding-left: 1.4em; }
@@ -470,10 +457,6 @@ html[data-theme="dark"] :is(.landing-introduction,.landing-activities,.landing-j
   .landing-choices { gap: 4px; }
   .landing-choices .landing-activity { font-size: 14px; gap: 5px; }
   .landing-choices svg { width: 16px; height: 16px; }
-  .landing-activities::before {
-    background: linear-gradient(var(--horizon) 6%,#08131fe0 40%,transparent 81%),
-      url("/images/glory-navy-sunrise.webp") 75% center / cover;
-  }
   .public-home .landing-operation-summary { font-size: 16px; }
   .landing-briefing { padding-left: 12px; margin-top: 16px; }
   .landing-ship-id { left: 0; bottom: -10px; font-size: 13px; gap: 7px; }
@@ -482,7 +465,6 @@ html[data-theme="dark"] :is(.landing-introduction,.landing-activities,.landing-j
   .landing-service-copy { padding: 15px 12px 15px 32%; }
   .public-home .landing-service-copy p { margin-top: 6px; }
   .landing-rally { height: 145px; opacity: .4; width: 47%; }
-  .landing-join::before { background-position: 68% center; }
   .landing-group-number { gap: 4px 12px; }
   .landing-steps li { grid-template-columns: auto 1fr; gap: 4px 12px; }
   .landing-steps p { grid-column: 2; }
