@@ -35,15 +35,12 @@ export default function MemberApp() {
   const pathname = location.pathname.toLowerCase().replace(/\/+$/, "") || "/";
   const [titleOutlet, setTitleOutlet] = useState<HTMLDivElement | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const approvalSession = useSession(
-    pages.some((p) => p.permission === "approval.self"),
-  );
   const approvalAccess = useQuery({
-    queryKey: ["approval", "context", approvalSession.data?.session?.user_id],
+    queryKey: ["approval", "context", memberSession.data?.session?.user_id],
     queryFn: ({ signal }) => getApprovalContext(signal),
     enabled:
       pages.some((p) => p.permission === "approval.self") &&
-      !!approvalSession.data?.session,
+      !!memberSession.data?.session,
     refetchInterval: 30000,
   });
   const canOpen = (page: (typeof pages)[number]) =>
@@ -90,15 +87,9 @@ export default function MemberApp() {
     // Route changes must not restart a queue that is already warming.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memberSession.data?.session?.user_id, visibleNavigationIds]);
-  const guardHome =
-    pathname === "/workspace" &&
-    pages.some((page) => page.id === "eve.account");
-  const homeSession = useSession(guardHome);
-  const standalone =
-    (guardHome && !homeSession.data?.session) ||
-    frontendModules
-      .flatMap((m) => m.pages)
-      .some((p) => p.path === pathname && p.layout === "standalone");
+  const standalone = frontendModules
+    .flatMap((m) => m.pages)
+    .some((p) => p.path === pathname && p.layout === "standalone");
   const previousPath = useRef(pathname);
   useEffect(() => {
     if (previousPath.current === pathname) return;
@@ -106,16 +97,30 @@ export default function MemberApp() {
     document.getElementById("main")?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [pathname]);
+  if (pathname === "/login")
+    return <Navigate to={{ pathname: "/", search: location.search }} replace />;
   if (memberSession.isError)
-    return <p role="alert">{memberSession.error.message}</p>;
-  if (!memberSession.data) return <p role="status">{msg("正在加载")}</p>;
-  if (!memberSession.data.session)
     return (
-      <Navigate
-        to={{ pathname: "/", search: location.search }}
-        replace
-      />
+      <main className="session-recovery">
+        <div className="error-panel" role="alert">
+          <p>{msg("登录状态暂不可用，请重试。")}</p>
+          <IconAction
+            label={msg("重试登录状态")}
+            disabled={memberSession.isFetching}
+            onClick={() => void memberSession.refetch()}
+          >
+            <RefreshCw aria-hidden="true" />
+          </IconAction>
+        </div>
+      </main>
     );
+  if (!memberSession.data) return <p role="status">{msg("正在检查登录状态")}</p>;
+  if (!memberSession.data.session) {
+    // Do not forward member filters or object IDs to the public landing page.
+    const lang = new URLSearchParams(location.search).get("lang");
+    const search = lang === "en" || lang === "zh-CN" ? "?lang=" + lang : "";
+    return <Navigate to={{ pathname: "/", search }} replace />;
+  }
   return (
     <div
       className={standalone ? "auth-shell" : "app-shell"}
@@ -202,22 +207,6 @@ export default function MemberApp() {
                 <RefreshCw aria-hidden="true" />
               </IconAction>
             </div>
-          ) : guardHome && homeSession.isPending ? (
-            <p role="status" className="muted">
-              {msg("正在检查登录状态")}{" "}
-            </p>
-          ) : guardHome && homeSession.isError ? (
-            <div className="error-panel" role="alert">
-              <p>{msg("登录状态暂不可用，请重试。")}</p>
-              <IconAction
-                label={msg("重试登录状态")}
-                onClick={() => void homeSession.refetch()}
-              >
-                <RefreshCw aria-hidden="true" />
-              </IconAction>
-            </div>
-          ) : guardHome && !homeSession.data?.session ? (
-            <Navigate to="/" replace />
           ) : administratorPage &&
             !currentPageVisible &&
             management.access.isPending ? (

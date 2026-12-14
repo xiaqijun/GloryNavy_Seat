@@ -82,8 +82,18 @@ func TestSyncTransactionalDispatchAndDuplicateScanners(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM river_job").Scan(&count); err != nil || count != 2 {
-		t.Fatal("duplicate jobs", err, count)
+	// Count every job, including duplicates no longer referenced by a target.
+	var resources string
+	if err := s.pool.QueryRow(ctx, `
+		SELECT coalesce(string_agg(coalesce(t.resource, 'unlinked'), ',' ORDER BY t.resource), '')
+		FROM river_job j
+		LEFT JOIN eve_sync_targets t
+		  ON t.active_job_id = j.id AND t.id = (j.args->>'target_id')::bigint
+		 AND t.character_id = $1`, ch.ID).Scan(&resources); err != nil {
+		t.Fatal(err)
+	}
+	if resources != "authorization,corporation_structures,profile" {
+		t.Fatalf("unexpected jobs after concurrent scans: %q", resources)
 	}
 }
 

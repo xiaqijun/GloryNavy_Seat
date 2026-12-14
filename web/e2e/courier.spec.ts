@@ -18,6 +18,23 @@ async function setup(page: Page, language: string, failed = false) {
     return r.fulfill({json:{data}});
   });
 }
+test("courier route selectors show both full station names on phones", async ({ page }) => {
+  await setup(page, "en");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/courier");
+  await page.getByRole("combobox", { name: "Start", exact: true }).click();
+  await page.getByRole("option", { name: baseRoute.start, exact: true }).click();
+  const values = page.locator(".courier-location .ui-select-value");
+  await expect(values).toHaveText([baseRoute.start, baseRoute.end]);
+  for (const width of [320, 375, 480]) {
+    await page.setViewportSize({ width, height: 812 });
+    expect(await values.evaluateAll((nodes) => nodes.every((node) =>
+      node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1 &&
+      node.getBoundingClientRect().bottom <= node.parentElement!.getBoundingClientRect().bottom + 1
+    )), String(width)).toBe(true);
+  }
+});
+
 for (const language of ["zh-CN", "en"]) {
   const en = language === "en";
   const t = (zh: string, english: string) => en ? english : zh;

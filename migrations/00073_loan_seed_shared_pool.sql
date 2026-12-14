@@ -26,6 +26,7 @@ WHERE NOT EXISTS (SELECT 1 FROM loan_pools WHERE is_shared)
 ON CONFLICT DO NOTHING;
 
 -- +goose Down
+-- +goose StatementBegin
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM loan_contributions)
      OR EXISTS (SELECT 1 FROM loan_cases c JOIN loan_pools p ON p.id=c.pool_id WHERE p.is_shared)
@@ -33,5 +34,6 @@ DO $$ BEGIN
     RAISE EXCEPTION 'shared loan pool has financial records; rollback is forbidden';
   END IF;
 END $$;
+-- +goose StatementEnd
 DELETE FROM loan_pools
 WHERE is_shared AND name='全站统一贷款池';

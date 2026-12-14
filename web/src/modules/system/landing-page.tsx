@@ -58,6 +58,7 @@ export default function LandingPage() {
     );
     let frame = 0;
     let shareTimer = 0;
+    let shareFrame = 0;
     const supportsScrollEnd = 'onscrollend' in document;
     let manualScroll = false;
     let layoutFrame = 0;
@@ -106,10 +107,18 @@ export default function LandingPage() {
     // gestures, and explicit links still push their own history entries.
     const stopSharing = () => {
       window.clearTimeout(shareTimer);
+      cancelAnimationFrame(shareFrame);
       manualScroll = false;
     };
     const syncShareLink = () => {
       if (!manualScroll || destination) return;
+      // WebKit can finish scrolling while a resize measurement is queued.
+      // Keep the gesture until update() can use the latest chapter positions.
+      if (layoutFrame) {
+        cancelAnimationFrame(shareFrame);
+        shareFrame = requestAnimationFrame(syncShareLink);
+        return;
+      }
       stopSharing();
       // scrollend may arrive before the frame scheduled by the last scroll.
       cancelAnimationFrame(frame);
@@ -138,12 +147,32 @@ export default function LandingPage() {
     const beginManualScroll = () => {
       interruptNavigation();
       window.clearTimeout(shareTimer);
+      cancelAnimationFrame(shareFrame);
       manualScroll = true;
     };
     const interruptOnScrollKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (event.key === "Escape" && destination) {
         beginManualScroll();
         syncShareLink();
+      }
+      if (
+        (event.key === "PageDown" || event.key === "PageUp") &&
+        !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+        (event.target === document.body || event.target === html ||
+          (event.target instanceof HTMLElement && sections.includes(event.target))) &&
+        getComputedStyle(html).scrollSnapType === "none"
+      ) {
+        // On narrow screens a native page step can skip several chapters.
+        // Keep tall chapters readable and leave focused controls in charge of their keys.
+        event.preventDefault();
+        beginManualScroll();
+        const step = Math.max(1, window.innerHeight - headerHeight);
+        window.scrollBy({
+          top: event.key === "PageDown" ? step : -step,
+          behavior: reducedMotion.matches ? "instant" : "smooth",
+        });
+        return;
       }
       if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key))
         beginManualScroll();

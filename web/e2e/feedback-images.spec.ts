@@ -171,11 +171,14 @@ for (const language of ["zh-CN", "en"]) {
       dialog.getByRole("link", { name: t("查看截图 1", "View screenshot 1") }),
     ).toHaveAttribute("href", "/api/v1/feedback/tickets/1/images/1");
     await dialog
+      .getByRole("button", { name: t("补充说明", "Additional details"), exact: true })
+      .click();
+    await dialog
       .getByLabel(t("补充说明", "Additional details"))
       .fill("补充截图");
     await dialog.locator('input[type="file"]').setInputFiles(image);
     await dialog
-      .getByRole("button", { name: t("发送回复", "Send reply") })
+      .getByRole("button", { name: t("提交补充", "Submit details") })
       .click();
     await expect(dialog.locator(".feedback-messages img")).toHaveCount(1);
     await expect(dialog.locator(".feedback-image-draft")).toHaveCount(0);
@@ -186,10 +189,10 @@ for (const language of ["zh-CN", "en"]) {
       path: info.outputPath("screenshots.png"),
       fullPage: true,
     });
-    await expect(page.locator("body")).toHaveJSProperty(
-      "scrollWidth",
-      await page.evaluate(() => innerWidth),
-    );
+    await expect.poll(() => page.evaluate(() => {
+      const root = document.documentElement;
+      return Math.max(root.scrollWidth, document.body.scrollWidth) - root.clientWidth;
+    })).toBeLessThanOrEqual(0);
   });
 
   test(`screenshots limits and paste ${language}`, async ({ page }) => {
@@ -197,6 +200,9 @@ for (const language of ["zh-CN", "en"]) {
     await page.goto("/feedback?ticket=1");
     const dialog = page.getByRole("dialog"),
       input = dialog.locator('input[type="file"]');
+    await dialog
+      .getByRole("button", { name: t("补充说明", "Additional details"), exact: true })
+      .click();
     await input.setInputFiles({
       name: "bad.svg",
       mimeType: "image/svg+xml",

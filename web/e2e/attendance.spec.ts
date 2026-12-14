@@ -580,7 +580,8 @@ test("fleet notice permits manual values when choices are unavailable", async ({
   await notice.getByLabel("建制", {exact:true}).fill("护卫舰");
   await expect(notice.getByText("选项读取失败，可手动填写").first()).toBeVisible();
   await notice.getByRole("button", {name:"保存公告"}).click();
-  await expect(notice.getByText("已保存", {exact:true})).toBeVisible();
+  await expect(page.locator(".toast-success").getByText("已保存", {exact:true})).toBeVisible();
+  await expect(notice.getByText("已保存", {exact:true})).toHaveCount(0);
 });
 test("create activity and dialog keyboard navigation", async ({ page }) => {
   test.setTimeout(90_000);

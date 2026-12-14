@@ -1,7 +1,9 @@
+import { mockAccountModules } from "./account-modules";
 import { mockCharacterSync } from "./sync-fixture";
 import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
+  await mockAccountModules(page);
   await mockCharacterSync(page);
   await page.route("**/api/v1/community/profile", (r) =>
     r.fulfill({

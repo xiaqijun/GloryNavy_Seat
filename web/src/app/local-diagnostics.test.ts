@@ -1,6 +1,8 @@
 import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { interactionMiddleware } from "../../tooling/interaction-diagnostics";
+import { frontendModules } from "./modules";
+import { diagnosticPages } from "./diagnostic-pages";
 
 let server: Server;
 let origin: string;
@@ -32,6 +34,15 @@ function post(value: unknown, headers: Record<string, string> = {}) {
     body: JSON.stringify(value),
   });
 }
+test("every declared page has a fixed diagnostic label without URL parameters", async () => {
+  const paths = frontendModules.flatMap((module) => module.pages.map((page) => page.path));
+  expect(diagnosticPages).toEqual(new Set([...paths, "/login", "other"]));
+  for (const page of ["/workspace", "/approvals", "/loans/operations"]) {
+    expect((await post({ ...report, page })).status).toBe(204);
+  }
+  expect((await post({ ...report, page: "/account?pilot=example" })).ok).toBe(false);
+});
+
 test("accepts only fixed metadata and does not retain extra fields", async () => {
   expect(
     (

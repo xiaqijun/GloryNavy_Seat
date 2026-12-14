@@ -196,10 +196,10 @@ for (const language of ["zh-CN", "en"]) {
       path: info.outputPath(`member-${language}.png`),
       fullPage: true,
     });
-    await expect(page.locator("body")).toHaveJSProperty(
-      "scrollWidth",
-      await page.evaluate(() => innerWidth),
-    );
+    await expect.poll(() => page.evaluate(() => {
+      const root = document.documentElement;
+      return Math.max(root.scrollWidth, document.body.scrollWidth) - root.clientWidth;
+    })).toBeLessThanOrEqual(0);
   });
   test(`feedback administrator handles request ${language}`, async ({
     page,
@@ -237,10 +237,10 @@ for (const language of ["zh-CN", "en"]) {
       path: info.outputPath(`admin-${language}.png`),
       fullPage: true,
     });
-    await expect(page.locator("body")).toHaveJSProperty(
-      "scrollWidth",
-      await page.evaluate(() => innerWidth),
-    );
+    await expect.poll(() => page.evaluate(() => {
+      const root = document.documentElement;
+      return Math.max(root.scrollWidth, document.body.scrollWidth) - root.clientWidth;
+    })).toBeLessThanOrEqual(0);
   });
   test(`feedback stale reply preserves draft ${language}`, async ({ page }) => {
     await setup(page, language, false, true);

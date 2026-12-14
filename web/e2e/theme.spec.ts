@@ -42,9 +42,10 @@ test("session loading and errors use the standalone system surface", async ({ pa
   } finally {
     release();
   }
-  const error = page.locator('#root > [role="alert"]');
+  const error = page.getByRole("main").getByRole("alert");
   await expect(error).toBeVisible();
   await expect(error).toHaveCSS("border-inline-start-width", "3px");
+  await expect(error.getByRole("button", { name: "重试登录状态" })).toBeEnabled();
 });
 
 test("theme follows the system and explicit preferences survive navigation and reload", async ({ page }) => {
@@ -95,7 +96,7 @@ test("member content reaches the desktop window edges and fills mobile width", a
   } else {
     expect(pane.x - rail.x - rail.width).toBeGreaterThanOrEqual(10);
     expect(pane.y).toBe(0);
-    expect(pane.x + pane.width).toBe(await page.evaluate(() => document.documentElement.clientWidth));
+    expect(pane.x + pane.width).toBe(await page.evaluate(() => document.body.getBoundingClientRect().right));
     await expect(sidebar).toHaveCSS("border-top-right-radius", "22px");
     await expect(content).toHaveCSS("border-top-left-radius", "0px");
     await expect(content).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -243,7 +244,7 @@ test("real browser tabs synchronize preferences and invalid values use the syste
 });
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`public home shares the member toolbar and content palette in ${colorScheme} mode`, async ({ page }, info) => {
+  test(`public home retains the member theme and applies its recruitment palette in ${colorScheme} mode`, async ({ page }, info) => {
     await setup(page);
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     const errors: string[] = [];
@@ -252,26 +253,20 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.goto("/feedback");
     const memberAction = page.getByRole("button", { name: "提交反馈", exact: true });
     await expect(memberAction).toBeVisible();
-    const actionColor = await memberAction.evaluate(el => getComputedStyle(el).backgroundColor);
-    const toolbar = await page.locator(".main-shell > .topbar").evaluate(el => {
-      const style = getComputedStyle(el);
-      const pane = document.createElement("span").style;
-      pane.color = style.getPropertyValue("--workbench-pane").trim();
-      return { pane: pane.color, surface: style.backgroundColor, border: style.borderTopColor, radius: style.borderTopLeftRadius };
-    });
-    expect(toolbar.pane).toBeTruthy();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
 
     await page.goto("/#strength");
     await expect(page.getByRole("combobox", { name: "主题", exact: true })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
-    const header = page.locator(".landing-header");
-    await expect(header).toHaveCSS("background-color", toolbar.surface);
-    await expect(header).toHaveCSS("border-top-color", toolbar.border);
-    await expect(header).toHaveCSS("border-top-left-radius", toolbar.radius);
-    await expect(page.locator("#strength")).toHaveCSS("background-color", toolbar.pane);
-    await expect(page.getByRole("link", { name: "进入工作台" })).toHaveCSS("background-color", actionColor);
-    await expect(page.locator("#home").getByRole("link", { name: "加入我们", exact: true })).toHaveCSS("background-color", actionColor);
-    await expect(page.getByRole("link", { name: "查看公开战绩" })).toHaveCSS("color", actionColor);
+    const dark = colorScheme === "dark";
+    const accent = dark ? "rgb(255, 179, 95)" : "rgb(255, 192, 113)";
+    await expect(page.locator(".public-home")).toHaveCSS("background-color", dark ? "rgb(3, 7, 12)" : "rgb(12, 24, 38)");
+    await expect(page.locator(".landing-topbar")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(page.getByRole("link", { name: "进入工作台" })).toHaveAttribute("href", "/workspace");
+    const join = page.locator('#home .landing-primary');
+    await expect(join).toHaveAttribute("href", "#join");
+    await expect(join).toHaveCSS("background-color", accent);
+    await expect(page.locator('.landing-nav a[href="#strength"]')).toHaveAttribute("aria-current", "location");
     await page.locator("#strength").scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath(`${colorScheme}-home.png`), fullPage: false });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

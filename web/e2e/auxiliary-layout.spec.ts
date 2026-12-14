@@ -63,8 +63,62 @@ async function setup(page: Page, authenticated = true) {
   });
 }
 
+test("public home renders without a private module catalog or system status", async ({ page }) => {
+  const reads: string[] = [];
+  await setup(page, false);
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/modules" || path === "/api/v1/system/status")
+      reads.push(path);
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", "true");
+  expect(reads).toEqual([]);
+});
+
+test("legacy login returns signed-in members to the public entry", async ({ page }) => {
+  await setup(page);
+  await page.goto("/login?source=test");
+  await expect(page).toHaveURL(/\/\?source=test$/);
+  await expect(page.getByRole("link", { name: "进入工作台" })).toBeVisible();
+});
+
+test("anonymous redirect keeps language without copying member filters", async ({ page }) => {
+  await setup(page, false);
+  await page.goto("/contracts?kind=character&owner=123&lang=en");
+  await expect(page).toHaveURL(/\/\?lang=en$/);
+  await expect(page.getByRole("button", { name: "Sign in with EVE Online" })).toBeVisible();
+});
+
+test("member session failure can be retried on the same deep link", async ({ page }) => {
+  await setup(page);
+  let unavailable = true;
+  let catalogReads = 0;
+  await page.route("**/api/v1/modules", (route) => {
+    catalogReads++;
+    return route.fallback();
+  });
+  await page.route("**/api/v1/identity/session", (route) =>
+    unavailable
+      ? route.fulfill({ status: 503, json: { error: { message: "X".repeat(200) } } })
+      : route.fallback(),
+  );
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/account?tab=characters");
+  await expect(page.getByRole("alert")).toBeVisible();
+  expect(catalogReads).toBe(0);
+  const retry = page.getByRole("button", { name: "重试登录状态" });
+  await expect(retry).toBeVisible();
+  await assertLayout(page);
+  unavailable = false;
+  await retry.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "我的角色" })).toBeVisible();
+  await expect(page).toHaveURL(/\/account\?tab=characters$/);
+  expect(catalogReads).toBeGreaterThan(0);
+});
+
 for (const [name, path, endpoint] of [
-  ["home", "/", "system/status"],
   ["system", "/system", "system/status"],
   ["market", "/appraisal", "market/settings"],
   ["account", "/account", "identity/characters"],
@@ -110,7 +164,7 @@ for (const locale of ["zh-CN", "en"])
   });
 
 for (const locale of ["zh-CN", "en"])
-  test(`login image delay and failure keep a visible label ${locale}`, async ({
+  test(`public login keeps a visible compact label without external images ${locale}`, async ({
     page,
   }, info) => {
     await setup(page, false);
@@ -118,33 +172,20 @@ for (const locale of ["zh-CN", "en"])
       (locale) => localStorage.setItem("glorynavy.locale", locale),
       locale,
     );
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route("https://web.ccpgamescdn.com/**", async (route) => {
-      await gate;
-      await route.abort();
-    });
+    await page.route("https://web.ccpgamescdn.com/**", (route) => route.abort());
     await page.setViewportSize({ width: 320, height: 568 });
-    try {
-      await page.route("**/api/v1/identity/session", (r) =>
-        r.fulfill({ json: { data: { authenticated: false, session: null } } }),
-      );
-      await page.goto("/login", { waitUntil: "domcontentloaded" });
-      const label =
-        locale === "en" ? "Sign in with EVE Online" : "使用 EVE Online 登录";
-      const button = page.getByRole("button", { name: label });
-      await expect(button.getByText(label, { exact: true })).toBeVisible();
-      await expect(button).toBeEnabled();
-      await assertLayout(page);
-      await page.screenshot({
-        path: info.outputPath("login-image-pending-320.png"),
-      });
-      release();
-      await expect(button.locator("img")).toHaveCount(0);
-      await expect(button.getByText(label, { exact: true })).toBeVisible();
-    } finally {
-      release();
-    }
+    await page.route("**/api/v1/identity/session", (r) =>
+      r.fulfill({ json: { data: { authenticated: false, session: null } } }),
+    );
+    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    const button = page.getByRole("button", {
+      name: locale === "en" ? "Sign in with EVE Online" : "使用 EVE Online 登录",
+      exact: true,
+    });
+    const label = locale === "en" ? "EVE sign-in" : "EVE 登录";
+    await expect(button.getByText(label, { exact: true })).toBeVisible();
+    await expect(button).toBeEnabled();
+    await expect(button.locator("img")).toHaveCount(0);
+    await assertLayout(page);
+    await page.screenshot({ path: info.outputPath("login-compact-320.png") });
   });

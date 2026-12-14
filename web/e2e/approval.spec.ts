@@ -222,6 +222,33 @@ for (const language of ["zh-CN", "en"]) {
     await page.screenshot({ path: info.outputPath(`capital-amount-${language}.png`), fullPage: true });
   });
 }
+test("approval title and queue names wrap between words", async ({ page }) => {
+  await setup(page, { language: "en" });
+  await page.goto("/approvals");
+  const labels = page.locator(".window-title-outlet h1, .approval-tab-label");
+  await expect(labels).toHaveCount(5);
+  for (const width of [320, 375, 768, 1024, 1600]) {
+    await page.setViewportSize({ width, height: 810 });
+    const broken = await labels.evaluateAll((elements) => {
+      const result: string[] = [];
+      for (const element of elements) {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          for (const match of node.textContent!.matchAll(/[a-z]+/gi)) {
+            const range = document.createRange();
+            range.setStart(node, match.index);
+            range.setEnd(node, match.index + match[0].length);
+            if (range.getClientRects().length > 1) result.push(match[0]);
+          }
+        }
+      }
+      return result;
+    });
+    expect(broken, String(width)).toEqual([]);
+  }
+});
+
 async function setup(
   page: Page,
   { allowed = true, language = "zh-CN", partial = false, loss = false, manyAttackers = false } = {},

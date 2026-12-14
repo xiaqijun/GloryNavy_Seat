@@ -62,6 +62,8 @@ npm run dev:external
 
 ## 本地页面失去响应诊断
 
+诊断页面清单在 [diagnostic-pages.ts](../web/src/app/diagnostic-pages.ts)，浏览器、Worker 报告和本地接收器共用。新增路由时同步更新清单，运行 `cd web` 后执行 `npm test -- local-diagnostics` 核对模块注册表。导航点击按侧栏标识匹配，中文与英文界面记录相同的目标路径。未知页面归为 `other`，不追加搜索条件、单据编号或其他查询参数。
+
 Vite 开发环境自动加载交互诊断；生产构建不包含该模块和 watchdog Worker。诊断不会阻止应用启动，也不自动解除点击锁、关闭弹窗或改动业务数据。热更新卸载时清理定时器、监听器和 Worker。
 
 - 可见页面的 `body` 持续禁止点击，且没有可见弹窗/下拉超过 2 秒时，记录 `orphan_pointer_lock`。

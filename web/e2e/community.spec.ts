@@ -1,7 +1,12 @@
+import { mockAccountModules } from "./account-modules";
 import { mockCharacterSync } from "./sync-fixture";
 import { test, expect } from "@playwright/test";
 
-test("QQ and KOOK details are shared, editable and separate from confirmation", async ({
+test.beforeEach(async ({ page }) => {
+  await mockAccountModules(page);
+});
+
+test("QQ and nickname are shared and only a QQ change resets confirmation", async ({
   page,
 }, info) => {
   await mockCharacterSync(page);
@@ -110,20 +115,21 @@ test("QQ and KOOK details are shared, editable and separate from confirmation", 
   await expect(
     page
       .locator(".community-binding")
-      .filter({ has: page.getByRole("heading", { name: "KOOK", exact: true }) })
-      .getByText("待确认", { exact: true }),
+      .filter({ has: page.getByRole("heading", { name: "昵称", exact: true }) })
+      .getByText("已填写", { exact: true }),
   ).toBeVisible();
   await expect(qq).toHaveCount(0);
   const cardLayout = await page.locator(".community-card").evaluate((card) => {
     const rows = card.querySelectorAll(".community-binding");
     return {
-      width: card.getBoundingClientRect().width,
+      fits: card.scrollWidth <= card.clientWidth &&
+        card.getBoundingClientRect().right <= document.documentElement.clientWidth,
       stacked:
         rows[1].getBoundingClientRect().top >=
         rows[0].getBoundingClientRect().bottom,
     };
   });
-  expect(cardLayout.width).toBeLessThanOrEqual(360);
+  expect(cardLayout.fits).toBe(true);
   expect(cardLayout.stacked).toBe(true);
   await page
     .getByRole("group", { name: "选择查看角色" })
@@ -143,7 +149,7 @@ test("QQ and KOOK details are shared, editable and separate from confirmation", 
   await kook.fill("新的昵称");
   await expect(
     page.getByText("修改后，对应平台需要重新确认。", { exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "保存资料", exact: true }).click();
   await expect(
     page
@@ -154,11 +160,14 @@ test("QQ and KOOK details are shared, editable and separate from confirmation", 
   await expect(
     page
       .locator(".community-binding")
-      .filter({ has: page.getByRole("heading", { name: "KOOK", exact: true }) })
-      .getByText("待确认", { exact: true }),
+      .filter({ has: page.getByRole("heading", { name: "昵称", exact: true }) })
+      .getByText("新的昵称", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "修改社区资料", exact: true }).click();
   await qq.fill("987654321");
+  await expect(
+    page.getByText("修改后，对应平台需要重新确认。", { exact: true }),
+  ).toBeVisible();
   conflict = true;
   await page.getByRole("button", { name: "保存资料", exact: true }).click();
   await expect(page.getByRole("alert")).toBeFocused();

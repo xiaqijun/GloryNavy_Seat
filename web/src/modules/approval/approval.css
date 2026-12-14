@@ -88,6 +88,10 @@
 .approval-tab-label {
   overflow-wrap: anywhere;
 }
+.approval-layout .approval-tabs > button > svg,
+.approval-tab-count {
+  flex-shrink: 0;
+}
 .approval-tab-count {
   min-width: 22px;
   margin-inline-start: auto;
@@ -133,7 +137,7 @@
 }
 @container (min-width: 1080px) {
   .approval-page .approval-layout {
-    grid-template-columns: 10rem minmax(0, 1fr);
+    grid-template-columns: 11rem minmax(0, 1fr);
     align-items: start;
   }
   .approval-layout > .approval-tabs {
@@ -142,6 +146,17 @@
   }
 }
 
+@container (max-width: 420px) {
+  .approval-layout .approval-tabs > button {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .approval-tab-label:lang(en) {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
 @container (max-width: 635px) {
   .approval-layout > .approval-tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));

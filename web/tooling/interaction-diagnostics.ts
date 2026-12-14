@@ -1,23 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 
-const pages = new Set([
-  "/",
-  "/system",
-  "/attendance",
-  "/exchange",
-  "/fittings",
-  "/skills",
-  "/welfare",
-  "/losses",
-  "/contracts",
-  "/sync",
-  "/members",
-  "/access",
-  "/account",
-  "/login",
-  "other",
-]);
+import { diagnosticPages as pages } from "../src/app/diagnostic-pages.ts";
+
 const kinds = new Set([
   "heartbeat",
   "ready",

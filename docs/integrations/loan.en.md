@@ -1,5 +1,7 @@
 # Loan module
 
+Goose migration 73 rejects rollback if any contribution or shared-pool loan exists. The guard runs as one PostgreSQL statement and preserves all records on refusal. The statement boundary fix applies only to the down migration. Existing installations do not need to reapply version 73.
+
 ## 2026-10-29: Credit optimization (released)
 
 `capacity-v7` uses current-owner journal observations and excludes direct transfers between active characters bound to the same site account, retaining external transfers. Journal success times determine income freshness; source timestamps are checked independently. Income, rather than spending, contributes to the income component of the single credit limit; personal assets retain their configured contribution. Asset and average-price freshness uses the latest validation time, not the last content change. Missing or stale evidence is excluded, and old rule snapshots cannot be used for new approvals, guarantees or collateral. The hourly worker schedules reevaluation; historical snapshots are retained.

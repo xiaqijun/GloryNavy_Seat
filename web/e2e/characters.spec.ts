@@ -1,13 +1,10 @@
+import { mockAccountModules } from "./account-modules";
 import { mockCharacterSync } from "./sync-fixture";
 import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await mockCharacterSync(page);
-  await page.route("**/api/v1/modules", (route) => route.fulfill({
-    json: { data: ["system", "identity", "eve", "access", "community"].map((id) => ({
-      id, api_version: 1, version: "0.1.0",
-    })) },
-  }));
+  await mockAccountModules(page);
   await page.route("**/api/v1/community/profile", (r) =>
     r.fulfill({
       json: {

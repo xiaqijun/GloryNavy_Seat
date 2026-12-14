@@ -2,7 +2,7 @@ import { PageTitle } from "@/app/page-title";
 import { msg, getLocale } from "@/lib/i18n";
 import { PlanEditor } from "./plan-editor";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useSearchParams } from "react-router-dom";
 import {
@@ -410,6 +410,7 @@ function Plans({
   const [planID, setPlanID] = useState(initialPlan);
   const [all, setAll] = useState(false);
   const [editing, setEditing] = useState<api.Plan | "new" | null>(null);
+  const planTrigger = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<api.Plan | null>(null);
   const [deleteError, setDeleteError] = useState("");
@@ -462,6 +463,7 @@ function Plans({
     <div className="skill-plans">
       {deleting && (
         <ConfirmDialog
+          returnFocusRef={planTrigger}
           title={msg("删除技能要求")}
           description={msg("删除“{0}”？此操作无法撤销。", deleting.name)}
           busy={busy}
@@ -484,7 +486,10 @@ function Plans({
             options={corporations.map((c) => ({ value: c.id, label: c.name }))}
           />
           {corp?.can_manage && (
-            <Button onClick={() => setEditing("new")}>
+            <Button onClick={(event) => {
+              planTrigger.current = event.currentTarget;
+              setEditing("new");
+            }}>
               <Plus size={18} />
               {msg("新建要求")}{" "}
             </Button>
@@ -519,14 +524,18 @@ function Plans({
                 <>
                   <IconAction
                     label={msg("编辑技能要求")}
-                    onClick={() => setEditing(plan)}
+                    onClick={(event) => {
+                      planTrigger.current = event.currentTarget;
+                      setEditing(plan);
+                    }}
                   >
                     <Pencil size={18} />
                   </IconAction>
                   <IconAction
                     label={msg("删除技能要求")}
                     disabled={busy}
-                    onClick={() => {
+                    onClick={(event) => {
+                      planTrigger.current = event.currentTarget;
                       setDeleteError("");
                       setDeleting(plan);
                     }}
@@ -681,6 +690,7 @@ function Plans({
       </Card>
       {editing && corp && (
         <PlanEditor
+          returnFocusRef={planTrigger}
           csrf={csrf}
           corp={corp.id}
           plan={editing === "new" ? null : editing}

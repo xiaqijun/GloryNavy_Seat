@@ -478,7 +478,13 @@ test("the hologram revolves continuously past the back and across zero", async (
   // Start from a known face to check that it lingers before passing the rim.
   await page.getByRole("slider").press("Enter");
   await page.getByRole("button", { name: "播放全息投影" }).click();
-  await page.clock.runFor(48);
+  // IntersectionObserver starts the frame loop asynchronously after resuming.
+  // Advance only until the first visible turn, then measure from that angle.
+  await expect.poll(async () => {
+    await page.clock.runFor(48);
+    return degrees();
+  }).toBeGreaterThan(0);
+  expect(await degrees()).toBeLessThan(5);
   await page.clock.fastForward(1500);
   expect(await degrees()).toBeLessThan(36);
   expect(await degrees()).toBeGreaterThan(20);
@@ -739,6 +745,30 @@ test("one retry restores both unavailable public statistics", async ({ page }) =
   await expect(page.locator(".landing-stat dd").first()).toHaveText("379");
   await expect(page.locator(".landing-stat dd").nth(1)).toHaveText("105");
   await expect(retry).toHaveCount(0);
+});
+
+test("narrow chapter paging moves one reading area and leaves the emblem in control", async ({ page }) => {
+  await setup(page, "anonymous");
+  await page.setViewportSize({ width: 412, height: 839 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?view=public#home");
+  await expect(page.locator(".public-home")).toHaveAttribute("data-chapter", "home");
+  // The prerendered chapter exists before the keyboard listeners are installed.
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement.style.getPropertyValue("--landing-header-height") !== "" && scrollY === 0,
+  )).toBe(true);
+  const height = await page.locator(".landing-topbar").evaluate(el => innerHeight - el.getBoundingClientRect().height);
+  await page.keyboard.press("PageDown");
+  await expect(page).toHaveURL("/?view=public#strength");
+  expect(Math.abs(await page.evaluate(() => scrollY) - height)).toBeLessThan(1);
+  await page.keyboard.press("PageUp");
+  await expect(page).toHaveURL("/?view=public#home");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  const emblem = page.getByRole("slider", { name: "旋转荣耀海军全息徽标" });
+  await emblem.press("Home");
+  await emblem.press("PageDown");
+  await expect(emblem).toHaveAttribute("aria-valuenow", "270");
+  expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
 test("scrolling updates the share link without adding history entries", async ({page}) => {

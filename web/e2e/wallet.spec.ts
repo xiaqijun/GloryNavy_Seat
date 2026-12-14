@@ -111,6 +111,24 @@ async function setup(page: Page, refType = "player_donation") {
     return r.fulfill({ json: { data } });
   });
 }
+test("narrow wallet rows keep large amounts, balance and details in view", async ({ page }) => {
+  await setup(page);
+  await page.goto("/wallet?lang=en");
+  const table = page.locator(".wallet-table-scroll");
+  const amount = table.getByText("-123,456,789,012,345.67", { exact: true });
+  await expect(amount).toBeVisible();
+  for (const width of [320, 375, 768, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth), String(width)).toBeLessThanOrEqual(1);
+    const lines = await amount.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el.lastChild!);
+      return range.getClientRects().length;
+    });
+    expect(lines, String(width)).toBe(1);
+  }
+});
+
 test("钱包筛选、精确金额和统一详情弹窗", async ({ page }, info) => {
   await setup(page);
   await page.goto("/wallet");

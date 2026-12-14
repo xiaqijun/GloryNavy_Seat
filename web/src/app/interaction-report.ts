@@ -1,22 +1,6 @@
 // Fixed diagnostic metadata only. This module is loaded by development code.
 export const diagnosticPath = "/__debug/interaction";
-export const diagnosticPages = new Set([
-  "/",
-  "/system",
-  "/attendance",
-  "/exchange",
-  "/fittings",
-  "/skills",
-  "/welfare",
-  "/losses",
-  "/contracts",
-  "/sync",
-  "/members",
-  "/access",
-  "/account",
-  "/",
-  "other",
-]);
+export { diagnosticPages } from "./diagnostic-pages";
 export const diagnosticKinds = new Set([
   "ready",
   "navigation",

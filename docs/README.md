@@ -1,5 +1,7 @@
 # 项目文档
 
+[全站页面检查与修复记录](ui/page-audit-20261214.md)列出 29 个页面的检查范围与验证边界。
+
 开发与迁移时按模块查阅[业务兼容与回退边界](agent-compatibility.md)。
 
 公开军团首页已更新，见[章节场景与公开战绩](ui/homepage.md)、[最新生产验证](history/gnv-arrival-release-20261213.md)和[上一版五屏招募记录](history/gnv-recruit-release-20261213.md)。

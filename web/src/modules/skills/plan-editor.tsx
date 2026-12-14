@@ -1,5 +1,5 @@
 import { msg } from "@/lib/i18n";
-import { useId, useRef, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { Modal } from "@/components/ui/dialog";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,12 @@ export function PlanEditor({
   types,
   close,
   saved,
+  returnFocusRef,
   initialName = "",
   initialRequirements = [],
 }: {
   initialName?: string;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   initialRequirements?: api.Requirement[];
   csrf: string;
   corp: string;
@@ -73,6 +75,7 @@ export function PlanEditor({
   };
   return (
     <Modal
+      returnFocusRef={returnFocusRef}
       title={plan ? msg("编辑技能要求") : msg("新建技能要求")}
       close={close}
       busy={busy}

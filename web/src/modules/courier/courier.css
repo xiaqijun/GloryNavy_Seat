@@ -54,15 +54,18 @@
   .courier-form > * { grid-column: 1 / -1; }
   .courier-form > .courier-location { grid-column: auto; }
 }
+@container courier-workspace (max-width: 399px) {
+  .courier-form:lang(en) > .courier-location { grid-column: 1 / -1; }
+}
 @container courier-workspace (max-width: 619px) {
   .courier-form textarea { height: 112px; }
   .courier-form > .courier-location > .ui-select-trigger { min-width: 0; width: 100%; }
   .courier-location .ui-select-value {
     display: block;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
+  .courier-location .ui-select-trigger { height: auto; min-height: 44px; }
   .courier-form > .courier-modes { width: fit-content; max-width: 100%; }
 }

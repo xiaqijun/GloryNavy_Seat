@@ -158,7 +158,7 @@ export function startInteractionDiagnostics() {
       return;
     const link =
       event.target instanceof Element
-        ? event.target.closest('nav[aria-label="主导航"] a[href]')
+        ? event.target.closest("nav#workspace-navigation a[href]")
         : null;
     if (!(link instanceof HTMLAnchorElement)) return;
     const url = new URL(link.href);

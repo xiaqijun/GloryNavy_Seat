@@ -85,6 +85,7 @@
 }
 
 .wallet-records {
+  container: wallet-records / inline-size;
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--content-group-radius, 12px);
@@ -392,6 +393,12 @@
     flex-basis: 100%;
     justify-content: space-between;
   }
+  .wallet-detail > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+@container wallet-records (max-width: 600px) {
   .wallet-tabs {
     padding-inline: 4px;
     gap: 2px;
@@ -414,10 +421,8 @@
     grid-column: 1 / -1;
     flex-basis: 100%;
   }
-  .wallet-detail > div {
-    grid-template-columns: 1fr;
-    gap: 4px;
-  }
+}
+@container wallet-records (width < 820px) {
   .wallet-history table {
     min-width: 0;
   }
@@ -463,7 +468,7 @@
   }
 }
 
-@media (max-width: 600px) {
+@container wallet-records (max-width: 600px) {
   .wallet-page .wallet-records > .wallet-tabs {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
@@ -475,4 +480,25 @@
   }
   .wallet-history tbody td:first-child { color: var(--muted); font-size: 12px; }
   .wallet-history tbody :is(.wallet-journal-type, .wallet-item) { font-weight: 600; }
+}
+@container wallet-records (max-width: 420px) {
+  .wallet-history tbody tr {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+  .wallet-history tbody td:last-child { grid-area: 1 / 2 / 3 / 3; }
+  .wallet-history tbody td:nth-child(3) { grid-column: 1 / -1; }
+  .wallet-history tbody tr td.wallet-number[data-label] {
+    grid-area: auto / 1 / auto / -1;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 8px;
+  }
+  .wallet-history .wallet-number[data-label]::before {
+    margin-inline-end: auto;
+  }
+  .wallet-history .wallet-number > :is(.wallet-in, .wallet-out) {
+    margin-inline-start: auto;
+  }
 }

@@ -234,6 +234,29 @@ async function setup(
     });
   });
 }
+test("contract amounts stay clear of trade badges on narrow screens", async ({ page }) => {
+  await setup(page);
+  await page.addInitScript(() => localStorage.setItem("glorynavy.locale", "en"));
+  await page.goto("/contracts");
+  const row = page.locator(".contract-table-row").first();
+  await expect(row).toContainText("123,456,789,012,345.67");
+  for (const width of [320, 375, 768, 1024, 1366]) {
+    await page.setViewportSize({ width, height: 800 });
+    const overlap = await row.evaluate((el) => {
+      const amount = el.querySelector(".contract-row-amount")!;
+      const trade = el.querySelector(".contract-row-trade")!;
+      const range = document.createRange();
+      range.selectNodeContents(amount);
+      const badge = trade.getBoundingClientRect();
+      return [...range.getClientRects()].some(
+        (r) => r.bottom > badge.top && r.top < badge.bottom &&
+          r.left < badge.right && r.right > badge.left,
+      );
+    });
+    expect(overlap, String(width)).toBe(false);
+  }
+});
+
 test("explicit owner loads in parallel but waits for owner confirmation before rendering", async ({ page }) => {
   await setup(page);
   let release!: () => void;
@@ -316,7 +339,13 @@ test("opened contract dropdowns fit desktop and phone screens", async ({ page },
   mkdirSync("../docs/ui/reviews/contracts-select", { recursive: true });
   for (const width of [1440, 375, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const [label, name] of [["查看角色", "owner"], ["合同状态", "status"]]) {
+    const owner = page.getByRole("combobox", { name: "查看角色" });
+    await expect(owner).toBeInViewport({ ratio: 0.99 });
+    const next = (await owner.inputValue()) === "123" ? "456" : "123";
+    await owner.selectOption(next);
+    await expect(owner).toHaveValue(next);
+    await expect(page).toHaveURL(new RegExp(`owner=${next}`));
+    for (const [label, name] of [["合同类型", "type"], ["合同状态", "status"]]) {
       await page.getByRole("combobox", { name: label }).click();
       const popup = page.getByRole("listbox");
       await expect(popup).toBeVisible();
@@ -326,6 +355,7 @@ test("opened contract dropdowns fit desktop and phone screens", async ({ page },
       expect(rect!.y + rect!.height).toBeLessThanOrEqual(900);
       await page.screenshot({ path: `../docs/ui/reviews/contracts-select/${info.project.name}-${name}-${width}.png`, animations: "disabled" });
       await page.keyboard.press("Escape");
+      await expect(popup).toBeHidden();
     }
   }
 });

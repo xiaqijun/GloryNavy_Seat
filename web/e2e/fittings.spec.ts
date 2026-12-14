@@ -157,6 +157,25 @@ async function setup(
   ).toBeVisible();
   return writes;
 }
+test("fitting library keeps source, owner and import controls separate", async ({ page }) => {
+  await setup(page);
+  await page.goto("/fittings?lang=en");
+  const toolbar = page.locator(".library-toolbar");
+  const owner = toolbar.getByRole("combobox", { name: "Corporation", exact: true });
+  await expect(owner).toContainText("Glory Navy");
+  for (const width of [320, 375, 768, 900, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 820 });
+    const ownerBox = (await owner.boundingBox())!;
+    expect(ownerBox.width, String(width)).toBeGreaterThanOrEqual(100);
+    for (const button of await toolbar.locator("nav button, .library-actions button").all()) {
+      const box = (await button.boundingBox())!;
+      const overlaps = box.x < ownerBox.x + ownerBox.width && box.x + box.width > ownerBox.x &&
+        box.y < ownerBox.y + ownerBox.height && box.y + box.height > ownerBox.y;
+      expect(overlaps, String(width)).toBe(false);
+    }
+  }
+});
+
 async function detail(page: Page) {
   await expect(page.locator(".library-choices button").first()).toBeAttached();
   if (await page.locator(".library-choices button").first().isVisible())

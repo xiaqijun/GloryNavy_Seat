@@ -102,7 +102,7 @@ async function setup(
             corporation_id: "900",
           },
         ],
-        corporations: [{ id: "900", name: "Glory Navy", can_manage: admin }],
+        corporations: [{ id: "900", name: "Glory Navy", can_manage: admin, can_compensate: admin }],
         policies,
       };
     else if (p === "/api/v1/exchange/catalog")

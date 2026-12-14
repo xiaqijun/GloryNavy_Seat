@@ -1,5 +1,38 @@
 import { test, expect, type Page } from "@playwright/test";
 
+test("旗舰 ISK 申请只填购舰合同并保留失败重试", async ({ page }, info) => {
+  await setup(page, "zh-CN");
+  await page.getByRole("button", { name: "申请", exact: true }).click();
+  const modal = page.getByRole("dialog");
+  const submit = modal.getByRole("button", { name: "提交申请", exact: true });
+  const purchase = modal.getByRole("radio", { name: "Aeon purchase #901", exact: true });
+  await expect(submit).toBeDisabled();
+  await purchase.check();
+  await expect(submit).toBeEnabled();
+  const writes: Record<string, unknown>[] = [];
+  await page.route("**/api/v1/welfare/commands", (route) => {
+    writes.push(route.request().postDataJSON());
+    if (writes.length === 1) {
+      return route.fulfill({
+        status: 409,
+        json: { error: { code: "welfare_purchase_required", message: "请同步已完成的个人购舰合同" } },
+      });
+    }
+    return route.fulfill({ json: { data: { ok: true } } });
+  });
+  await submit.click();
+  await expect(modal.getByRole("alert")).toContainText("请同步");
+  await expect(purchase).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("capital-apply.png"), fullPage: true });
+  await submit.click();
+  await expect(modal).toHaveCount(0);
+  expect(writes).toHaveLength(2);
+  expect(writes[0].detail).toEqual({ contract_id: "901" });
+  expect(writes[0].request_key).toBeTruthy();
+  expect(writes[1].request_key).toBe(writes[0].request_key);
+});
+
 const admin = "00000000-0000-4000-8000-000000000001",
   member = "00000000-0000-4000-8000-000000000002";
 const rule = {

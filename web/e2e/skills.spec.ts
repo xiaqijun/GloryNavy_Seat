@@ -250,6 +250,14 @@ test("English skills and editable requirement dialog preserve original plan name
     width: info.project.name === "mobile" ? 375 : 1280,
     height: 900,
   });
+  const level = dialog.locator(".skill-editor-rows .ui-select-value").first();
+  await expect(level).toHaveText("Level 5");
+  expect(await level.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const row = dialog.locator(".skill-editor-rows .skills-row").first();
+  const control = await row.getByRole("combobox").boundingBox();
+  const remove = await row.getByRole("button", { name: /^Remove / }).boundingBox();
+  expect(Math.abs(control!.height - remove!.height)).toBeLessThan(1);
+  expect(Math.abs(control!.y - remove!.y)).toBeLessThan(1);
   await expect
     .poll(() =>
       page.evaluate(
@@ -615,6 +623,10 @@ test("shared skill dialogs keep actions visible and restore keyboard focus", asy
       .getByRole("button", { name: "移除射击学", exact: true })
       .boundingBox();
     expect(Math.abs(levelBox!.y - removeBox!.y)).toBeLessThan(1);
+    expect(Math.abs(levelBox!.height - removeBox!.height)).toBeLessThan(1);
+    expect(await dialog.locator(".ui-select-value").first().evaluate(
+      (value) => value.scrollWidth <= value.clientWidth,
+    )).toBe(true);
     await page.screenshot({
       path: `.local/skills/screenshots/dialog-${info.project.name}-${width}.png`,
     });

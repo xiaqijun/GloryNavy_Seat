@@ -3,6 +3,7 @@ package sentry
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -25,13 +26,20 @@ func (f *monitorRewardFundingFake) CreditMonitorRewardTx(_ context.Context, _ pg
 func TestMonitorRewardsBatchWalletCreditResolvesRemoteKey(t *testing.T) {
 	f := newPricingFixture(t)
 	ctx := context.Background()
-	if _, err := f.service.EditTimePricing(ctx, f.admin, TimePricingEdit{
+	pricing, err := f.service.EditTimePricing(ctx, f.admin, TimePricingEdit{
 		AlertHourlyPriceMinor:    100,
 		MonitorHourlyRewardMinor: 1800,
 		Version:                  0,
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
+	if pricing.UpdatedAt == nil {
+		t.Fatal("missing reward price effective time")
+	}
+	// Use one complete billing hour after the policy takes effect.
+	start := pricing.UpdatedAt.UTC().Truncate(time.Hour).Add(time.Hour)
+	middle := start.Add(2 * time.Second).Format(time.RFC3339)
 	localKey := "11111111-1111-4111-8111-111111111111"
 	remoteKey := "22222222-2222-4222-8222-222222222222"
 	operation := "33333333-3333-4333-8333-333333333333"
@@ -41,8 +49,8 @@ func TestMonitorRewardsBatchWalletCreditResolvesRemoteKey(t *testing.T) {
 	funding := &monitorRewardFundingFake{}
 	f.service.MonitorRewardFunding = funding
 	contributions := []MonitorContribution{
-		{ContributionID: "contribution-1", AccountID: f.member, KeyID: remoteKey, ClientID: "client-1", SystemName: "Jita", PrimaryGeneration: 1, StartedAt: "2026-10-03T00:00:00Z", EndedAt: "2026-10-03T00:00:02Z", DurationSeconds: 2, Eligibility: "eligible"},
-		{ContributionID: "contribution-2", AccountID: f.member, KeyID: remoteKey, ClientID: "client-1", SystemName: "Jita", PrimaryGeneration: 1, StartedAt: "2026-10-03T00:00:02Z", EndedAt: "2026-10-03T00:00:04Z", DurationSeconds: 2, Eligibility: "eligible"},
+		{ContributionID: "contribution-1", AccountID: f.member, KeyID: remoteKey, ClientID: "client-1", SystemName: "Jita", PrimaryGeneration: 1, StartedAt: start.Format(time.RFC3339), EndedAt: middle, DurationSeconds: 2, Eligibility: "eligible"},
+		{ContributionID: "contribution-2", AccountID: f.member, KeyID: remoteKey, ClientID: "client-1", SystemName: "Jita", PrimaryGeneration: 1, StartedAt: middle, EndedAt: start.Add(4 * time.Second).Format(time.RFC3339), DurationSeconds: 2, Eligibility: "eligible"},
 	}
 	if err := f.service.settleMonitorContributions(ctx, contributions, "", "cursor-2"); err != nil {
 		t.Fatal(err)

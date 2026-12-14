@@ -134,7 +134,7 @@
 .contract-table-head,
 .contract-table-row {
   display: grid;
-  grid-template-columns: minmax(190px, 1.65fr) 60px minmax(108px, 1fr)
+  grid-template-columns: minmax(190px, 1.65fr) 108px minmax(108px, 1fr)
     minmax(96px, 0.9fr) minmax(166px, 1fr) minmax(108px, 0.75fr) 44px;
   gap: 12px;
   align-items: center;
@@ -508,7 +508,7 @@
 @container contract-workspace (max-width: 980px) {
   .contract-table-head,
   .contract-table-row {
-    grid-template-columns: minmax(160px, 1.6fr) 56px minmax(88px, 1fr)
+    grid-template-columns: minmax(160px, 1.6fr) 100px minmax(88px, 1fr)
       minmax(80px, 0.9fr) minmax(132px, 1fr) 44px;
     gap: 8px;
   }
@@ -531,11 +531,11 @@
     border: 0;
   }
   .contract-table-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 44px;
     grid-template-areas:
-      "subject subject action"
-      "issuer recipient recipient"
-      "amount amount trade";
+      "subject subject subject subject action"
+      "issuer issuer recipient recipient recipient"
+      "amount amount amount trade trade";
     gap: 8px 12px;
     padding: 14px 16px;
   }
@@ -544,10 +544,12 @@
   }
   .contract-row-action {
     grid-area: action;
+    justify-self: end;
   }
   .contract-row-trade {
     grid-area: trade;
     justify-self: end;
+    max-width: 100%;
   }
   .contract-issuer {
     grid-area: issuer;
@@ -564,6 +566,7 @@
   .contract-row-amount {
     grid-area: amount;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     text-align: left;
@@ -709,6 +712,17 @@
     grid-column: 4;
   }
 }
+@container contract-workspace (max-width: 420px) {
+  .contract-table-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+    grid-template-areas:
+      "subject subject action"
+      "issuer recipient recipient"
+      "amount amount amount"
+      "trade trade trade";
+  }
+  .contract-row-trade { justify-self: start; }
+}
 @container contract-workspace (max-width: 360px) {
   .contract-owner {
     width: 100%;
@@ -742,12 +756,14 @@
 
 .contract-trade {
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   padding: 3px 7px;
   border-radius: 6px;
   font-size: 12px;
   line-height: 1.5;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   background: var(--surface-muted);
   color: var(--text-secondary);
 }

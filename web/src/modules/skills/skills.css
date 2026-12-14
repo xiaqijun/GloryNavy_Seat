@@ -401,15 +401,14 @@
   overflow-wrap: anywhere;
 }
 .skill-editor-rows .ui-select-trigger {
-  width: 84px;
+  width: 100%;
+  gap: 6px;
+  padding-inline: 10px;
 }
 :lang(en) .skill-editor-rows .skills-row {
   grid-template-columns: minmax(0, 1fr) 112px 44px;
 }
-:lang(en) .skill-editor-rows .ui-select-trigger {
-  width: 112px;
-}
-:lang(en) .skill-editor-rows .ui-select-value {
+.skill-editor-rows .ui-select-value {
   white-space: nowrap;
 }
 .skills-page [role="alert"],

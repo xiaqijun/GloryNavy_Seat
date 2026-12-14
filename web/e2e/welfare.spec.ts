@@ -75,81 +75,6 @@ const syncedLoss = {
   ],
 };
 
-test("旗舰 ISK 申请只填购舰合同并保留失败重试", async ({ page }, info) => {
-  await setup(page, false);
-  await page.route("**/api/v1/welfare/context**", (r) =>
-    r.fulfill({
-      json: {
-        data: {
-          administrator: false,
-          corporations: [{ id: "10", name: "荣耀海军", can_manage: false }],
-          characters: [
-            {
-              id: "123",
-              name: "测试成员",
-              account_id: member,
-              corporation_id: "10",
-            },
-          ],
-          policies: ["supercarrier", "titan"].map((kind) => ({
-            corporation_id: "10",
-            kind,
-            version: "1",
-            config: { ...config, effective_at: "2099-01-01T00:00:00Z" },
-          })),
-        },
-      },
-    }),
-  );
-  await page.reload();
-  await page.getByRole("button", { name: "旗舰补贴", exact: true }).click();
-  await page.getByRole("button", { name: "申请", exact: true }).click();
-  const modal = page.getByRole("dialog");
-  await expect(modal.getByLabel("购舰合同 ID", { exact: true })).toBeVisible();
-  await expect(modal.getByRole("combobox")).toHaveCount(0);
-  await expect(modal.getByRole("textbox")).toHaveCount(1);
-  await expect(
-    modal.getByRole("button", { name: "提交申请", exact: true }),
-  ).toBeDisabled();
-  await modal.getByLabel("购舰合同 ID", { exact: true }).fill("901");
-  const writes: any[] = [];
-  await page.route("**/api/v1/welfare/commands", (r) => {
-    writes.push(r.request().postDataJSON());
-    return writes.length === 1
-      ? r.fulfill({
-          status: 409,
-          json: {
-            error: {
-              code: "welfare_purchase_required",
-              message: "请同步已完成的个人购舰合同",
-            },
-          },
-        })
-      : r.fulfill({ json: { data: {} } });
-  });
-  await modal.getByRole("button", { name: "提交申请", exact: true }).click();
-  await expect(modal.getByRole("alert")).toContainText("请同步");
-  await expect(modal.getByLabel("购舰合同 ID", { exact: true })).toHaveValue(
-    "901",
-  );
-  expect(
-    await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth <=
-        document.documentElement.clientWidth,
-    ),
-  ).toBe(true);
-  mkdirSync("../docs/ui/reviews/welfare", { recursive: true });
-  await page.screenshot({
-    path: `../docs/ui/reviews/welfare/capital-apply-${info.project.name}.png`,
-    fullPage: true,
-  });
-  await modal.getByRole("button", { name: "提交申请", exact: true }).click();
-  expect(writes[0].detail).toEqual({ contract_id: "901" });
-  expect(writes[1].request_key).toBe(writes[0].request_key);
-  await expect(modal).toHaveCount(0);
-});
-
 test("旗舰资格精简后保存保留历史月份", async ({ page }) => {
   await setup(page);
   const profile = {
@@ -366,6 +291,15 @@ test("PVP 核价缺失禁止按小计批准，可刷新核价或明确人工核�
   await page.route("**/api/v1/welfare/cases/1", (r) =>
     r.fulfill({ json: { data: { item, history: [] } } }),
   );
+  await page.route("**/api/v1/welfare/cases/1/loss-quota", (r) => {
+    const noUsage = { used_minor: 0, reserved_minor: 0 };
+    return r.fulfill({ json: { data: {
+      policy_version: "0", // No solo policy is configured in this scenario.
+      case_version: item.version,
+      checked_at: new Date().toISOString(),
+      quota: { kind: item.kind, daily: noUsage, weekly: noUsage, monthly: noUsage },
+    } } });
+  });
   const bodies: Record<string, unknown>[] = [];
   await page.route("**/api/v1/welfare/commands", async (r) => {
     const body = r.request().postDataJSON();
@@ -831,7 +765,7 @@ async function setup(page: Page, admin = true) {
 test("活动福利按项目申请并提交截图，成员看不到项目配置", async ({ page }, info) => {
   await setup(page, false);
   await page.route("**/api/v1/welfare/context**", (route) => route.fulfill({ json: { data: {
-    corporations: [{ id: "10", name: "荣耀海军", can_manage: false }],
+    corporations: [{ id: "10", name: "荣耀海军", can_manage: false, can_compensate: false }],
     characters: [{ id: "123", name: "测试成员", account_id: member, corporation_id: "10" }],
     administrator: false,
     policies: [{ corporation_id: "10", kind: "activity_1", version: "1", config: { enabled: true, project_name: "舰队摄影赛", reward_id: "7", reward_version: "1", rewards: { fittings: [], items: [{ type_id: "34", quantity: 10, name: "三钛合金" }], coins_minor: 125 } } }],
@@ -845,7 +779,8 @@ test("活动福利按项目申请并提交截图，成员看不到项目配置",
   const modal = page.getByRole("dialog");
   await page.screenshot({ path: `../docs/ui/reviews/welfare/activity-application-${info.project.name}.png`, fullPage: true });
   await expect(modal.getByRole("button", { name: "提交申请" })).toBeDisabled();
-  await modal.getByLabel("活动说明").fill("参与舰队摄影赛，提交活动截图");
+  const description = "参与舰队摄影赛，提交活动截图";
+  await modal.getByRole("textbox", { name: /申请说明/ }).fill(description);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y3cpxsAAAAASUVORK5CYII=", "base64");
   await modal.locator('input[type="file"]').setInputFiles({ name: "fleet.png", mimeType: "image/png", buffer: png });
   await expect(modal.getByRole("button", { name: "提交申请" })).toBeEnabled();
@@ -853,6 +788,7 @@ test("活动福利按项目申请并提交截图，成员看不到项目配置",
   await page.route("**/api/v1/welfare/activity/applications", (route) => {
     const body = route.request().postDataBuffer()?.toString() || "";
     expect(body).toContain("project_id");
+    expect(body).toContain(description);
     expect(body).toContain("fleet.png");
     uploaded = true;
     return route.fulfill({ json: { data: { id: "8" } } });
@@ -866,7 +802,7 @@ test("活动福利按项目申请并提交截图，成员看不到项目配置",
 test("活动福利项目编辑弹窗布局", async ({ page }, info) => {
   await setup(page);
   await page.route("**/api/v1/welfare/context**", (route) => route.fulfill({ json: { data: {
-    corporations: [{ id: "10", name: "荣耀海军", can_manage: true }],
+    corporations: [{ id: "10", name: "荣耀海军", can_manage: true, can_compensate: true }],
     characters: [{ id: "123", name: "测试成员", account_id: user, corporation_id: "10" }],
     administrator: true,
     policies: [{ corporation_id: "10", kind: "activity_1", version: "1", config: { enabled: true, project_name: "舰队摄影赛", reward_id: "7", reward_version: "1", rewards: { fittings: [], items: [{ type_id: "34", quantity: 10, name: "三钛合金" }], coins_minor: 125 } } }],
@@ -1232,7 +1168,7 @@ test("无需配置规则即可提交，损失页面无额外资格入口", async
       json: {
         data: {
           administrator: false,
-          corporations: [{ id: "10", name: "荣耀海军", can_manage: false }],
+          corporations: [{ id: "10", name: "荣耀海军", can_manage: false, can_compensate: false }],
           characters: [
             {
               id: "123",
