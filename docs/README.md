@@ -1,10 +1,10 @@
 # 项目文档
 
-[全站页面检查与修复记录](ui/page-audit-20261214.md)列出 29 个页面的检查范围与验证边界。
+[全站页面检查与修复记录](ui/page-audit-20261214.md)列出 29 个页面的检查范围与验证边界。线上版本见[12 月 14 日发布与回退记录](history/seat-page-fixes-release-20261214.md)。
 
 开发与迁移时按模块查阅[业务兼容与回退边界](agent-compatibility.md)。
 
-公开军团首页已更新，见[章节场景与公开战绩](ui/homepage.md)、[最新生产验证](history/gnv-arrival-release-20261213.md)和[上一版五屏招募记录](history/gnv-recruit-release-20261213.md)。
+公开军团首页已更新，见[章节场景与公开战绩](ui/homepage.md)、[战绩上线验证](history/gnv-arrival-release-20261213.md)和[五屏招募记录](history/gnv-recruit-release-20261213.md)。
 
 工作台短屏分列已发布：[2026-12-03 底部入口可见性与生产验证](history/workspace-short-screen-release-20261203.md)。
 
