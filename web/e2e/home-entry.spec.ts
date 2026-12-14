@@ -9,7 +9,7 @@ async function expectChapterStart(page: Page, id: string) {
   await expect(page.locator(".landing-nav [aria-current]")).toHaveAttribute("href", "#" + id);
 }
 
-test("the recruitment anchor survives a layout change and a language reload", async ({ page }) => {
+test("the recruitment anchor survives a layout change and a language reload", async ({ page, browserName, isMobile }) => {
   await setup(page, "anonymous");
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/?view=public#join");
@@ -23,7 +23,19 @@ test("the recruitment anchor survives a layout change and a language reload", as
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expectChapterStart(page, "join");
   await expect(page).toHaveURL("/?view=public#join");
-  await page.mouse.wheel(0, 220);
+  if (browserName === "webkit" && isMobile) {
+    // Mobile WebKit does not implement mouse.wheel. Exercise the same reading offset.
+    await page.waitForLoadState("load");
+    await page.evaluate(() => new Promise<void>(done => {
+      // Wait for the scroll event and its reading-position frame before resizing.
+      window.addEventListener("scroll", () => {
+        requestAnimationFrame(() => requestAnimationFrame(() => done()));
+      }, { once: true });
+      window.scrollBy({ top: 220, behavior: "instant" });
+    }));
+  } else {
+    await page.mouse.wheel(0, 220);
+  }
   await expect.poll(() => page.locator("#join").evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(-50);
   await page.setViewportSize({ width: 375, height: 770 });
   await expect(page.locator("#join")).toHaveAttribute("data-active", "true");
@@ -745,6 +757,45 @@ test("one retry restores both unavailable public statistics", async ({ page }) =
   await expect(page.locator(".landing-stat dd").first()).toHaveText("379");
   await expect(page.locator(".landing-stat dd").nth(1)).toHaveText("105");
   await expect(retry).toHaveCount(0);
+});
+
+test("narrow keyboard paging survives a late first image and pageshow", async ({ page }) => {
+  await setup(page, "anonymous");
+  await page.setViewportSize({ width: 412, height: 839 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let releaseImage!: () => void;
+  const pending = new Promise<void>(resolve => { releaseImage = resolve; });
+  await page.route("**/images/gnv-join.webp", async route => {
+    await pending;
+    await route.continue();
+  });
+  try {
+    await page.goto("/?view=public#home", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() =>
+      document.documentElement.style.getPropertyValue("--landing-header-height") !== "" && scrollY === 0);
+    expect(await page.evaluate(() => document.readyState)).not.toBe("complete");
+    const entries = await page.evaluate(() => history.length);
+    // A pending initial fragment can be applied after the key handler, before scrollend.
+    await page.evaluate(() => {
+      window.addEventListener("keydown", () => {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }, { once: true });
+    });
+    await page.keyboard.press("PageDown");
+    await expect(page).toHaveURL("/?view=public#strength");
+    releaseImage();
+    await page.waitForLoadState("load");
+    await page.evaluate(() => new Promise<void>(done =>
+      requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    await expect(page.locator(".public-home")).toHaveAttribute("data-chapter", "strength");
+    await expect(page).toHaveURL("/?view=public#strength");
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+    const offset = await page.locator("#strength").evaluate(el =>
+      el.getBoundingClientRect().top - document.querySelector(".landing-topbar")!.getBoundingClientRect().height);
+    expect(Math.abs(offset)).toBeLessThan(1);
+  } finally {
+    releaseImage();
+  }
 });
 
 test("narrow chapter paging moves one reading area and leaves the emblem in control", async ({ page }) => {

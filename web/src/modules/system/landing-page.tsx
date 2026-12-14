@@ -59,6 +59,8 @@ export default function LandingPage() {
     let frame = 0;
     let shareTimer = 0;
     let shareFrame = 0;
+    let initialStep: { from: number; target: number } | undefined;
+    let retryAlignmentFrom: number | undefined;
     const supportsScrollEnd = 'onscrollend' in document;
     let manualScroll = false;
     let layoutFrame = 0;
@@ -108,6 +110,8 @@ export default function LandingPage() {
     const stopSharing = () => {
       window.clearTimeout(shareTimer);
       cancelAnimationFrame(shareFrame);
+      initialStep = undefined;
+      retryAlignmentFrom = undefined;
       manualScroll = false;
     };
     const syncShareLink = () => {
@@ -119,6 +123,10 @@ export default function LandingPage() {
         shareFrame = requestAnimationFrame(syncShareLink);
         return;
       }
+      // WebKit can restore the initial fragment between PageDown and
+      // scrollend. Only repeat a step that was reset to its starting point.
+      if (initialStep && window.scrollY === initialStep.from)
+        window.scrollTo({ top: initialStep.target, behavior: "instant" });
       stopSharing();
       // scrollend may arrive before the frame scheduled by the last scroll.
       cancelAnimationFrame(frame);
@@ -146,8 +154,7 @@ export default function LandingPage() {
     };
     const beginManualScroll = () => {
       interruptNavigation();
-      window.clearTimeout(shareTimer);
-      cancelAnimationFrame(shareFrame);
+      stopSharing();
       manualScroll = true;
     };
     const interruptOnScrollKey = (event: KeyboardEvent) => {
@@ -168,10 +175,16 @@ export default function LandingPage() {
         event.preventDefault();
         beginManualScroll();
         const step = Math.max(1, window.innerHeight - headerHeight);
+        const top = event.key === "PageDown" ? step : -step;
+        const from = window.scrollY;
         window.scrollBy({
-          top: event.key === "PageDown" ? step : -step,
+          top,
           behavior: reducedMotion.matches ? "instant" : "smooth",
         });
+        if (document.readyState !== "complete" && location.hash && window.scrollY !== from) {
+          initialStep = { from, target: window.scrollY };
+          shareFrame = requestAnimationFrame(syncShareLink);
+        }
         return;
       }
       if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key))
@@ -223,6 +236,8 @@ export default function LandingPage() {
     // Measure only when layout changes, not on every scroll frame.
     const measure = () => {
       layoutFrame = 0;
+      const retry = retryAlignmentFrom === window.scrollY;
+      retryAlignmentFrom = undefined;
       const previous = positions.find(position => position.id === active);
       const oldHeader = headerHeight;
       const oldViewport = viewportHeight;
@@ -243,11 +258,19 @@ export default function LandingPage() {
         ({ id, top }) => id !== active && Math.abs(top - headerHeight - window.scrollY) < 1,
       );
       if (!destination && !jumped && previous && current &&
-          (oldHeader !== headerHeight || previous.top !== current.top ||
+          (retry || oldHeader !== headerHeight || previous.top !== current.top ||
            previous.height !== current.height || oldViewport !== viewportHeight)) {
         const target = current.top - headerHeight + readOffset * scrollRange(current.height);
-        if (Math.abs(window.scrollY - target) > 1)
+        const from = window.scrollY;
+        if (Math.abs(from - target) > 1) {
           window.scrollTo({ top: target, behavior: "instant" });
+          // WebKit can ignore a move between a breakpoint change and its
+          // resize event. Keep the reading offset for one more layout frame.
+          if (!retry && oldHeader !== headerHeight && window.scrollY === from) {
+            retryAlignmentFrom = from;
+            layoutFrame = requestAnimationFrame(measure);
+          }
+        }
       }
       schedule();
     };
