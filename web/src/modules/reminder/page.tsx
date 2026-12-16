@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { RefreshCw, Save, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast-context";
 import { Card, CardContent } from "@/components/ui/card";
 import { msg, getLocale } from "@/lib/i18n";
 import { useSession } from "@/modules/identity";
@@ -61,13 +62,21 @@ export default function ReminderPage() {
     </div>
   );
 }
-function Editor({ initial, user, csrf }: { initial: api.Settings; user: string; csrf: string }) {
+export function Editor({ initial, user, csrf, onSaved }: { initial: api.Settings; user: string; csrf: string; onSaved?: () => void }) {
   const [sender, setSender] = useState(initial.sender_id === "0" ? "" : initial.sender_id);
   const [enabled, setEnabled] = useState(initial.enabled);
   const [events, setEvents] = useState(initial.events);
   const [params, setParams] = useSearchParams();
   const client = useQueryClient();
-  const save = useMutation({ mutationFn: () => api.save({ sender_id: sender || "0", enabled, events, revision: initial.revision }, csrf), onSuccess: v => client.setQueryData(["reminder", "settings", user], v) });
+  const toast = useToast();
+  const save = useMutation({
+    mutationFn: () => api.save({ sender_id: sender || "0", enabled, events, revision: initial.revision }, csrf),
+    onSuccess: (next) => {
+      client.setQueryData(["reminder", "settings", user], next);
+      toast.success(msg("已保存"));
+      onSaved?.();
+    },
+  });
   const authorize = useMutation({ mutationFn: () => api.authorize(sender, csrf) });
   const own = initial.characters.find(c => c.id === sender);
   const dirty = [...events].sort().join() !== [...initial.events].sort().join() || enabled !== initial.enabled || (sender || "0") !== initial.sender_id;
@@ -88,14 +97,14 @@ function Editor({ initial, user, csrf }: { initial: api.Settings; user: string; 
 }
 const states: Record<string, string> = { sending: "发送中", sent: "已发送", failed: "发送失败", unknown: "结果待确认", retry_requested: "等待重试" };
 const reasons: Record<string, string> = { context_changed: "收件人或待办已变化", reauthorize: "需要重新授权", missing_scope: "需要授权发信", identity_changed: "角色授权已变化", credential_unavailable: "角色授权不可用", service_unavailable: "邮件服务不可用", rate_limited: "发送受限", mail_rejected: "邮件被拒绝", confirmation_required: "结果待确认", interrupted: "发送中断" };
-function Records({ user, csrf, events }: { user: string; csrf: string; events: api.ReminderEvent[] }) {
+export function Records({ user, csrf, events }: { user: string; csrf: string; events: api.ReminderEvent[] }) {
   const [pages, setPages] = useState<string[]>([""]);
   const before = pages.at(-1) ?? "";
   const client = useQueryClient();
   const records = useQuery({ queryKey: ["reminder", "deliveries", user, before], queryFn: ({ signal }) => api.deliveries(before, signal), refetchInterval: 30000 });
   const retry = useMutation({ mutationFn: (id: string) => api.retry(id, csrf), onSuccess: () => client.invalidateQueries({ queryKey: ["reminder", "deliveries", user] }) });
   return <Card><CardContent className="reminder-records"><div className="reminder-title"><h2>{msg("发送记录")}</h2><Button variant="outline" disabled={records.isFetching} onClick={() => void records.refetch()} aria-label={msg("刷新发送记录")}><RefreshCw aria-hidden="true" /></Button></div>
-    {records.error ? <p role="alert">{records.error.message}</p> : records.isPending ? <p role="status">{msg("正在加载")}</p> : records.data.length === 0 ? <p className="muted">{msg("暂无发送记录")}</p> : <div className="reminder-table-scroll"><table className="reminder-table"><thead><tr><th>{msg("时间")}</th><th>{msg("收件人")}</th><th>{msg("提醒类型")}</th><th>{msg("数量")}</th><th>{msg("状态")}</th><th>{msg("操作")}</th></tr></thead><tbody>{records.data.map(d => <tr key={d.id}><td><time dateTime={d.created_at}>{new Date(d.created_at).toLocaleString(getLocale())}</time></td><td>{d.recipient_name || d.recipient_id}</td><td>{msg(events.find(e => e.id === d.event)?.name ?? "提醒")}</td><td>{d.notice_count}</td><td><span>{msg(states[d.state] ?? "结果待确认")}</span>{d.reason && reasons[d.reason] !== states[d.state] && <span className="reminder-reason">{msg(reasons[d.reason] ?? "邮件服务不可用")}</span>}</td><td>{d.state === "failed" ? <Button variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(d.id)} aria-label={msg("重试发给 {0} 的提醒", d.recipient_name || d.recipient_id)}>{msg("重试")}</Button> : "—"}</td></tr>)}</tbody></table></div>}
+    {records.error ? <p role="alert">{records.error.message}</p> : records.isPending ? <p role="status">{msg("正在加载")}</p> : records.data.length === 0 ? <p className="muted">{msg("暂无发送记录")}</p> : <div className="reminder-table-scroll qq-structure-records"><table className="reminder-table"><thead><tr><th>{msg("时间")}</th><th>{msg("收件人")}</th><th>{msg("提醒类型")}</th><th>{msg("数量")}</th><th>{msg("状态")}</th><th>{msg("操作")}</th></tr></thead><tbody>{records.data.map(d => <tr key={d.id}><td data-label={msg("时间")}><time dateTime={d.created_at}>{new Date(d.created_at).toLocaleString(getLocale())}</time></td><td data-label={msg("收件人")}>{d.recipient_name || d.recipient_id}</td><td data-label={msg("提醒类型")}>{msg(events.find(e => e.id === d.event)?.name ?? "提醒")}</td><td data-label={msg("数量")}>{d.notice_count}</td><td data-label={msg("状态")}><span>{msg(states[d.state] ?? "结果待确认")}</span>{d.reason && reasons[d.reason] !== states[d.state] && <span className="reminder-reason">{msg(reasons[d.reason] ?? "邮件服务不可用")}</span>}</td><td data-label={msg("操作")}>{d.state === "failed" ? <Button variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(d.id)} aria-label={msg("重试发给 {0} 的提醒", d.recipient_name || d.recipient_id)}>{msg("重试")}</Button> : "—"}</td></tr>)}</tbody></table></div>}
     {retry.error && <p role="alert">{retry.error.message}</p>}
     {(pages.length > 1 || records.data?.length === 50) && <div className="reminder-pagination"><Button variant="outline" disabled={pages.length === 1 || records.isFetching} onClick={() => setPages(p => p.slice(0, -1))}>{msg("上一页")}</Button><Button variant="outline" disabled={records.data?.length !== 50 || records.isFetching} onClick={() => setPages(p => [...p, records.data?.at(-1)?.id ?? ""])}>{msg("下一页")}</Button></div>}
   </CardContent></Card>;

@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 const admin = "00000000-0000-4000-8000-000000000001",
   member = "00000000-0000-4000-8000-000000000002";
 const reference = "EX-20260921-11111111-1111-4111-8111-111111111111";
+
 const rule = {
   enabled: true,
   effective_at: "",
@@ -392,6 +393,44 @@ async function setup(
   });
   return { writes, reads };
 }
+for (const view of ["history", "fulfillment"]) {
+  test(`合并发放 ${view} 显示接收角色和物品图标`, async ({ page }) => {
+    await setup(page);
+    await page.route("https://images.evetech.net/**", (route) => route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aN0AAAAASUVORK5CYII=", "base64"),
+    }));
+    const batch = {
+      id: "14", request_key: admin, actor_id: admin, note: "", state: "pending",
+      total_count: 2, completed_count: 0, failed_count: 0,
+      created_at: "2026-10-13T00:00:00Z", next_run_at: "2026-10-18T00:00:00Z", version: "1",
+      settlement_reference: "BATCH-20261013-000002", account_id: member, isk_minor: 0,
+      items: [{ type_id: "12005", quantity: "1", name: "舰船" }, { type_id: "34", quantity: "123456789", name: "三钛合金" }],
+      recipient_ids: ["123"], recipient_names: ["Main Pilot"],
+      delivery_status: view === "history" ? "awaiting_acceptance" : "waiting_contract",
+      entries: [],
+    };
+    await page.route("**/api/v1/approval/items?**", (route) => route.fulfill({ json: { data: { items: [], counts: { pending: 0, fulfillment: 1, exceptions: 0, history: 1 }, next_cursor: "", unavailable: [] } } }));
+    await page.route("**/api/v1/welfare/settlements**", (route) => route.fulfill({ json: { data: new URL(route.request().url()).pathname.endsWith("/14") ? { batch, items: [] } : { items: [batch] } } }));
+    await page.goto(`/approvals?view=${view}`);
+    const row = page.getByRole("row").filter({ hasText: "#14" });
+    await expect(row).toContainText("Main Pilot");
+    await row.getByRole("button", { name: "查看批量结算" }).click();
+    const dialog = page.getByRole("dialog");
+    const list = dialog.locator(".approval-settlement-items");
+    await expect(list).toBeVisible();
+    await expect(list.locator("li")).toHaveCount(2);
+    await expect(list.locator(".eve-image")).toHaveCount(2);
+    await expect(list.locator('img[src*="/types/12005/icon"]')).toHaveCount(1);
+    await expect(list.locator('img[src*="/types/34/icon"]')).toHaveCount(1);
+    await expect(list).toContainText("舰船");
+    await expect(list).toContainText("三钛合金");
+    await expect(list).toContainText("123456789");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`settlement-${view}.png`) });
+  });
+}
+
 test("search approval filter options without applying an unfinished query", async ({ page }) => {
   await setup(page);
   await page.goto("/approvals?view=pending&cursor=page-2", { waitUntil: "domcontentloaded" });

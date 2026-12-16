@@ -1,6 +1,6 @@
 import { PageTitle } from "@/app/page-title";
 import { msg } from "@/lib/i18n";
-import { Modal } from "@/components/ui/dialog";
+import { ConfirmDialog, Modal } from "@/components/ui/dialog";
 import { PAPEvent, PAPPanel } from "./pap-panel";
 import { AlliancePAPPage } from "./alliance-pap-page";
 import { captureSummary } from "./api";
@@ -98,7 +98,15 @@ export default function AttendancePage() {
     />
   );
 }
-function Workspace({ user, csrf }: { user: string; csrf: string }) {
+export function Workspace({
+  user,
+  csrf,
+  renderEvents,
+}: {
+  user: string;
+  csrf: string;
+  renderEvents?: (context: Context) => ReactNode;
+}) {
   const [params, setParams] = useSearchParams();
   const context = useQuery({
     queryKey: ["attendance", "context", user],
@@ -164,7 +172,7 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
       ) : (
         <>
           <Tabs.Content value="events">
-            {event ? (
+            {renderEvents ? renderEvents(displayContext!) : event ? (
               <EventDetail
                 key={event}
                 user={user}
@@ -352,7 +360,7 @@ function Events({
     </div>
   );
 }
-function CreateForm({
+export function CreateForm({
   csrf,
   context,
   done,
@@ -432,20 +440,25 @@ function CreateForm({
     </form>
   );
 }
-function EventDetail({
+export function EventDetail({
   user,
   csrf,
   id,
   context,
   back,
+  renderRoster,
+  focusHeading = true,
 }: {
   user: string;
   csrf: string;
   id: string;
   context: Context;
   back: () => void;
+  renderRoster?: (event: Event, entries: Entry[], edit: (row: Entry) => void) => ReactNode;
+  focusHeading?: boolean;
 }) {
   const client = useQueryClient();
+  const [confirmPAP, setConfirmPAP] = useState(false);
   const [manual, setManual] = useState<Entry | "new" | null>(null);
   const [stateAction, setStateAction] = useState<"close" | "reopen" | null>(
     null,
@@ -473,8 +486,8 @@ function EventDetail({
     ? (selectedSource.source_character_id || context.characters[0]?.id || "") : "";
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (q.isSuccess) heading.current?.focus({ preventScroll: true });
-  }, [q.isSuccess]);
+    if (focusHeading && q.isSuccess) heading.current?.focus({ preventScroll: true });
+  }, [focusHeading, q.isSuccess]);
   const invalidate = () => {
     void client.invalidateQueries({ queryKey: ["attendance"] });
   };
@@ -510,6 +523,7 @@ function EventDetail({
     },
     onSuccess: (r) => {
       fleetPAPKey.current = null;
+      setConfirmPAP(false);
       setNotice(r.auto_closed ? captureSummary(r) : msg("已向 {0} 个角色发放 PAP", r.pap_awarded ?? 0));
       invalidate();
       void client.invalidateQueries({ queryKey: ["exchange"] });
@@ -615,7 +629,12 @@ function EventDetail({
             <Radio />
             {capture.isPending ? msg("正在读取舰队") : msg("舰队点名")}
           </Button>
-          <Button variant="outline" disabled={capture.isPending || fleetPAP.isPending || !source} onClick={() => fleetPAP.mutate()}>
+          <Button variant="outline" disabled={capture.isPending || fleetPAP.isPending || !source} onClick={() => {
+            if (renderRoster) {
+              fleetPAP.reset();
+              setConfirmPAP(true);
+            } else fleetPAP.mutate();
+          }}>
             <Award />
             {fleetPAP.isPending ? msg("正在发放") : msg("点名并发放 PAP")}
           </Button>
@@ -630,7 +649,7 @@ function EventDetail({
         </div>
       )}
       <div className="attendance-operation-notice">
-        <FleetNoticeEditor eventID={id} corporationID={e.corporation_id} eventTitle={e.title} eventStartsAt={e.starts_at} eventVersion={e.version} open={e.state === "open"} source={source} csrf={csrf} user={user} />
+        <FleetNoticeEditor eventID={id} corporationID={e.corporation_id} eventTitle={e.title} eventStartsAt={e.starts_at} eventVersion={e.version} open={e.state === "open"} source={source} csrf={csrf} user={user} showSummary={!!renderRoster} />
       </div>
       </div>
       <FleetMOTDStatus eventID={id} source={source} csrf={csrf} user={user} notify />
@@ -638,7 +657,7 @@ function EventDetail({
       {capture.isError && (
         <Feedback error={capture.error} retry={() => void q.refetch()} />
       )}
-      {fleetPAP.isError && <Feedback error={fleetPAP.error} retry={() => void q.refetch()} />}
+      {fleetPAP.isError && !confirmPAP && <Feedback error={fleetPAP.error} retry={() => void q.refetch()} />}
       {notice && (
         <p role="status" className="attendance-note">
           {notice}
@@ -646,6 +665,17 @@ function EventDetail({
       )}
       </Card>}
       </div>
+      {confirmPAP && e.can_manage && e.state === "open" && source && (
+        <ConfirmDialog
+          title={msg("点名并发放 PAP")}
+          description={msg("活动「{0}」将使用 {1} 点名，每个符合条件的角色发放 {2} PAP。已发角色不会重复领取。", e.title, context.characters.find(c => c.id === source)?.name || source, e.pap_points ?? 1)}
+          busy={fleetPAP.isPending}
+          error={fleetPAP.isError ? fleetPAP.error.message : undefined}
+          onClose={() => setConfirmPAP(false)}
+          onConfirm={() => { if (!fleetPAP.isPending) fleetPAP.mutate(); }}
+        />
+      )}
+      {renderRoster ? renderRoster(e, q.data.entries, setManual) : (
       <Card className="attendance-card">
         <div className="attendance-card-heading">
           <h2>{msg("出勤名单")}</h2>
@@ -710,6 +740,7 @@ function EventDetail({
           </div>
         )}
       </Card>
+      )}
       {audit && <AuditPanel user={user} id={id} />}
       {manual && (
         <Modal

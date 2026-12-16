@@ -1,0 +1,722 @@
+/* Keep the member entry independent of the original module layouts. */
+.co-root,
+.co-structures {
+  --surface-muted: var(--surface);
+  --text-secondary: var(--muted);
+  --info-surface: var(--selected);
+  --success-strong: var(--success);
+  --success-surface: color-mix(in srgb, var(--success) 9%, transparent);
+  --danger-text: var(--destructive);
+  --color-accent: var(--selected);
+  --work-height: calc(100dvh - var(--bar) - 2 * var(--pad));
+  container: co / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.co-root :is(h2, h3),
+.co-structures :is(h2, h3) {
+  font-size: var(--title);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.co-root .co-bar,
+.co-bar,
+.co-group,
+.co-horizon,
+.co-fuel,
+.co-unit,
+.co-filter,
+.co-profile > header,
+.co-building summary,
+.co-directory footer,
+.co-mix h2,
+.co-crew > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.co-bar,
+.co-group,
+.co-horizon,
+.co-fuel,
+.co-filter,
+.co-crew > header {
+  flex-wrap: wrap;
+}
+.co-bar,
+.co-root .attendance-page,
+.co-root .attendance-section {
+  gap: var(--space);
+}
+.co-bar,
+.co-group {
+  margin-bottom: var(--space);
+}
+.co-bar > *,
+.co-root .ui-select-trigger,
+.co-structures .ui-select-trigger {
+  min-width: 0;
+  max-width: 100%;
+}
+.co-bar > .ui-select {
+  width: auto;
+  max-width: min(100%, 300px);
+}
+.co-bar .mn-search,
+.co-members .search-field {
+  flex: 0 1 330px;
+  min-width: 0;
+}
+.co-bar > small,
+.co-members .co-bar > button:last-child {
+  margin-left: auto;
+}
+.co-members .co-bar {
+  gap: 8px;
+}
+.co-members .search-field-input {
+  padding-left: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.co-root .co-members,
+.co-root small,
+.co-structures small,
+.co-horizon,
+.co-directory footer,
+.co-building summary,
+.co-crew-head {
+  font-size: 13px;
+  color: var(--muted);
+}
+.co-split {
+  display: grid;
+  grid-template-columns: var(--side) var(--space) minmax(0, 1fr);
+  height: max(470px, calc(var(--work-height) - 48px - var(--space)));
+  min-width: 0;
+}
+.co-split[data-pane="members"] {
+  grid-template-columns: minmax(0, 1fr) var(--space) var(--side);
+}
+.co-master,
+.co-details,
+.co-details > * {
+  min-height: 0;
+  min-width: 0;
+}
+.co-details,
+.co-list-scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--border) transparent;
+}
+.co-details {
+  container: details / inline-size;
+}
+.co-master {
+  container: master / inline-size;
+}
+.co-grip {
+  touch-action: none;
+  cursor: col-resize;
+  display: grid;
+  place-items: center;
+  outline-offset: -2px;
+}
+.co-grip::after {
+  content: "";
+  width: 4px;
+  height: 48px;
+  background: var(--border);
+  border-radius: 4px;
+}
+.co-grip:is(:hover, :focus-visible)::after {
+  background: var(--primary);
+}
+.co-master :is(.co-directory, .co-activities) {
+  height: 100%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+}
+.co-list-scroll {
+  flex: 1;
+  min-height: 0;
+}
+.co-root .co-directory table {
+  min-width: 0;
+}
+.co-directory th:first-child {
+  width: 31%;
+}
+.co-directory th:nth-child(2) {
+  width: 20%;
+}
+.co-directory th:nth-child(3) {
+  width: 15%;
+}
+.co-directory th:last-child {
+  width: 64px;
+}
+.co-directory :is(td, th):last-child {
+  padding-inline: 6px;
+}
+.co-directory tr[data-active="true"] td {
+  background: var(--selected);
+}
+.co-directory td:first-child button {
+  min-height: 44px;
+  text-align: left;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  max-width: 100%;
+}
+.co-directory td:first-child button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.co-directory td:first-child small,
+.co-directory td:nth-child(3) span {
+  display: none;
+}
+.co-directory td:first-child .eve-image,
+.co-unit > .eve-image {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  flex: none;
+}
+.co-directory footer {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 5px var(--inset);
+  border-top: 1px solid var(--border);
+}
+.co-root .op-pages {
+  display: flex;
+  gap: 6px;
+}
+.co-profile {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.co-profile > header {
+  display: none;
+}
+.co-profile .member-characters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 164px), 1fr));
+  gap: 8px;
+}
+.co-profile .member-characters button {
+  min-height: 46px;
+  padding: 6px 10px;
+}
+.co-profile .member-detail-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.co-profile :is(.member-profile, .member-community) {
+  padding: 16px;
+  gap: 14px;
+  border-radius: var(--radius);
+}
+.co-profile
+  :is(.member-role-groups > div, .member-sync > div, .member-community > div) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.co-profile :is(.member-identity, .member-corporation, .member-data-links) {
+  flex-wrap: wrap;
+}
+.co-profile .member-copy {
+  flex: 1 1 105px;
+}
+.co-profile .member-data-links {
+  display: flex;
+  gap: 8px;
+}
+.co-profile .member-link {
+  min-height: 44px;
+}
+@container master (max-width:810px) {
+  .co-directory :is(td, th):nth-child(2) {
+    display: none;
+  }
+  .co-directory td:first-child small {
+    display: block;
+  }
+  .co-directory th:first-child {
+    width: 42%;
+  }
+  .co-directory th:nth-child(3) {
+    width: 18%;
+  }
+  .co-root .co-directory :is(td, th) {
+    padding-inline: 10px;
+  }
+}
+@container master (max-width:540px) {
+  .co-directory :is(td, th):nth-child(4) {
+    display: none;
+  }
+  .co-directory th:first-child {
+    width: 58%;
+  }
+  .co-directory th:nth-child(3) {
+    width: auto;
+  }
+  .co-root .co-directory :is(td, th) {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .co-directory td:first-child button {
+    gap: 6px;
+  }
+  .co-directory th:last-child {
+    width: 52px;
+  }
+}
+.co-structures > section + section {
+  margin-top: calc(var(--space) * 1.45);
+}
+.co-group .eve-image {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+}
+.co-group small:last-child {
+  margin-left: auto;
+}
+.co-buildings {
+  display: grid;
+  align-items: start;
+  gap: var(--space);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 365px), 1fr));
+}
+@container co (min-width:1500px) {
+  .co-buildings {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container co (min-width:2050px) {
+  .co-buildings {
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  }
+}
+.co-buildings .co-building {
+  padding: clamp(16px, 1.05vw, 22px);
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.co-buildings .co-building > header {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+  margin: 0;
+}
+.co-building > header .eve-image {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  flex: none;
+}
+.co-building > header > div {
+  min-width: 0;
+}
+.co-building h3 {
+  font-size: 16px;
+}
+.co-horizon,
+.co-fuel {
+  justify-content: space-between;
+}
+.co-horizon span,
+.co-fuel small,
+.co-activity small {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.co-building svg {
+  flex: none;
+}
+.co-fuel {
+  background: var(--surface);
+  padding: 12px;
+  border-radius: 9px;
+}
+.co-fuel time {
+  font-weight: 580;
+  display: block;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.co-building details {
+  border-top: 1px solid var(--border);
+}
+.co-building summary {
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--foreground);
+}
+.co-building summary svg:last-child {
+  margin-left: auto;
+}
+.co-building details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.co-building details .co-horizon {
+  padding-block: 5px;
+}
+.co-root .attendance-heading {
+  display: none;
+}
+.co-root .attendance-tabs {
+  border: 0;
+  gap: 4px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.co-root .attendance-tabs > button {
+  padding: 6px 14px;
+  border-bottom: 0;
+  border-radius: 10px;
+  white-space: nowrap;
+  flex: none;
+  min-height: 44px;
+  font-weight: 520;
+}
+.co-root .attendance-tabs > button[data-state="active"] {
+  background: var(--selected);
+  color: var(--primary);
+}
+.co-root .attendance-tabs > button:hover,
+.co-activity:hover {
+  background: var(--hover);
+}
+.co-filter {
+  padding: 12px 12px 0;
+  justify-content: space-between;
+  gap: 6px;
+}
+.co-filter + .co-filter {
+  padding: 8px 12px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.co-filter .mn-search,
+.co-filter > .ui-select {
+  flex: 1 1 100px;
+  min-width: 0;
+}
+.co-filter button {
+  max-width: 100%;
+}
+.co-activity {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  text-align: left;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  min-height: 60px;
+}
+.co-activity small:last-child {
+  justify-content: flex-end;
+}
+.co-activity[aria-pressed="true"] {
+  background: var(--selected);
+  box-shadow: inset 3px 0 var(--primary);
+}
+.co-activity b {
+  font-weight: 570;
+  min-width: 0;
+}
+.co-activities .op-pages {
+  justify-content: flex-end;
+  padding: 4px 12px;
+}
+.co-root .attendance-detail-heading {
+  padding-inline: 2px;
+}
+.co-root .attendance-detail-heading > button:first-child {
+  display: none;
+}
+.co-root .attendance-detail-heading h2 {
+  font-size: clamp(18px, 1.1vw, 22px);
+}
+.co-root .attendance-detail-dashboard {
+  overflow: visible;
+  border-radius: var(--radius);
+}
+.co-root .attendance-detail-overview .attendance-metric {
+  min-height: 72px;
+  padding: 12px;
+}
+.co-root .attendance-metric-icon {
+  width: 34px;
+  height: 34px;
+}
+.co-root .attendance-detail-overview > .attendance-pap,
+.co-root .attendance-detail .attendance-operations {
+  padding: 12px 16px;
+}
+.co-root
+  .attendance-operation-main
+  :is(.attendance-capture, .account-character-select) {
+  min-width: 0;
+}
+.co-root .attendance-operation-notice {
+  display: contents;
+}
+.co-root .attendance-operation-notice > .co-brief {
+  flex: 1 0 100%;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.co-root .attendance-card {
+  min-width: 0;
+}
+.co-root .co-brief {
+  display: flex;
+  gap: 10px 24px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.co-brief > span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.co-brief details {
+  flex-basis: 100%;
+}
+.co-brief summary {
+  cursor: pointer;
+  line-height: 44px;
+}
+.co-brief p {
+  white-space: pre-wrap;
+}
+.co-roster {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space);
+  align-items: start;
+  min-width: 0;
+}
+.co-roster .co-crew {
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+  container: crew / inline-size;
+}
+.co-crew > header {
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.co-crew.mn-card > header {
+  margin: 0;
+}
+.co-crew > header .mn-search {
+  width: min(100%, 288px);
+}
+.co-crew-line {
+  display: grid;
+  grid-template-columns:
+    minmax(120px, 1.2fr) minmax(120px, 1fr) minmax(120px, 1fr)
+    minmax(110px, 0.7fr) 140px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  min-height: 60px;
+  border-bottom: 1px solid var(--border);
+}
+.co-crew-head {
+  background: var(--surface);
+  min-height: 44px;
+}
+.co-crew-line:last-child {
+  border-bottom: 0;
+}
+.co-crew-line > *,
+.co-unit > span {
+  min-width: 0;
+}
+.co-unit small,
+.co-unit b {
+  display: block;
+}
+.co-unit b {
+  font-weight: 580;
+}
+.co-crew-line .attendance-battle {
+  display: contents;
+}
+.co-crew-line .attendance-battle-content {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.co-crew-line .attendance-battle-toggle {
+  min-height: 44px;
+  justify-content: flex-start;
+  padding: 0;
+}
+.co-points {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.co-roster .co-mix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  padding: 16px;
+}
+.co-mix h2 {
+  font-size: 15px;
+}
+.co-mix .co-unit b {
+  margin-left: auto;
+}
+@container details (min-width:1420px) {
+  .co-roster[data-mix="true"] {
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 17cqw, 460px);
+  }
+  .co-roster .co-mix {
+    display: grid;
+  }
+}
+@container crew (max-width:740px) {
+  .co-crew-line {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 12px;
+    gap: 8px;
+  }
+  .co-crew-head {
+    display: none;
+  }
+  .co-crew-line .co-points {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+  }
+  .co-crew-line .attendance-battle-toggle {
+    grid-column: 1/-1;
+    justify-content: center;
+  }
+}
+@media (min-width: 2450px) {
+  .co-activity,
+  .co-crew-line:not(.co-crew-head),
+  .co-root .co-directory td {
+    min-height: 72px;
+    font-size: 15px;
+  }
+  .co-root .co-directory td {
+    height: 72px;
+  }
+}
+@media (max-width: 1099px) {
+  .co-split,
+  .co-split[data-pane="members"] {
+    display: block;
+    height: auto;
+  }
+  .co-grip,
+  .co-split[data-selected="true"] > .co-master,
+  .co-split[data-selected="false"] > .co-details,
+  .co-members[data-selected="true"] > .co-bar {
+    display: none;
+  }
+  .co-profile > header,
+  .co-root .attendance-detail-heading > button:first-child {
+    display: flex;
+  }
+  .co-details,
+  .co-list-scroll {
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+  .co-root .attendance-detail-heading {
+    align-items: center;
+  }
+  .co-root .attendance-detail-heading > .attendance-event-copy {
+    flex: 1 1 155px;
+  }
+}
+@media (max-width: 709px) {
+  .co-root .attendance-tabs > button {
+    flex: 1 0 auto;
+    padding: 6px;
+    font-size: 13px;
+  }
+  .co-root .attendance-tabs > button > svg {
+    display: none;
+  }
+  .co-bar > .mn-search {
+    flex-basis: 100%;
+  }
+  .co-structures .co-bar > .ui-select {
+    flex: 1 1 135px;
+  }
+  .co-members .search-field {
+    flex: 1 1 145px;
+  }
+  .co-root .attendance-detail .attendance-operations {
+    padding: 12px;
+  }
+  .co-root .attendance-operation-main .attendance-capture {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    flex: 1 1 100%;
+    width: 100%;
+    gap: 8px;
+  }
+  .co-root .attendance-capture > :is(label, div, p) {
+    grid-column: 1/-1;
+  }
+  .co-root .attendance-capture button {
+    font-size: 13px;
+    white-space: normal;
+    height: auto;
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+  .co-crew > header .mn-search {
+    width: 100%;
+  }
+  .co-crew-line .co-unit:first-child {
+    grid-column: 1/-1;
+  }
+  .co-crew-line .co-points {
+    grid-row: auto;
+    grid-column: 1;
+  }
+  .co-crew-line .attendance-battle-toggle {
+    grid-column: 2;
+  }
+  .co-crew-line .co-unit .eve-image {
+    width: 26px;
+    height: 26px;
+  }
+  .co-group small:last-child {
+    margin-left: 0;
+  }
+}

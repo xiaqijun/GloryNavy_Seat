@@ -16,15 +16,15 @@ export function QQStructure({ user, csrf }: { user: string; csrf: string }) {
   return <QQStructureEditor key={`${user}:${query.data.revision}`} initial={query.data} user={user} csrf={csrf} />;
 }
 
-function QQStructureEditor({ initial, user, csrf }: { initial: api.QQStructureSettings; user: string; csrf: string }) {
+export function QQStructureEditor({ initial, user, csrf, settingsOnly = false, onSaved }: { initial: api.QQStructureSettings; user: string; csrf: string; settingsOnly?: boolean; onSaved?: () => void }) {
   const [enabled, setEnabled] = useState(initial.enabled);
   const [group, setGroup] = useState(initial.group_openid);
   const [corp, setCorp] = useState(initial.corporation_id === "0" ? "" : initial.corporation_id);
   const client = useQueryClient();
   const toast = useToast();
   const corporations = useQuery({ queryKey: ["access", "scope-options", user], queryFn: ({ signal }) => getScopeOptions(signal) });
-  const records = useQuery({ queryKey: ["community", "qq-structure-deliveries", user], queryFn: ({ signal }) => api.deliveries(signal), refetchInterval: 30000 });
-  const save = useMutation({ mutationFn: () => api.save({ enabled, group_openid: group.trim(), corporation_id: corp || "0", revision: initial.revision }, csrf), onSuccess: (next) => { toast.success(msg("建筑提醒配置已保存")); client.setQueryData(["community", "qq-structure", user], next); void client.invalidateQueries({ queryKey: ["community", "qq-structure-deliveries", user] }); } });
+  const records = useQuery({ enabled: !settingsOnly, queryKey: ["community", "qq-structure-deliveries", user], queryFn: ({ signal }) => api.deliveries(signal), refetchInterval: 30000 });
+  const save = useMutation({ mutationFn: () => api.save({ enabled, group_openid: group.trim(), corporation_id: corp || "0", revision: initial.revision }, csrf), onSuccess: (next) => { toast.success(msg("建筑提醒配置已保存")); client.setQueryData(["community", "qq-structure", user], next); void client.invalidateQueries({ queryKey: ["community", "qq-structure-deliveries", user] }); onSaved?.(); } });
   const options = (corporations.data?.corporations ?? []).map(c => ({ value: c.id, label: c.name || msg("军团 #{0}", c.id) }));
   if (initial.corporation_id !== "0" && !options.some(c => c.value === initial.corporation_id)) options.unshift({ value: initial.corporation_id, label: initial.corporation_name || msg("军团 #{0}", initial.corporation_id) });
   const dirty = enabled !== initial.enabled || group.trim() !== initial.group_openid || (corp || "0") !== initial.corporation_id;
@@ -43,7 +43,9 @@ function QQStructureEditor({ initial, user, csrf }: { initial: api.QQStructureSe
     {dirty && <p>{msg("更改配置将重新建立基线，未发送的旧提醒不会转发")}</p>}
     {corporations.error && <p role="alert">{corporations.error.message}</p>}
     {save.error && <div role="alert"><p>{save.error.message}</p><Button variant="outline" onClick={() => void client.invalidateQueries({ queryKey: ["community", "qq-structure", user] })}>{msg("刷新配置")}</Button></div>}
+    {!settingsOnly && <>
     <div className="reminder-title qq-structure-record-heading"><h3>{msg("QQ群发送记录")}</h3><Button variant="outline" disabled={records.isFetching} onClick={() => void records.refetch()} aria-label={msg("刷新发送记录")}><RefreshCw aria-hidden="true" /></Button></div>
     {records.error ? <p role="alert">{records.error.message}</p> : records.isPending ? <p role="status">{msg("正在加载")}</p> : records.data.length === 0 ? <p className="muted">{msg("暂无发送记录")}</p> : <div className="reminder-table-scroll qq-structure-records"><table className="reminder-table"><thead><tr><th>{msg("时间")}</th><th>{msg("内容")}</th><th>{msg("状态")}</th></tr></thead><tbody>{records.data.map(item => <tr key={item.id}><td data-label={msg("时间")}><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString(getLocale())}</time></td><td data-label={msg("内容")}>{item.body}</td><td data-label={msg("状态")}>{msg(states[item.status] ?? "结果待确认")}{item.error_code !== 0 && ` (${item.error_code})`}</td></tr>)}</tbody></table></div>}
+    </>}
   </CardContent></Card>;
 }

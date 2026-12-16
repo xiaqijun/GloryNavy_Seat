@@ -34,6 +34,13 @@ type Binding struct {
 
 type Index struct{ Pool *pgxpool.Pool }
 
+func (s Index) UpsertItem(ctx context.Context, item reviewqueue.Item) error {
+	if s.Pool == nil {
+		return ErrUnavailable
+	}
+	return upsert(ctx, s.Pool, item)
+}
+
 func (s Index) ReplaceSource(ctx context.Context, source string, items []reviewqueue.Item) error {
 	if s.Pool == nil {
 		return ErrUnavailable

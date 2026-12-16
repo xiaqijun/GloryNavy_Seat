@@ -18,12 +18,14 @@ import {
   Layers3,
   PackageCheck,
   RefreshCw,
+  SlidersHorizontal,
   Search,
   TriangleAlert,
 } from "lucide-react";
 import { useSession } from "@/modules/identity";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
+import { EveImage } from "@/components/eve-image";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Modal } from "@/components/ui/dialog";
 import { msg, getLocale } from "@/lib/i18n";
@@ -167,8 +169,11 @@ export default function ApprovalPage() {
     <Workspace user={s.data.session.user_id} csrf={s.data.session.csrf_token} />
   );
 }
-function Workspace({ user, csrf }: { user: string; csrf: string }) {
+export function Workspace({ user, csrf, member = false }: { user: string; csrf: string; member?: boolean }) {
   const [params, setParams] = useSearchParams();
+  const [expandedFilters, setExpandedFilters] = useState(false);
+  const filterCount = ["kind", "corporation", "status", "mine", "from", "until", "account", "min", "max"]
+    .filter((key) => params.get(key)).length;
   const client = useQueryClient();
   const view = params.get("view") || "pending";
   const tab = view === "information" ? "pending" : view;
@@ -374,7 +379,34 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
     );
   return (
     <div className="approval-page">
-      <PageTitle>{msg("审批中心")}</PageTitle>
+      {member ? (
+      <header className="approval-heading">
+        {member && (
+          <Button
+            variant="outline"
+            aria-expanded={expandedFilters}
+            aria-controls="member-review-filters"
+            onClick={() => setExpandedFilters((open) => !open)}
+          >
+            <SlidersHorizontal size={16} />
+            {msg("筛选")}{filterCount ? " · " + filterCount : ""}
+          </Button>
+        )}
+        <span className="approval-mark">
+          <ClipboardCheck size={22} />
+        </span>
+        <h1>{msg("审批中心")}</h1>
+        <IconAction
+          label={msg("刷新")}
+          onClick={() => {
+            void client.invalidateQueries({ queryKey: ["approval", "queue", user] });
+            void context.refetch();
+          }}
+        >
+          <RefreshCw size={17} />
+        </IconAction>
+      </header>
+      ) : <PageTitle>{msg("审批中心")}</PageTitle>}
       <div className="approval-layout">
         <nav className="approval-tabs" aria-label={msg("审批视图")}>
           {views.map(({ id, label, icon: Icon }) => (
@@ -398,6 +430,8 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
         <div className="approval-results">
           <form
             className="approval-filters"
+        id={member ? "member-review-filters" : undefined}
+        data-expanded={member ? expandedFilters : undefined}
             aria-label={msg("筛选")}
             onSubmit={(e) => {
               e.preventDefault();
@@ -413,12 +447,13 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
                 maxLength={200}
                 clearable={!!params.get("q")}
                 onClear={() => { setSearch(""); change("q", ""); }}
-                placeholder={msg("搜索编号或角色")}
+                placeholder={member ? msg("编号或角色") : msg("搜索编号或角色")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
               <Button variant="ghost" type="submit">
-                {msg("搜索")}
+            {member && <Search size={17} aria-hidden="true" />}
+            {member ? <span>{msg("搜索")}</span> : msg("搜索")}
               </Button>
             </div>
             <SearchableSelect
@@ -754,7 +789,9 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
                             ),
                           )
                           .map((item) => item.applicant || item.recipient)
-                          .find(Boolean) || "—"
+                          .find(Boolean) ||
+                    (batch.account_id && q.data?.items.find((item) => item.account_id === batch.account_id && item.applicant)?.applicant) ||
+                    batch.recipient_names?.find((name) => name.trim()) || "—"
                       }
                       onOpen={() => {
                         const p = new URLSearchParams(params);
@@ -796,7 +833,24 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
                           <small>{v.recipient}</small>
                         )}
                       </td>
-                      <td className="approval-title">{v.title || typeLabel(v)}</td>
+                  <td className="approval-title">
+                    {member ? (
+                      <button
+                        type="button"
+                        className="op-record-title"
+                        onClick={() => {
+                          preloadDetail(v.source);
+                          const next = new URLSearchParams(params);
+                          next.delete("batch");
+                          next.set("source", v.source);
+                          next.set("id", v.id);
+                          setParams(next);
+                        }}
+                      >
+                        {v.title || typeLabel(v)}
+                      </button>
+                    ) : v.title || typeLabel(v)}
+                  </td>
                       <td>
                         <ApprovalValue item={v} />
                       </td>
@@ -1244,12 +1298,14 @@ function SettlementDetail({
           {batch.items.length > 0 && <span>{msg("物品 {0} 类", String(batch.items.length))}</span>}
         </div>
         {batch.items.length > 0 && (
-          <details>
+          <details open>
             <summary>{msg("物品明细")}</summary>
-            <ul>
+            <ul className="approval-settlement-items">
               {batch.items.map((item) => (
                 <li key={`${item.type_id}:${item.quantity}`}>
-                  {item.name || `#${item.type_id}`} × {item.quantity}
+                  <EveImage kind="type" id={item.type_id} />
+                  <span>{item.name || `#${item.type_id}`}</span>
+                  <strong>× {item.quantity}</strong>
                 </li>
               ))}
             </ul>

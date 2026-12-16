@@ -60,6 +60,7 @@ export function FulfillmentSummary({
             <DeliverySummary
               contract={d.delivery.contract}
               recipient={d.character_name}
+              historical={d.payment_status === "contract_unavailable"}
               isk={!growth || !!d.rewards?.isk_minor}
             />
           ) : canCreate && manage && user !== v.account_id ? (

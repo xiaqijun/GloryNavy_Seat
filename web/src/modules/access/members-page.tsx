@@ -286,16 +286,18 @@ function MemberDirectory({
     </div>
   );
 }
-function MemberDetails({
+export function MemberDetails({
   actor,
   member,
   selected,
   select,
+  focusHeading = true,
 }: {
   actor: string;
   member: string;
   selected: string | null;
   select: (id: string) => void;
+  focusHeading?: boolean;
 }) {
   const catalog = useQuery({
     queryKey: ["host", "modules"],
@@ -313,8 +315,8 @@ function MemberDetails({
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
-    heading.current?.focus();
-  }, [query.isSuccess]);
+    if (focusHeading) heading.current?.focus();
+  }, [focusHeading, query.isSuccess]);
   if (query.isPending) return <Feedback text={msg("正在读取成员资料")} />;
   if (query.isError)
     return <Feedback error={query.error} retry={() => void query.refetch()} />;
@@ -468,7 +470,7 @@ function MemberDetails({
                 {catalog.data?.some((m) => m.id === "skills") && (
                   <Link
                     className="member-link"
-                    to={`/skills?${new URLSearchParams({ member })}`}
+                    to={`/skills?${new URLSearchParams({ member, character: ch.id })}`}
                   >
                     {msg("技能管理")}{" "}
                     <ArrowRight size={16} aria-hidden="true" />
@@ -477,7 +479,7 @@ function MemberDetails({
                 {catalog.data?.some((m) => m.id === "fittings") && (
                   <Link
                     className="member-link"
-                    to={`/fittings?${new URLSearchParams({ member })}`}
+                    to={`/fittings?${new URLSearchParams({ member, character: ch.id })}`}
                   >
                     <Orbit size={18} aria-hidden="true" />
                     {msg("舰船配置")}{" "}

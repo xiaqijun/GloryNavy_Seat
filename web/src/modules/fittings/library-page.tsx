@@ -1,8 +1,9 @@
 import { PageTitle } from "@/app/page-title";
 import { assetSlotLabel } from "@/lib/eve-terminology";
 import { msg, getLocale } from "@/lib/i18n";
+import { useMemberCharacter } from "@/lib/use-member-character";
 import { Modal, ConfirmDialog } from "@/components/ui/dialog";
-import { useState, useRef } from "react";
+import { useState, useRef, type ComponentType, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 
@@ -49,11 +50,22 @@ export default function FittingsPage() {
     />
   );
 }
-function Library({ member, csrf, userId }: { member: string; csrf: string; userId: string }) {
+export type SlotView = ComponentType<{ groups: { label: string; rows: ReactNode[] }[]; eft?: string }>;
+export type BrowserProps = {
+  selected: boolean;
+  children: [toolbar: ReactNode, list: ReactNode, details: ReactNode];
+};
+function DefaultBrowser({ selected, children }: BrowserProps) {
+  return <div className={`library-layout ${selected ? "show-detail" : ""}`}>{children}</div>;
+}
+export function Library({ member, csrf, userId, Browser = DefaultBrowser, Slots }: {
+  member: string; csrf: string; userId: string;
+  Browser?: ComponentType<BrowserProps>; Slots?: SlotView;
+}) {
   const qc = useQueryClient();
   const [tab, setTab] = useState(member ? "personal" : "corporation");
   const [corpID, setCorpID] = useState("");
-  const [charID, setCharID] = useState("");
+  const [charID, setCharID] = useMemberCharacter(member);
   const [selected, setSelected] = useState("");
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("");
@@ -62,6 +74,7 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
   const context = useQuery({
     queryKey: ["fittings", "library-context"],
     queryFn: ({ signal }) => lib.context(signal),
+    enabled: tab === "corporation",
   });
   const personalContext = useQuery({
     queryKey: ["fittings", "context", member],
@@ -74,14 +87,15 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
     enabled: !member && tab === "personal",
     staleTime: 60_000,
   });
-  const corps = context.data?.corporations ?? [];
+  const corps = context.isSuccess ? context.data.corporations : [];
   const corp = corps.find((c) => c.id === corpID) ?? corps[0];
-  const characters: AccountCharacterOption[] = (personalContext.data?.characters ?? []).map((character) => ({
+  const characters: AccountCharacterOption[] = (personalContext.isSuccess ? personalContext.data.characters : []).map((character) => ({
     ...character,
     account_id: member || userId,
     nickname: member ? undefined : profile.data?.kook.value?.trim() || undefined,
   }));
-  const character = characters.find((c) => c.id === charID) ?? characters[0];
+  const character = charID ? characters.find((c) => c.id === charID) : characters[0];
+  const missing = tab === "personal" && !!charID && !character && personalContext.isSuccess;
   const library = useQuery({
     queryKey: ["fittings", "library", corp?.id],
     queryFn: ({ signal }) => lib.list(corp!.id, signal),
@@ -113,7 +127,7 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
   const shipNames = new Map((ships.data ?? []).map((n) => [n.id, n.name]));
   const choices =
     tab === "corporation"
-      ? (library.data ?? []).map((f) => ({
+      ? (library.isSuccess && corp ? library.data : []).map((f) => ({
           id: f.id,
           name: f.name,
           ship: f.fit.ship_type_id,
@@ -121,7 +135,7 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
           group: f.group,
           entry: f,
         }))
-      : (personal.data?.fittings ?? []).map((f) => ({
+      : (personal.isSuccess && character ? personal.data.fittings : []).map((f) => ({
           id: f.id,
           name: f.name,
           ship: f.ship_type_id,
@@ -136,40 +150,48 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
   const visible = choices.filter(
     (f) =>
       (!group || f.group === group) &&
-      `${f.name} ${f.shipName}`.toLowerCase().includes(search.toLowerCase()),
+      search.trim().toLowerCase().split(/\s+/).every((term) =>
+        `${f.name} ${f.shipName} ${f.group} ${f.ship}`.toLowerCase().includes(term)),
   );
   const chosen = visible.find((f) => f.id === selected) ?? visible[0];
   const saved = personal.data?.fittings.find((f) => f.id === chosen?.id);
   const loading =
-    tab === "corporation" ? library.isFetching : personal.isFetching;
+    tab === "corporation"
+      ? context.isFetching || library.isFetching
+      : personalContext.isFetching || personal.isFetching;
+  const errors = tab === "corporation"
+    ? [context.error, library.error]
+    : [personalContext.error, personal.error, ships.error];
   const reset = () => {
     setSelected("");
     setGroup("");
     setShowDetail(false);
   };
   return (
-    <div className="fitting-library">
-      <PageTitle>{msg("舰船配置")}</PageTitle>
+    <div className="fitting-library" data-selected={showDetail && !!chosen}>
+      {!Slots && <PageTitle>{msg("舰船配置")}</PageTitle>}
+      {missing && (
+        <div role="status">
+          {msg("该角色已不可用")}{" "}
+          <Button variant="outline" onClick={() => { setCharID(""); reset(); }}>
+            {msg("重置筛选")}
+          </Button>
+        </div>
+      )}
       {member && tab === "personal" && (
         <p className="muted">{msg("成员个人方案 · 只读")}</p>
       )}
-      {[
-        context.error,
-        library.error,
-        personal.error,
-        personalContext.error,
-        ships.error,
-      ]
+      {errors
         .filter(Boolean)
         .map((e, i) => (
           <p role="alert" key={i}>
             {e?.message}
           </p>
         ))}
-      {context.isPending && <p role="status">{msg("正在读取")}</p>}
-      <div className={`library-layout ${showDetail ? "show-detail" : ""}`}>
+      {tab === "corporation" && context.isPending && <p role="status">{msg("正在读取")}</p>}
+      {!missing && <Browser selected={showDetail && !!chosen}>
         <div className="library-toolbar">
-          <nav aria-label={msg("配置方案库")}>
+          {!member && <nav aria-label={msg("配置方案库")}>
             <Button
               aria-pressed={tab === "corporation"}
               variant={tab === "corporation" ? "default" : "ghost"}
@@ -192,7 +214,7 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
               <Orbit size={18} />
               {msg("个人方案")}{" "}
             </Button>
-          </nav>
+          </nav>}
           {tab === "corporation" ? (
             <Select
               label={msg("军团")}
@@ -316,11 +338,13 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
               entry={chosen.entry}
               saved={tab === "personal" ? saved : undefined}
               shipName={chosen.shipName}
+              Slots={Slots}
               context={context.data}
               canSkills={!!corp?.can_create_skills}
               onEdit={() => chosen.entry && setImporting(chosen.entry)}
               onDelete={() => {
                 setSelected("");
+                setShowDetail(false);
                 void qc.invalidateQueries({
                   queryKey: ["fittings", "library"],
                 });
@@ -333,7 +357,7 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
             <h2>{msg("选择配置方案")}</h2>
           </Card>
         )}
-      </div>
+      </Browser>}
       {importing && corp && (
         <ImportDialog
           corp={corp.id}
@@ -351,11 +375,22 @@ function Library({ member, csrf, userId }: { member: string; csrf: string; userI
     </div>
   );
 }
+const DefaultEquipment: SlotView = ({ groups }) => (
+  <div className="library-fitting-groups">
+    {groups.map(({ label, rows }) => (
+      <section key={label}>
+        <h3>{label}<span>{rows.length}</span></h3>
+        <ul className="library-equipment">{rows}</ul>
+      </section>
+    ))}
+  </div>
+);
 function Detail({
   csrf,
   entry,
   saved,
   shipName,
+  Slots,
   context,
   canSkills,
   onEdit,
@@ -365,6 +400,7 @@ function Detail({
   entry?: lib.Entry;
   saved?: api.Snapshot["fittings"][number];
   shipName: string;
+  Slots?: SlotView;
   context?: lib.LibraryContext;
   canSkills: boolean;
   onEdit: () => void;
@@ -411,6 +447,21 @@ function Detail({
   });
   const named = new Map((names.data ?? []).map((n) => [n.id, n.name]));
   const groups = [...new Set(items.map((i) => i.slot))];
+  const Equipment = Slots ?? DefaultEquipment;
+  const Item = Slots ? "div" : "li";
+  const equipment = groups.map((label) => ({
+    label,
+    rows: items.filter((i) => i.slot === label).map((i, n) => (
+      <Item className="library-item" key={`${i.id}:${n}`}>
+        <EveImage kind="type" id={i.id} />
+        <div>
+          <span>{named.get(i.id) ?? msg("物品 #{0}", i.id)}</span>
+          {i.charge && <small>{named.get(i.charge) ?? msg("弹药 #{0}", i.charge)}</small>}
+        </div>
+        <b>×{i.quantity.toLocaleString(getLocale())}</b>
+      </Item>
+    )),
+  }));
   const createSkills = async () => {
     if (!entry) return;
     setBusy(true);
@@ -556,34 +607,7 @@ function Detail({
       )}
       {message && <p role="alert">{message}</p>}
       {names.error && <p role="alert">{names.error.message}</p>}
-      <div className="library-fitting-groups">
-        {groups.map((g) => (
-          <section key={g}>
-            <h3>
-              {g}
-              <span>{items.filter((i) => i.slot === g).length}</span>
-            </h3>
-            <ul className="library-equipment">
-              {items
-                .filter((i) => i.slot === g)
-                .map((i, n) => (
-                  <li className="library-item" key={`${i.id}:${n}`}>
-                    <EveImage kind="type" id={i.id} />
-                    <div>
-                      <span>{named.get(i.id) ?? msg("物品 #{0}", i.id)}</span>
-                      {i.charge && (
-                        <small>
-                          {named.get(i.charge) ?? msg("弹药 #{0}", i.charge)}
-                        </small>
-                      )}
-                    </div>
-                    <b>×{i.quantity.toLocaleString(getLocale())}</b>
-                  </li>
-                ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      <Equipment groups={equipment} eft={entry?.eft} />
       {saving && entry && (
         <GameSaveDialog
           entry={entry}

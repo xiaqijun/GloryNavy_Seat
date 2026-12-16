@@ -20,12 +20,15 @@ export function DeliverySummary({
   contract,
   recipient,
   isk = false,
+  historical = false,
 }: {
   contract: api.DeliveryContract;
   recipient: string;
   isk?: boolean;
+  historical?: boolean;
 }) {
   const c = contract;
+  const status = contractStatuses[c.status] || c.status;
   return (
     <div className="welfare-contract-summary">
       <div className="welfare-contract-heading">
@@ -34,7 +37,7 @@ export function DeliverySummary({
           {msg("合同 #")}
           {c.id}
         </strong>
-        <span>{contractStatuses[c.status] || c.status}</span>
+        <span>{historical ? msg("上次同步 · {0}", status) : status}</span>
       </div>
       {c.title && <p>{c.title}</p>}
       <dl className="welfare-contract-values">

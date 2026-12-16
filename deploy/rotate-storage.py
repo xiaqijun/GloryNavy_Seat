@@ -76,6 +76,13 @@ def make_plan(site, backups=None, pins=None):
             releases.append(item)
     releases.sort(key=lambda r: (-r["stamp"], r["name"]))
     release_keep = {r["name"] for r in releases[:5]} | {current.name} | set(pins.get("releases", []))
+    # The edge can still serve JS/CSS from this release after a rollback.
+    previous = site / "previous-static"
+    if previous.is_symlink():
+        prior = previous.resolve(strict=True)
+        if prior.parent != releases_root or not prior.is_dir() or not VERSION.fullmatch(prior.name):
+            raise ValueError("previous-static must resolve to an immediate release directory")
+        release_keep.add(prior.name)
     kept_backups, delete_backups = [], []
     if backups is not None:
         if backups.is_symlink() or not backups.is_dir():

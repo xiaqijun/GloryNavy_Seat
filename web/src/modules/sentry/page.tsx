@@ -38,12 +38,12 @@ export default function SentryPage() {
   return <Workspace csrf={session.data.session.csrf_token} />;
 }
 
-function Workspace({ csrf }: { csrf: string }) {
+export function Workspace({ csrf, member = false }: { csrf: string; member?: boolean }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   // Keep the protected list response in page memory so copying remains
   // available after a query refresh; create/rotate responses update it too.
-  const [secrets, setSecrets] = useState<Record<string, string>>({});
+  const secrets = useRef<Record<string, string>>({});
   const [copied, setCopied] = useState<string | null>(null);
   const autoCreateStarted = useRef(false);
   const requestKey = useRef(crypto.randomUUID());
@@ -53,46 +53,43 @@ function Workspace({ csrf }: { csrf: string }) {
     onSuccess: (key) => {
       autoCreateStarted.current = true;
       requestKey.current = crypto.randomUUID();
-      if (key.secret) setSecrets((values) => ({ ...values, [key.id]: key.secret! }));
+      if (key.secret) secrets.current[key.id] = key.secret;
       setCopied(null);
       void queryClient.invalidateQueries({ queryKey: ["sentry", "keys"] });
     },
     onError: () => {
-      autoCreateStarted.current = false;
+      autoCreateStarted.current = true;
       void queryClient.invalidateQueries({ queryKey: ["sentry", "keys"] });
     },
   });
   const rotate = useMutation({
     mutationFn: (id: string) => api.rotate(csrf, id),
-    onSuccess: (key) => {
-      if (key.secret) setSecrets((values) => ({ ...values, [key.id]: key.secret! }));
+    onSuccess: (key, previousID) => {
+      delete secrets.current[previousID];
+      if (key.secret) secrets.current[key.id] = key.secret;
+      queryClient.setQueryData<api.Keys>(["sentry", "keys"], (current) => ({
+        items: current ? current.items.map((item) => item.id === previousID ? key : item) : [key],
+      }));
       setCopied(null);
       void queryClient.invalidateQueries({ queryKey: ["sentry", "keys"] });
     },
   });
-  const items = q.data?.items || [];
+  const items = q.isSuccess ? q.data.items : [];
   useEffect(() => {
-    if (!items.length) return;
-    setSecrets((values) => {
-      const next = { ...values };
-      for (const key of items) {
-        if (key.secret) next[key.id] = key.secret;
-      }
-      return next;
-    });
-  }, [items]);
+    for (const key of q.data?.items ?? []) {
+      if (key.secret) secrets.current[key.id] = key.secret;
+    }
+  }, [q.data]);
   useEffect(() => {
-    if (!q.isLoading && !q.isError && items.length === 0 && !create.isPending && !autoCreateStarted.current) {
+    if (!member && !q.isLoading && !q.isError && items.length === 0 && !create.isPending && !create.isError && !autoCreateStarted.current) {
       autoCreateStarted.current = true;
       create.mutate();
     }
-  }, [create, items.length, q.isError, q.isLoading]);
+  }, [member, create, items.length, q.isError, q.isLoading]);
 
   const retryAutoCreate = () => {
-    autoCreateStarted.current = false;
-    create.reset();
-    requestKey.current = crypto.randomUUID();
-    create.mutate();
+    // Retrying a failed response must resume the same provisioning operation.
+    if (!create.isPending) create.mutate();
   };
 
   const refreshKey = (id: string) => {
@@ -115,7 +112,7 @@ function Workspace({ csrf }: { csrf: string }) {
   };
 
   const copyCardSecret = (id: string) => {
-    const value = items.find((key) => key.id === id)?.secret || secrets[id];
+    const value = items.find((key) => key.id === id)?.secret || secrets.current[id];
     if (value) {
       void copySecret(id, value);
       return;
@@ -125,19 +122,22 @@ function Workspace({ csrf }: { csrf: string }) {
 
   return (
     <div className="sentry-page">
-      <PageHeading title={msg("预警平台")} className="sentry-heading" />
+      {!member && <PageHeading title={msg("预警平台")} className="sentry-heading" />}
+      {member && q.isSuccess && !items.length && !create.isError && <div className="sentry-state"><Button disabled={create.isPending || create.isSuccess} onClick={() => create.mutate()}>{msg("创建预警密钥")}</Button></div>}
+      {rotate.error && <p role="alert">{rotate.error.message}</p>}
       {q.isError && <div className="sentry-state" role="alert">{q.error.message}<Button variant="outline" onClick={() => void q.refetch()}>{msg("重试")}</Button></div>}
-      {!q.isError && items.length === 0 && create.isError && <div className="sentry-state" role="alert"><span>{msg("密钥准备失败")}</span><Button variant="outline" onClick={retryAutoCreate}>{msg("重试")}</Button></div>}
-      <AlertUsagePanel csrf={csrf} keyActions={items.map((key) => <span className="sentry-key-actions" key={key.id} role="group" aria-label={key.name || key.prefix}>
+      {q.isSuccess && create.isError && (!items.length || items[0].status === "sync_error") && <div className="sentry-state" role="alert"><span>{create.error.message || msg("密钥准备失败")}</span><Button variant="outline" onClick={retryAutoCreate}>{msg("重试")}</Button></div>}
+      <AlertUsagePanel member={member} csrf={csrf} keyActions={items.map((key) => <span className="sentry-key-actions" key={key.id} role="group" aria-label={key.name || key.prefix}>
         {items.length > 1 && <strong>{key.name || key.prefix}</strong>}
-        <Button onClick={() => copyCardSecret(key.id)} aria-label={msg("复制密钥")}><Copy aria-hidden="true" />{msg(copied === key.id ? "已复制" : "复制密钥")}</Button>
-        <Button variant="outline" onClick={() => refreshKey(key.id)} disabled={key.status !== "active" || rotate.isPending} aria-busy={rotate.isPending}><RefreshCw aria-hidden="true" />{msg("更新密钥")}</Button>
+        <Button variant="outline" disabled={key.status !== "active" || rotate.isPending} onClick={() => copyCardSecret(key.id)} aria-label={msg("复制密钥")}><Copy aria-hidden="true" />{msg(copied === key.id ? "已复制" : "复制密钥")}</Button>
+        <Button onClick={() => refreshKey(key.id)} disabled={key.status !== "active" || rotate.isPending} aria-busy={rotate.isPending}><RefreshCw aria-hidden="true" />{msg("更新密钥")}</Button>
       </span>)} />
     </div>
   );
 }
 
-function AlertUsagePanel({ csrf, keyActions }: { csrf: string; keyActions: ReactNode }) {
+function AlertUsagePanel({ csrf, keyActions, member }: { csrf: string; keyActions: ReactNode; member: boolean }) {
+  const [kind, setKind] = useState("all");
   const [before, setBefore] = useState("");
   const usage = useQuery({
     queryKey: ["sentry", "alert-usage"],
@@ -168,10 +168,15 @@ function AlertUsagePanel({ csrf, keyActions }: { csrf: string; keyActions: React
   const [pricingEditing, setPricingEditing] = useState(false);
   const refresh = () => {
     void usage.refetch();
+    void pricing.refetch();
     void page.refetch();
     void rewards.refetch();
   };
-  const hourlyPrice = (minor?: number) => minor && minor > 0 ? `${coins(minor)} ${msg("币")}/${msg("小时")}` : "—";
+  // Only consumption has a cursor. Do not repeat the newest rewards on older pages.
+  const rows = mergeUsageRecords(page.data?.items ?? [], before ? [] : (rewards.data?.items ?? [])).filter((row) =>
+    kind === "all" || (kind === "cost" ? row.charge_minor > 0 : row.reward_minor > 0),
+  );
+  const hourlyPrice = (minor?: number) => minor != null && (minor > 0 || !!pricing.data?.version) ? `${coins(minor)} ${msg("币")}/${msg("小时")}` : "—";
   return (
     <section className="sentry-usage" aria-labelledby="sentry-usage-title">
       <div className="sentry-usage-heading">
@@ -218,24 +223,29 @@ function AlertUsagePanel({ csrf, keyActions }: { csrf: string; keyActions: React
       {pricing.isError ? (
         <p className="sentry-usage-error" role="alert">{pricing.error.message}</p>
       ) : pricing.data ? (
-        <AlertPricingPanel key={`${pricing.data.version}:${pricing.data.updated_at ?? ""}`} pricing={pricing.data} csrf={csrf} editing={pricingEditing} setEditing={setPricingEditing} />
+        pricingEditing && pricing.data.can_edit && <AlertPricingPanel pricing={pricing.data} csrf={csrf} editing={pricingEditing} setEditing={setPricingEditing} />
       ) : (
         <p className="sentry-usage-loading" role="status">{msg("正在读取收费配置")}</p>
       )}
+      {member && <div className="mn-segments" role="group" aria-label={msg("流水类型")}>
+        {[["all", msg("全部")], ["cost", msg("预警消费")], ["reward", msg("监控奖励")]].map(([id, label]) =>
+          <button type="button" key={id} aria-pressed={kind === id} onClick={() => { setKind(id); setBefore(""); }}>{label}</button>
+        )}
+      </div>}
       {page.isError || rewards.isError ? (
         <p className="sentry-usage-error" role="alert">{(page.error || rewards.error)?.message}</p>
       ) : page.isPending || rewards.isPending ? (
         <p className="sentry-usage-loading" role="status">{msg("正在读取")}</p>
-      ) : !page.data.items.length && !rewards.data?.items.length ? (
+      ) : !rows.length ? (
         <p className="sentry-usage-empty">{msg("暂无消费或奖励记录")}</p>
       ) : (
         <div className="sentry-consumption-list">
-          {mergeUsageRecords(page.data.items, rewards.data?.items ?? []).map((record) => (
+          {rows.map((record) => (
             <UsageRecordRow key={`${record.system_key}:${record.started_at}:${record.ended_at}`} item={record} />
           ))}
         </div>
       )}
-      {(before || page.data?.next_cursor) && (
+      {kind !== "reward" && (before || page.data?.next_cursor) && (
         <div className="sentry-usage-pagination">
           <Button variant="outline" disabled={!before} onClick={() => setBefore("")}>{msg("返回最新")}</Button>
           <Button variant="outline" disabled={!page.data?.next_cursor} onClick={() => setBefore(page.data?.next_cursor || "")}>{msg("更早记录")}</Button>
@@ -254,8 +264,10 @@ function ChargingIndicator({ enabled }: { enabled: boolean }) {
   );
 }
 
-function AlertPricingPanel({ pricing, csrf, editing, setEditing }: { pricing: api.TimePricing; csrf: string; editing: boolean; setEditing: (value: boolean) => void }) {
+function AlertPricingPanel({ pricing: initial, csrf, editing, setEditing }: { pricing: api.TimePricing; csrf: string; editing: boolean; setEditing: (value: boolean) => void }) {
   const client = useQueryClient();
+  // The submitted version must match the values the editor was opened with.
+  const [pricing] = useState(initial);
   const chargingId = useId();
   const [alertPrice, setAlertPrice] = useState((pricing.alert_hourly_price_minor / 100).toFixed(2));
   const [monitorPrice, setMonitorPrice] = useState((pricing.monitor_hourly_reward_minor / 100).toFixed(2));
@@ -265,7 +277,8 @@ function AlertPricingPanel({ pricing, csrf, editing, setEditing }: { pricing: ap
       alert_hourly_price_minor: Math.round(Number(alertPrice) * 100),
       monitor_hourly_reward_minor: Math.round(Number(monitorPrice) * 100),
       version: pricing.version,
-      charging_enabled: chargingEnabled,
+      // A missing service connection can make the effective state differ from the stored switch.
+      ...(chargingEnabled !== pricing.charging_enabled ? { charging_enabled: chargingEnabled } : {}),
     }),
     onSuccess: () => {
       setEditing(false);

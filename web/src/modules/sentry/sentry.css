@@ -86,3 +86,7 @@
 @media (max-width: 420px) {
   .sentry-usage-summary { grid-template-columns: minmax(0, 1fr); }
 }
+.sentry-connection-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 16px; }
+.sentry-connection-summary dd { margin: 0; overflow-wrap: anywhere; }
+.sentry-connection-field { display: grid; gap: 6px; grid-column: 1 / -1; min-width: 0; }
+.sentry-connection-field input { width: 100%; min-width: 0; }

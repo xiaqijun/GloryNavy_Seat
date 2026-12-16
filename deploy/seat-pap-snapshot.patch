@@ -1,0 +1,21 @@
+--- seat_pap_service.py
++++ seat_pap_service.py
+@@ -594,5 +594,9 @@
+         with self.lock:
+             cookies = self._require_store()
+-            year, month, tz, tz_source = self._calendar(cookies)
++            from seat_pap_snapshot import recent_utc_calendar
++            calendar = recent_utc_calendar(self.state(), utcnow())
++            if calendar is None:
++                calendar = self._calendar(cookies)
++            year, month, tz, tz_source = calendar
+             data = self._monthly_pages(cookies, year, month, tz, tz_source)
+             # Only complete snapshots replace the previous snapshot. The atomic
+@@ -856,5 +860,6 @@
+                 return
+             if path in ("/api/pap/monthly", "/pap/monthly"):
+-                self._json(200, CLIENT.monthly())
++                from seat_pap_snapshot import monthly_for_read
++                self._json(200, monthly_for_read(CLIENT, PAP_SNAPSHOT_PATH))
+                 return
+             if path in ("/api/pap/monthly.csv", "/pap/monthly.csv"):

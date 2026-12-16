@@ -30,6 +30,7 @@ import {
   type QQGroupApplicationChallenge,
   getQQGroupOptions,
   type QQGroupSetting,
+  validQQJoinURL,
 } from "./api";
 
 export function CommunityProfile({
@@ -57,19 +58,20 @@ function ProfileCard({ userID, csrf }: { userID: string; csrf: string }) {
   });
   const [editing, setEditing] = useState(false);
   const [reload, setReload] = useState(0);
-  const [selectedGroup, setSelectedGroup] = useState("");
   const editButton = useRef<HTMLButtonElement>(null);
+  const [selectedGroup, setSelectedGroup] = useState("");
   const groupOptions = useQuery({
     queryKey: ["community", "qq-group-options", userID],
     queryFn: ({ signal }) => getQQGroupOptions(signal),
     enabled: !!query.data?.qq.value,
   });
   const options = groupOptions.data?.items ?? [];
-  const targetGroup = selectedGroup || (options.length === 1 ? options[0].group_openid : "");
+  const targetGroup = options.length === 1 ? options[0].group_openid : options.find((option) => option.group_openid === selectedGroup)?.group_openid ?? "";
   const groupApplication = useQuery({
     queryKey: ["community", "qq-group-application", userID, targetGroup],
     queryFn: ({ signal }) => getQQGroupApplication(targetGroup, signal),
-    enabled: !!targetGroup,
+    retry: false,
+    enabled: !!query.data?.qq.value && !!targetGroup,
     refetchInterval: ({ state }) => {
       const status = state.data?.status ?? "";
       return ["pending", "waiting_membership", "approving", "approved"].includes(status) ? 5_000 : false;
@@ -140,9 +142,10 @@ function ProfileCard({ userID, csrf }: { userID: string; csrf: string }) {
               setEditing(false);
               toast.success(msg("资料已保存"));
               requestAnimationFrame(() => editButton.current?.focus());
+              groupApply.reset();
               await Promise.all([
-                client.invalidateQueries({ queryKey: ["access"] }),
                 client.invalidateQueries({ queryKey: ["community", "qq-group-application", userID] }),
+                client.invalidateQueries({ queryKey: ["access"] }),
               ]);
             }}
           />
@@ -158,14 +161,21 @@ function ProfileCard({ userID, csrf }: { userID: string; csrf: string }) {
                 </div>
                 <BindingSummary label={msg("昵称")} binding={p.kook} icon="nickname" />
               </div>
+              {p.qq.value && groupOptions.isError && (
+                <p role="alert">{groupOptions.error.message} <Button variant="outline" size="sm" onClick={() => void groupOptions.refetch()}>{msg("重试")}</Button></p>
+              )}
+              {p.qq.value && targetGroup && groupApplication.isError && (
+                <p role="alert">{groupApplication.error.message} <Button variant="outline" size="sm" onClick={() => void groupApplication.refetch()}>{msg("重试")}</Button></p>
+              )}
               {p.qq.value && options.length > 0 && (
                 <QQGroupAdmission
-                  application={groupApplication.data}
+                  application={groupApplication.data?.group_openid === targetGroup ? groupApplication.data : undefined}
                   challenge={groupApply.data}
                   options={options}
-                  selectedGroup={selectedGroup}
-                  onGroupChange={setSelectedGroup}
+                  selectedGroup={targetGroup}
+                  onGroupChange={(id) => { groupApply.reset(); setSelectedGroup(id); }}
                   pending={groupApply.isPending}
+                  statusReady={!targetGroup || groupApplication.isSuccess}
                   error={groupApply.variables === targetGroup ? groupApply.error : null}
                   onApply={() => groupApply.mutate(targetGroup)}
                 />
@@ -185,6 +195,7 @@ function QQGroupAdmission({
   selectedGroup,
   onGroupChange,
   pending,
+  statusReady,
   error,
   onApply,
 }: {
@@ -194,12 +205,13 @@ function QQGroupAdmission({
   selectedGroup: string;
   onGroupChange: (value: string) => void;
   pending: boolean;
+  statusReady: boolean;
   error: Error | null;
   onApply: () => void;
 }) {
   const active = application && ["pending", "waiting_membership", "approving", "approved", "bound"].includes(application.status);
   const requiresChoice = options.length > 1;
-  const currentCode = application?.status === "pending" && challenge?.id === application.id ? challenge.code : "";
+  const currentCode = application?.status === "pending" && challenge?.id === application.id && challenge.group_openid === application.group_openid ? challenge.code : "";
   const targetGroup = selectedGroup || (options.length === 1 ? options[0].group_openid : "");
   const joinURL = options.find((option) => option.group_openid === targetGroup)?.join_url;
   return (
@@ -217,13 +229,13 @@ function QQGroupAdmission({
           disabled={pending}
         />
       )}
-      {currentCode ? (
+      {!statusReady ? null : currentCode ? (
         <>
           <div className="grid min-w-0 basis-full gap-2">
             <p role="status">{msg("用填写的 QQ 申请入群，并将此码填入验证信息")}</p>
             <QQVerificationCode code={currentCode} />
           </div>
-          {joinURL && (
+          {joinURL && validQQJoinURL(joinURL) && (
             <Button asChild variant="outline" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal py-1.5">
               <a href={joinURL} target="_blank" rel="noopener noreferrer">
                 {msg("打开 QQ 申请入群")}<ExternalLink aria-hidden="true" />
@@ -324,8 +336,10 @@ function ProfileEditor({
         csrf,
       ),
     onSuccess: onSaved,
-    onError: () => requestAnimationFrame(() => summary.current?.focus()),
   });
+  useEffect(() => {
+    if (save.error || reloadError) summary.current?.focus();
+  }, [save.error, reloadError]);
   const pending = save.isPending || reloading;
   const changedConfirmed =
     (qq.trim() !== profile.qq.value &&

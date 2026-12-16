@@ -1,0 +1,835 @@
+/* Only imported by member.html. Preserve the legacy component styles within the account panels. */
+[data-live-member] .mn-shell main {
+  max-width: none;
+  margin-right: 0;
+  min-width: 0;
+}
+.lm-onboarding {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 440px);
+  margin: clamp(12px, 6vh, 64px) auto 0;
+}
+.lm-onboarding h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+[data-live-member] .mn-card:hover {
+  transform: none;
+}
+[data-live-member] .mn-shell h1,
+[data-live-member] .mn-shell h2 {
+  letter-spacing: normal;
+}
+[data-live-member] .mn-person img {
+  width: 34px;
+  height: 34px;
+}
+[data-live-member] [data-slot="button"] svg,
+.lm-controls button > svg,
+.lm-pager button > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+[data-live-member] .mn-shell [role="alert"],
+.lm-notice {
+  color: var(--destructive);
+}
+[data-live-member] [data-tone] {
+  color: var(--tone);
+}
+[data-live-member] .ui-select-trigger {
+  max-width: 100%;
+}
+[data-live-member] .lm-toolbar .ui-select-trigger {
+  width: auto;
+  max-width: min(340px, 100%);
+}
+[data-live-member] .lm-period .ui-select-trigger {
+  width: auto;
+  max-width: 100%;
+}
+.lm-period,
+.lm-controls > *,
+.lm-toolbar > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.lm-login {
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 16px;
+}
+.lm-controls,
+.lm-toolbar,
+.lm-pager,
+.lm-fields,
+.lm-character-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.lm-toolbar {
+  justify-content: space-between;
+  min-height: 44px;
+}
+.lm-fields {
+  align-items: end;
+  width: 100%;
+  gap: 14px;
+}
+.lm-fields .mn-field {
+  flex: 1 1 156px;
+  min-width: 0;
+}
+.lm-fields input {
+  max-width: 100%;
+  min-width: 0;
+}
+.lm-board,
+.lm-wallet-view,
+.lm-account {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space);
+  --gap: var(--space);
+  min-width: 0;
+}
+.lm-board {
+  --brief-height: clamp(56px, 5.85vh, 64px);
+  --summary: clamp(76px, 9.1vh, 106px);
+  --base: clamp(158px, 20vh, 224px);
+  --available: calc(
+    100dvh - var(--bar) - var(--pad) * 2 - var(--gap) * 2 - var(--base) -
+      var(--summary)
+  );
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+  grid-template-areas: "stats stats" "inbox wallet" "quick orders";
+  grid-template-rows:
+    var(--summary) clamp(
+      340px,
+      var(--available),
+      calc(15 * var(--brief-height) + 140px)
+    )
+    minmax(var(--base), auto);
+}
+.lm-board > .mn-card:not(.lm-stats) {
+  padding-block: clamp(10px, 1.75vh, 25px);
+  min-height: 0;
+}
+.lm-board .mn-state {
+  min-height: 96px;
+  padding: 10px;
+  gap: 8px;
+}
+.lm-board > .mn-card > header {
+  margin-bottom: 5px;
+  min-height: 44px;
+}
+.lm-stats {
+  grid-area: stats;
+  display: flex;
+  padding: 12px 0;
+  align-items: center;
+}
+.lm-stats:empty,
+.lm-profile:empty {
+  display: none;
+}
+.lm-stat {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  padding-inline: var(--inset);
+  min-width: 0;
+}
+.lm-stat + .lm-stat,
+.lm-totals > div + div {
+  border-left: 1px solid var(--border);
+}
+.lm-stat a {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex: 1;
+  min-width: 0;
+}
+.lm-stat a > svg {
+  color: var(--muted);
+  margin-left: auto;
+}
+.lm-stat a:hover,
+.lm-brief:hover,
+.lm-quick a:hover {
+  color: var(--primary);
+}
+.lm-stat b,
+.lm-totals b,
+.lm-pair b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.lm-stat b,
+.lm-totals b {
+  font-size: clamp(19px, 1.35vw, 28px);
+  line-height: 1.4;
+}
+.lm-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: color-mix(in srgb, var(--tone) 11%, transparent);
+  border-radius: 10px;
+  flex: none;
+}
+.lm-stat .lm-mark,
+.lm-quick .lm-mark {
+  width: 44px;
+  height: 44px;
+}
+.lm-inbox {
+  grid-area: inbox;
+  display: flex;
+  flex-direction: column;
+}
+.lm-inbox .mn-state,
+.lm-pocket .mn-state {
+  flex: 1;
+}
+.lm-inbox > .mn-segments {
+  flex: none;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 5px;
+  flex-wrap: nowrap;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.lm-inbox > .mn-segments button {
+  white-space: nowrap;
+  padding-inline: 10px;
+}
+.lm-inbox > .ui-select-trigger {
+  width: fit-content;
+}
+.lm-inbox-rows {
+  overflow: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.lm-brief {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  width: 100%;
+  min-height: var(--brief-height, 60px);
+  padding: 5px 0;
+}
+.lm-brief + .lm-brief,
+.mn-mobile-rows li + li,
+.lm-breakdown button + button {
+  border-top: 1px solid var(--border);
+}
+.lm-brief > span:not(.lm-mark, .mn-status) {
+  min-width: 0;
+}
+.lm-brief > span:not(.lm-mark, .mn-status):nth-of-type(2) {
+  flex: 1;
+}
+.lm-brief > span:nth-last-child(2) {
+  margin-left: auto;
+  text-align: right;
+  max-width: 52%;
+}
+.lm-brief b,
+.lm-brief small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lm-brief > svg {
+  color: var(--muted);
+}
+.lm-brief .mn-status {
+  flex: none;
+}
+.lm-pocket {
+  grid-area: wallet;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.lm-pocket > strong {
+  font-size: clamp(24px, 1.85vw, 38px);
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.lm-pocket > strong small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.lm-pair > button { align-self: center; min-height: 44px; white-space: nowrap; }
+.lm-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  column-gap: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.lm-pair b {
+  font-size: clamp(16px, 1.1vw, 23px);
+}
+.lm-pair > div + div {
+  border-left: 1px solid var(--border);
+  padding-left: var(--inset);
+}
+.lm-pair small:before,
+.lm-breakdown button > span:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone, var(--success));
+  margin-right: 7px;
+}
+.lm-pair > div + div small:before {
+  background: var(--destructive);
+}
+.lm-quick {
+  grid-area: quick;
+  display: flex;
+  flex-direction: column;
+}
+.lm-quick > div {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 8px;
+}
+.lm-quick a {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.lm-orders {
+  grid-area: orders;
+}
+.lm-orders .lm-brief {
+  min-height: clamp(50px, 5.5vh, 68px);
+}
+.lm-board:not(:has(.lm-inbox)) .lm-pocket,
+.lm-board:not(:has(.lm-pocket)) .lm-inbox,
+.lm-board:not(:has(.lm-orders)) .lm-quick,
+.lm-board:not(:has(.lm-quick)) .lm-orders {
+  grid-column: 1/-1;
+}
+.lm-board:not(:has(.lm-inbox, .lm-pocket)) {
+  display: flex;
+  flex-direction: column;
+}
+.lm-chart,
+.lm-mask {
+  display: grid;
+  margin-block: 14px;
+  flex: 1;
+  min-height: 110px;
+}
+.lm-mask {
+  place-items: center;
+  color: var(--muted);
+}
+.lm-chart {
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lm-chart svg {
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+}
+.lm-dates,
+.lm-axis {
+  display: flex;
+  justify-content: space-between;
+}
+.lm-axis {
+  padding-block: 6px;
+  flex-direction: column;
+  text-align: right;
+}
+.lm-dates {
+  grid-column: 2;
+}
+.lm-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-inline: 0;
+}
+.lm-totals > div {
+  padding-inline: var(--inset);
+}
+.lm-analysis {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+  gap: var(--space);
+}
+.lm-analysis > .mn-card {
+  display: flex;
+  flex-direction: column;
+  padding-block: 16px;
+}
+.lm-analysis .lm-chart,
+.lm-chart-table {
+  height: clamp(192px, 21vh, 360px);
+}
+.lm-chart-table {
+  overflow: auto;
+}
+.lm-chart-table table {
+  width: 100%;
+  text-align: right;
+}
+.lm-chart-table :is(td, th) {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.lm-breakdown h2 {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.lm-breakdown button {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: right;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.lm-breakdown button[aria-pressed="true"],
+.lm-breakdown button:hover {
+  background: var(--selected);
+  color: var(--primary);
+  padding-inline: 8px;
+  border-radius: 8px;
+}
+.lm-category {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.lm-tiny {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+}
+.lm-latest,
+.lm-history {
+  padding-block: 14px 6px;
+}
+.lm-wallet-view .mn-table {
+  border: 0;
+  box-shadow: none;
+  min-height: 0;
+  border-radius: 8px;
+}
+.lm-wallet-view .mn-pagination {
+  display: none;
+}
+.lm-wallet-view .mn-table :is(th, td) {
+  padding: 4px 10px;
+}
+.lm-wallet-view .mn-table table {
+  min-width: 780px;
+}
+.lm-history .mn-scroll {
+  max-height: calc(100dvh - var(--bar) - 310px);
+  min-height: 280px;
+}
+@media (min-width: 1111px) {
+  .lm-wallet-view:has(.lm-latest) {
+    min-height: calc(100dvh - var(--bar) - var(--pad) * 2);
+    grid-template-rows: auto auto auto auto minmax(300px, 1fr);
+    gap: min(1.3vh, var(--space));
+  }
+  .lm-totals {
+    padding-block: 16px;
+  }
+  .lm-analysis > .mn-card {
+    gap: 0;
+  }
+  .lm-latest {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .lm-recent-rows {
+    --row-height: 54px;
+    flex: 1 0 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    contain: size;
+  }
+  .lm-recent-rows .mn-table td {
+    height: var(--row-height);
+  }
+}
+@media (min-width: 1111px) and (max-height: 1040px) {
+  .lm-wallet-view:has(.lm-latest) {
+    grid-template-rows: auto auto auto auto minmax(248px, 1fr);
+    gap: 8px;
+  }
+  .lm-totals,
+  .lm-analysis > .mn-card {
+    padding-block: 8px;
+  }
+  .lm-analysis .mn-card > header,
+  .lm-latest > header {
+    margin-bottom: 4px;
+  }
+  .lm-analysis .lm-chart {
+    margin-block: 4px;
+    height: 160px;
+  }
+  .lm-latest {
+    padding-top: 8px;
+  }
+}
+@media (min-width: 1360px) and (max-height: 1040px) {
+  .lm-wallet-view:has(.lm-latest) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(248px, 1fr);
+    column-gap: var(--space);
+  }
+  .lm-wallet-view > :is(.lm-totals, .lm-analysis, .lm-latest) {
+    grid-column: 1 / -1;
+  }
+}
+.lm-pager {
+  min-height: 46px;
+  justify-content: flex-end;
+  color: var(--muted);
+}
+.lm-filters .mn-search {
+  width: min(390px, 100%);
+  flex: 1;
+  min-width: 180px;
+}
+.lm-account-grid {
+  display: grid;
+  gap: var(--space);
+  align-items: start;
+  grid-template-columns: minmax(265px, 0.9fr) minmax(0, 2.1fr) minmax(
+      300px,
+      1fr
+    );
+}
+.lm-account-grid:not(:has(.lm-profile > *)) {
+  grid-template-columns: minmax(250px, 1fr) minmax(0, 3fr);
+}
+.lm-roster {
+  padding: 12px;
+}
+.lm-roster header {
+  padding-inline: 10px;
+  min-height: 44px;
+}
+.lm-roster > div[role="group"] {
+  overflow: auto;
+  max-height: calc(100dvh - var(--bar) - 240px);
+  min-height: clamp(250px, 48vh, 700px);
+  scrollbar-width: thin;
+}
+.lm-roster button {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  min-height: 68px;
+  border-radius: 10px;
+}
+.lm-roster button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--primary);
+}
+.lm-roster button:hover:not([aria-pressed="true"]) {
+  background: var(--hover);
+}
+.lm-roster button span,
+.lm-character-title span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lm-roster button b,
+.lm-roster button small {
+  display: block;
+}
+.lm-roster button > svg {
+  margin-left: auto;
+}
+.lm-avatar,
+.lm-portrait {
+  border-radius: 12px;
+  width: 46px;
+  height: 46px;
+  flex: none;
+}
+.lm-portrait {
+  width: 64px;
+  height: 64px;
+}
+.lm-character,
+.lm-profile {
+  min-width: 0;
+}
+.lm-character {
+  container-type: inline-size;
+}
+.lm-character-title {
+  padding: var(--inset);
+  border-bottom: 1px solid var(--border);
+  gap: 14px;
+}
+.lm-character-title > .lm-controls {
+  margin-left: auto;
+}
+.lm-character-title .mn-status {
+  flex: none;
+}
+.lm-character .account-detail-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space);
+}
+.lm-account [data-slot="card"] {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius);
+}
+.lm-profile {
+  gap: var(--space);
+}
+@media (min-width: 2450px) {
+  .lm-recent-rows {
+    --row-height: 68px;
+  }
+  .lm-board {
+    --brief-height: clamp(64px, 4vh, 90px);
+    font-size: 16px;
+  }
+  .lm-board small {
+    font-size: 14px;
+  }
+  .lm-wallet-view .mn-table td {
+    height: 68px;
+  }
+  .lm-roster button {
+    min-height: 80px;
+  }
+}
+@media (max-height: 920px) and (min-width: 1111px) {
+  .lm-board {
+    --gap: 12px;
+    --inset: 18px;
+    gap: var(--gap);
+    --base: 164px;
+    --summary: 76px;
+    --brief-height: 56px;
+  }
+  .lm-board > .mn-card:not(.lm-stats) {
+    padding-block: 8px;
+  }
+  .lm-board > .mn-card > header {
+    margin: 0;
+  }
+  .lm-orders .lm-brief {
+    min-height: 50px;
+  }
+  .lm-chart {
+    margin-block: 6px;
+  }
+  .lm-pair {
+    padding-top: 7px;
+  }
+}
+@media (max-width: 1460px) {
+  .lm-account-grid {
+    grid-template-columns: minmax(260px, 0.85fr) minmax(0, 2fr);
+  }
+  .lm-profile {
+    grid-column: 1/-1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lm-stat a {
+    gap: 9px;
+  }
+  .lm-stat a > svg,
+  .lm-inbox .lm-brief > svg,
+  .lm-orders .lm-mark {
+    display: none;
+  }
+  .lm-brief {
+    gap: 8px;
+  }
+}
+@media (max-width: 1110px) {
+  .lm-board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stats" "inbox" "wallet" "quick" "orders";
+    grid-template-rows: auto;
+    --brief-height: 58px;
+  }
+  .lm-inbox-rows {
+    max-height: calc(var(--brief-height) * 5);
+  }
+  .lm-pocket {
+    min-height: 355px !important;
+  }
+  .lm-stat .lm-mark {
+    display: none;
+  }
+  .lm-stat {
+    padding-inline: 12px;
+  }
+  .lm-analysis,
+  .lm-account-grid,
+  .lm-account-grid:not(:has(.lm-profile > *)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lm-roster > div[role="group"] {
+    min-height: 0;
+    max-height: 260px;
+  }
+  .lm-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 18px;
+  }
+  .lm-totals > div:nth-child(3) {
+    border: 0;
+  }
+  .lm-profile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 709px),
+  (max-width: 1024px) and (max-height: 520px) and (pointer: coarse) {
+  .lm-board {
+    grid-template-areas: "wallet" "stats" "quick" "inbox" "orders";
+  }
+  .lm-board .lm-pocket {
+    min-height: 292px !important;
+  }
+  .lm-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  .lm-stat:nth-child(3) {
+    border: 0;
+  }
+  .lm-inbox-rows {
+    max-height: calc(var(--brief-height) * 3);
+  }
+  .lm-inbox .lm-brief .lm-mark,
+  .lm-brief > svg {
+    display: none;
+  }
+  .lm-brief {
+    font-size: 13px;
+  }
+  .lm-brief small {
+    font-size: 12px;
+  }
+  .lm-quick > div {
+    font-size: 13px;
+  }
+  .lm-quick a {
+    gap: 5px;
+  }
+  .lm-pocket > strong {
+    font-size: 24px;
+  }
+  .lm-pair b {
+    font-size: 15px;
+  }
+  .lm-toolbar,
+  .lm-controls {
+    gap: 6px;
+  }
+  .lm-analysis .lm-chart {
+    min-height: 170px;
+  }
+  .lm-history .mn-scroll,
+  .lm-latest .mn-scroll {
+    min-height: 0;
+    max-height: none;
+  }
+  .lm-wallet-view .lm-history,
+  .lm-wallet-view .lm-latest {
+    padding-inline: 12px;
+  }
+  .lm-filters .mn-search {
+    flex-basis: 100%;
+  }
+  .lm-character-title > .lm-controls {
+    margin: 0;
+  }
+  .lm-character-title .lm-portrait {
+    height: 48px;
+    width: 48px;
+  }
+  .lm-brief > span:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .lm-brief > span:nth-last-child(2) {
+    flex: 0 1 auto;
+  }
+  .lm-fields {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lm-fields .mn-field {
+    flex: auto;
+  }
+}
+@media (max-width: 375px) {
+  .lm-quick > div {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .lm-quick a {
+    flex-direction: row;
+  }
+  .lm-controls {
+    max-width: 100%;
+  }
+  .lm-stat b,
+  .lm-totals b {
+    font-size: 16px;
+  }
+}

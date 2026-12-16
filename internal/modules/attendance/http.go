@@ -203,6 +203,10 @@ func (h Handler) change(action string) http.HandlerFunc {
 			return
 		}
 		data, err := h.Service.Change(r.Context(), h.User(r), id, action, c)
+		if action == "manual" && errors.Is(err, ErrUnavailable) {
+			httpapi.Failure(w, r, 422, "fleet_unavailable", "无法核对角色资料，请检查角色 ID 后重试")
+			return
+		}
 		respond(w, r, data, err)
 	}
 }

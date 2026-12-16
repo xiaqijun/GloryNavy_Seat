@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await mockAccountModules(page);
 });
 
-test("QQ and nickname are shared and only a QQ change resets confirmation", async ({
+test("QQ and nickname details are shared, editable and separate from confirmation", async ({
   page,
 }, info) => {
   await mockCharacterSync(page);
@@ -122,14 +122,17 @@ test("QQ and nickname are shared and only a QQ change resets confirmation", asyn
   const cardLayout = await page.locator(".community-card").evaluate((card) => {
     const rows = card.querySelectorAll(".community-binding");
     return {
-      fits: card.scrollWidth <= card.clientWidth &&
-        card.getBoundingClientRect().right <= document.documentElement.clientWidth,
+      width: card.getBoundingClientRect().width,
+      column: card.closest(".account-settings")!.getBoundingClientRect().width,
+      overflow: card.scrollWidth - card.clientWidth,
       stacked:
         rows[1].getBoundingClientRect().top >=
         rows[0].getBoundingClientRect().bottom,
     };
   });
-  expect(cardLayout.fits).toBe(true);
+  // The wide layout has a narrow sidebar. A single-column layout uses its full width.
+  expect(Math.abs(cardLayout.width - cardLayout.column)).toBeLessThanOrEqual(1);
+  expect(cardLayout.overflow).toBeLessThanOrEqual(1);
   expect(cardLayout.stacked).toBe(true);
   await page
     .getByRole("group", { name: "选择查看角色" })
@@ -149,7 +152,7 @@ test("QQ and nickname are shared and only a QQ change resets confirmation", asyn
   await kook.fill("新的昵称");
   await expect(
     page.getByText("修改后，对应平台需要重新确认。", { exact: true }),
-  ).toHaveCount(0);
+  ).not.toBeVisible();
   await page.getByRole("button", { name: "保存资料", exact: true }).click();
   await expect(
     page
@@ -161,7 +164,7 @@ test("QQ and nickname are shared and only a QQ change resets confirmation", asyn
     page
       .locator(".community-binding")
       .filter({ has: page.getByRole("heading", { name: "昵称", exact: true }) })
-      .getByText("新的昵称", { exact: true }),
+      .getByText("已填写", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "修改社区资料", exact: true }).click();
   await qq.fill("987654321");

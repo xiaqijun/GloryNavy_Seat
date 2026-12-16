@@ -1,5 +1,6 @@
 import { PageTitle } from "@/app/page-title";
 import { msg, getLocale } from "@/lib/i18n";
+import { useMemberCharacter } from "@/lib/use-member-character";
 import { PlanEditor } from "./plan-editor";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { useRef, useState } from "react";
@@ -43,7 +44,7 @@ const stateLabel = {
   missing: msg("未达标"),
   unknown: msg("待确认"),
 };
-function Levels({ value }: { value: number }) {
+export function Levels({ value }: { value: number }) {
   return (
     <span className="skill-levels" aria-label={msg("已训练 {0} 级", value)}>
       {[1, 2, 3, 4, 5].map((i) => (
@@ -53,7 +54,7 @@ function Levels({ value }: { value: number }) {
     </span>
   );
 }
-function Meta({ value }: { value: api.Meta }) {
+export function Meta({ value }: { value: api.Meta }) {
   const reason =
     value.reason === "missing_scope"
       ? msg("缺少授权")
@@ -102,7 +103,7 @@ function Workspace({
   initialCorp: string;
 }) {
   const qc = useQueryClient();
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useMemberCharacter(member);
   const [tab, setTab] = useState(initialPlan ? "plans" : "overview");
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("");
@@ -116,19 +117,19 @@ function Workspace({
     enabled: !member,
     staleTime: 60_000,
   });
-  const chars: Array<AccountCharacterOption & { corporation_id: string }> = (ctx.data?.characters ?? []).map((character) => ({
+  const chars: Array<AccountCharacterOption & { corporation_id: string }> = (ctx.isSuccess ? ctx.data.characters : []).map((character) => ({
     ...character,
     account_id: member || userId,
     nickname: member ? undefined : profile.data?.kook.value?.trim() || undefined,
   }));
-  const character = chars.find((c) => c.id === selected) ?? chars[0];
+  const character = selected ? chars.find((c) => c.id === selected) : chars[0];
   const snapshot = useQuery({
     queryKey: ["skills", "snapshot", character?.id],
     queryFn: ({ signal }) => api.snapshot(character!.id, signal),
     enabled: !!character,
     refetchInterval: 60_000,
   });
-  const data = snapshot.data;
+  const data = snapshot.isSuccess ? snapshot.data : undefined;
   const rows = data?.skills ?? [];
   const groups = [...new Set(rows.map((r) => r.group))].sort();
   const filtered = rows.filter(
@@ -172,7 +173,8 @@ function Workspace({
       {ctx.isPending && <p role="status">{msg("正在读取角色")}</p>}
       {ctx.isSuccess && !character && (
         <Card className="skills-card">
-          <p>{msg("暂无可用角色")}</p>
+          <p>{selected ? msg("该角色已不可用") : msg("暂无可用角色")}</p>
+          {selected && <Button variant="outline" onClick={() => setSelected("")}>{msg("重置筛选")}</Button>}
         </Card>
       )}
       {character && (
@@ -297,7 +299,9 @@ function Workspace({
               key={member}
               csrf={csrf}
               member={member}
-              corporations={ctx.data?.corporations ?? []}
+              corporations={(ctx.data?.corporations ?? []).map((corp) =>
+                member ? { ...corp, can_manage: false } : corp,
+              )}
               defaultCorp={initialCorp || character.corporation_id}
               initialPlan={initialPlan}
             />
@@ -307,7 +311,7 @@ function Workspace({
     </div>
   );
 }
-function Queue({ data }: { data: api.Snapshot }) {
+export function Queue({ data }: { data: api.Snapshot }) {
   const [showCompleted, setShowCompleted] = useState(false);
   const list = data.queue.filter(
     (q) => showCompleted || q.state !== "completed",
@@ -391,7 +395,7 @@ function Queue({ data }: { data: api.Snapshot }) {
     </Card>
   );
 }
-function Plans({
+export function Plans({
   csrf,
   member,
   corporations,

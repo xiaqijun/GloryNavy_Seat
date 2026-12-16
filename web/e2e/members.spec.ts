@@ -46,7 +46,7 @@ async function setup(page: Page, initialAdmin = true, community = true) {
     const json = (data: unknown) => r.fulfill({ json: { data } });
     if (path === "/api/v1/modules")
       return json(
-        ["system", "identity", "eve", "access"].map((id) => ({
+        ["system", "identity", "eve", "access", "skills", "fittings"].map((id) => ({
           id,
           version: "0.1.0",
           api_version: 1,
@@ -203,6 +203,11 @@ test("administrator member directory, pagination and character contract navigati
   await expect(
     page.getByRole("heading", { name: "工业分队第二角色长名称", exact: true }),
   ).toBeVisible();
+  for (const [label, path] of [["技能管理", "skills"], ["舰船配置", "fittings"]]) {
+    await expect(page.locator("main").getByRole("link", { name: label })).toHaveAttribute(
+      "href", `/${path}?member=${member}&character=203`,
+    );
+  }
   await page.getByRole("link", { name: "查看合同" }).click();
   await expect(page.getByRole("combobox", { name: "查看角色" })).toContainText("工业分队第二角色长名称");
   expect(

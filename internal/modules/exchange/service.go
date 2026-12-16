@@ -27,17 +27,18 @@ type Binding struct {
 	AccountID string `json:"account_id,omitempty"`
 }
 type Service struct {
-	Contracts      func(context.Context, pgx.Tx, string, int64, string, time.Time) ([]eve.DeliveryContract, error)
-	ClaimDelivery  func(context.Context, pgx.Tx, int64, string, int64) error
-	LockAccounts   func(context.Context, pgx.Tx, []string) error
-	EstimateReward func(context.Context, []market.Item) (market.Appraisal, int64, error)
-	RewardFitting  func(context.Context, string, int64) (PhysicalFitting, error)
-	Pool           *pgxpool.Pool
-	Administrator  func(context.Context, string) (bool, error)
-	MemberExists   func(context.Context, string) (bool, error)
-	Bindings       func(context.Context, pgx.Tx, []int64) ([]Binding, error)
-	Own            func(context.Context, string) ([]Binding, error)
-	Names          interface {
+	AfterOrderChange func(context.Context, int64)
+	Contracts        func(context.Context, pgx.Tx, string, int64, string, time.Time) ([]eve.DeliveryContract, error)
+	ClaimDelivery    func(context.Context, pgx.Tx, int64, string, int64) error
+	LockAccounts     func(context.Context, pgx.Tx, []string) error
+	EstimateReward   func(context.Context, []market.Item) (market.Appraisal, int64, error)
+	RewardFitting    func(context.Context, string, int64) (PhysicalFitting, error)
+	Pool             *pgxpool.Pool
+	Administrator    func(context.Context, string) (bool, error)
+	MemberExists     func(context.Context, string) (bool, error)
+	Bindings         func(context.Context, pgx.Tx, []int64) ([]Binding, error)
+	Own              func(context.Context, string) ([]Binding, error)
+	Names            interface {
 		TypeNames(context.Context, []int64) (map[int64]eve.StaticTypeName, error)
 	}
 	SearchTypes func(context.Context, string) ([]eve.StaticTypeName, error)

@@ -5,6 +5,7 @@ import {
   Activity,
   ArrowUpRight,
   Award,
+  ClipboardCheck,
   Coins,
   Landmark,
   ShieldCheck,
@@ -79,7 +80,7 @@ function dateInputValue(value: Date) {
 function taxRangeWindow(preset: TaxRangePreset, customFrom: string, customUntil: string) {
   const now = new Date();
   if (preset === "custom") {
-    if (!customFrom || !customUntil) return { valid: false, from: "", until: "" };
+    if (!customFrom || !customUntil || customUntil > dateInputValue(now)) return { valid: false, from: "", until: "" };
     const from = new Date(`${customFrom}T00:00:00`);
     const end = new Date(`${customUntil}T00:00:00`);
     end.setDate(end.getDate() + 1);
@@ -93,7 +94,13 @@ function taxRangeWindow(preset: TaxRangePreset, customFrom: string, customUntil:
     return { valid: true, from: from.toISOString(), until: until.toISOString() };
   }
   const from = new Date(now);
-  if (preset === "1m") from.setMonth(from.getMonth() - 1);
+  if (preset === "1m") {
+    const day = from.getDate();
+    from.setDate(1);
+    from.setMonth(from.getMonth() - 1);
+    const last = new Date(from.getFullYear(), from.getMonth() + 1, 0).getDate();
+    from.setDate(Math.min(day, last));
+  }
   else from.setDate(from.getDate() - Number(preset.slice(0, -1)));
   return { valid: true, from: from.toISOString(), until: now.toISOString() };
 }
@@ -123,7 +130,12 @@ async function currentMonthEvents(signal: AbortSignal): Promise<Event[]> {
     if (!result.next_cursor || (oldest && Date.parse(oldest.starts_at) < start)) break;
     before = result.next_cursor;
   }
-  return items.filter((event) => Date.parse(event.starts_at) >= start);
+  const end = monthStart();
+  end.setMonth(end.getMonth() + 1);
+  return items.filter((event) => {
+    const at = Date.parse(event.starts_at);
+    return at >= start && at < end.getTime();
+  });
 }
 
 async function currentMonthWelfareCases(corp: string, signal: AbortSignal) {
@@ -189,7 +201,10 @@ function Metric({
   );
 }
 
-function StateBadge({ state }: { state: string }) {
+function StateBadge({ state, upcoming }: { state: string; upcoming: boolean }) {
+  if (state === "open" && upcoming) {
+    return <span className="operations-badge">{msg("待集结")}</span>;
+  }
   const label =
     state === "open"
       ? msg("进行中")
@@ -250,7 +265,7 @@ export default function OperationsPage() {
   return <OperationsWorkspace user={session.data.session.user_id} />;
 }
 
-function OperationsWorkspace({ user }: { user: string }) {
+export function OperationsWorkspace({ user, member }: { user: string; member?: { approval: boolean; structures: boolean } }) {
   const [params] = useSearchParams();
   const [selectedCorp, setSelectedCorp] = useState("");
   const [taxRangePreset, setTaxRangePreset] = useState<TaxRangePreset>("7d");
@@ -266,6 +281,7 @@ function OperationsWorkspace({ user }: { user: string }) {
     staleTime: 60_000,
   });
   const modules = new Set(catalog.data?.map((module) => module.id));
+  const review = modules.has("approval") && (!member || member.approval);
   const context = useQuery({
     queryKey: ["attendance", "context", user],
     queryFn: ({ signal }) => getContext(signal),
@@ -274,6 +290,7 @@ function OperationsWorkspace({ user }: { user: string }) {
   });
   const corp = context.data?.corporations.find((item) => item.id === selectedCorp) ?? context.data?.corporations[0];
   const corpId = corp?.id ?? "";
+  const walletPath = member ? "/wallet?owner=" + encodeURIComponent(corpId) : "/wallet";
   const pap = useQuery({
     queryKey: ["operations", "pap", user, corpId],
     queryFn: ({ signal }) => getPAP(corpId, "month", 0, signal),
@@ -305,18 +322,20 @@ function OperationsWorkspace({ user }: { user: string }) {
   const approval = useQuery({
     queryKey: ["operations", "approval", user],
     queryFn: ({ signal }) => getQueue(new URLSearchParams({ view: "pending" }), signal),
-    enabled: modules.has("approval"),
+    enabled: review,
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
   const publicCorp = useQuery({
     queryKey: ["eve", "public", "corporation"],
     queryFn: ({ signal }) => getPublicCorporation(signal),
+    enabled: modules.has("eve"),
     staleTime: 300_000,
   });
   const publicActivity = useQuery({
     queryKey: ["eve", "public", "activity"],
     queryFn: ({ signal }) => getPublicActivity(signal),
+    enabled: modules.has("eve"),
     staleTime: 300_000,
   });
   const financeFrom = new Date();
@@ -375,7 +394,7 @@ function OperationsWorkspace({ user }: { user: string }) {
   const onlineValue = online.data?.members.length;
   const queue = approval.data;
   const isPublicCorp = corpId === String(publicCorp.data?.corporation_id ?? "");
-  const papEvents = (events.data ?? []).filter((event) => !corpId || event.corporation_id === corpId);
+  const papEvents = (events.isSuccess ? events.data : []).filter((event) => event.corporation_id === corpId);
   const recentEvents = papEvents.slice(0, 6);
   const papIssued = papEvents.filter((event) => event.pap_issued).length;
   const papPending = papEvents.filter((event) => event.state === "closed" && !event.pap_issued).length;
@@ -386,7 +405,7 @@ function OperationsWorkspace({ user }: { user: string }) {
   const lossCompleted = lossCases
     .filter((item) => item.state === "completed")
     .reduce((sum, item) => sum + item.award_minor, 0);
-  const papTrend = monthTrend(papEvents, (event) => event.starts_at, (event) => event.pap_points ?? 1);
+  const papTrend = monthTrend(papEvents.filter((event) => event.pap_issued), (event) => event.starts_at, (event) => event.pap_points ?? 1);
   const lossTrend = monthTrend(lossCases, (item) => item.created_at, (item) => item.award_minor / 100);
   const views = [
     { id: "overview", label: msg("运营概览"), available: true },
@@ -402,6 +421,119 @@ function OperationsWorkspace({ user }: { user: string }) {
   const refresh = () => {
     void Promise.all(queries.map((query) => query.refetch()));
   };
+  if (member) {
+    if (catalog.isError) return <Feedback error={catalog.error} retry={() => void catalog.refetch()} />;
+    if (catalog.isPending) return <Feedback />;
+    if (!modules.has("attendance")) return <p role="status">{msg("模块未启用")}</p>;
+    if (context.isError) return <Feedback error={context.error} retry={() => void context.refetch()} />;
+    if (context.isPending) return <Feedback />;
+    if (!corpId) return <p role="status">{msg("暂无可管理的军团")}</p>;
+    return (
+      <div className="operations-page">
+        <header className="operations-heading">
+          <div className="operations-title">
+            <div>
+              <p>{corp?.name ?? msg("军团数据")}</p>
+            </div>
+          </div>
+          <div className="operations-actions">
+            {corpOptions.length > 1 && (
+              <Select label={msg("选择军团")} value={selectedCorpId} onValueChange={setSelectedCorp} options={corpOptions} />
+            )}
+            {member?.structures && <Link className="operations-link" to={"/structures?corporation_id=" + encodeURIComponent(corpId)}>{msg("建筑管理")} <ArrowUpRight size={15} aria-hidden="true" /></Link>}
+            <IconAction label={msg("刷新运营数据")} disabled={refreshing} onClick={refresh}>
+              <RefreshCw className={context.isFetching ? "is-spinning" : ""} />
+            </IconAction>
+          </div>
+        </header>
+        <section className="operations-metrics" aria-label={msg("运营指标")}>
+          <Metric icon={UsersRound} label={msg("军团成员")} value={isPublicCorp && publicCorp.data ? number(publicCorp.data.member_count) : "—"} hint={isPublicCorp ? msg("公开快照") : msg("暂无公开快照")} />
+          <Metric icon={Award} label={msg("本月军团 PAP")} value={papValue == null ? "—" : number(papValue)} hint={pap.data ? msg("{0} 场活动 · {1} 条记录", pap.data.events, pap.data.participations) : msg("等待同步")} to="/attendance?view=pap" />
+          <Metric icon={Activity} label={msg("近 7 日在线成员")} value={onlineValue == null ? "—" : number(onlineValue)} hint={online.data ? msg("在线时长 {0}", hours(online.data.seconds)) : msg("等待采样")} to="/attendance?view=online" />
+          {review && <Metric icon={ClipboardCheck} label={msg("待审批")} value={queueCount(queue, "pending")} hint={queue?.unavailable.length ? msg("部分来源不可用") : msg("管理员待办")} to="/approvals?view=pending" />}
+        </section>
+        <div className="operations-grid">
+          {review && <Card className="operations-panel operations-queue">
+            <header><h2>{member ? msg("全部可见待办") : msg("待办分布")}</h2><Link to="/approvals" className="operations-link">{msg("查看审批中心")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
+            {approval.isError ? <Feedback error={approval.error} retry={() => void approval.refetch()} /> : <QueueSummary queue={queue} />}
+          </Card>}
+          {modules.has("wallet") && <>
+          <Card className="operations-panel operations-finance">
+            <header><h2>{msg("财务情况")}</h2><Link to={walletPath} className="operations-link">{msg("查看钱包")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
+            {!modules.has("wallet") || finance.isError || financeTrend.isError ? <Feedback error={finance.error ?? financeTrend.error ?? undefined} retry={() => void Promise.all([finance.refetch(), financeTrend.refetch()])} /> : !finance.data || !financeTrend.data ? <Feedback /> : <FinanceSummary corporation={finance.data.items[0]} trend={financeTrend.data.items} />}
+          </Card>
+          <Card className="operations-panel operations-member-income">
+            <header><h2>{msg("成员收入变化")}</h2><Link to={walletPath} className="operations-link">{msg("查看钱包")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
+            {!modules.has("wallet") || incomeTrend.isError ? <Feedback error={incomeTrend.error ?? undefined} retry={() => void incomeTrend.refetch()} /> : !incomeTrend.data ? <Feedback /> : <MemberIncomeTrend points={incomeTrendPoints(incomeTrend.data.items)} />}
+          </Card>
+          <Card className="operations-panel operations-tax-ranking">
+            <header className="operations-tax-header">
+              <h2>{msg("税收排行")}</h2>
+              <div className="operations-tax-controls">
+                <Select
+                  label={msg("税收排行时间范围")}
+                  value={taxRangePreset}
+                  onValueChange={(value) => setTaxRangePreset(value as TaxRangePreset)}
+                  options={[
+                    { value: "1d", label: msg("最近一天") },
+                    { value: "3d", label: msg("近三天") },
+                    { value: "7d", label: msg("近七天") },
+                    { value: "1m", label: msg("近一个月") },
+                    { value: "custom", label: msg("自定义时间") },
+                  ]}
+                />
+                <div className={`operations-tax-custom-fields${taxRangePreset === "custom" ? " is-visible" : ""}`} aria-hidden={taxRangePreset !== "custom"}>
+                  <label className="operations-tax-date">{msg("开始日期")}<input disabled={taxRangePreset !== "custom"} type="date" value={taxCustomFrom} max={taxCustomUntil || dateInputValue(new Date())} onChange={(event) => setTaxCustomFrom(event.target.value)} /></label>
+                  <label className="operations-tax-date">{msg("结束日期")}<input disabled={taxRangePreset !== "custom"} type="date" value={taxCustomUntil} max={dateInputValue(new Date())} onChange={(event) => setTaxCustomUntil(event.target.value)} /></label>
+                </div>
+              </div>
+            </header>
+            {!modules.has("wallet") || taxRanking.isError ? <Feedback error={taxRanking.error ?? undefined} retry={() => void taxRanking.refetch()} /> : !taxWindow.valid ? <p className="operations-empty">{msg("请选择有效的时间范围")}</p> : !taxRanking.data ? <Feedback /> : <TaxRanking rows={taxRanking.data.items} />}
+          </Card>
+          </>}
+          <Card className="operations-panel operations-pap">
+            <header><h2>{msg("集结情况 · PAP结算")}</h2><Link to="/attendance?view=pap" className="operations-link">{msg("查看考勤")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
+            {member && (pap.isError || events.isError || allianceFulfillment.isError || online.isError) && <Feedback error={pap.error ?? events.error ?? allianceFulfillment.error ?? online.error ?? undefined} retry={refresh} />}
+            <div className="operations-summary-grid">
+              <SummaryValue icon={Award} label={msg("本月 PAP")} value={papValue == null ? "—" : number(papValue)} />
+              <SummaryValue icon={Activity} label={msg("活动场次")} value={events.isSuccess ? number(papEvents.length) : "—"} />
+              <SummaryValue icon={ShieldCheck} label={msg("已结算")} value={events.isSuccess ? number(papIssued) : "—"} />
+              <SummaryValue icon={Timer} label={msg("待结算")} value={events.isSuccess ? number(papPending) : "—"} />
+            </div>
+            <AllianceFulfillmentSummary data={allianceFulfillment.data} />
+            {events.isSuccess && <TrendLine label={msg("本月 PAP 趋势")} points={papTrend} suffix=" PAP" />}
+            <p className="operations-public-note">{pap.data ? msg("本月集结分已按活动结算状态统计") : msg("等待 PAP 同步")}</p>
+          </Card>
+          {modules.has("welfare") && <Card className="operations-panel operations-loss-funds">
+            <header><h2>{msg("补损资金")}</h2><Link to={member ? "/welfare?corp=" + encodeURIComponent(corpId) : "/welfare"} className="operations-link">{msg("查看补损")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
+            {!modules.has("welfare") || welfareCases.isError ? <Feedback error={welfareCases.error ?? undefined} retry={() => void welfareCases.refetch()} /> : !welfareCases.data || welfareContext.isFetching ? <Feedback /> : <div className="operations-summary-grid operations-summary-grid-compact">
+              <SummaryValue icon={Coins} label={msg("待结算占用")} value={compactISK(lossReserved, true)} />
+              <SummaryValue icon={ShieldCheck} label={msg("已完成发放")} value={compactISK(lossCompleted, true)} />
+              <SummaryValue icon={Landmark} label={msg("本月案件")} value={number(lossCases.length)} />
+            </div>}
+            {welfareCases.isSuccess && <TrendLine label={msg("本月补损趋势")} points={lossTrend} suffix=" ISK" />}
+            {welfareContext.isError
+              ? <Feedback error={welfareContext.error} retry={() => void welfareContext.refetch()} />
+              : welfareContext.isSuccess && <p className="operations-public-note">{welfareContext.data.loss_quotas?.length ? msg("按本月补损案件与当前规则统计") : msg("补损额度未配置")}</p>}
+          </Card>}
+          <Card className="operations-panel">
+            <header><h2>{msg("近期活动")}</h2><Link to="/attendance" className="operations-link">{msg("查看考勤")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
+            {!events.isSuccess ? <Feedback error={events.error ?? undefined} retry={() => void events.refetch()} /> : recentEvents.length === 0 ? <p className="operations-empty">{msg("暂无活动记录")}</p> : <div className="operations-event-list">{recentEvents.map((event) => <Link to={`/attendance?view=events&event=${event.id}`} key={event.id}><span className="operations-event-copy"><strong>{event.title}</strong><small>{date(event.starts_at)}</small></span><span className="operations-event-meta"><StateBadge state={event.state} upcoming={Date.parse(event.starts_at) > events.dataUpdatedAt} /><span>{event.participants} {msg("人")}</span></span><ArrowUpRight size={16} aria-hidden="true" /></Link>)}</div>}
+          </Card>
+          <Card className="operations-panel operations-public">
+            <header><h2>{msg("公开运营")}</h2><a href="/#strength" className="operations-link">{msg("查看公开资料")} <ArrowUpRight size={15} aria-hidden="true" /></a></header>
+            <div className="operations-public-grid">
+              <div><span>{msg("本月击毁")}</span><strong>{isPublicCorp && publicActivity.data?.combat?.months.at(-1)?.kills != null ? number(publicActivity.data.combat.months.at(-1)!.kills!) : "—"}</strong></div>
+              <div><span>{msg("击毁价值")}</span><strong>{isPublicCorp && publicActivity.data?.combat?.months.at(-1)?.value != null ? compactISK(publicActivity.data.combat.months.at(-1)!.value!) : "—"}</strong></div>
+              <div><span>{msg("在线采样覆盖")}</span><strong>{isPublicCorp && publicActivity.data?.online ? `${number(publicActivity.data.online.covered_characters)}/${number(publicActivity.data.online.bound_characters)}` : "—"}</strong></div>
+            </div>
+            <p className="operations-public-note">{isPublicCorp && publicCorp.data ? msg("公开数据只展示数字，不替代管理明细") : msg("当前军团没有可用公开快照")}</p>
+          </Card>
+        </div>
+        {isPublicCorp && publicCorp.data && <p className="operations-updated">{msg("公开军团数据更新于 {0}", date(publicCorp.data.updated_at))}</p>}
+      </div>
+    );
+  }
   return (
     <div className="operations-page">
       <PageTitle>{msg("军团运营")}</PageTitle>
@@ -529,7 +661,7 @@ function OperationsWorkspace({ user }: { user: string }) {
                           <small>{date(event.starts_at)}</small>
                         </span>
                         <span className="operations-event-meta">
-                          <StateBadge state={event.state} />
+                          <StateBadge state={event.state} upcoming={Date.parse(event.starts_at) > events.dataUpdatedAt} />
                           <span>
                             {event.participants} {msg("人")}
                           </span>
@@ -829,7 +961,7 @@ function AllianceFulfillmentSummary({ data }: { data?: import("@/modules/attenda
 function FinanceSummary({ corporation, trend }: { corporation?: walletApi.Summary["items"][number]; trend: walletApi.FinanceTrendPoint[] }) {
   if (!corporation) return <p className="operations-empty">{msg("暂无财务快照")}</p>;
   const observed = corporation.observed_at;
-  const total = corporation.balance;
+  const total = observed ? corporation.balance : undefined;
   const currentPeriod = `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, "0")}`;
   const current = trend.find((item) => item.period === currentPeriod);
   return <>

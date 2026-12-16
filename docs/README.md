@@ -1,8 +1,10 @@
 # 项目文档
 
-[全站页面检查与修复记录](ui/page-audit-20261214.md)列出 29 个页面的检查范围与验证边界。线上版本见[12 月 14 日发布与回退记录](history/seat-page-fixes-release-20261214.md)。
+[成员区框架与业务页面](ui/member-foundation.md)包含 9.1–9.2 模拟预览、9.3 工作台和账户、9.4 审批与成员服务、9.5 军团页面、9.6 作战训练与资产服务、9.7 贷款与成员工具、9.8 军团运营与系统管理、[9.9 本地接口联调](development.md#成员区浏览器联调)、[9.10 独立测试站](development.md#member-stage)、[9.11.1 补损与审批验证](ui/member-foundation.md#member-welfare-check)、[9.11.2 贷款验证](ui/member-foundation.md#member-loan-check)、[9.11.3 考勤与舰队验证](ui/member-foundation.md#member-attendance-check)、[9.11.4 合同与资产服务验证](ui/member-foundation.md#member-trade-check)、[9.11.5 成员、建筑与训练验证](ui/member-foundation.md#member-organization-check)、[9.11.6 军团运营、奖励与预警](ui/member-foundation.md#member-operations-check)、[9.11.7 系统管理](ui/member-foundation.md#member-administration-check)、[9.12.1 新旧功能对照](ui/member-parity.md)、[9.12.2 后端合并与全量联调](ui/member-integration.md)、[9.12.3 生产配置联调](ui/member-integration-9123.md)、[9.12.4 候选包与入口验收](ui/member-candidate.md)、[9.12.5 网关切换与回退](ui/member-rollout.md)、[9.13 按账号试用新版](ui/member-preview.md)、[9.14 生产灰度预检](ui/member-production-check.md)，以及桌面与手机检查方法和联调范围。
 
 开发与迁移时按模块查阅[业务兼容与回退边界](agent-compatibility.md)。
+
+[全站页面检查与修复记录](ui/page-audit-20261214.md)列出 29 个页面的检查范围与验证边界。线上版本见[12 月 14 日发布与回退记录](history/seat-page-fixes-release-20261214.md)。
 
 公开军团首页已更新，见[章节场景与公开战绩](ui/homepage.md)、[战绩上线验证](history/gnv-arrival-release-20261213.md)和[五屏招募记录](history/gnv-recruit-release-20261213.md)。
 
@@ -98,6 +100,8 @@ GloryNavy 是面向 EVE Online 国际服 Tranquility 的自研军团管理平台
 - [主导航](ui/navigation.md)：业务分组、入口顺序、权限过滤和手机交互。
 - [通用设计规则](ui-design-rules.md)记录 SEAT 的视觉基准与项目适配，具体排版见各页面说明。
 - [Apple 人机界面指南研读](ui/apple-hig-study.zh-CN.md)包含官方各分类的中文摘要和 SEAT 排版示例。
+- [手机成员区设计规范](ui/mobile.md)覆盖导航、页面模板、触控交互与验收范围，当前处于独立原型评审阶段。
+- [成员区布局模板](ui/layout-templates.md)提供 11 类布局、28 个可切换的桌面与手机页面及对应试用任务。
 - [中英文界面](ui/language.md) / [English](ui/language.en.md)：固定文案、日期与数据名称边界。
 - [第三方声明](third-party-notices.md)、[图片来源](../web/public/images/README.md)：许可证与资源出处，不能作为无用文档清理。
 - [全站卡片检查](ui/card-space-review.md)、[排版回归](ui/layout-review-2026-09-20.md)、[图表检查](ui/chart-review-2026-09-22.md)、[术语审查](ui/game-terminology-audit-2026-09-20.md)：保留带日期的验收证据，当前行为以页面指南为准。

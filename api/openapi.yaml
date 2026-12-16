@@ -5774,6 +5774,10 @@ paths:
                     required: [authenticated, session]
                     properties:
                       authenticated: { type: boolean }
+                      member_preview:
+                        type: boolean
+                        default: false
+                        description: Opt-in member UI for this account only. Omitted when disabled. Grants no business permissions.
                       session:
                         $ref: "#/components/schemas/Session"
         "503": { $ref: "#/components/responses/CharacterUnavailable" }
@@ -5906,6 +5910,7 @@ paths:
     get:
       operationId: getQQGroupApplication
       summary: Read the signed-in member's latest QQ group application
+      description: Pending codes expire after 15 minutes. Once QQ receives the request, waiting_membership survives code expiry. Changing the account QQ number invalidates both pending and waiting_membership requests.
       security: [{ SessionCookie: [] }]
       parameters:
         - { name: group_openid, in: query, required: false, schema: { type: string, maxLength: 256 }, description: Scope the result to the given bot-scoped Group OpenID. }
@@ -5930,7 +5935,7 @@ paths:
     get:
       operationId: listQQGroupApplications
       summary: List QQ group admission applications for administrators
-      description: Reads audit metadata only. The member's numeric QQ number and bot-scoped OpenIDs are included for matching; no bot credentials are returned.
+      description: Reads audit metadata only. Status filters use the same effective expiry as the member view before applying the result limit. The member's numeric QQ number and bot-scoped OpenIDs are included for matching. No bot credentials are returned.
       security: [{ SessionCookie: [] }]
       parameters:
         - { name: group_openid, in: query, required: false, schema: { type: string, maxLength: 256 } }
@@ -8441,6 +8446,33 @@ paths:
                   data: {$ref: '#/components/schemas/SentryAlertPricing'}
         '401': {description: No active session}
         '503': {description: Pricing storage unavailable}
+    put:
+      operationId: sentryUpdateAlertPricing
+      summary: Update the alert charging policy
+      description: Site administrators only. The version is optimistic concurrency protection; the persisted policy applies to new grants and existing grants retain their frozen pricing snapshot. This endpoint does not enable the deployment charging switch.
+      security: [{SessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CSRFToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SentryAlertPricingEdit'}
+      responses:
+        '200':
+          description: Pricing policy saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: {$ref: '#/components/schemas/SentryAlertPricing'}
+        '400': {description: Invalid pricing values}
+        '401': {description: No active session}
+        '403': {description: Site administrator required}
+        '409': {description: Pricing version conflict}
+        '503': {description: Pricing storage unavailable}
   /api/v1/sentry/time-pricing:
     get:
       operationId: sentryReadTimePricing
@@ -8484,33 +8516,6 @@ paths:
         '401': {description: No active session}
         '403': {description: Site administrator required}
         '409': {description: Pricing version conflict}
-    put:
-      operationId: sentryUpdateAlertPricing
-      summary: Update the alert charging policy
-      description: Site administrators only. The version is optimistic concurrency protection; the persisted policy applies to new grants and existing grants retain their frozen pricing snapshot. This endpoint does not enable the deployment charging switch.
-      security: [{SessionCookie: []}]
-      parameters:
-        - {$ref: '#/components/parameters/CSRFToken'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/SentryAlertPricingEdit'}
-      responses:
-        '200':
-          description: Pricing policy saved
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data]
-                properties:
-                  data: {$ref: '#/components/schemas/SentryAlertPricing'}
-        '400': {description: Invalid pricing values}
-        '401': {description: No active session}
-        '403': {description: Site administrator required}
-        '409': {description: Pricing version conflict}
-        '503': {description: Pricing storage unavailable}
   /api/v1/sentry/alert-grants:
     post:
       operationId: sentryCreateAlertGrant
@@ -9345,17 +9350,17 @@ components:
         monitor_hourly_reward_minor: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
         version: {type: integer, format: int64, minimum: 0}
         can_edit: {type: boolean}
-        charging_enabled: {type: boolean, description: Persisted administrator switch; false by default.}
+        charging_enabled: {type: boolean, description: Effective charging state on read. May be false when the integration is unavailable.}
         updated_at: {type: string, format: date-time}
     SentryTimePricingEdit:
       type: object
       additionalProperties: false
-      required: [alert_hourly_price_minor, monitor_hourly_reward_minor, version, charging_enabled]
+      required: [alert_hourly_price_minor, monitor_hourly_reward_minor, version]
       properties:
         alert_hourly_price_minor: {type: integer, format: int64, minimum: 1, maximum: 1000000000000}
         monitor_hourly_reward_minor: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
         version: {type: integer, format: int64, minimum: 0}
-        charging_enabled: {type: boolean, description: Persisted administrator switch.}
+        charging_enabled: {type: boolean, description: Omit to preserve the administrator switch. Set explicitly to change it.}
     SentryAlertPricing:
       type: object
       additionalProperties: false

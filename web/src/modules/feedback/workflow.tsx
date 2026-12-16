@@ -7,6 +7,7 @@ import * as api from "./api";
 
 type Action = { target: api.Status; label: string; required?: boolean };
 export function FeedbackWorkflow({
+  frame: Frame = Modal,
   ticket,
   id,
   user,
@@ -21,6 +22,7 @@ export function FeedbackWorkflow({
   supplementSubmit,
   busy = false,
 }: {
+  frame?: typeof Modal;
   ticket?: api.Ticket;
   id: string;
   user: string;
@@ -107,7 +109,7 @@ export function FeedbackWorkflow({
   const blocked = busy || mutation.isPending;
   const formID = `feedback-action-${id}`;
   return (
-    <Modal
+    <Frame
       title={`${msg("反馈详情")} #${id}`}
       close={close}
       busy={blocked}
@@ -211,6 +213,6 @@ export function FeedbackWorkflow({
         {children}
         {!action && supplementForm}
       </div>
-    </Modal>
+    </Frame>
   );
 }

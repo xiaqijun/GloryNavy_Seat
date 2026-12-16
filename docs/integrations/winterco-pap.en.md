@@ -1,5 +1,12 @@
 # Alliance PAP: standalone service integration
 
+## Monthly snapshot reads on 2026-12-16
+
+- After authentication, `/api/pap/monthly` and `/pap/monthly` prefer a complete WinterCo character snapshot for the configured corporation and current UTC month, up to 30 minutes old. Hits retain the original fetch time. Background collection, CLI collection and CSV export still request live data.
+- Invalid scope, dates, counts, duplicate characters, invalid scores, unreadable files or files over 4 MiB trigger live collection. A failure leaves the last complete snapshot intact without treating expired data as a new success. A verified UTC calendar from the same month can skip the extra page fetch for 30 minutes. Live scores still come from the upstream pages.
+- The local SeAT worker schedules retries of the existing unique job after 2, 4, 8, 16 and then 30 minutes. This applies to future retry decisions once deployed. Existing schedules, conversion settings, integrity checks and ledger deduplication are unchanged.
+- See the [collector verification record](../history/seat-pap-20261216.md) for deployment scope. The worker change is pending release. Earlier deployment locations and synchronization results below are historical.
+
 ## August 2026 historical snapshot synchronized 2026-10-10
 
 The retained local alliance PAP export was restored for `2026-08` and written to `attendance_alliance_pap_snapshot` with a complete-month marker: 33 characters and 199.50 PAP. Current valid bindings map 27 characters to 9 site accounts; six unbound rows remain as source evidence but are excluded from member display and conversion. This operation only fills the historical month and does not change the current-month sync singleton or upstream capture state. Administrators can select `2026-08` in member review and historical conversion; conversion still rechecks current bindings and existing idempotent ledger entries.
@@ -22,7 +29,7 @@ Status consolidated 2026-09-23. [中文](winterco-pap.zh-CN.md). Current-month s
 
 ## Production data path
 
-Hong Kong seat-pap service → private ZeroTier HTTP → attendance River queue → local PostgreSQL → Alliance PAP page / workspace. The browser never calls the upstream directly or receives its token/cookies. The local DOM tool is not the production source. Migration and real synchronization were verified on 2026-10-20; see the [migration evidence](../history/pap-collector-hk-20261020.md).
+Standalone seat-pap service → local HTTP (verified 2026-12-16) → attendance River queue → local PostgreSQL → Alliance PAP page / workspace. The browser never calls the upstream directly or receives its token/cookies. The local DOM tool is not the production source. The earlier Hong Kong migration and live synchronization were verified on 2026-10-20; see the [migration evidence](../history/pap-collector-hk-20261020.md).
 
 - The standalone service runs from `/root/seat_pap` on port `18770`. It owns upstream sessions and complete current-month snapshots; this application reads authorized APIs only.
 - Configure `WINTERCO_PAP_URL` and `WINTERCO_PAP_AUTH_FILE`. A colocated example URL is `http://127.0.0.1:18770`. The reader prefers restricted `read_token`, with compatibility fallback to `api_token`; store the file privately and never commit its contents.

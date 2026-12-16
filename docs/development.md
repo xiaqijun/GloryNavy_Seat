@@ -1,5 +1,73 @@
 # 本地开发与验证
 
+<a id="member-stage"></a>
+
+## 9.10 本机独立测试站
+
+[测试宿主](../internal/app/member_stage_test.go)只编入 Go 测试二进制。先按下节准备本机 PostgreSQL 测试库和前端依赖，设置仅指向测试库的 `TEST_DATABASE_URL`。两个模式每次启动分别创建随机 schema，运行 Goose 和 River 迁移。站点运行 4 小时或在终端按 Ctrl+C 正常结束，测试框架随后回收本次 schema 和临时构建目录。数据库服务由启动者管理。
+
+在仓库根目录使用 PowerShell 启动演示模式。
+
+```powershell
+$env:SEAT_MEMBER_STAGE = "demo"
+try {
+  go test -timeout 4h15m -run '^TestMemberStage$' -count=1 -v ./internal/app
+} finally {
+  Remove-Item Env:SEAT_MEMBER_STAGE
+}
+```
+
+看到 `Member stage ready` 后，在本机访问 [SeAT 演示站](http://127.0.0.2:5210/)。只监听回环地址，适合可信的本地开发机。无须输入密码。不要向公网映射或用于真实成员资料。演示账号、测试单据及写入范围见[成员区记录](ui/member-foundation.md)。在另一个终端从仓库根目录运行 `node web/tooling/member-stage-check.mjs` 检查初始数据和角色流程。贷款检查会创建并撤销一笔演示借款和一笔个人出借，检查超额担保的默认金额与角色权限。角色或订单已经改变时请重新启动一套测试数据。
+
+[9.11.5 成员与训练检查](ui/member-foundation.md#member-organization-check) 会在演示库导入一套军团配装、替换该配装并生成一套技能方案。请使用新启动的演示站。清理只执行预览，不向游戏保存配装。
+
+[9.11.6 运营检查](ui/member-foundation.md#member-operations-check) 在演示库更改一项奖励的库存与监控奖励单价。只在演示模式允许保存本地预警小时价格，真实授权测试站禁止此写入。两种模式均禁止外部密钥写入。
+
+[9.11.7 系统管理检查](ui/member-foundation.md#member-administration-check) 在新演示库创建“同步联调”角色，并为演示账号授予再撤销该角色。此检查需要初始数据。同步重试与邮件、QQ 渠道写入由浏览器回放，无需真实凭证。
+
+[9.12.1 新旧功能对照](ui/member-parity.md) 随主脚本运行 [member-parity-check.mjs](../web/tooling/member-parity-check.mjs)。管理员在桌面和手机视口依次打开 28 条路由，普通成员直达受限页面。QQ 入群及预警配置均在浏览器内回放，不使用外部服务凭证。
+
+[9.12.2 后端联调](ui/member-integration.md) 另用一次性 PostgreSQL 与本地 HTTP 服务验证真实设置的版本冲突、重读、入群和钱包字段。演示模式允许管理员保存本地 QQ 群列表，独立 EVE 模式拒绝这项写入。两个模式均不开放真实群审批或发消息。测试命令和模拟范围见联调记录。
+
+[9.12.3 生产配置联调](ui/member-integration-9123.md)在同一隔离环境验证 QQ 入群状态筛选、预警接入和联盟 PAP 历史快照。页面对照脚本另含同步失败、有无快照和恢复成功的回放。
+
+**专用 EVE 应用**
+
+使用单独的浏览器配置和测试用 EVE 开发者应用，回调为 `http://127.0.0.1:5211/api/v1/eve/callback`，权限见[登录指南](integrations/seat-login-scopes.zh-CN.md)。不要改生产回调。
+
+Windows 下在 PowerShell 7 设置好测试用的 `TEST_DATABASE_URL` 后，可直接从仓库根目录运行 `./scripts/start-member-stage.ps1`。[本机启动脚本](../scripts/start-member-stage.ps1)先编译测试宿主，再在终端提示输入 Client ID 和 Client Secret。密钥输入时隐藏，仅传给本次测试进程。出现 `Member stage ready` 后访问 [EVE 登录测试](http://127.0.0.1:5211/login)。
+
+其他环境可在当前终端单独注入 `SEAT_STAGE_EVE_CLIENT_ID` 和 `SEAT_STAGE_EVE_CLIENT_SECRET`，将上例模式改为 `eve` 后访问 [EVE 登录测试](http://127.0.0.1:5211/login)。缺少应用配置时启动失败，不自动切换到演示模式。仅普通登录成功跳转新版“我的角色”，合并、授权错误和其他流程保留原地址。此模式不预置管理员。加密密钥只在本次进程中存在。
+
+两种模式均不启动常驻任务。演示模式只开放部分站内写入，真实登录模式仅开放登录、保存社区资料和退出等必要写入。QQ、邮件、真实 ESI 同步与真机仍需单独验收。
+
+## 成员区浏览器联调
+
+在仓库根目录运行。需要项目 Go 工具链、已安装的 web 依赖、PostgreSQL 测试库和本机浏览器。Windows 默认使用 Edge，其他系统使用 Playwright Chromium。可用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定已安装的浏览器。
+
+仅使用专用本地测试库。先在当前进程设置 `TEST_DATABASE_URL`，格式为 `postgres://<user>:<password>@127.0.0.1:<port>/<test_db>?sslmode=disable`，不接收其他主机或附加查询选项。以下是 PowerShell 示例。
+
+```powershell
+$env:SEAT_MEMBER_BROWSER = "1"
+try {
+  go test ./internal/app -run '^TestMemberBrowser$' -count=1 -v -timeout 7m
+} finally {
+  Remove-Item Env:SEAT_MEMBER_BROWSER
+}
+```
+
+[测试宿主](../internal/app/member_browser_test.go)通过项目的数据库测试工具创建随机 schema，执行实际迁移和登录服务，仅监听回环地址。[浏览器用例](../web/tooling/member-browser.mjs)在临时目录构建 `member.html`，通过同源 HTTP 调用 Go 接口。测试使用合成账号和单据，不启动队列、机器人或真实同步。浏览器退出后由 Go 测试回收临时站点和测试 schema。未开启环境变量时此测试跳过。
+
+多个数据库测试同时迁移或回收 schema 时，若测试库出现 SQLSTATE 53200，先串行运行（`go test -p 1`），或在专用测试实例提高 `max_locks_per_transaction`。
+
+### 新版成员区候选包
+
+从仓库根目录运行 `npm --prefix web run build:member`，产物只在 `web/.local/member-candidate/`。运行 `npm --prefix web run preview:member` 后，以终端显示的回环地址打开 `/member.html#/workspace`。预览使用原有 Vite API 代理，默认后端地址为 `http://127.0.0.1:8080`。预览包不包含演示登录页。需要模拟成员时使用上面的 Go 浏览器测试。
+
+[9.12.4 验收记录](ui/member-candidate.md)列出入口和回退规则。普通构建仍只打包 `web/dist`。自建后端需要配置 `MEMBER_PREVIEW_ALL=true` 或 `MEMBER_PREVIEW_ACCOUNTS` 才能试用新版。隔离演示站自动允许测试账号，正式打包另见 [9.13 灰度指引](ui/member-preview.md)。仅看到 HTTP 200 不能证明新版已加载，需要核对 HTML 的 `data-live-member` 标记。有关本地 Nginx 和两份构建的切换测试，见 [9.12.5 复验命令](ui/member-rollout.md#rollout-local)。
+
+## 本地模块配置
+
 官方 QQ WebSocket 可选环境变量 `QQ_BOT_WS_MEMBER_EVENTS` 默认为 `false`。只有平台已授予群成员事件权限时才设为 `true`；无权限订阅可能导致网关连接被拒绝。详见 [官方 QQ 机器人](integrations/qq-official.zh-CN.md)。
 
 LP 查询：在原 MODULES 中追加 lp（依赖 identity/access/eve），保持 SDE_WORK_DIR 活动 ZIP，按需设置 LP_HTTP_PROXY。无迁移与新 scope，见 [LP 指南](integrations/lp.zh-CN.md)。
@@ -158,6 +226,8 @@ npm --prefix web run preview:local
 | `ESI_USER_AGENT` | 默认 GloryNavy/0.1.0；部署前建议补充真实运维联系方式，只接受最多 256 个可打印 ASCII 字符 |
 | `DB_MAX_CONNS` | 默认 10，配置范围 1–100；默认值不是容量验收结论 |
 | `APPROVAL_DUAL_READ` | 默认 `false`；审批索引启用期间可设为 `true`，在后台将统一索引结果与旧来源聚合按相同筛选、权限和游标比对，只记录差异，不改变响应；完成 P2 验收后应关闭 |
+| `MEMBER_PREVIEW_ALL` | 默认 `false`。设为 `true` 后，所有有效登录账号可试用新版。无论是否开启，业务权限不变 |
+| `MEMBER_PREVIEW_ACCOUNTS` | 可选。逗号分隔的本站账号 UUID。未启用全员开关时，留空关闭新版试用。配合含 `--member-preview` 的发布包使用，不改变业务权限。非法 ID 会阻止启动 |
 | `APPROVAL_INDEX_ACCOUNTS` | 可选的逗号分隔本站账号 UUID 白名单；非空时只有名单账号走审批索引，其他账号继续旧来源聚合，用于 P3 灰度。留空保持当前全量索引路径；不改变详情和审批写入的来源鉴权 |
 | `LOG_LEVEL` | 默认 `info`，由 Go slog 校验 |
 | `API_PROXY_TARGET` | Vite 代理目标；开发脚本在未指定时按 `HTTP_ADDR` 生成 |

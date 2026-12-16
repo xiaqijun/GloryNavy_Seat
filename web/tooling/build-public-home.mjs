@@ -1,5 +1,22 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { createServer } from "vite";
+import { join } from "node:path";
+import { build, createServer } from "vite";
+
+// Keep the official release directory independent of the opt-in member build.
+// The Go browser test supplies a fresh temporary directory for each run.
+const member = process.argv[2] === "--member";
+const outDir = member ? (process.argv[3] ?? ".local/member-candidate") : "dist";
+if (member) {
+  await build({
+    logLevel: "error",
+    build: {
+      outDir,
+      emptyOutDir: !process.argv[3],
+      rollupOptions: { input: ["index.html", "member.html"] },
+    },
+  });
+}
+const output = (file) => join(outDir, file);
 
 const server = await createServer({
   server: { middlewareMode: true, watch: null },
@@ -15,14 +32,21 @@ const escape = (text) =>
 try {
   const { renderHome, pageHeadItems, publicSiteMetadata, publicSiteURL } =
     await server.ssrLoadModule("/tooling/prerender-home.tsx");
-  const original = await readFile("dist/index.html", "utf8");
+  const original = await readFile(output("index.html"), "utf8");
   if (
     !original.includes('<div id="root"></div>') ||
     !original.includes("<!--public-head-->")
   )
     throw new Error("Public HTML template markers are missing");
   // Preserve a noindex application shell for every non-public route.
-  await writeFile("dist/app.html", original);
+  // The API can be newer than the static release during rollout or rollback.
+  // Advertise the switch only in a shell packaged with a real member entry.
+  const shell = member
+    ? original.replace("<html ", "<html data-member-preview ")
+    : original;
+  if (member && !shell.includes("<html data-member-preview "))
+    throw new Error("Missing candidate shell marker");
+  await writeFile(output("app.html"), shell);
   const fetch = globalThis.fetch;
   let rendered;
   try {
@@ -60,9 +84,9 @@ try {
     );
   if (!html.includes("674743797") || !html.includes('id="requirements-title"'))
     throw new Error("Public content was not fully prerendered");
-  await writeFile("dist/index.html", html);
+  await writeFile(output("index.html"), html);
   await writeFile(
-    "dist/robots.txt",
+    output("robots.txt"),
     [
       "User-agent: *",
       "Disallow: /",
@@ -79,11 +103,11 @@ try {
     ].join("\n"),
   );
   await writeFile(
-    "dist/sitemap.xml",
+    output("sitemap.xml"),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${publicSiteURL}</loc></url></urlset>\n`,
   );
   await writeFile(
-    "dist/llms.txt",
+    output("llms.txt"),
     [
       "# 荣耀海军 Glory Navy",
       "",

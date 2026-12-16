@@ -75,6 +75,7 @@ type AuthConfig struct {
 	AlertGrantTTL                                          time.Duration
 	ApprovalDualRead                                       bool
 	ApprovalIndexAccounts                                  []string
+	MemberPreview                                          func(string) bool
 }
 type Application struct {
 	http.Handler
@@ -109,7 +110,7 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 			return nil, fmt.Errorf("load QQ group settings: %w", err)
 		}
 	}
-	identityHandler := identity.Handler{Service: identityService, Origin: auth.Origin, Secure: strings.HasPrefix(auth.Origin, "https://")}
+	identityHandler := identity.Handler{Service: identityService, Origin: auth.Origin, Secure: strings.HasPrefix(auth.Origin, "https://"), MemberPreview: auth.MemberPreview}
 	client := eve.NewClient(auth.ClientID, auth.ClientSecret, auth.Origin+"/api/v1/eve/callback")
 	reader := eve.ReadAuthorization(pool)
 	var syncService *eve.AuthorizationService
@@ -156,7 +157,8 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 		a, err := reader.Corporation(ctx, id)
 		return corpDTO(a), err
 	})
-	structureHandler := structuresHandler(identityService, accessService, syncService, staticData)
+	// Reading local snapshots also works when the optional SSO client is offline.
+	structureHandler := structuresHandler(identityService, accessService, reader, staticData)
 	attendanceModule := attendanceHandler(pool, identityService, accessService, reader, communityService.Nicknames)
 	attendanceModule.Service.AlliancePAP = attendance.AlliancePAPConfig{URL: auth.WinterCoPAPURL, AuthFile: auth.WinterCoPAPAuthFile}
 	attendanceModule.Service.Battle = reader
@@ -356,6 +358,8 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 		if permission == "community.group.manage" || permission == "reminder.manage" {
 			return accessService.IsAdministrator(ctx, s.UserID)
 		}
+		// Member application handlers bind the applicant to the current principal.
+		// Listing all applications and managing groups still require an administrator.
 		if permission == "community.group.apply" {
 			return true, nil
 		}
@@ -435,13 +439,9 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 		}
 		return out, err
 	}
-	fittingService.Snapshot = func(ctx context.Context, id int64, resource string) (json.RawMessage, *time.Time, error) {
-		if syncService == nil {
-			return nil, nil, pgx.ErrNoRows
-		}
-		return syncService.FittingSnapshot(ctx, id, resource)
-	}
-	skillModule := skillsHandler(pool, identityService, accessService, syncService, staticData, canReadCharacter)
+	// Authorized local snapshots remain readable when EVE synchronization is off.
+	fittingService.Snapshot = reader.FittingSnapshot
+	skillModule := skillsHandler(pool, identityService, accessService, reader, staticData, canReadCharacter)
 	fittingService.LibraryCorporations = func(ctx context.Context, user string) ([]fittings.LibraryCorporation, error) {
 		rows, err := skillModule.Service.Corporations(ctx, user)
 		out := []fittings.LibraryCorporation{}
@@ -461,7 +461,7 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 			if e != nil {
 				return nil, e
 			}
-			out = append(out, fittings.LibraryCharacter{ID: c.ID, Name: c.Name, CanSave: a.State != "reauthorize" && slices.Contains(a.Scopes, eve.FittingsWriteScope)})
+			out = append(out, fittings.LibraryCharacter{ID: c.ID, Name: c.Name, CanSave: syncService != nil && a.State != "reauthorize" && slices.Contains(a.Scopes, eve.FittingsWriteScope)})
 		}
 		return out, nil
 	}
@@ -891,6 +891,18 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 	approvalModule, approvalProjection, err := approvalHandler(pool, auth.ApprovalDualRead, auth.ApprovalIndexAccounts, enabled, communityService.Nicknames, welfareModule.Service, exchangeService, loanService)
 	if err != nil {
 		return nil, fmt.Errorf("approval source registration: %w", err)
+	}
+	accessService.AfterChange = approvalModule.Service.InvalidateAccess
+	if pool != nil && slices.Contains(enabled, "approval") && slices.Contains(enabled, "exchange") {
+		exchangeService.AfterOrderChange = func(ctx context.Context, id int64) {
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+			defer cancel()
+			if err := approvalProjection.RefreshItem(ctx, id, exchangeService.ApprovalOrderSnapshot); err != nil {
+				logger.Warn("approval order refresh deferred to reconciliation", "order_id", id)
+			}
+			// The exchange access scope includes recipients of current orders.
+			approvalModule.Service.InvalidateAccess()
+		}
 	}
 	approvalNotifications.Pending = approvalModule.Service.PendingNotificationKeys
 	reminderModule.Service.Pending = approvalModule.Service.PendingNotificationKeys

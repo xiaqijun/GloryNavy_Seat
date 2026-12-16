@@ -53,6 +53,16 @@ export function Modal({
           data-size={size}
           aria-describedby={undefined}
           aria-busy={busy}
+          onOpenAutoFocus={(event) => {
+            // Focusing the close icon opens its tooltip, which consumes the first Escape.
+            const panel = event.currentTarget;
+            if (!(panel instanceof HTMLElement) || !panel.closest("[data-member-ui]")) return;
+            const heading = panel.querySelector<HTMLElement>(".ui-modal-header h2");
+            if (heading) {
+              event.preventDefault();
+              heading.focus({ preventScroll: true });
+            }
+          }}
           onCloseAutoFocus={restoreFocus}
           onEscapeKeyDown={(e) => {
             if (busy) e.preventDefault();
@@ -63,7 +73,7 @@ export function Modal({
           }}
         >
           <header className="ui-modal-header">
-            <Dialog.Title>{title}</Dialog.Title>
+            <Dialog.Title tabIndex={-1}>{title}</Dialog.Title>
             <Button type="button" variant="outline" size="icon" aria-label={msg("关闭")} onClick={close} disabled={busy}>
               <X size={18} aria-hidden="true" />
             </Button>

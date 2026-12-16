@@ -40,6 +40,7 @@ export function CoinConversion({
         signal,
       ),
     enabled: open,
+    staleTime: 0,
     refetchOnWindowFocus: false,
     retry: false,
   });

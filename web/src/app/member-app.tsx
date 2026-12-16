@@ -1,7 +1,7 @@
 import { msg } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { House, Globe2, PanelLeftClose, PanelLeftOpen, RefreshCw } from "lucide-react";
+import { House, Globe2, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw } from "lucide-react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { IconAction } from "@/components/ui/icon-action";
 import { getModuleCatalog } from "@/app/catalog";
@@ -11,6 +11,7 @@ import { SidebarNavigation } from "@/app/sidebar-navigation";
 import { PageTitleOutlet } from "@/app/page-title-context";
 import { PageBoundary } from "@/app/page-boundary";
 import { AccountEntry, useSession } from "@/modules/identity";
+import { loginErrorSearch } from "@/modules/eve/use-login-error";
 import { useManagementAccess } from "@/modules/access";
 import { LanguageSwitch } from "@/components/language-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
@@ -98,7 +99,7 @@ export default function MemberApp() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [pathname]);
   if (pathname === "/login")
-    return <Navigate to={{ pathname: "/", search: location.search }} replace />;
+    return <Navigate to={{ pathname: "/", search: loginErrorSearch(location.search) }} replace />;
   if (memberSession.isError)
     return (
       <main className="session-recovery">
@@ -118,8 +119,9 @@ export default function MemberApp() {
   if (!memberSession.data.session) {
     // Do not forward member filters or object IDs to the public landing page.
     const lang = new URLSearchParams(location.search).get("lang");
-    const search = lang === "en" || lang === "zh-CN" ? "?lang=" + lang : "";
-    return <Navigate to={{ pathname: "/", search }} replace />;
+    const search = new URLSearchParams(loginErrorSearch(location.search));
+    if (lang === "en" || lang === "zh-CN") search.set("lang", lang);
+    return <Navigate to={{ pathname: "/", search: search.toString() }} replace />;
   }
   return (
     <div
@@ -180,10 +182,19 @@ export default function MemberApp() {
               )}
             </div>
             <div className="topbar-actions">
-              <span className="environment-tag" title={msg("国际服 · Tranquility")}>
-                <Globe2 size={14} aria-hidden="true" />
-                <span>{msg("国际服 · Tranquility")}</span>
-              </span>
+              {currentPage && memberSession.data?.member_preview === true &&
+              document.documentElement.hasAttribute("data-member-preview") ? (
+                <IconAction label={msg("体验新版")} asChild>
+                  <a href={`/member.html#${currentPage.path}${location.search}`}>
+                    <PanelsTopLeft aria-hidden="true" />
+                  </a>
+                </IconAction>
+              ) : (
+                <span className="environment-tag" title={msg("国际服 · Tranquility")}>
+                  <Globe2 size={14} aria-hidden="true" />
+                  <span>{msg("国际服 · Tranquility")}</span>
+                </span>
+              )}
               <ThemeSwitch />
               <LanguageSwitch />
               {pages.some((page) => page.id === "eve.account") && (

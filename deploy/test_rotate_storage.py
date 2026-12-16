@@ -52,6 +52,23 @@ class RotationTests(unittest.TestCase):
         plan = retention.make_plan(self.site, pins={"releases": ["v0.1.0-test-1"]})
         self.assertEqual({r["name"] for r in plan["delete_releases"]}, {f"v0.1.0-test-{i}" for i in [2, 3, 4]})
 
+    def test_previous_static_survives_rollback_outside_latest_five(self):
+        previous = self.site / "previous-static"
+        previous.symlink_to("releases/v0.1.0-test-1", target_is_directory=True)
+        plan = retention.make_plan(self.site)
+        self.assertIn("v0.1.0-test-1", plan["keep_releases"])
+        self.assertEqual(len(plan["delete_releases"]), 4)
+        previous.unlink()
+        previous.symlink_to("releases/v0.1.0-test-0", target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "inventory changed"):
+            retention.apply_plan(plan, {})
+        self.assertEqual(len(list((self.site / "releases").iterdir())), 10)
+
+    def test_previous_static_outside_releases_stops_rotation(self):
+        (self.site / "previous-static").symlink_to(self.backups, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "previous-static"):
+            retention.make_plan(self.site)
+
     def test_keeps_three_latest_complete_backups_and_verified_pin(self):
         for i, age in enumerate([.1, .2, .3, .4, 2, 2.1, 9, 9.1, 40, 40.1]):
             self.backup(f"snapshot-{i}", age)

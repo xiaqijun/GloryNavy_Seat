@@ -27,6 +27,7 @@ type Handler struct {
 	Cleanup            CharacterCleanup
 	CorporationCleanup *CorporationCleanup
 	ProfileGate        func(context.Context, string, string) (bool, error)
+	MemberPreview      func(string) bool
 }
 
 // Authorize authenticates first, enforces CSRF and delegates business permissions
@@ -99,10 +100,12 @@ func (h Handler) current(w http.ResponseWriter, r *http.Request) {
 	if session != nil && !h.renew(ctx, w, r, session, true) {
 		return
 	}
+	preview := session != nil && h.MemberPreview != nil && h.MemberPreview(session.UserID)
 	httpapi.Respond(w, r, 200, struct {
 		Authenticated bool     `json:"authenticated"`
 		Session       *Session `json:"session"`
-	}{session != nil, session})
+		MemberPreview bool     `json:"member_preview,omitempty"`
+	}{session != nil, session, preview})
 }
 
 func (h Handler) renew(ctx context.Context, w http.ResponseWriter, r *http.Request, session *Session, syncCookie bool) bool {

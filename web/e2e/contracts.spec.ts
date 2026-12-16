@@ -284,7 +284,26 @@ test("anonymous contract deep links never prefetch private contract data", async
   await page.goto("/contracts?kind=character&owner=123");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("button", { name: "使用 EVE Online 登录" })).toBeVisible();
+  await page.goto("/contracts?kind=character&owner=123&error=cancelled");
+  await expect(page.getByText("已取消登录，可以重新尝试。")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
   expect(requests).toEqual([]);
+});
+
+test("changing contract scope drops owner filters but keeps the search", async ({ page }) => {
+  await setup(page);
+  await page.goto("/contracts?kind=character&owner=123&type=item_exchange&status=outstanding&q=9001");
+  await page.getByRole("combobox", { name: "查看角色" }).selectOption("456");
+  await expect(page).toHaveURL(/owner=456/);
+  await expect(page).not.toHaveURL(/[?&](type|status)=/);
+  await expect(page).toHaveURL(/q=9001/);
+  await page.getByRole("combobox", { name: "合同类型" }).click();
+  await page.getByRole("option", { name: "快递", exact: true }).click();
+  await expect(page).toHaveURL(/type=courier/);
+  await page.getByRole("button", { name: "军团合同", exact: true }).click();
+  await expect(page).toHaveURL(/kind=corporation/);
+  await expect(page).not.toHaveURL(/[?&](owner|type|status)=/);
+  await expect(page).toHaveURL(/q=9001/);
 });
 
 test("contract selects show available filters and support keyboard dismissal", async ({ page, isMobile }) => {

@@ -385,6 +385,38 @@ async function setup(
   };
 }
 
+test("旗舰 ISK 申请仅提交选定的购舰合同，失败后保留选择和请求编号", async ({ page }) => {
+  await setup(page, "zh-CN");
+  await page.getByRole("button", { name: "申请", exact: true }).click();
+  const modal = page.getByRole("dialog");
+  const contract = modal.getByRole("radio", { name: /#901$/ });
+  const submit = modal.getByRole("button", { name: "提交申请", exact: true });
+  await expect(submit).toBeDisabled();
+  await contract.check();
+  await expect(submit).toBeEnabled();
+  const writes: { detail: unknown; request_key: string }[] = [];
+  await page.route("**/api/v1/welfare/commands", (route) => {
+    writes.push(route.request().postDataJSON());
+    return writes.length === 1
+      ? route.fulfill({
+          status: 409,
+          json: { error: { code: "welfare_purchase_required", message: "请同步已完成的个人购舰合同" } },
+        })
+      : route.fulfill({ json: { data: { id: "99" } } });
+  });
+  await submit.click();
+  await expect(modal.getByRole("alert")).toContainText("请同步");
+  await expect(contract).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await submit.click();
+  await expect(modal).toHaveCount(0);
+  expect(writes).toHaveLength(2);
+  expect(writes[0].detail).toEqual({ contract_id: "901" });
+  expect(writes[1].detail).toEqual(writes[0].detail);
+  expect(writes[0].request_key).toBeTruthy();
+  expect(writes[1].request_key).toBe(writes[0].request_key);
+});
+
 for (const language of ["zh-CN", "en"]) {
   const en = language === "en";
   test(`${language} handles loading, long titles and IME confirmation`, async ({

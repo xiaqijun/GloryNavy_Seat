@@ -1,0 +1,213 @@
+.ms-loan,
+.ms-ledger,
+.ms-ledger > aside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ms-loan {
+  container: lending / inline-size;
+  --surface-muted: var(--surface);
+  --text-secondary: var(--muted);
+}
+.ms-loan .loan-contribution {
+  background: transparent;
+  padding: 10px 0;
+  border: 0;
+  border-radius: 0;
+}
+.ms-loan .loan-contribution + .loan-contribution {
+  border-top: 1px solid var(--border);
+}
+.ms-loan .loan-contribution > div:first-child {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ms-loan .loan-contribution .loan-form-actions {
+  margin-top: 10px;
+}
+.ms-credit {
+  display: flex;
+  gap: var(--space);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ms-metrics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--inset);
+}
+.ms-metrics dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+.ms-metrics dd {
+  font-size: clamp(18px, 1.25vw, 24px);
+  font-weight: 620;
+  margin-top: 6px;
+}
+.ms-metrics > div + div {
+  padding-left: var(--inset);
+  border-left: 1px solid var(--border);
+}
+.ms-credit .ms-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: 1 1 490px;
+}
+.ms-credit .mn-options {
+  margin-left: auto;
+}
+.ms-ledger[data-side="true"] {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 26%);
+}
+.ms-loan .ms-records {
+  container: loan-workspace / inline-size;
+  padding: 0;
+  min-height: min(47vh, 620px);
+}
+.ms-records > header {
+  padding: 16px var(--inset);
+  margin-bottom: 0;
+}
+.ms-records .loan-table-wrap {
+  margin: 0;
+  max-height: max(400px, 60vh);
+  border-radius: 0 0 var(--radius) var(--radius);
+  border: 0;
+}
+.ms-records .loan-cases-table {
+  min-width: 0;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.ms-records .loan-cases-table :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.ms-records .loan-cases-table th {
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.ms-records .loan-cases-table td {
+  height: 68px;
+}
+.ms-records .loan-cases-table td:first-child,
+.ms-records .loan-cases-table th:first-child {
+  padding-left: var(--inset);
+}
+.ms-records .loan-cases-table td:last-child {
+  width: 224px;
+}
+.ms-loan .loan-case-actions button {
+  margin-block: 3px;
+}
+.ms-records .mn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+}
+.ms-request .loan-repayment-fields {
+  display: grid;
+  gap: 14px;
+}
+.ms-loan .mn-tools > .mn-segments {
+  flex: 0 1 auto;
+}
+@container lending (max-width:1220px) {
+  .ms-ledger[data-side="true"] {
+    grid-template-columns: 100%;
+  }
+  .ms-ledger > aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container lending (max-width:760px) {
+  .ms-metrics,
+  .ms-credit .ms-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .ms-metrics > div + div {
+    border-left: 0;
+    padding: 0;
+  }
+  .ms-ledger > aside {
+    grid-template-columns: 100%;
+  }
+  .ms-loan > .mn-tools .mn-segments {
+    flex: 1;
+  }
+  .ms-loan > .mn-tools .mn-segments button {
+    padding-inline: 8px;
+    flex: auto;
+  }
+  .ms-credit .mn-options {
+    width: 100%;
+  }
+  .ms-credit .mn-options button {
+    flex: auto;
+  }
+  .ms-credit .ms-metrics > div:last-child {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ms-credit .ms-metrics > div:last-child dd {
+    margin: 0;
+  }
+}
+@container lending (max-width:500px) {
+  .ms-loan > .mn-tools .mn-segments {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ms-loan > .mn-tools .mn-segments button:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+}
+@container loan-workspace (max-width:760px) {
+  .ms-records .loan-table-wrap {
+    max-height: none;
+  }
+  .ms-records .loan-cases-table tr {
+    padding: var(--inset);
+    border-top: 1px solid var(--border);
+    border-bottom: 0;
+  }
+  .ms-records .loan-cases-table td,
+  .ms-records .loan-cases-table td:first-child,
+  .ms-records .loan-cases-table td:last-child {
+    padding: 0;
+    width: auto;
+    height: auto;
+    border: none;
+    white-space: normal;
+  }
+  .ms-records .ms-due {
+    grid-column: 1/-1;
+    display: flex;
+    justify-content: space-between;
+  }
+  .ms-records .ms-due:before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .ms-records .loan-case-actions button {
+    flex: auto;
+  }
+}

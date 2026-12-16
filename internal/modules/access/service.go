@@ -22,6 +22,7 @@ type Service struct {
 	lookup                 Lookup
 	ConfiguredCorporations func(context.Context) ([]int64, error)
 	ScopeNames             func(context.Context, []int64) (map[string]string, error)
+	AfterChange            func()
 }
 
 var ErrInvalid = errors.New("invalid access change")
@@ -284,5 +285,11 @@ func (s *Service) mutate(ctx context.Context, actor, action, subject string, fn 
 	if err = q.Audit(ctx, store.AuditParams{Actor: actor, Action: action, Subject: subject}); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		return err
+	}
+	if s.AfterChange != nil {
+		s.AfterChange()
+	}
+	return nil
 }

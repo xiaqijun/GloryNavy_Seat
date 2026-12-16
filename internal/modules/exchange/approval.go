@@ -12,7 +12,25 @@ import (
 // ApprovalSnapshot converts source-owned redemption rows into the compact
 // summary persisted by the central approval index.
 func (s *Service) ApprovalSnapshot(ctx context.Context) ([]reviewqueue.Item, error) {
-	rows, err := store.SnapshotRows(ctx, s.Pool)
+	return s.approvalItems(ctx, 0)
+}
+
+func (s *Service) ApprovalOrderSnapshot(ctx context.Context, id int64) (reviewqueue.Item, error) {
+	if id <= 0 {
+		return reviewqueue.Item{}, ErrInvalid
+	}
+	items, err := s.approvalItems(ctx, id)
+	if err != nil {
+		return reviewqueue.Item{}, err
+	}
+	if len(items) != 1 || items[0].ID != id {
+		return reviewqueue.Item{}, pgx.ErrNoRows
+	}
+	return items[0], nil
+}
+
+func (s *Service) approvalItems(ctx context.Context, id int64) ([]reviewqueue.Item, error) {
+	rows, err := store.SnapshotRows(ctx, s.Pool, id)
 	if err != nil {
 		return nil, err
 	}

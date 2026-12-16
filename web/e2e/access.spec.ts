@@ -128,7 +128,7 @@ test("corporation roles stay compact and revoked authorization can be renewed", 
   await page.route("https://login.eveonline.com/mock-consent", (r) =>
     r.fulfill({
       status: 302,
-      headers: { Location: "http://127.0.0.1:5173/account?error=cancelled" },
+      headers: { Location: new URL("/account?error=cancelled", page.url()).href },
     }),
   );
   await page.getByRole("button", { name: "更新 EVE 授权" }).click();

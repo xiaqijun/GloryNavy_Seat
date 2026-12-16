@@ -581,7 +581,62 @@ test("fleet notice permits manual values when choices are unavailable", async ({
   await expect(notice.getByText("选项读取失败，可手动填写").first()).toBeVisible();
   await notice.getByRole("button", {name:"保存公告"}).click();
   await expect(page.locator(".toast-success").getByText("已保存", {exact:true})).toBeVisible();
-  await expect(notice.getByText("已保存", {exact:true})).toHaveCount(0);
+  await expect(notice.getByLabel("星系", {exact:true})).toHaveValue("Jita");
+  await expect(notice.getByLabel("建制", {exact:true})).toHaveValue("护卫舰");
+});
+test("alliance conversion warns only for the retained month and skips empty quotes", async ({ page }) => {
+  await setup(page);
+  const root = "**/api/v1/attendance/";
+  const report = {
+    source: "alliance", month: "2026-12", available: true, complete: false,
+    state: "error", points: 3, records_total: 2, last_synced_at: "2026-12-15T00:28:00Z",
+    characters: [], version: "2", can_manage: true,
+  };
+  const quote = {
+    token: "a".repeat(64), mode: "manual", points: 300, pending: 300,
+    converted: 0, coins_minor: 15000, characters: 2, unit_scale: 100,
+  };
+  let months = ["2026-12", "2026-11"];
+  const requested: string[] = [];
+  await page.route(root + "pap-requirement", route => route.fulfill({
+    json: { data: { source: "alliance", monthly_points: 3, version: "1", can_manage: true } },
+  }));
+  await page.route(root + "alliance-pap", route => route.fulfill({ json: { data: report } }));
+  await page.route(root + "alliance-pap/member-months", route => route.fulfill({ json: { data: { months: [] } } }));
+  await page.route(root + "alliance-pap/conversions", route => route.fulfill({
+    json: { data: { months: months.map(month => ({ month, version: "1", ...quote })) } },
+  }));
+  await page.route(root + "alliance-pap/conversion?*", route => {
+    requested.push(new URL(route.request().url()).searchParams.get("month") ?? "");
+    return route.fulfill({ json: { data: quote } });
+  });
+  await page.goto("/attendance?view=alliance-pap");
+  await page.getByRole("button", { name: "兑换联盟 PAP" }).click();
+  const dialog = page.getByRole("dialog", { name: "兑换联盟 PAP" });
+  await expect(dialog).toContainText("150 果壳币");
+  await expect(dialog).toContainText(/同步失败，显示上次成功数据.*08:28/);
+  await expect(dialog.getByRole("button", { name: "确认兑换" })).toBeDisabled();
+  await dialog.getByLabel("兑换说明").fill("十二月结算");
+  await dialog.getByLabel("兑换月份").selectOption("2026-11");
+  await expect(dialog).toContainText("150 果壳币");
+  await expect(dialog).not.toContainText("同步失败");
+  await expect(dialog.getByLabel("兑换说明")).toHaveValue("");
+  expect(requested).toEqual(["2026-12", "2026-11"]);
+  quote.coins_minor = 12000;
+  await dialog.getByRole("button", { name: "重新核对" }).click();
+  await expect(dialog).toContainText("120 果壳币");
+  months = ["2026-12"];
+  await dialog.getByRole("button", { name: "重新核对" }).click();
+  await expect(dialog).toContainText("可兑换月份已更新，请重新选择");
+  await expect(dialog.getByRole("button", { name: "确认兑换" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "取消" }).click();
+  months = [];
+  await page.getByRole("button", { name: "兑换联盟 PAP" }).click();
+  await expect(dialog).toContainText("暂无可兑换的联盟 PAP");
+  await dialog.getByRole("button", { name: "重新核对" }).click();
+  await expect(dialog).toContainText("暂无可兑换的联盟 PAP");
+  await expect(dialog.getByRole("button", { name: "确认兑换" })).toHaveCount(0);
+  expect(requested).not.toContain("");
 });
 test("create activity and dialog keyboard navigation", async ({ page }) => {
   test.setTimeout(90_000);

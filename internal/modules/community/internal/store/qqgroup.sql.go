@@ -214,11 +214,20 @@ func (q *Queries) LatestQQGroupApplication(ctx context.Context, userID pgtype.UU
 }
 
 const listQQGroupApplications = `-- name: ListQQGroupApplications :many
-SELECT id,user_id,group_openid,qq_number,qq_version,status,member_openid,join_request_id,failure_reason,
- created_at,expires_at,approved_at,bound_at,updated_at
-FROM community_qq_group_applications
-WHERE ($1::text='' OR group_openid=$1) AND ($2::text='' OR status=$2)
-ORDER BY created_at DESC LIMIT $3
+WITH applications AS (
+ SELECT a.id,a.user_id,a.group_openid,a.qq_number,a.qq_version,
+  CASE
+   WHEN a.status='pending' AND a.expires_at<=now() THEN 'expired'
+   WHEN a.status IN ('pending','waiting_membership') AND a.qq_version<>p.qq_version THEN 'expired'
+   ELSE a.status
+  END::text AS status,
+  a.member_openid,a.join_request_id,a.failure_reason,a.created_at,a.expires_at,a.approved_at,a.bound_at,a.updated_at
+ FROM community_qq_group_applications a JOIN community_profiles p ON p.user_id=a.user_id
+ WHERE ($1::text='' OR a.group_openid=$1)
+)
+SELECT id, user_id, group_openid, qq_number, qq_version, status, member_openid, join_request_id, failure_reason, created_at, expires_at, approved_at, bound_at, updated_at FROM applications
+WHERE ($2::text='' OR status=$2)
+ORDER BY created_at DESC,id DESC LIMIT $3
 `
 
 type ListQQGroupApplicationsParams struct {

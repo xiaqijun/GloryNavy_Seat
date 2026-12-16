@@ -12,6 +12,7 @@ import {
   getQQGroupSettings,
   saveQQBotSettings,
   saveQQGroupSettings,
+  validQQJoinURL,
   type QQBotSettings as QQBotSettingsData,
   type QQGroupSetting,
 } from "./api";
@@ -64,6 +65,7 @@ function QQBotSettingsEditor({ initial, csrf }: { initial: QQBotSettingsData; cs
     onSuccess: (next) => {
       setSecret("");
       client.setQueryData(["community", "qq-bot-settings"], next);
+      void client.invalidateQueries({ queryKey: ["community", "qq-structure"] });
       toast.success(msg("QQ Bot 配置已保存"));
     },
   });
@@ -113,8 +115,23 @@ function QQGroupSettingsEditor({ initial, csrf }: { initial: QQGroupSetting[]; c
   const client = useQueryClient();
   const toast = useToast();
   const [items, setItems] = useState(initial);
+  const ids = items.map((item) => item.group_openid.trim());
+  const errors = ids.map((id, index) => {
+    if (!id || new TextEncoder().encode(id).length > 256) return msg("群 OpenID 格式无效");
+    if (/^\d+$/.test(id)) return msg("请填写官方群 OpenID，不能使用数字群号");
+    if (ids.indexOf(id) !== index) return msg("群 OpenID 不能重复");
+    return "";
+  });
+  const invalidLinks = items.map(({ join_url }) => !!join_url?.trim() && !validQQJoinURL(join_url.trim()));
   const save = useMutation({
-    mutationFn: () => saveQQGroupSettings(items, csrf),
+    mutationFn: async () => {
+      const rows = items.map((row) => ({ ...row, join_url: row.join_url?.trim() || undefined }));
+      const next = await saveQQGroupSettings(rows, csrf);
+      if (rows.some((row) => row.join_url && !next.items.some((item) =>
+        item.group_openid === row.group_openid.trim() && item.join_url === row.join_url
+      ))) throw new Error(msg("服务未保存加群链接，请重新读取配置"));
+      return next;
+    },
     onSuccess: (next) => {
       client.setQueryData(["community", "qq-group-settings"], next);
       void client.invalidateQueries({ queryKey: ["community", "qq-group-options"] });
@@ -135,17 +152,20 @@ function QQGroupSettingsEditor({ initial, csrf }: { initial: QQGroupSetting[]; c
         <p className="muted qq-group-settings-note">{msg("配置官方 QQ Bot 接收入群申请的群 OpenID；AppID 和密钥仍保存在服务端。")}</p>
         <div className="qq-group-settings-list">
           {items.map((item, index) => (
-            <div className="qq-group-settings-row" key={`${index}-${item.group_openid}`}>
+            <div className="qq-group-settings-row" key={index}>
               <div className="community-field">
                 <label htmlFor={`qq-group-openid-${index}`}>{msg("群 OpenID")}</label>
                 <input
                   id={`qq-group-openid-${index}`}
                   value={item.group_openid}
+                  aria-invalid={!!errors[index]}
+                  aria-describedby={errors[index] ? `qq-group-error-${index}` : undefined}
                   maxLength={256}
                   disabled={busy}
                   onChange={(event) => setItems((rows) => rows.map((row, i) => i === index ? { ...row, group_openid: event.target.value } : row))}
                   autoComplete="off"
                 />
+                {errors[index] && <span id={`qq-group-error-${index}`} role="alert">{errors[index]}</span>}
               </div>
               <div className="community-field">
                 <label htmlFor={`qq-group-label-${index}`}>{msg("显示名称")}</label>
@@ -176,6 +196,8 @@ function QQGroupSettingsEditor({ initial, csrf }: { initial: QQGroupSetting[]; c
                 <input
                   id={`qq-group-join-url-${index}`}
                   type="url"
+                  aria-invalid={invalidLinks[index]}
+                  aria-describedby={invalidLinks[index] ? `qq-group-link-error-${index}` : undefined}
                   value={item.join_url ?? ""}
                   maxLength={512}
                   disabled={busy}
@@ -183,15 +205,16 @@ function QQGroupSettingsEditor({ initial, csrf }: { initial: QQGroupSetting[]; c
                   placeholder="https://qm.qq.com/q/…"
                   autoComplete="off"
                 />
+                {invalidLinks[index] && <span id={`qq-group-link-error-${index}`} role="alert">{msg("请填写 QQ 分享的加群链接（https://qm.qq.com/q/…）")}</span>}
               </div>
             </div>
           ))}
         </div>
         <div className="community-form-actions">
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setItems((rows) => [...rows, { group_openid: "", label: "", enabled: true }])}>
+          <Button type="button" variant="outline" size="sm" disabled={busy || items.length >= 100} onClick={() => setItems((rows) => [...rows, { group_openid: "", label: "", enabled: true }])}>
             <Plus aria-hidden="true" />{msg("添加群")}
           </Button>
-          <Button type="button" size="sm" disabled={busy} onClick={() => save.mutate()}>
+          <Button type="button" size="sm" disabled={busy || errors.some(Boolean) || invalidLinks.some(Boolean)} onClick={() => save.mutate()}>
             <Save aria-hidden="true" />{busy ? msg("正在保存") : msg("保存配置")}
           </Button>
         </div>

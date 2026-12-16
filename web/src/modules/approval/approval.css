@@ -329,15 +329,34 @@
   border-top: 1px solid var(--border);
   padding-top: 12px;
 }
-.approval-settlement-detail ul {
+.approval-settlement-detail .approval-settlement-items {
   display: grid;
-  gap: 6px;
-  max-height: 180px;
+  gap: 10px;
+  max-height: 280px;
   overflow: auto;
   margin: 12px 0 0;
-  padding-left: 20px;
-  color: var(--muted);
-  font-size: 13px;
+  padding: 0;
+  list-style: none;
+}
+.approval-settlement-items li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.approval-settlement-items .eve-image {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 6px;
+}
+.approval-settlement-items li > span:not(.eve-image) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.approval-settlement-items li > strong {
+  white-space: nowrap;
 }
 .approval-checkbox {
   display: flex;

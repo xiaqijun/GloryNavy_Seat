@@ -50,7 +50,7 @@ type Entry = {
   reason: string;
   created_at: string;
 };
-function WalletHistory({ user }: { user: string }) {
+export function WalletHistory({ user }: { user: string }) {
   const [before, setBefore] = useState("");
   const client = useQueryClient();
   const q = useQuery({

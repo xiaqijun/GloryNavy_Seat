@@ -40,7 +40,7 @@ func TestContractInterruptedBodyRetriesWithoutPublishingOrBlocking(t *testing.T)
 		t.Fatal("incomplete response published or cached", count, err)
 	}
 	broken = false
-	if _, err := s.pool.Exec(ctx, `UPDATE eve_sync_targets SET next_due_at=now() WHERE id=$1`, target.ID); err != nil {
+	if _, err := s.pool.Exec(ctx, `UPDATE eve_sync_targets SET next_due_at=now()-interval '1 second' WHERE id=$1`, target.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.work(ctx, args, target.ActiveJobID.Int64, target.Resource); err != nil {

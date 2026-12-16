@@ -257,7 +257,7 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
     </div>
   );
 }
-function RatioEditor({
+export function RatioEditor({
   value,
   csrf,
   close,

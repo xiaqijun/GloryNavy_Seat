@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="icon" href="/favicon.svg" />
+    <script src="/theme-init.js"></script>
+    <title>Glory Navy · SeAT 9.10 DEMO</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        font:
+          14px/1.5 system-ui,
+          "Microsoft YaHei",
+          sans-serif;
+        background: #f8fafc;
+        color: #0f172a;
+        --surface: #fff;
+        --line: #e2e8f0;
+        --sub: #475569;
+        --accent: #2563eb;
+        --hover: #eff6ff;
+      }
+      .dark body,
+      [data-theme="dark"] body {
+        background: #0f172a;
+        color: #f8fafc;
+        --surface: #1e293b;
+        --line: #334155;
+        --sub: #cbd5e1;
+        --accent: #93c5fd;
+        --hover: #172554;
+      }
+      main {
+        width: min(100%, 420px);
+        min-width: 0;
+      }
+      header,
+      button {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      header {
+        font-weight: 650;
+      }
+      small {
+        margin-left: auto;
+        color: var(--sub);
+        letter-spacing: 0.06em;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 28px 0 16px;
+      }
+      form {
+        display: grid;
+        gap: 10px;
+      }
+      button {
+        font: inherit;
+        font-weight: 550;
+        color: inherit;
+        cursor: pointer;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        min-height: 64px;
+        padding: 12px 16px;
+        text-align: left;
+      }
+      button span {
+        flex: 1;
+      }
+      button svg {
+        width: 20px;
+        height: 20px;
+        color: var(--accent);
+      }
+      button svg:last-child {
+        width: 16px;
+        color: var(--sub);
+      }
+      button:hover {
+        border-color: var(--accent);
+        background: var(--hover);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/images/glory-navy-logo.png" alt="" width="38" height="38" />
+        Glory Navy
+        <small>SeAT 9.10 · DEMO</small>
+      </header>
+      <h1></h1>
+      <form method="post" action="/__stage/enter"></form>
+    </main>
+    <script type="module" src="./member-stage.tsx"></script>
+  </body>
+</html>

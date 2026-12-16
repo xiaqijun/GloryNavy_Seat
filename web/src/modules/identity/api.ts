@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/http";
 import { msg } from "@/lib/i18n";
 import { APIError, getData } from "@/lib/http";
+import { announceLogout } from "./session-events";
 
 export interface Session {
   user_id: string;
@@ -11,6 +12,7 @@ export interface Session {
 }
 export interface SessionState {
   authenticated: boolean;
+  member_preview?: boolean;
   session: Session | null;
 }
 
@@ -104,4 +106,5 @@ export async function logout(csrfToken: string) {
       body?.request_id,
     );
   }
+  announceLogout();
 }

@@ -1,0 +1,174 @@
+.ms-lp .ui-select-trigger {
+  padding-inline: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.ms-lp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+  min-width: 0;
+  container: lp / inline-size;
+  overflow-wrap: anywhere;
+}
+.ms-pricing {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr 1fr 0.8fr;
+  gap: 16px;
+  align-items: start;
+  padding: 18px var(--inset);
+}
+.ms-pricing > div {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 500;
+}
+.ms-pricing :is(input, .ui-select, .ui-select-trigger) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 400;
+}
+.ms-item,
+.ms-npc,
+.ms-material {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ms-item {
+  width: 100%;
+  text-align: left;
+  min-height: 48px;
+  overflow-wrap: anywhere;
+}
+.ms-item > span:not(.ms-product),
+.ms-material > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.ms-item svg {
+  flex: none;
+  color: var(--muted);
+}
+.ms-item:hover b,
+.ms-item:hover svg {
+  color: var(--primary);
+}
+.ms-product {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--surface);
+}
+.ms-lp small,
+.ms-method {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ms-lp .mn-mobile-rows li {
+  padding: 13px var(--inset);
+  border-bottom: 1px solid var(--border);
+}
+.ms-lp .mn-mobile-rows .mn-row {
+  margin-top: 7px;
+}
+.ms-lp .mn-mobile-rows li:last-child {
+  border-bottom: none;
+}
+.ms-lp .mn-tools > small {
+  margin-left: auto;
+}
+.ms-lp .mn-tools > .mn-search {
+  flex: 0 1 360px;
+}
+.ms-lp .mn-tools > .ui-select {
+  width: auto;
+}
+.ms-lp .mn-scroll {
+  max-height: max(360px, calc(100dvh - var(--bar) - 2 * var(--pad) - 290px));
+  min-height: min(46vh, 520px);
+}
+.ms-lp .mn-table {
+  flex: auto;
+}
+.ms-lp .mn-table td {
+  height: 68px;
+}
+.ms-method summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+}
+.ms-gain {
+  color: var(--success);
+}
+.ms-loss {
+  color: var(--destructive);
+}
+.ms-material {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.ms-material > span:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+@container lp (max-width:1030px) {
+  .ms-pricing {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ms-pricing > div:nth-child(2) {
+    grid-column: span 2;
+  }
+  .ms-lp .mn-table :is(th, td) {
+    padding-inline: 8px;
+  }
+}
+@container lp (max-width:830px) {
+  .ms-lp .mn-table table {
+    display: none;
+  }
+  .ms-lp .mn-table .mn-mobile-rows {
+    display: block;
+  }
+  .ms-lp .mn-scroll {
+    max-height: none;
+  }
+  .ms-lp .mn-row {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ms-lp .mn-tools > small {
+    order: 4;
+    margin-left: 0;
+    width: 100%;
+  }
+  .ms-lp .mn-tools > small:empty {
+    display: none;
+  }
+  .ms-lp .mn-tools > .mn-search {
+    flex: auto;
+    width: 100%;
+  }
+}
+@container lp (max-width:560px) {
+  .ms-pricing {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .ms-pricing > div:nth-child(2) {
+    grid-area: 1/1/2/-1;
+  }
+  .ms-lp .mn-scroll {
+    overflow: visible;
+  }
+  .ms-pricing .ui-select-trigger {
+    padding-inline: 9px;
+  }
+}

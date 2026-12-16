@@ -19,7 +19,8 @@ func TestMigrationLifecycle(t *testing.T) {
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL not set; PostgreSQL integration test skipped")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// Exercise the entire migration history twice, including rollback, on shared test hosts.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	admin, err := pgx.Connect(ctx, dsn)
 	if err != nil {

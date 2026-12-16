@@ -90,7 +90,8 @@ func (h Handler) getQQGroupApplication(w http.ResponseWriter, r *http.Request) {
 	}
 	application, err := h.Service.qqGroupApplication(r.Context(), h.User(r), group)
 	if errors.Is(err, pgx.ErrNoRows) {
-		httpapi.Respond(w, r, http.StatusOK, nil)
+		// The envelope omits an untyped nil. This endpoint promises explicit JSON null.
+		httpapi.Respond(w, r, http.StatusOK, (*QQGroupApplication)(nil))
 		return
 	}
 	if err != nil {

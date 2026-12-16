@@ -205,7 +205,7 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
     </section>
   );
 }
-function Compose({
+export function Compose({
   csrf,
   close,
   done,
@@ -347,7 +347,8 @@ function Details({
   );
 }
 
-function Thread({
+export function Thread({
+  frame,
   data,
   id,
   error,
@@ -357,6 +358,7 @@ function Thread({
   updated,
   close,
 }: {
+  frame?: typeof Modal;
   data?: api.Detail;
   id: string;
   error?: string;
@@ -403,6 +405,7 @@ function Thread({
   const canSupplement = !!t && messages.length < 100;
   return (
     <FeedbackWorkflow
+      frame={frame}
       id={id}
       ticket={t}
       user={user}

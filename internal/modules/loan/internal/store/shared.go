@@ -21,9 +21,11 @@ type Contribution struct {
 	CreatedAt           time.Time  `json:"created_at"`
 	FundedAt            *time.Time `json:"funded_at"`
 }
+
 type PoolSummary struct {
 	PendingMinor   int64 `json:"pending_minor"`
-	FundedMinor    int64 `json:"funded_minor"`
+	FundedMinor    int64 `json:"funded_minor"`    // Verified lender contributions.
+	DisbursedMinor int64 `json:"disbursed_minor"` // Cumulative principal, including settled loans.
 	CashMinor      int64 `json:"cash_minor"`
 	ReservedMinor  int64 `json:"reserved_minor"`
 	AvailableMinor int64 `json:"available_minor"`
@@ -44,8 +46,10 @@ func Summary(ctx context.Context, db DBTX, id int64) (PoolSummary, error) {
 	err := db.QueryRow(ctx, `SELECT
  COALESCE((SELECT sum(amount_minor) FROM loan_contributions WHERE pool_id=$1 AND state='pending'),0),
  COALESCE((SELECT sum(amount_minor) FROM loan_contributions WHERE pool_id=$1 AND state='funded'),0),
- COALESCE((SELECT sum(delta_minor) FROM loan_pool_ledger WHERE pool_id=$1),0),
- COALESCE((SELECT sum(principal_minor) FROM loan_cases WHERE pool_id=$1 AND state IN ('approved','funding')),0)`, id).Scan(&v.PendingMinor, &v.FundedMinor, &v.CashMinor, &v.ReservedMinor)
+ COALESCE(sum(delta_minor),0),
+ COALESCE(-sum(delta_minor) FILTER (WHERE kind='disbursement'),0),
+ COALESCE((SELECT sum(principal_minor) FROM loan_cases WHERE pool_id=$1 AND state IN ('approved','funding')),0)
+ FROM loan_pool_ledger WHERE pool_id=$1`, id).Scan(&v.PendingMinor, &v.FundedMinor, &v.CashMinor, &v.DisbursedMinor, &v.ReservedMinor)
 	v.AvailableMinor = v.CashMinor - v.ReservedMinor
 	return v, err
 }

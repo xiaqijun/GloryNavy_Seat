@@ -101,6 +101,8 @@ An organizer creates an event and captures the current fleet with **their own ac
 
 Keep character entries; count distinct attributed site accounts as people. Legacy unbound characters count only as characters; no new unbound participation is created. Online presence never implies event participation, absence, points, or penalties. New manual entries require a site binding and verified corporation affiliation; existing entries remain correctable after a character leaves the corporation. Manual corrections require a reason, survive subsequent fleet captures, and are not automatically cancelled when a later roster omits a character.
 
+For `POST /events/{id}/manual`, a failed profile lookup keeps HTTP 422 and `fleet_unavailable`. The message asks the operator to verify the character ID and retry. A character can be added after the event has ended without being in a current fleet. Live capture retains its authorization and fleet access guidance.
+
 Writes use an event version and UUID `request_key`. Identical retries are idempotent; changed content with the same key, stale versions, and invalid state transitions return 409. Capture/manual/close/reopen commit their data and audit together; event creation stores the creator and creation key. The account attributed when a character is first recorded stays immutable through unlinking, rebinding, main-character changes, or later manual changes. Unattributed entries are not automatically claimed. Event/audit history has no automatic expiry and survives character unlinking.
 
 ## Online estimation

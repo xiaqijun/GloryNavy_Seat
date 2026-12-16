@@ -235,3 +235,7 @@ export function validateDetails(qq: string, kook: string) {
         : msg("请输入 1–64 个字符的昵称，不含控制字符"),
   };
 }
+
+export function validQQJoinURL(value: string) {
+  return value.length <= 512 && /^https:\/\/qm\.qq\.com\/q\/[a-zA-Z0-9_-]+(?:\?[^#\s]*)?$/.test(value);
+}

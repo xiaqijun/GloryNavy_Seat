@@ -123,7 +123,7 @@ func TestExcludedContractPageCompletesWithoutDetailJobs(t *testing.T) {
 	contractTransport(t, s, func(*http.Request) *http.Response {
 		return contractListResponse([]json.RawMessage{scopeContract(2, 20, 99, 0, false)}, "2")
 	})
-	if _, err = s.pool.Exec(ctx, "UPDATE eve_sync_targets SET next_due_at=now() WHERE id=$1", target.ID); err != nil {
+	if _, err = s.pool.Exec(ctx, "UPDATE eve_sync_targets SET next_due_at=now()-interval '1 second' WHERE id=$1", target.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.work(ctx, syncArgs{target.ID, target.Generation}, target.ActiveJobID.Int64, target.Resource); err != nil {

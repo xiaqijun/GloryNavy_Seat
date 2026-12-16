@@ -24,6 +24,19 @@ elif [[ "$source_branch" != "main" || "$source_dirty" != "false" ]]; then
 fi
 (cd "$release" && sha256sum --quiet -c SHA256SUMS)
 test -s "$release/web/index.html"
+# The previous release stays immutable. Keep its chunks available to open
+# tabs in either direction, including rollback. Re-activation is idempotent.
+if [[ -L "$site/current" ]]; then
+  previous=$(readlink -e "$site/current")
+  previous_version=${previous##*/}
+  [[ "$previous_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+  [[ "$previous" == "$(readlink -e "$site/releases")/$previous_version" ]]
+  if [[ "$previous_version" != "$version" ]]; then
+    [[ ! -e "$site/previous-static" || -L "$site/previous-static" ]]
+    ln -sfnT "releases/$previous_version" "$site/previous-static.next"
+    mv -Tf "$site/previous-static.next" "$site/previous-static"
+  fi
+fi
 ln -sfn "releases/$version" "$site/current.next"
 mv -Tf "$site/current.next" "$site/current"
 docker exec "$openresty_container" test -f /www/sites/zz-glorynavy-seat/index/index.html

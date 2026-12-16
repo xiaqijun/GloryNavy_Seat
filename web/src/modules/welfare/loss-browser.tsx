@@ -32,7 +32,7 @@ const unavailableReasons: Record<string, string> = {
   future_loss: msg("损失时间异常"),
 };
 
-function LossStatus({ loss }: { loss: api.Loss }) {
+export function LossStatus({ loss }: { loss: api.Loss }) {
   const r = loss.reimbursement;
   if (!r) return null;
   const Icon =

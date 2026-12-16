@@ -1,5 +1,9 @@
 # Approval center
 
+After a role or assignment change commits, the next request on the same process reloads the approval scope. Reads already in flight cannot repopulate the invalidated cache. Other processes retain their usual five-second cache lifetime. Reload an open page to see the change. Each source still authorizes its own writes.
+
+With approval and exchange enabled, a committed order, withdrawal or cancellation decision triggers an index refresh for that order and invalidates the cached recipient scope. The refresh shares a lock with full reconciliation in the same process and has a one-second budget. If it fails, the host logs the order ID for diagnosis. Regular reconciliation runs every two minutes by default. The committed transaction stands and users should not resubmit it.
+
 Filter menus search the options the current user can access. Selecting a match uses the existing `kind`, `corporation`, `status`, or `account` query parameter. Applicant options load on demand through `include_people=true`.
 
 Deployed 2026-10-30: after a decision from approval details, the client refreshes the authorized source projection before reloading lists. Refresh directly rechecks current source access and is serialized with scheduled projection. A refresh failure does not undo the decision; the UI reports that the list is not yet synchronized. The endpoint changes no source decisions, payments or ledger entries. A real post-decision production display check is pending.

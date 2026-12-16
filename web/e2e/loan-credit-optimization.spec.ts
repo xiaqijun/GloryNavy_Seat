@@ -30,7 +30,12 @@ for (const language of ["zh-CN", "en"]) {
     await expect(approve).toBeEnabled();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath(`loan-risk-${language}.png`),fullPage:true});
+    const reviewed = page.waitForResponse(
+      (response) => response.request().method() === "POST" &&
+        new URL(response.url()).pathname === "/api/v1/loan/cases/1/review",
+    );
     await approve.click();
+    expect((await reviewed).ok()).toBe(true);
     expect(writes).toBe(1);
   });
 }

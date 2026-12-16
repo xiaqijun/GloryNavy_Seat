@@ -1,0 +1,518 @@
+.mn-canvas {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #101114;
+}
+.mn-canvas iframe {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border: 0;
+  max-width: none;
+}
+.mn-preview-flag,
+.mn-lab,
+.mn-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.mn-preview-flag:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.mn-lab {
+  justify-content: center;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 9px;
+  margin-right: 6px;
+}
+.mn-lab:hover,
+.mn-all:hover {
+  color: var(--primary);
+}
+.mn-page {
+  --row: clamp(56px, 5.85vh, 64px);
+  --usable: calc(100dvh - var(--bar) - 2 * var(--pad));
+}
+.mn-workbench {
+  display: grid;
+  gap: var(--space);
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+  grid-template-areas: "stats stats" "todo wallet" "quick recent";
+}
+.mn-stats {
+  grid-area: stats;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: clamp(14px, 1.85vh, 23px) 0;
+}
+.mn-stats a {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1vw, 20px);
+  padding: 0 var(--inset);
+  min-width: 0;
+}
+.mn-stats a + a {
+  border-left: 1px solid var(--border);
+}
+.mn-stats a > svg {
+  margin-left: auto;
+  color: var(--muted);
+}
+.mn-stats a:hover,
+.mn-quick a:hover,
+.mn-recent a:hover {
+  color: var(--primary);
+}
+.mn-stats b {
+  display: block;
+  font-size: clamp(19px, 1.35vw, 28px);
+  line-height: 1.4;
+}
+.mn-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  color: var(--tone);
+}
+.mn-stats .mn-mark,
+.mn-shortcuts .mn-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+}
+.mn-stats .mn-mark svg {
+  width: 23px;
+  height: 23px;
+}
+.mn-todo {
+  grid-area: todo;
+}
+.mn-wallet {
+  grid-area: wallet;
+  display: flex;
+  flex-direction: column;
+}
+.mn-quick {
+  grid-area: quick;
+  display: flex;
+  flex-direction: column;
+}
+.mn-quick .mn-shortcuts {
+  flex: 1;
+}
+.mn-recent {
+  grid-area: recent;
+}
+.mn-workbench .mn-card > header {
+  margin-bottom: 4px;
+}
+.mn-workbench .mn-card:not(.mn-stats) {
+  padding-block: calc(var(--inset) - 8px) var(--inset);
+}
+.mn-quick h2 {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.mn-all {
+  min-width: 44px;
+  justify-content: end;
+}
+.mn-todo .mn-segments {
+  background: none;
+  border: none;
+  padding: 0;
+  gap: 20px;
+}
+.mn-todo .mn-segments button {
+  padding: 0;
+  border-radius: 0;
+}
+.mn-todo .mn-segments button:before {
+  display: none;
+}
+.mn-todo .mn-segments button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--primary);
+}
+.mn-todo .mn-segments span {
+  background: var(--hover);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.mn-rows {
+  border-top: 1px solid var(--border);
+}
+.mn-rows .mn-state {
+  min-height: inherit;
+  gap: 4px;
+  padding: 6px;
+}
+.mn-rows .mn-state svg {
+  width: 18px;
+  height: 18px;
+}
+.mn-item,
+.mn-record,
+.mn-recent > a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mn-item small,
+.mn-record small {
+  display: block;
+}
+.mn-record {
+  width: 100%;
+  min-height: var(--row);
+  padding: 6px 0;
+  text-align: left;
+}
+.mn-record + .mn-record,
+.mn-recent > a + a,
+.mn-mobile-rows li + li {
+  border-top: 1px solid var(--border);
+}
+.mn-record > svg {
+  color: var(--muted);
+}
+.mn-record:hover {
+  background: var(--hover);
+}
+.mn-note {
+  width: 28%;
+  color: var(--muted);
+  margin-left: auto;
+}
+.mn-end {
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+}
+.mn-recent > a {
+  min-height: calc(var(--row) - 6px);
+}
+.mn-recent small {
+  margin-left: auto;
+}
+.mn-wallet h2 {
+  display: flex;
+  align-items: center;
+}
+.mn-wallet > strong {
+  font-size: clamp(24px, 1.86vw, 38px);
+  line-height: 1.45;
+  margin-top: 6px;
+  letter-spacing: -0.02em;
+}
+.mn-wallet > strong small {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.mn-net {
+  color: var(--muted);
+  font-size: 13px;
+}
+.mn-net b {
+  margin-left: 6px;
+  color: var(--success);
+}
+.mn-trend,
+.mn-concealed {
+  flex: 1;
+  min-height: 145px;
+  display: grid;
+  margin: 14px 0 16px;
+  color: var(--muted);
+}
+.mn-concealed {
+  place-items: center;
+}
+.mn-trend {
+  grid-template-columns: max-content 1fr;
+  grid-template-rows: 1fr auto;
+  gap: 2px 14px;
+  font-size: 12px;
+}
+.mn-axis,
+.mn-dates {
+  display: flex;
+  justify-content: space-between;
+}
+.mn-axis {
+  flex-direction: column;
+  padding-block: 12%;
+}
+.mn-dates {
+  grid-column: 2;
+}
+.mn-trend svg {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  color: var(--primary);
+  align-self: stretch;
+}
+.mn-sums {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.mn-sums > div + div {
+  border-left: 1px solid var(--border);
+  padding-left: var(--inset);
+}
+.mn-sums small {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.mn-sums svg {
+  color: var(--success);
+}
+.mn-sums > div + div svg {
+  color: var(--destructive);
+}
+.mn-sums b {
+  font-size: 16px;
+}
+.mn-wallet-sample {
+  max-width: 900px;
+}
+.mn-gallery,
+.mn-listview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+  height: var(--usable);
+  min-height: 466px;
+}
+.mn-gallery > .mn-segments {
+  align-self: flex-start;
+}
+.mn-gallery .mn-listview {
+  height: auto;
+  flex: 1;
+  min-height: 380px;
+}
+.mn-gallery > .mn-card {
+  width: min(760px, 100%);
+}
+.mn-gallery > .mn-card .mn-options {
+  justify-content: flex-start;
+}
+.mn-mobile-rows {
+  padding-inline: var(--inset);
+}
+@media (min-width: 1800px) {
+  .mn-workbench {
+    font-size: 15px;
+  }
+  .mn-recent > a {
+    min-height: var(--row);
+  }
+}
+@media (min-width: 2500px) {
+  .mn-workbench {
+    --row: clamp(64px, 4vh, 90px);
+    font-size: 16px;
+  }
+  .mn-workbench small {
+    font-size: 14px;
+  }
+}
+@media (max-height: 900px) and (min-width: 1100px) {
+  .mn-workbench {
+    --inset: 18px;
+    --space: 12px;
+    --row: 56px;
+    font-size: 14px;
+  }
+  .mn-workbench small {
+    font-size: 13px;
+  }
+  .mn-workbench .mn-card:not(.mn-stats) {
+    padding-block: 6px 10px;
+  }
+  .mn-stats {
+    padding-block: 11px;
+  }
+  .mn-workbench .mn-card > header {
+    margin-bottom: 0;
+  }
+  .mn-trend,
+  .mn-concealed {
+    margin-block: 4px 10px;
+    min-height: 104px;
+  }
+  .mn-sums {
+    padding-top: 8px;
+  }
+  .mn-wallet > strong {
+    margin-top: 0;
+  }
+}
+@media (max-width: 1280px) {
+  .mn-stats a {
+    gap: 10px;
+  }
+  .mn-stats a > svg,
+  .mn-note {
+    display: none;
+  }
+  .mn-shortcuts a,
+  .mn-record,
+  .mn-recent > a {
+    font-size: 13px;
+  }
+  .mn-record,
+  .mn-recent > a {
+    gap: 7px;
+  }
+  .mn-workbench .mn-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .mn-recent .mn-status {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 1110px) {
+  .mn-workbench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stats" "todo" "wallet" "quick" "recent";
+  }
+  .mn-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  .mn-stats a:nth-child(3) {
+    border-left: 0;
+  }
+  .mn-preview-flag {
+    display: none;
+  }
+  .mn-gallery,
+  .mn-listview {
+    height: auto;
+    min-height: 0;
+  }
+  .mn-table {
+    min-height: 440px;
+  }
+}
+@media (max-width: 709px),
+  (max-width: 1024px) and (max-height: 520px) and (pointer: coarse) {
+  .mn-preview-flag,
+  .mn-lab span,
+  .mn-record > svg,
+  .mn-stats .mn-mark {
+    display: none;
+  }
+  .mn-lab {
+    margin-right: 0;
+  }
+  .mn-workbench {
+    grid-template-areas: "wallet" "stats" "quick" "todo" "recent";
+  }
+  .mn-trend,
+  .mn-concealed {
+    min-height: 95px;
+    margin: 6px 0;
+  }
+  .mn-sums {
+    padding-top: 8px;
+  }
+  .mn-sums b {
+    font-size: 14px;
+  }
+  .mn-stats b {
+    font-size: 17px;
+  }
+  .mn-wallet > strong {
+    font-size: 24px;
+  }
+  .mn-wallet .ui-select-trigger {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .mn-workbench .mn-card:not(.mn-stats) {
+    padding-block: 8px 12px;
+  }
+  .mn-stats a {
+    padding-inline: 14px;
+  }
+  .mn-record small,
+  .mn-recent small {
+    font-size: 12px;
+  }
+  .mn-todo .mn-rows {
+    min-height: 0 !important;
+  }
+  .mn-recent > a {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-block: 5px;
+  }
+  .mn-recent b {
+    flex: 1;
+  }
+  .mn-table {
+    min-height: 0;
+  }
+  .mn-listview .mn-search {
+    flex-basis: 100%;
+  }
+  .mn-listview .ui-select-trigger {
+    flex: 1;
+  }
+  .mn-item .mn-mark {
+    display: none;
+  }
+  .mn-gallery .mn-segments {
+    font-size: 13px;
+  }
+  .mn-gallery .mn-segments button {
+    padding-inline: 7px;
+  }
+  .mn-options .mn-search {
+    min-width: 0;
+  }
+  .mn-gallery .mn-table {
+    flex: auto;
+  }
+}
+@media (max-width: 374px) {
+  .mn-end b {
+    font-size: 12px;
+  }
+  .mn-record .mn-mark,
+  .mn-recent .mn-mark {
+    display: none;
+  }
+  .mn-recent .mn-status {
+    font-size: 12px;
+  }
+  .mn-shell h1 {
+    font-size: 16px;
+  }
+}

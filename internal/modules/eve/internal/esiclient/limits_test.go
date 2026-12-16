@@ -360,6 +360,11 @@ func TestSlidingMigrationPreservesOutstandingBudget(t *testing.T) {
 	if _, err = pool.Exec(ctx, `INSERT INTO eve_esi_limits(limit_key,capacity,remaining,window_seconds,reset_at) VALUES ('group:legacy:public-egress',20,7,900,now()+interval '10 minutes'),('group:expired:public-egress',20,0,900,now()-interval '1 minute')`); err != nil {
 		t.Fatal(err)
 	}
+	// Check the stored instant. Applying every later migration may take more than ten seconds.
+	var resetAt time.Time
+	if err = pool.QueryRow(ctx, `SELECT reset_at FROM eve_esi_limits WHERE limit_key='group:legacy:public-egress'`).Scan(&resetAt); err != nil {
+		t.Fatal(err)
+	}
 	if _, err = provider.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -367,8 +372,8 @@ func TestSlidingMigrationPreservesOutstandingBudget(t *testing.T) {
 	if err != nil || u.Used != 13 {
 		t.Fatal("upgrade reset existing budget", u, err)
 	}
-	if delta := time.Until(u.NextExpiry.Time); delta < 590*time.Second || delta > 601*time.Second {
-		t.Fatal("legacy expiry changed", delta)
+	if !u.NextExpiry.Valid || !u.NextExpiry.Time.Equal(resetAt) {
+		t.Fatalf("legacy expiry changed: got %v, want %v", u.NextExpiry.Time, resetAt)
 	}
 	u, err = store.New(pool).ESIBudgetUsage(ctx, "group:expired:public-egress")
 	if err != nil || u.Used != 0 {

@@ -75,6 +75,16 @@ const syncedLoss = {
   ],
 };
 
+function quotaSnapshot(kind: "srp" | "solo", version: string, policy: string) {
+  const period = { used_minor: 0, reserved_minor: 0 };
+  return {
+    policy_version: policy,
+    case_version: version,
+    checked_at: "2026-12-16T00:00:00Z",
+    quota: { kind, daily: period, weekly: period, monthly: period },
+  };
+}
+
 test("旗舰资格精简后保存保留历史月份", async ({ page }) => {
   await setup(page);
   const profile = {
@@ -291,15 +301,9 @@ test("PVP 核价缺失禁止按小计批准，可刷新核价或明确人工核�
   await page.route("**/api/v1/welfare/cases/1", (r) =>
     r.fulfill({ json: { data: { item, history: [] } } }),
   );
-  await page.route("**/api/v1/welfare/cases/1/loss-quota", (r) => {
-    const noUsage = { used_minor: 0, reserved_minor: 0 };
-    return r.fulfill({ json: { data: {
-      policy_version: "0", // No solo policy is configured in this scenario.
-      case_version: item.version,
-      checked_at: new Date().toISOString(),
-      quota: { kind: item.kind, daily: noUsage, weekly: noUsage, monthly: noUsage },
-    } } });
-  });
+  await page.route("**/api/v1/welfare/cases/1/loss-quota", (r) =>
+    r.fulfill({ json: { data: quotaSnapshot("solo", item.version, "0") } }),
+  );
   const bodies: Record<string, unknown>[] = [];
   await page.route("**/api/v1/welfare/commands", async (r) => {
     const body = r.request().postDataJSON();
@@ -410,6 +414,44 @@ test("旗舰自动发放显示合同复制字段和状态，窄屏不溢出", as
     });
   }
 });
+test("关联合同不可用时标明上次同步状态，恢复后只显示当前状态", async ({ page }) => {
+  await setup(page);
+  const contract = {
+    id: "904", owner_kind: "character", owner_id: "123", type: "item_exchange",
+    status: "outstanding", checked_at: "2026-09-19T01:00:00Z",
+    title: "PVP-20260916-000001", issuer_id: "456", issuer_corporation_id: "10",
+    for_corporation: true, assignee_id: "123", acceptor_id: "0",
+    price: "0", reward: "1000.00", issued: "2026-09-18T00:00:00Z", completed: "",
+    items_ready: true, content_token: "payout", items: [],
+  };
+  const item = {
+    id: "1", reference: contract.title, account_id: member, corporation_id: "10",
+    kind: "solo", state: "executing", version: "2", award_minor: 100000,
+    created_at: "2026-09-16T01:00:00Z", updated_at: contract.checked_at,
+    detail: {
+      ...detail, payment_status: "contract_unavailable",
+      delivery: { contract, confirmed_by: user, confirmed_at: contract.checked_at },
+    },
+  };
+  await page.route("**/api/v1/welfare/cases?**", (r) =>
+    r.fulfill({ json: { data: { items: [item], next_cursor: "" } } }),
+  );
+  await page.route("**/api/v1/welfare/cases/1", (r) =>
+    r.fulfill({ json: { data: { item, history: [] } } }),
+  );
+  const dialog = page.getByRole("dialog");
+  const badge = dialog.locator(".welfare-contract-heading > span");
+  for (const state of ["contract_unavailable", "awaiting_acceptance"]) {
+    item.detail.payment_status = state;
+    await page.reload();
+    await page.getByRole("button", { name: /测试成员 · #1/ }).click();
+    await expect(badge).toHaveText(state === "contract_unavailable" ? "上次同步 · 未决" : "未决");
+    await expect(dialog.getByText("已关联合同暂不可读取")).toHaveCount(state === "contract_unavailable" ? 1 : 0);
+    await expect(dialog.getByLabel("合同结算 ID")).toHaveCount(0);
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
 test("补损批准后可复制合同信息，未批准与本人记录不显示", async ({
   page,
 }, info) => {
@@ -692,15 +734,9 @@ async function setup(page: Page, admin = true) {
       data = { items: [syncedLoss], next_cursor: "" };
     else if (p === "/api/v1/welfare/losses/prices")
       data = { items: ["1000.00", "2000.00", "3000.00", "4000.00", "5000.00", "10000.00", "120.00"].map((mid) => ({ mid, observed_at: "2026-09-16T01:00:00Z" })) };
-    else if (p === "/api/v1/welfare/cases/1/loss-quota") {
-      const noUsage = { used_minor: 0, reserved_minor: 0 };
-      data = {
-        policy_version: "1",
-        case_version: "1",
-        checked_at: new Date().toISOString(),
-        quota: { kind: "srp", daily: noUsage, weekly: noUsage, monthly: noUsage },
-      };
-    } else if (p === "/api/v1/welfare/cases/1")
+    else if (p === "/api/v1/welfare/cases/1/loss-quota")
+      data = quotaSnapshot("srp", "1", "1");
+    else if (p === "/api/v1/welfare/cases/1")
       data = {
         item: {
           id: "1",

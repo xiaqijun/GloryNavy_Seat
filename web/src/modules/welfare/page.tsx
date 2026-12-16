@@ -127,14 +127,16 @@ function Workspace({ user, csrf }: { user: string; csrf: string }) {
     </div>
   );
 }
-function Board({
+export function Board({
   corp,
   user,
   csrf,
+  memberActions,
 }: {
   corp: string;
   user: string;
   csrf: string;
+  memberActions?: (group: string) => ReactNode;
 }) {
   const [group, setGroup] = useState("loss");
   const [selectedKind, setKind] = useState("srp");
@@ -257,6 +259,7 @@ function Board({
                     <ArrowUpRight size={16} aria-hidden="true" />
                   </Link>
                 )}
+                {memberActions?.(group)}
                 {group === "loss" && c.data?.administrator && (
                   <Button variant="outline" onClick={() => setModal("loss-policy")}>
                     <Settings2 size={16} />

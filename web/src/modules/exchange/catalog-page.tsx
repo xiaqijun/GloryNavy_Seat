@@ -247,7 +247,7 @@ export default function CatalogPage() {
     </div>
   );
 }
-function Editor({
+export function Editor({
   entry,
   csrf,
   close,

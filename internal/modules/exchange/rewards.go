@@ -397,7 +397,7 @@ func (s *Service) ClaimReward(ctx context.Context, user string, c ClaimReward) (
 	if err = store.EnsureDelivery(ctx, tx, order.ID); err != nil {
 		return 0, err
 	}
-	return order.ID, tx.Commit(ctx)
+	return order.ID, s.commitOrder(ctx, tx, order.ID)
 }
 
 type OrderDecision struct {
@@ -555,7 +555,18 @@ func (s *Service) DecideOrder(ctx context.Context, user string, id int64, c Orde
 	if err = q.ShopAudit(ctx, store.ShopAuditParams{ActorID: actor, RequestKey: key, Kind: "decision", TargetID: id, Fingerprint: fp, Payload: payload}); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	return s.commitOrder(ctx, tx, id)
+}
+
+// Notify the read model only for committed changes, never for idempotent replays.
+func (s *Service) commitOrder(ctx context.Context, tx pgx.Tx, id int64) error {
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if s.AfterOrderChange != nil {
+		s.AfterOrderChange(ctx, id)
+	}
+	return nil
 }
 
 type RewardOrder struct {

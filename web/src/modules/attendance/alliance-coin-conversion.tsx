@@ -6,12 +6,16 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast-context";
 import { getData } from "@/lib/http";
 import { getLocale, msg } from "@/lib/i18n";
-import { write } from "./api";
+import { formatDate, write } from "./api";
 import { formatPAPUnits, isCoinQuote } from "./coin-api";
 import { isSaved } from "./pap-api";
-import { getAlliancePAPConversions, type AlliancePAPConversionMonth } from "./alliance-pap-api";
+import { getAlliancePAPConversions, type AlliancePAPConversionMonth, type AllianceReport } from "./alliance-pap-api";
 
-export function AllianceCoinConversion({ user, csrf, version }: { user: string; csrf: string; version: string }) {
+export function AllianceCoinConversion({ user, csrf, report }: {
+  user: string;
+  csrf: string;
+  report: Pick<AllianceReport, "version" | "month" | "state" | "last_synced_at">;
+}) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [selectedMonth, setSelectedMonth] = useState("");
@@ -20,9 +24,10 @@ export function AllianceCoinConversion({ user, csrf, version }: { user: string; 
   const attempt = useRef<{ month: string; version: string; request_key: string; token: string; reason: string } | null>(null);
   const client = useQueryClient();
   const months = useQuery({
-    queryKey: ["attendance", "alliance-conversions", user, version],
+    queryKey: ["attendance", "alliance-conversions", user, report.version],
     queryFn: ({ signal }) => getAlliancePAPConversions(signal),
     enabled: open,
+    staleTime: 0,
     refetchOnWindowFocus: false,
     retry: false,
   });
@@ -31,7 +36,8 @@ export function AllianceCoinConversion({ user, csrf, version }: { user: string; 
   const q = useQuery({
     queryKey: ["attendance", "alliance-conversion", user, effectiveMonth, selected?.version],
     queryFn: ({ signal }) => getData(`/api/v1/attendance/alliance-pap/conversion?month=${encodeURIComponent(effectiveMonth)}`, isCoinQuote, signal),
-    enabled: open && !!effectiveMonth,
+    enabled: open && !!selected && !months.isFetching && !months.isError,
+    staleTime: 0,
     refetchOnWindowFocus: false,
     retry: false,
   });
@@ -64,10 +70,10 @@ export function AllianceCoinConversion({ user, csrf, version }: { user: string; 
         </Button>
       </div>
       {open && <FormDialog title={msg("兑换联盟 PAP")} close={() => setOpen(false)} busy={m.isPending}
-        showSubmit={!!q.data && q.data.pending > 0}
+        showSubmit={!!selected && !!q.data && q.data.pending > 0}
         disabled={months.isError || months.isFetching || q.isError || q.isFetching || !selected || !q.data || q.data.pending <= 0 || !reason.trim()}
         submitLabel={msg("确认兑换")} className="attendance-form attendance-pap-form" onSubmit={() => m.mutate()}
-        extraActions={<Button type="button" variant="outline" disabled={m.isPending || q.isFetching || months.isFetching} onClick={() => { attempt.current = null; m.reset(); void months.refetch(); void q.refetch(); }}>{msg("重新核对")}</Button>}
+        extraActions={<Button type="button" variant="outline" disabled={m.isPending || q.isFetching || months.isFetching} onClick={() => { if (selected) setSelectedMonth(selected.month); attempt.current = null; m.reset(); void months.refetch(); }}>{msg("重新核对")}</Button>}
       >
         {months.isError ? <div role="alert">{months.error.message}<Button type="button" variant="outline" onClick={() => void months.refetch()}>{msg("重试")}</Button></div>
           : months.isFetching || !months.data ? <p role="status">{msg("正在核对兑换记录")}</p>
@@ -75,10 +81,18 @@ export function AllianceCoinConversion({ user, csrf, version }: { user: string; 
           : <>
             <label>{msg("兑换月份")}
               <select value={effectiveMonth} disabled={m.isPending} onChange={(e) => { setSelectedMonth(e.target.value); setReason(""); attempt.current = null; m.reset(); }}>
+                {selectedMonth && !selected && <option disabled value={selectedMonth}>{selectedMonth}</option>}
                 {months.data.months.map((item: AlliancePAPConversionMonth) => <option key={item.month} value={item.month}>{item.month}</option>)}
               </select>
             </label>
-            {q.isError ? <div role="alert">{q.error.message}<Button type="button" variant="outline" onClick={() => void q.refetch()}>{msg("重试")}</Button></div>
+            {report.state === "error" && report.month === effectiveMonth && (
+              <p className="attendance-note" role="status">
+                {msg("同步失败，显示上次成功数据")}
+                {report.last_synced_at && ` · ${msg("同步于")} ${formatDate(report.last_synced_at)}`}
+              </p>
+            )}
+            {!selected ? <p role="alert">{msg("可兑换月份已更新，请重新选择")}</p>
+              : q.isError ? <div role="alert">{q.error.message}<Button type="button" variant="outline" onClick={() => void q.refetch()}>{msg("重试")}</Button></div>
               : !q.data || q.isFetching ? <p role="status">{msg("正在核对兑换记录")}</p>
               : <><p className="attendance-note">{msg("已兑换")} {formatPAPUnits(q.data.converted, q.data.unit_scale, getLocale())} {msg("分 · 待兑换")} {formatPAPUnits(q.data.pending, q.data.unit_scale, getLocale())} {msg("分")}</p>
                 {q.data.pending === 0 ? <p role="status">{msg("本次积分已全部兑换")}</p> : <><strong>{q.data.characters} {msg("个角色 · 本次发放")} {(q.data.coins_minor / 100).toLocaleString(getLocale())} {msg("果壳币")}</strong>

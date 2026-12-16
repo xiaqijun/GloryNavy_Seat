@@ -75,6 +75,31 @@ func (p *Projection) Reconcile(ctx context.Context, sources []reviewqueue.Source
 	return errors.Join(failures...)
 }
 
+// RefreshItem shares the reconciliation lock so an older full snapshot cannot
+// replace a newer item. The caller bounds the wait after the business commit.
+func (p *Projection) RefreshItem(ctx context.Context, id int64, read func(context.Context, int64) (reviewqueue.Item, error)) error {
+	if !p.mu.TryLock() {
+		ticker := time.NewTicker(10 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-ticker.C:
+			}
+			if p.mu.TryLock() {
+				break
+			}
+		}
+	}
+	defer p.mu.Unlock()
+	item, err := read(ctx, id)
+	if err != nil {
+		return err
+	}
+	return p.Index.UpsertItem(ctx, item)
+}
+
 func scopes(access map[string]reviewqueue.Access) []store.Scope {
 	out := make([]store.Scope, 0, len(access))
 	for source, a := range access {

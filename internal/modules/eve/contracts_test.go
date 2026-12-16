@@ -90,7 +90,7 @@ func TestContractsPaginationDetailsPrecisionAndReplay(t *testing.T) {
 	if e = s.pool.QueryRow(ctx, "SELECT min(priority) FROM river_job WHERE kind='eve.contract-detail.v1'").Scan(&priority); e != nil || priority != 3 {
 		t.Fatal("details could block list pagination", priority, e)
 	}
-	if _, e = s.pool.Exec(ctx, "UPDATE eve_sync_targets SET next_due_at=now() WHERE id=$1", target.ID); e != nil {
+	if _, e = s.pool.Exec(ctx, "UPDATE eve_sync_targets SET next_due_at=now()-interval '1 second' WHERE id=$1", target.ID); e != nil {
 		t.Fatal(e)
 	}
 	restarted, e := NewSync(s.pool, s.auth, s.logger, nil)
@@ -156,13 +156,17 @@ func TestContractsMissingPagesDoesNotPublishAndHistorySurvives(t *testing.T) {
 		t.Fatal("published missing-page response")
 	}
 	phase = 1
-	_, _ = s.pool.Exec(ctx, "UPDATE eve_sync_targets SET next_due_at=now() WHERE id=$1", target.ID)
+	if _, err := s.pool.Exec(ctx, "UPDATE eve_sync_targets SET next_due_at=now()-interval '1 second' WHERE id=$1", target.ID); err != nil {
+		t.Fatal(err)
+	}
 	// Invalid metadata is never cached.
 	if e := s.work(ctx, args, target.ActiveJobID.Int64, target.Resource); e != nil {
 		t.Fatal(e)
 	}
 	phase = 2
-	_, _ = s.pool.Exec(ctx, "UPDATE eve_esi_cache SET expires_at=now()-interval '1 second'; UPDATE eve_sync_targets SET next_due_at=now() WHERE resource='character_contracts'")
+	if _, err := s.pool.Exec(ctx, "UPDATE eve_esi_cache SET expires_at=now()-interval '1 second'; UPDATE eve_sync_targets SET next_due_at=now()-interval '1 second' WHERE resource='character_contracts'"); err != nil {
+		t.Fatal(err)
+	}
 	if e := s.dispatch(ctx); e != nil {
 		t.Fatal(e)
 	}
@@ -224,7 +228,9 @@ func TestCorporationContractsSelectSourceAndRejectChangedAffiliation(t *testing.
 	if e := s.pool.QueryRow(ctx, "SELECT owner_id FROM eve_contracts WHERE owner_kind='corporation'").Scan(&owner); e != nil || owner != 10 {
 		t.Fatal("corporation ownership missing", e)
 	}
-	_, _ = s.pool.Exec(ctx, "UPDATE eve_sync_targets SET state='blocked' WHERE character_id=123 AND resource='corporation_contracts'; UPDATE eve_sync_targets SET next_due_at=now() WHERE character_id=456 AND resource='corporation_contracts'")
+	if _, err := s.pool.Exec(ctx, "UPDATE eve_sync_targets SET state='blocked' WHERE character_id=123 AND resource='corporation_contracts'; UPDATE eve_sync_targets SET next_due_at=now()-interval '1 second' WHERE character_id=456 AND resource='corporation_contracts'"); err != nil {
+		t.Fatal(err)
+	}
 	contractTransport(t, s, func(r *http.Request) *http.Response {
 		setContractCorporation(t, s, second, 20)
 		return contractListResponse([]json.RawMessage{contractJSON(2, "courier")}, "1")

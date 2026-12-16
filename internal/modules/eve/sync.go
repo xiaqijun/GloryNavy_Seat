@@ -248,6 +248,9 @@ func (s *SyncService) dispatch(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := q.AlignDuePublicProfiles(ctx); err != nil {
+		return err
+	}
 	rows, err := q.LockDueTargets(ctx, store.LockDueTargetsParams{OnlineEnabled: s.onlineEnabled, FittingsEnabled: s.fittingsEnabled, SkillsEnabled: s.skillsEnabled, LossesEnabled: s.lossesEnabled, WalletEnabled: s.walletEnabled})
 	if err != nil {
 		return err

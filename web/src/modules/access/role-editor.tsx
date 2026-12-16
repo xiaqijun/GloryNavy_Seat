@@ -17,6 +17,7 @@ export function RoleEditor({
   error,
   onSave,
   onReload,
+  onDirty,
 }: {
   user: string;
   role: Role;
@@ -26,6 +27,7 @@ export function RoleEditor({
   error: string;
   onSave: (role: Role) => void;
   onReload: () => void;
+  onDirty?: (value: boolean) => void;
 }) {
   const [name, setName] = useState(role.name);
   const [grants, setGrants] = useState<DraftGrant[]>(() =>
@@ -37,6 +39,10 @@ export function RoleEditor({
       })),
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [initialGrants] = useState(grants);
+  useEffect(() => {
+    onDirty?.(name !== role.name || JSON.stringify(initialGrants) !== JSON.stringify(grants));
+  }, [grants, initialGrants, name, onDirty, role.name]);
   const summary = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (error) summary.current?.focus();

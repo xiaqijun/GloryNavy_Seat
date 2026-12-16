@@ -18,9 +18,11 @@ export function EveImage({
   const category = kind === "character" ? "characters" : kind === "type" ? "types" : "corporations";
   const typeIcon = valid && kind === "type" ? `https://images.evetech.net/types/${id}/icon?size=64&tenant=tranquility` : "";
   const render = valid && kind === "type" && variation === "render" ? `https://images.evetech.net/types/${id}/render?size=128&tenant=tranquility` : "";
+  // The fallback icon can fail too. Keep its failure from retrying the render.
+  const [failedRender, setFailedRender] = useState("");
   const [failed, setFailed] = useState("");
   const [loaded, setLoaded] = useState("");
-  const src = render && failed !== render
+  const src = render && failedRender !== render
     ? render
     : kind === "type"
       ? typeIcon
@@ -41,7 +43,7 @@ export function EveImage({
           loading="lazy"
           style={{ opacity: loaded === src ? 1 : 0 }}
           onLoad={() => setLoaded(src)}
-          onError={() => setFailed(src)}
+          onError={() => src === render ? setFailedRender(src) : setFailed(src)}
         />
       )}
     </span>

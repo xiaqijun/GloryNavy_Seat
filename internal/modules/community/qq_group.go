@@ -178,7 +178,8 @@ func (s *Service) qqGroupApplication(ctx context.Context, userID, group string) 
 	if row.Status == "pending" && !row.ExpiresAt.Time.After(time.Now()) {
 		row.Status = "expired"
 	}
-	if row.Status == "waiting_membership" {
+	// A received request outlives the code, but neither survives a QQ change.
+	if row.Status == "pending" || row.Status == "waiting_membership" {
 		profile, err := q.GetProfile(ctx, user)
 		if err != nil {
 			return QQGroupApplication{}, err

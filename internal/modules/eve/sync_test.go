@@ -82,6 +82,21 @@ func TestSyncTransactionalDispatchAndDuplicateScanners(t *testing.T) {
 		})
 	}
 	wg.Wait()
+	// This fixture has public profile, role and structure jobs. Counting only
+	// the total would miss a duplicated kind paired with a missing one.
+	var profiles, authorizations, structures int
+	if err := s.pool.QueryRow(ctx, `
+		SELECT count(*),
+		       count(*) FILTER (WHERE kind=$1),
+		       count(*) FILTER (WHERE kind=$2),
+		       count(*) FILTER (WHERE kind=$3)
+		FROM river_job`, profileArgs{}.Kind(), authorizationArgs{}.Kind(), structureArgs{}.Kind()).
+		Scan(&count, &profiles, &authorizations, &structures); err != nil {
+		t.Fatal(err)
+	}
+	if count != 3 || profiles != 1 || authorizations != 1 || structures != 1 {
+		t.Fatalf("unexpected jobs: total=%d profile=%d authorization=%d structures=%d", count, profiles, authorizations, structures)
+	}
 	// Count every job, including duplicates no longer referenced by a target.
 	var resources string
 	if err := s.pool.QueryRow(ctx, `

@@ -1,5 +1,13 @@
 # Loan module
 
+Local change pending release, 2026-12-16. Goose migration 73 now treats the Down guard as a single PostgreSQL statement. Contributions or loans in a shared pool still prevent rollback. The Up migration, version and schema are unchanged. Existing installations need no rerun.
+
+## Pool totals (unreleased)
+
+The `pool_summary` in `GET /api/v1/loan/context` and the summary returned by administrator funding include `disbursed_minor`. It is the negated sum of verified `disbursement` ledger entries for that pool. Repayments do not reduce this cumulative principal. The existing `funded_minor` counts verified personal and corporation contributions, excluding administrator deposits. Subtract `reserved_minor` from the ledger balance `cash_minor` to obtain `available_minor`. Ordinary members receive zeros for all totals. No migration is needed.
+
+Amounts use units of 0.01 ISK. Lender contributions and administrator deposits require a positive multiple of 100 in `amount_minor`. Principal, guarantee allocations and repayments can include hundredths of an ISK.
+
 Goose migration 73 rejects rollback if any contribution or shared-pool loan exists. The guard runs as one PostgreSQL statement and preserves all records on refusal. The statement boundary fix applies only to the down migration. Existing installations do not need to reapply version 73.
 
 ## 2026-10-29: Credit optimization (released)

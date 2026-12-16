@@ -1181,7 +1181,11 @@ bash /opt/glorynavy/releases/v0.1.0/deploy/activate-release.sh v0.1.0
 
 激活脚本验证校验和，安装并启动专用数据库与网络规则，停止旧 API，保存数据库 dump 和原配置，再切换活动链接。服务启动先执行 Goose 与 River 两条迁移；不跳过队列迁移。数据库镜像固定为已检查的 PostgreSQL 18.6 Alpine digest，独立 Compose project `glorynavy-production` 与 volume，避免复用其他业务库。
 
-公网静态前端也使用同一产物来源门禁。在公网机解压后执行发布包内的 `deploy/activate-edge-release.sh`；脚本会校验 `release.json`、`SHA256SUMS` 和首页 200，再原子切换站点 `current`。不要直接手工切换来自其他分支的静态目录。
+公网静态前端也使用同一产物来源门禁。在公网机解压后执行发布包内的 `deploy/activate-edge-release.sh`；脚本先校验 `release.json`、`SHA256SUMS` 和首页文件，原子切换 `current` 后再检查网关配置和公网首页 200。不要直接手工切换来自其他分支的静态目录。
+
+[9.12.5 网关变更](ui/member-rollout.md)尚未发布。上线时需配套更新站点静态规则、激活脚本和[文件轮换](storage-retention.md)。在网关容器内确认旧站点目录可读，并先检查配置。切换和回退都使用支持 `previous-static` 的激活脚本，参数传目标版本。该链接只为上一版带哈希的 JS 和 CSS 提供回退，不能用它恢复 HTML、后端或数据库。默认发布包不含新版入口。
+
+[9.13 按账号试用新版](ui/member-preview.md)提供可选构建方式。在满足原发布条件后，使用 `node scripts/build-release.mjs v0.1.0-preview-example --member-preview` 生成含两套入口的产物（版本号仅作示例）。检查 `release.json` 的 `member_preview`、分支、提交、工作区清洁状态与完整校验清单。初次启用保持 `MEMBER_PREVIEW_ALL=false`、`MEMBER_PREVIEW_ACCOUNTS` 为空，确认网关已提供两套页面后再按批准范围配置。全员开放设 `MEMBER_PREVIEW_ALL=true` 并重启应用。关闭时先将全员开关设为 `false`、清空账号名单并重启应用，核对原入口后再决定是否回切静态包。
 
 首次创建的生产库与本地开发库分离。若选择迁移本地业务数据，先停止本地 API/worker，备份并迁移匹配的 `EVE_TOKEN_KEY` 和数据库；不得让两边同时刷新同一批 EVE refresh token。恢复后清除旧浏览器会话与未完成的 OAuth 登录事务，再检查 River 任务恢复。此操作需按实际数据选择执行，不能假定已迁移。
 

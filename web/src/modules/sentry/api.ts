@@ -249,7 +249,9 @@ export const updatePricing = (
 
 export const updateTimePricing = (
   csrf: string,
-  value: Pick<TimePricing, "alert_hourly_price_minor" | "monitor_hourly_reward_minor" | "version" | "charging_enabled">,
+  value: Pick<TimePricing, "alert_hourly_price_minor" | "monitor_hourly_reward_minor" | "version"> & {
+    charging_enabled?: boolean;
+  },
 ) => mutate("/api/v1/sentry/time-pricing", csrf, "PUT", value) as Promise<TimePricing>;
 
 export type ConnectionSettings = {

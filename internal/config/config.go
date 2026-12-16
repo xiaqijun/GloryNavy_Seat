@@ -46,6 +46,7 @@ type Config struct {
 	AlertGrantTTL           time.Duration
 	ApprovalDualRead        bool
 	ApprovalIndexAccounts   []string
+	MemberPreview           func(string) bool
 }
 
 func Load() (Config, error) {
@@ -173,6 +174,14 @@ func Load() (Config, error) {
 	c.ApprovalDualRead, err = strconv.ParseBool(value("APPROVAL_DUAL_READ", "false"))
 	if err != nil {
 		return c, errors.New("APPROVAL_DUAL_READ must be true or false")
+	}
+	previewAll, err := strconv.ParseBool(value("MEMBER_PREVIEW_ALL", "false"))
+	if err != nil {
+		return c, errors.New("MEMBER_PREVIEW_ALL must be true or false")
+	}
+	c.MemberPreview, err = memberPreviewAccounts(os.Getenv("MEMBER_PREVIEW_ACCOUNTS"), previewAll)
+	if err != nil {
+		return c, err
 	}
 	for _, raw := range strings.Split(os.Getenv("APPROVAL_INDEX_ACCOUNTS"), ",") {
 		account := strings.TrimSpace(raw)

@@ -1,5 +1,11 @@
 # Official QQ bot
 
+## Member admission requests (9.9, locally tested)
+
+[Phase 9.12.3](../ui/member-integration-9123.md) aligns status queries for applicants and administrators. Unused codes expire after 15 minutes. A request already received by SeAT can still wait for corporation membership. Changing the profile's QQ number invalidates pending codes and requests waiting for membership. The administrator list filters by effective status before applying the result limit. Reading a request preserves the original audit record.
+
+Signed-in members use `community.group.apply` to list enabled groups, read their own latest request and apply. If no application exists, `GET /api/v1/community/qq/group/application` returns HTTP 200 with `data: null`. Submissions still require a valid origin, CSRF token, account QQ number and enabled target group. Group settings and the list of all applications require administrator access through `community.group.manage`. Creating an application code leaves admission pending until the bot event and corporation checks succeed.
+
 The official QQ structure group notifier is separate from legacy OneBot notices, uses bot-scoped group OpenIDs and independent receipts, and is disabled by default on migration. Proactive messaging must be permitted by both the platform and target group. See the [reminder guide](reminder.zh-CN.md) for deployment and rollback status.
 
 The in-site Reminders configuration and delivery history have been deployed; validation status is tracked in [project status](../project-status.md).

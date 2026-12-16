@@ -13,10 +13,13 @@ export function QQBinding({ userID, csrf }: { userID: string; csrf: string }) {
   const generate = useMutation({
     mutationFn: () => createQQChallenge(csrf),
     onMutate: () => setChallenge(undefined),
-    onSuccess: setChallenge,
+    onSuccess: (next) => {
+      setExpiredAt(Date.parse(next.expires_at) <= Date.now() ? next.expires_at : "");
+      setChallenge(next);
+    },
   });
   const expires = Date.parse(challenge?.expires_at ?? "");
-  const expired = !!challenge && (!Number.isFinite(expires) || expires <= Date.now() || expiredAt === challenge.expires_at);
+  const expired = !!challenge && (!Number.isFinite(expires) || expiredAt === challenge.expires_at);
   const active = !!challenge && !expired;
   useEffect(() => {
     if (!challenge || !Number.isFinite(expires)) return;

@@ -18,6 +18,13 @@ const errors: Record<string, string> = {
   session_expired: msg("原登录已失效，请重新登录后添加角色。"),
   wrong_character: msg("选择的角色不符，请选择需要更新授权的角色。"),
 };
+export function loginErrorSearch(search: string) {
+  const error = new URLSearchParams(search).get("error");
+  return error && Object.hasOwn(errors, error)
+    ? new URLSearchParams({ error }).toString()
+    : "";
+}
+
 export function useLoginError(account = false) {
   const [params, setParams] = useSearchParams();
   const [error] = useState(() =>

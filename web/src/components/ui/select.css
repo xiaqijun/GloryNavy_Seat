@@ -71,7 +71,17 @@
   border-bottom: 1px solid var(--border);
 }
 .ui-searchable-select-search .search-field-input {
-  padding-block: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 44px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+}
+.ui-searchable-select-search .search-field-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 .ui-searchable-select-options {
   min-height: 0;

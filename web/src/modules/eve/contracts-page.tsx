@@ -1,7 +1,7 @@
 import { PageTitle } from "@/app/page-title";
 import { SearchInput } from "@/components/search-input";
 import { normalizeSearch, useSearchDraft } from "@/lib/use-search-draft";
-import { msg } from "@/lib/i18n";
+import { getLocale, msg } from "@/lib/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -21,7 +21,7 @@ import {
   Truck,
   UserRound,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -82,7 +82,8 @@ export default function ContractsPage() {
   if (!session.data?.session) return <Feedback text={msg("正在读取账号")} />;
   return <ContractWorkspace user={session.data.session.user_id} />;
 }
-function ContractWorkspace({ user }: { user: string }) {
+type ContractTools = (contract: Contract, owner: Owner) => ReactNode;
+export function ContractWorkspace({ user, tools }: { user: string; tools?: ContractTools }) {
   const [params, setParams] = useSearchParams();
   const member = params.get("member") ?? "";
   const owners = useQuery({
@@ -126,8 +127,10 @@ function ContractWorkspace({ user }: { user: string }) {
     }
     setParams(next);
   };
+  const changeScope = (scope: Record<string, string>) =>
+    patch({ ...scope, type: "", status: "", before: "", trail: "" });
   return (
-    <div className="contracts-page">
+    <div className="contracts-page" data-detail={!!contract} data-member={!!member}>
       <PageTitle>{contract ? msg("合同详情") : msg("合同")}</PageTitle>
       {(contract || member) && (
         <div className="page-heading contract-page-title">
@@ -172,7 +175,7 @@ function ContractWorkspace({ user }: { user: string }) {
                     type="button"
                     aria-pressed={kind === k}
                     onClick={() =>
-                      patch({ kind: k, owner: "", before: "", trail: "" })
+                      kind !== k && changeScope({ kind: k, owner: "" })
                     }
                   >
                     {k === "character" ? (
@@ -191,7 +194,7 @@ function ContractWorkspace({ user }: { user: string }) {
                   {kind === "character" ? <AccountCharacterSelect
                     label={msg("查看角色")}
                     value={owner?.id ?? ""}
-                    onChange={(id) => patch({ owner: id, before: "", trail: "" })}
+                    onChange={(id) => changeScope({ owner: id })}
                     characters={choices.map((o) => ({ id: o.id, name: o.name || o.id, account_id: "current" }))}
                   /> : <Select
                     label={
@@ -199,7 +202,7 @@ function ContractWorkspace({ user }: { user: string }) {
                     }
                     value={owner?.id ?? ""}
                     onValueChange={(id) =>
-                      patch({ owner: id, before: "", trail: "" })
+                      changeScope({ owner: id })
                     }
                     options={choices.map((o) => ({
                       value: o.id,
@@ -247,6 +250,7 @@ function ContractWorkspace({ user }: { user: string }) {
               owner={owner}
               id={contract}
               user={user}
+              tools={member ? undefined : tools}
             />
           ) : (
             <ContractList
@@ -255,6 +259,7 @@ function ContractWorkspace({ user }: { user: string }) {
               user={user}
               params={params}
               patch={patch}
+              grouped={!!tools}
             />
           )}
         </>
@@ -377,12 +382,16 @@ function ContractList({
   user,
   params,
   patch,
+  grouped,
 }: {
   owner: Owner;
   user: string;
   params: URLSearchParams;
   patch: (v: Record<string, string>) => void;
+  grouped?: boolean;
 }) {
+  const issueDay = (c: Contract) => Number.isFinite(Date.parse(c.date_issued))
+    ? new Date(c.date_issued).toLocaleDateString(getLocale()) : "—";
   const search = params.get("q") ?? "";
   const type = params.get("type") ?? "";
   const status = params.get("status") ?? "";
@@ -486,7 +495,7 @@ function ContractList({
           key={`${user}:${owner.kind}:${owner.id}:${new URLSearchParams({ q: search, type, status })}`}
           owner={owner}
           filters={new URLSearchParams({ q: search, type, status }).toString()}
-          disabled={query.isPending || query.isError}
+          disabled={query.isPending || query.isError || (!!grouped && !query.data?.items.length)}
         />
         {filters.isError && !query.isError && (
           <p className="contract-filter-feedback" role="status">{msg("合同筛选选项暂不可用，请刷新重试")}</p>
@@ -527,8 +536,12 @@ function ContractList({
                   </span>
                 ))}
               </div>
-              {query.data.items.map((c) => (
-                <div className="contract-table-row" role="row" key={c.id}>
+              {query.data.items.map((c, i) => (
+                <Fragment key={c.id}>
+                {grouped && (i === 0 || issueDay(query.data.items[i-1]) !== issueDay(c)) && (
+                  <div role="row" className="sv-issue"><span role="rowheader">{issueDay(c)}</span></div>
+                )}
+                <div className="contract-table-row" role="row">
                   <div role="cell" className="contract-subject">
                     <span className="contract-type-icon">
                       <TypeIcon type={c.type} />
@@ -548,6 +561,9 @@ function ContractList({
                       >
                         {title(c)}
                       </button>
+                      {grouped && c.summary && c.summary !== title(c) && (
+                        <div className="sv-summary">{c.summary}</div>
+                      )}
                       <div className="contract-row-meta">
                         <span>#{c.id}</span>
                         <span>{contractTypes[c.type] ?? c.type}</span>
@@ -605,6 +621,7 @@ function ContractList({
                     </IconAction>
                   </div>
                 </div>
+                </Fragment>
               ))}
             </div>
           )}
@@ -634,10 +651,12 @@ function ContractDetail({
   owner,
   id,
   user,
+  tools,
 }: {
   owner: Owner;
   id: string;
   user: string;
+  tools?: ContractTools;
 }) {
   const query = useQuery({
     ...contractDetailQuery(user, owner, id),
@@ -690,6 +709,7 @@ function ContractDetail({
             <RefreshCw />
           </IconAction>
         </div>
+        {tools?.(c, owner)}
         <div className="contract-money-strip">
           {money.map(([label, value]) => (
             <div key={label}>

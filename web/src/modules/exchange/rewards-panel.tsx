@@ -386,16 +386,18 @@ export function RewardsPanel({
     </div>
   );
 }
-function ClaimForm({
+export function ClaimForm({
   csrf,
   quote,
   characters,
+  showBalance = false,
   done,
   close,
 }: {
   csrf: string;
   quote: { reward: Reward; shop: Shop };
   characters: Context["characters"];
+  showBalance?: boolean;
   done: () => void;
   close: () => void;
 }) {
@@ -404,6 +406,7 @@ function ClaimForm({
     node?.querySelector<HTMLButtonElement>('[role="combobox"]')?.focus();
   }, []);
   const [recipient, setRecipient] = useState(characters[0]?.id ?? "");
+  const validRecipient = !!recipient && characters.some((c) => c.id === recipient);
   const [units, setUnits] = useState("1");
   const count = Number(units);
   const max = maxRewardUnits(quote.reward, quote.shop);
@@ -449,7 +452,7 @@ function ClaimForm({
           <Button
             type="submit"
             form={formId}
-            disabled={m.isPending || !recipient || !valid}
+            disabled={m.isPending || !validRecipient || !valid}
             aria-busy={m.isPending}
           >
             {m.isPending ? msg("正在提交") : msg("确认兑换")}
@@ -464,7 +467,7 @@ function ClaimForm({
         aria-label={msg("确认兑换")}
         onSubmit={(e) => {
           e.preventDefault();
-          if (!m.isPending && recipient && valid) m.mutate();
+          if (!m.isPending && validRecipient && valid) m.mutate();
         }}
       >
         <div className="exchange-decision-summary">
@@ -508,6 +511,9 @@ function ClaimForm({
           <strong>
             {valid ? coin(quote.reward.coins_minor * count) : "—"} {msg("币")}
           </strong>
+          {showBalance && valid && (
+            <span>{msg("兑换后余额")} · {coin(quote.shop.available_minor - quote.reward.coins_minor * count)} {msg("币")}</span>
+          )}
         </div>
         <div className="exchange-recipient-field">
           <AccountCharacterSelect

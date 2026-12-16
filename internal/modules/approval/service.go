@@ -37,11 +37,12 @@ type Service struct {
 	AccessCacheTTL time.Duration
 	// IndexAccounts is the optional P3 gray list. Empty means all authenticated
 	// users retain the P1 index path; a non-empty list limits it by account.
-	IndexAccounts []string
-	accessMu      sync.Mutex
-	accessCache   map[string]accessCacheEntry
-	dualReadMu    sync.Mutex
-	dualReadSem   chan struct{}
+	IndexAccounts  []string
+	accessMu       sync.Mutex
+	accessRevision uint64
+	accessCache    map[string]accessCacheEntry
+	dualReadMu     sync.Mutex
+	dualReadSem    chan struct{}
 }
 
 type accessCacheEntry struct {
@@ -108,9 +109,6 @@ func (s *Service) sourceAccess(ctx context.Context, user string, source reviewqu
 	if access == nil {
 		return reviewqueue.Access{}, errors.New("approval source access adapter missing")
 	}
-	if s.AccessCacheTTL <= 0 {
-		return access(ctx, user)
-	}
 	key := user + "\x00" + source.ID
 	// Most sources use the same authorization scope for the context shell and
 	// indexed list. Only an explicit IndexAccess adapter needs a separate cache
@@ -118,8 +116,33 @@ func (s *Service) sourceAccess(ctx context.Context, user string, source reviewqu
 	if indexed && source.IndexAccess != nil {
 		key += "\x00index"
 	}
+	return s.cachedAccess(ctx, user, key, access)
+}
+
+func (s *Service) contextAccess(ctx context.Context, user string, source reviewqueue.Source) (reviewqueue.Access, error) {
+	if source.ContextAccess == nil {
+		return s.sourceAccess(ctx, user, source, false)
+	}
+	key := user + "\x00" + source.ID + "\x00context"
+	return s.cachedAccess(ctx, user, key, source.ContextAccess)
+}
+
+// InvalidateAccess runs after the host commits a role or membership change.
+// One role edit may affect many users and every source, including negative entries.
+func (s *Service) InvalidateAccess() {
+	s.accessMu.Lock()
+	s.accessRevision++
+	clear(s.accessCache)
+	s.accessMu.Unlock()
+}
+
+func (s *Service) cachedAccess(ctx context.Context, user, key string, access func(context.Context, string) (reviewqueue.Access, error)) (reviewqueue.Access, error) {
+	if s.AccessCacheTTL <= 0 {
+		return access(ctx, user)
+	}
 	now := time.Now()
 	s.accessMu.Lock()
+	revision := s.accessRevision
 	entry, ok := s.accessCache[key]
 	s.accessMu.Unlock()
 	if ok && now.Before(entry.expires) {
@@ -130,34 +153,11 @@ func (s *Service) sourceAccess(ctx context.Context, user string, source reviewqu
 		return reviewqueue.Access{}, err
 	}
 	s.accessMu.Lock()
-	if s.accessCache == nil {
-		s.accessCache = map[string]accessCacheEntry{}
+	if revision != s.accessRevision {
+		s.accessMu.Unlock()
+		// Do not repopulate a cleared cache with an older in-flight read.
+		return access(ctx, user)
 	}
-	s.accessCache[key] = accessCacheEntry{access: value, expires: now.Add(s.AccessCacheTTL)}
-	s.accessMu.Unlock()
-	return value, nil
-}
-
-func (s *Service) contextAccess(ctx context.Context, user string, source reviewqueue.Source) (reviewqueue.Access, error) {
-	if source.ContextAccess == nil {
-		return s.sourceAccess(ctx, user, source, false)
-	}
-	key := user + "\x00" + source.ID + "\x00context"
-	if s.AccessCacheTTL <= 0 {
-		return source.ContextAccess(ctx, user)
-	}
-	now := time.Now()
-	s.accessMu.Lock()
-	entry, ok := s.accessCache[key]
-	s.accessMu.Unlock()
-	if ok && now.Before(entry.expires) {
-		return entry.access, nil
-	}
-	value, err := source.ContextAccess(ctx, user)
-	if err != nil {
-		return reviewqueue.Access{}, err
-	}
-	s.accessMu.Lock()
 	if s.accessCache == nil {
 		s.accessCache = map[string]accessCacheEntry{}
 	}

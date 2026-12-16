@@ -1,0 +1,148 @@
+.ms-feedback .ui-select-trigger {
+  padding-inline: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.ms-feedback > .mn-tools {
+  margin-bottom: var(--space);
+  justify-content: flex-start;
+}
+.ms-feedback .mn-tools > .ui-select {
+  width: auto;
+  min-width: 128px;
+}
+.ms-feedback-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-left: auto;
+}
+.ms-feedback .ms-subject {
+  display: grid;
+  gap: 7px;
+  padding: 16px;
+  width: 100%;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.ms-subject > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ms-subject strong {
+  font-size: 15px;
+}
+.ms-subject .mn-status {
+  margin-left: auto;
+}
+.ms-subject:hover {
+  background: var(--hover);
+}
+.ms-subject[aria-current] {
+  background: var(--selected);
+  box-shadow: inset 3px 0 var(--primary);
+}
+.ms-feedback .ms-subject:focus-visible {
+  outline-offset: -3px;
+}
+.ms-ticket {
+  padding-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  position: relative;
+}
+.ms-ticket > header {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.ms-ticket .feedback-thread {
+  padding-bottom: var(--inset);
+  gap: 20px;
+}
+.ms-ticket > footer {
+  padding-block: 14px;
+  border-top: 1px solid var(--border);
+  margin-top: auto;
+  background: var(--card);
+  position: sticky;
+  bottom: 0;
+}
+.ms-ticket .feedback-detail-actions {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ms-ticket .feedback-workflow-actions {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.ms-ticket .feedback-thread :where(p, dd, dt, h3) {
+  overflow-wrap: anywhere;
+}
+.ms-ticket .feedback-thread h3 {
+  font-size: 15px;
+}
+.ms-ticket .feedback-thread .feedback-detail-heading h3 {
+  font-size: var(--title);
+}
+.ms-feedback .co-directory .op-pages {
+  padding: 8px;
+  border-top: 1px solid var(--border);
+}
+@container details (min-width:970px) {
+  .ms-ticket .feedback-detail-facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ms-ticket .feedback-thread {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  .ms-ticket .feedback-thread > * {
+    grid-column: 1/-1;
+  }
+  .ms-ticket .feedback-thread:has(.feedback-history) .feedback-description {
+    grid-column: 1;
+  }
+  .ms-ticket .feedback-thread .feedback-history {
+    grid-column: 2;
+  }
+}
+@media (max-width: 1099px) {
+  .ms-feedback[data-open="true"] > .mn-tools {
+    display: none;
+  }
+  .ms-feedback .ms-ticket {
+    min-height: calc(var(--work-height) - 80px);
+  }
+}
+@media (max-width: 709px) {
+  .ms-ticket > footer {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  .ms-feedback .mn-tools > .ui-select {
+    flex: 1 1 115px;
+    min-width: 0;
+  }
+  .ms-feedback-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+  .ms-feedback-actions button:first-child {
+    margin-right: auto;
+  }
+  .ms-ticket .feedback-detail-actions button {
+    white-space: normal;
+    height: auto;
+    min-height: 44px;
+  }
+}

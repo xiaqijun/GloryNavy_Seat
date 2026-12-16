@@ -235,7 +235,7 @@ export function PAPRequirement({
                 <AllianceCoinConversion
                   user={user}
                   csrf={session.data?.session?.csrf_token ?? ""}
-                  version={alliance.data.version}
+                  report={alliance.data}
                 />
               )}
               {alliance.data?.can_manage && (

@@ -99,13 +99,21 @@ function Feedback({
     </div>
   );
 }
-const newRoleDraft = (): Role => ({ id: crypto.randomUUID(), name: "", version: "0", grants: [] });
-
-function Management({ user, csrf }: { user: string; csrf: string }) {
+export function Management({ user, csrf, member = false }: { user: string; csrf: string; member?: boolean }) {
   const client = useQueryClient();
   const toast = useToast();
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState(params.get("tab") === "members" ? "members" : "roles");
+  const [params, setParams] = useSearchParams();
+  const [localTab, setLocalTab] = useState(params.get("tab") === "members" ? "members" : "roles");
+  const requested = params.get("tab");
+  const tab = member ? (requested === "members" || requested === "audit" ? requested : "roles") : localTab;
+  const setTab = (next: string) => {
+    if (!member) return setLocalTab(next);
+    const updated = new URLSearchParams(params);
+    if (next === "roles") updated.delete("tab");
+    else updated.set("tab", next);
+    setParams(updated);
+  };
+  const [term, setTerm] = useState("");
   const roles = useQuery({
     queryKey: ["access", "roles", user],
     queryFn: ({ signal }) => getRoles(signal),
@@ -115,7 +123,23 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
     queryFn: ({ signal }) => getPermissions(signal),
   });
   const [selected, setSelected] = useState<Role | null>(null);
-  const [roleSearch, setRoleSearch] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [switchTo, setSwitchTo] = useState<Role | null>(null);
+  function openRole(next: Role) {
+    if (member && next.id === selected?.id) return;
+    if (member && dirty && selected) {
+      setSwitchTo(next);
+      return;
+    }
+    selectRole(next);
+  }
+  function selectRole(next: Role) {
+    setSelected(next);
+    setSwitchTo(null);
+    setDirty(false);
+    setEditorKey((k) => k + 1);
+    save.reset();
+  }
   const [removing, setRemoving] = useState<Role | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const refresh = () => client.invalidateQueries({ queryKey: ["access"] });
@@ -142,38 +166,37 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
     },
   });
   const busy = save.isPending || remove.isPending;
-  if (roles.isSuccess && !selected && !busy) {
-    setSelected(roles.data[0] ?? newRoleDraft());
-  }
-  const searchName = roleSearch.trim().toLocaleLowerCase(getLocale());
-  const matchingRoles = roles.data?.filter(role => role.name.toLocaleLowerCase(getLocale()).includes(searchName)) ?? [];
+  if (!member && roles.isSuccess && !selected && !busy) setSelected(roles.data[0] ?? { id: crypto.randomUUID(), name: "", version: "0", grants: [] });
+  const matching = roles.data?.filter((role) =>
+    role.name.toLocaleLowerCase().includes(term.trim().toLocaleLowerCase()),
+  ) ?? [];
   return (
     <div className="access-page">
-      <PageTitle>{msg("权限管理")}</PageTitle>
-      <Tabs.Root value={tab} onValueChange={setTab}>
-        <div className="access-toolbar">
-          <Tabs.List className="access-tabs" aria-label={msg("权限管理分区")}>
-            <Tabs.Trigger value="roles">
-              <ShieldCheck size={18} aria-hidden="true" />
-              {msg("角色配置")}{" "}
-            </Tabs.Trigger>
-            <Tabs.Trigger value="members">
-              <UsersRound size={18} aria-hidden="true" />
-              {msg("成员授权")}{" "}
-            </Tabs.Trigger>
-            <Tabs.Trigger value="audit">
-              <ClipboardList size={18} aria-hidden="true" />
-              {msg("操作记录")}{" "}
-            </Tabs.Trigger>
-          </Tabs.List>
-          <IconAction
-            label={msg("刷新权限管理")}
-            disabled={busy}
-            onClick={() => void refresh()}
-          >
-            <RefreshCw aria-hidden="true" />
-          </IconAction>
-        </div>
+      <div className="page-heading">
+        {!member && <h1>{msg("权限管理")}</h1>}
+        <IconAction
+          label={msg("刷新权限管理")}
+          disabled={busy}
+          onClick={() => void refresh()}
+        >
+          <RefreshCw aria-hidden="true" />
+        </IconAction>
+      </div>
+      <Tabs.Root activationMode={member ? "manual" : "automatic"} value={tab} onValueChange={setTab}>
+        <Tabs.List className="access-tabs" aria-label={msg("权限管理分区")}>
+          <Tabs.Trigger value="roles">
+            <ShieldCheck size={18} aria-hidden="true" />
+            {msg("角色配置")}{" "}
+          </Tabs.Trigger>
+          <Tabs.Trigger value="members">
+            <UsersRound size={18} aria-hidden="true" />
+            {msg("成员授权")}{" "}
+          </Tabs.Trigger>
+          <Tabs.Trigger value="audit">
+            <ClipboardList size={18} aria-hidden="true" />
+            {msg("操作记录")}{" "}
+          </Tabs.Trigger>
+        </Tabs.List>
         {roles.isError || permissions.isError ? (
           <Feedback retry={() => void refresh()}>
             {roles.error?.message ?? permissions.error?.message}
@@ -184,49 +207,46 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
           </p>
         ) : (
           <>
-            <Tabs.Content value="roles">
+            <Tabs.Content value="roles" forceMount={member ? true : undefined} hidden={tab !== "roles"}>
               <div className="access-role-layout">
                 <div className="access-role-sidebar">
                   <div className="access-section-heading">
-                    <h2>{msg("平台角色")} <span className="access-role-count">{roles.data.length}</span></h2>
+                    <span className="muted">
+                      {matching.length} {msg("个角色")}
+                    </span>
                     <Button
                       disabled={busy}
                       onClick={() => {
-                        setSelected(newRoleDraft());
-                        setRoleSearch("");
-                        save.reset();
+                        openRole({
+                          id: crypto.randomUUID(),
+                          name: "",
+                          version: "0",
+                          grants: [],
+                        });
                       }}
                     >
                       <Plus aria-hidden="true" />
                       {msg("新建角色")}{" "}
                     </Button>
                   </div>
-                  {!!roles.data.length && (
-                    <SearchInput
-                      aria-label={msg("平台角色列表") + " · " + msg("筛选")}
-                      placeholder={msg("角色名称")}
-                      value={roleSearch}
-                      clearable={!!roleSearch}
-                      onClear={() => setRoleSearch("")}
-                      onChange={event => setRoleSearch(event.target.value)}
-                    />
+                  {!member && !!roles.data.length && <SearchInput aria-label={msg("平台角色列表") + " · " + msg("筛选")} placeholder={msg("角色名称")} value={term} clearable={!!term} onClear={() => setTerm("")} onChange={e => setTerm(e.target.value)} />}
+                  {member && (
+                    <input className="ma-role-filter" type="search" value={term}
+                      aria-label={msg("搜索平台角色")} placeholder={msg("搜索平台角色")}
+                      onChange={(event) => setTerm(event.target.value)} />
                   )}
                   <div
                     className="access-role-list"
                     role="group"
                     aria-label={msg("平台角色列表")}
                   >
-                    {matchingRoles.map((r) => (
+                    {matching.map((r) => (
                       <div className="access-role-row" key={r.id}>
                         <button
                           type="button"
                           aria-pressed={selected?.id === r.id}
                           disabled={busy}
-                          onClick={() => {
-                            setSelected(r);
-                            setEditorKey((k) => k + 1);
-                            save.reset();
-                          }}
+                          onClick={() => openRole(r)}
                         >
                           <span className="access-role-icon">
                             <ShieldCheck size={20} aria-hidden="true" />
@@ -258,15 +278,18 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
                       </div>
                     ))}
                   </div>
-                  {!roles.data.length && (
-                    <p className="muted access-empty">{msg("暂无平台角色")}</p>
+                  {!matching.length && (
+                    <div>
+                    <p className="muted access-empty">{term ? msg("暂无符合条件的记录") : msg("暂无平台角色")}</p>
+                    {term && <Button variant="outline" onClick={() => setTerm("")}>{msg("重置筛选")}</Button>}
+                    </div>
                   )}
-                  {!!roles.data.length && !matchingRoles.length && <p role="status" className="muted">{msg("没有匹配的选项")}</p>}
                 </div>
                 <Card className="access-editor-card">
                   <CardContent>
                     {selected ? (
                       <RoleEditor
+                        onDirty={member ? setDirty : undefined}
                         user={user}
                         key={`${selected.id}-${editorKey}`}
                         role={selected}
@@ -302,7 +325,7 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
               </div>
             </Tabs.Content>
             <Tabs.Content value="members">
-              <Members user={user} csrf={csrf} roles={roles.data} />
+              <Members user={user} csrf={csrf} roles={roles.data} confirmGrant={member} />
             </Tabs.Content>
             <Tabs.Content value="audit">
               <History user={user} />
@@ -310,6 +333,16 @@ function Management({ user, csrf }: { user: string; csrf: string }) {
           </>
         )}
       </Tabs.Root>
+      {switchTo && (
+        <Confirm
+          title={msg("放弃未保存的修改？")}
+          description={msg("切换至其他角色会丢失当前草稿。")}
+          confirmLabel={msg("放弃修改")}
+          busy={busy}
+          onClose={() => setSwitchTo(null)}
+          onConfirm={() => selectRole(switchTo)}
+        />
+      )}
       {removing && (
         <Confirm
           title={msg("删除“{0}”？", removing.name)}
@@ -327,10 +360,12 @@ function Members({
   user,
   csrf,
   roles,
+  confirmGrant,
 }: {
   user: string;
   csrf: string;
   roles: Role[];
+  confirmGrant: boolean;
 }) {
   const client = useQueryClient();
   const toast = useToast();
@@ -339,6 +374,7 @@ function Members({
   const [cursors, setCursors] = useState([""]);
   const [selected, setSelected] = useState<Member | null>(null);
   const [roleID, setRoleID] = useState("");
+  const [grant, setGrant] = useState<Role | null>(null);
   const [revoke, setRevoke] = useState<Role | null>(null);
   const members = useQuery({
     queryKey: ["access", "members", user, query, cursors.at(-1)],
@@ -352,6 +388,7 @@ function Members({
       assignRole(current!.user_id, role, enabled, csrf),
     onSuccess: async (_, v) => {
       setRevoke(null);
+      setGrant(null);
       setRoleID("");
       toast.success(v.enabled ? msg("角色已授予") : msg("角色已撤销"));
       await client.invalidateQueries({ queryKey: ["access"] });
@@ -515,8 +552,9 @@ function Members({
                     className="access-assign-form"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (roleID)
-                        assignment.mutate({ role: roleID, enabled: true });
+                      if (!roleID) return;
+                      if (confirmGrant) setGrant(roles.find((r) => r.id === roleID) ?? null);
+                      else assignment.mutate({ role: roleID, enabled: true });
                     }}
                   >
                     <label htmlFor="assignment-role">{msg("授予角色")}</label>
@@ -545,7 +583,7 @@ function Members({
                       {msg("授予")}{" "}
                     </Button>
                   </form>
-                  {assignment.error && !revoke && (
+                  {assignment.error && !revoke && !grant && (
                     <p role="alert" className="login-error">
                       {assignment.error.message}
                     </p>
@@ -560,6 +598,17 @@ function Members({
             </CardContent>
           </Card>
         </div>
+      )}
+      {grant && current && (
+        <Confirm
+          title={msg("授予“{0}”？", grant.name)}
+          description={msg("将此平台角色授予 {0} 所属账号。", current.name)}
+          confirmLabel={msg("授予")}
+          busy={assignment.isPending}
+          error={assignment.error?.message}
+          onClose={() => { setGrant(null); assignment.reset(); }}
+          onConfirm={() => assignment.mutate({ role: grant.id, enabled: true })}
+        />
       )}
       {revoke && current && (
         <Confirm
