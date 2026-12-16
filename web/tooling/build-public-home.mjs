@@ -9,6 +9,8 @@ const outDir = member ? (process.argv[3] ?? ".local/member-candidate") : "dist";
 if (member) {
   await build({
     logLevel: "error",
+    // Shared by the public home and deep links, only when member.html is built.
+    define: { "import.meta.env.SEAT_DUAL_ENTRY": "true" },
     build: {
       outDir,
       emptyOutDir: !process.argv[3],

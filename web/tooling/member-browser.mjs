@@ -132,9 +132,9 @@ async function desktop(admin) {
   await button(admin, "账户选项").click();
   await expect(
     admin.getByRole("menuitem", { name: "打开原页面" }),
-  ).toHaveAttribute("href", "/wallet?member=" + memberID);
+  ).toHaveAttribute("href", "/wallet?member=" + memberID + "#original");
   await admin.getByRole("menuitem", { name: "打开原页面" }).click();
-  await expect(admin).toHaveURL(origin + "/wallet?member=" + memberID);
+  await expect(admin).toHaveURL(origin + "/wallet?member=" + memberID + "#original");
   await expect(admin.locator("html[data-live-member]")).toHaveCount(0);
   // The original wallet opens the first role. The new overview adds both.
   await expect(main(admin)).toContainText("Pilot 202");
@@ -420,6 +420,12 @@ async function previewSwitch() {
     const pilot = await pageFor("member", width, width === 390 ? 844 : 1080);
     try {
       await pilot.goto(origin + original);
+      await expect(pilot).toHaveURL(origin + "/member.html#" + original);
+      await expect(main(pilot)).toContainText("追击赏金");
+      await button(pilot, "账户选项").click();
+      await pilot.getByRole("menuitem", { name: "打开原页面" }).click();
+      await expect(pilot).toHaveURL(origin + original + "#original");
+      await pilot.reload();
       const link = activate(pilot);
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute("href", "/member.html#" + original);
@@ -428,6 +434,13 @@ async function previewSwitch() {
       await link.click();
       await expect(pilot).toHaveURL(origin + "/member.html#" + original);
       await expect(main(pilot)).toContainText("追击赏金");
+      await pilot.goto(origin + "/account");
+      await expect(pilot).toHaveURL(origin + "/member.html#/account");
+      await expect(main(pilot)).toContainText("生成入群绑定码");
+      await pilot.goto(origin + "/");
+      await pilot.getByRole("link", { name: "进入工作台" }).click();
+      await expect(pilot).toHaveURL(origin + "/member.html#/workspace");
+      await expect(main(pilot)).toContainText("常用入口");
     } finally {
       await pilot.context().close();
     }
@@ -446,7 +459,7 @@ async function previewSwitch() {
   } finally {
     await other.context().close();
   }
-  console.log("PASS preview link on desktop and phone, original routes for non-participants");
+  console.log("PASS new default on desktop and phone, home, account, deep links, explicit return and excluded accounts");
 }
 
 async function run() {

@@ -2,7 +2,7 @@
 
 2026-12-17 · [成员区 9.1–9.13](ui/member-foundation.md) 已在独立业务入口接入工作台、钱包、我的角色、审批中心、舰船损失、军团福利、兑换中心、军团考勤（含集结）、成员、建筑管理、舰船配置、技能管理、合同、物品估价、快递服务、贷款看板、贷款办理、LP 兑换查询、意见反馈、使用帮助、军团运营、奖励库、预警平台、权限管理、ESI 同步、提醒、QQ 机器人和系统状态，共 28 条成员路由。`foundation.html` 保留组件预览。9.9 使用隔离 PostgreSQL 和真实 Go 接口验证桌面、手机视口及关键写入，详见[联调记录](ui/member-foundation.md#member-integration)。9.10 新增[独立本机测试站](development.md#member-stage)，使用四个隔离演示账号。[9.11.1](ui/member-foundation.md#member-welfare-check) 在隔离库核对补损申请、审批回退及合同状态，已通过正式站 EVE 登录并只读核对当前设置，真实游戏合同和真机操作仍待验证。
 
-[9.14 全员发布](history/member-all-release-20261217.md) 已部署正式前后端。所有登录成员可在顶部选择“体验新版”，在账户菜单选择“打开原页面”返回。默认仍打开原版，业务权限保持不变。
+[9.14 全员发布](history/member-all-release-20261217.md) 已部署正式前后端。后续[默认入口调整](ui/member-preview.md)让已登录成员自动进入新版，可从账户菜单选择“打开原页面”返回原版。保留原有业务权限和登录目标。
 
 [9.12.2 联调](ui/member-integration.md) 已合并 `ceee8cb` 的后端和业务改动，本地数据库更新至迁移 120。生产只读核对，测试写入使用独立 PostgreSQL。保留[9.12.1 的 28 条路由对照](ui/member-parity.md)。
 

@@ -7,7 +7,11 @@ import { usePageMetadata } from "@/app/page-metadata";
 
 // Only the reviewed, local introduction is public. Do not fetch the private
 // module catalog or management context before entering the member application.
-const MemberApp = lazy(() => import("@/app/member-app"));
+const MemberApp = lazy(() =>
+  import.meta.env.SEAT_DUAL_ENTRY === true
+    ? import("@/app/member-entry")
+    : import("@/app/member-app"),
+);
 
 export default function App() {
   const location = useLocation();

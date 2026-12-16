@@ -1185,7 +1185,7 @@ bash /opt/glorynavy/releases/v0.1.0/deploy/activate-release.sh v0.1.0
 
 [9.12.5 网关变更](ui/member-rollout.md)已随[9.14 全员发布](history/member-all-release-20261217.md)部署。上线时需配套更新站点静态规则、激活脚本和[文件轮换](storage-retention.md)。在网关容器内确认旧站点目录可读，并先检查配置。切换和回退都使用支持 `previous-static` 的激活脚本，参数传目标版本。该链接只为上一版带哈希的 JS 和 CSS 提供回退，不能用它恢复 HTML、后端或数据库。默认发布包不含新版入口。
 
-[9.13 按账号试用新版](ui/member-preview.md)提供可选构建方式。在满足原发布条件后，使用 `node scripts/build-release.mjs v0.1.0-preview-example --member-preview` 生成含两套入口的产物（版本号仅作示例）。检查 `release.json` 的 `member_preview`、分支、提交、工作区清洁状态与完整校验清单。初次启用保持 `MEMBER_PREVIEW_ALL=false`、`MEMBER_PREVIEW_ACCOUNTS` 为空，确认网关已提供两套页面后再按批准范围配置。全员开放设 `MEMBER_PREVIEW_ALL=true` 并重启应用。关闭时先将全员开关设为 `false`、清空账号名单并重启应用，核对原入口后再决定是否回切静态包。
+[9.13 按账号试用新版](ui/member-preview.md)包含原版和新版。延续生产默认新版时，构建需保留 `--member-preview` 并开启全员开关。只更新前端时，无需重新启动已开启该开关的后端。在满足原发布条件后，使用 `node scripts/build-release.mjs v0.1.0-preview-example --member-preview` 生成含两套入口的产物（版本号仅作示例）。检查 `release.json` 的 `member_preview`、分支、提交、工作区清洁状态与完整校验清单。初次启用保持 `MEMBER_PREVIEW_ALL=false`、`MEMBER_PREVIEW_ACCOUNTS` 为空，确认网关已提供两套页面后再按批准范围配置。全员开放设 `MEMBER_PREVIEW_ALL=true` 并重启应用。关闭时先将全员开关设为 `false`、清空账号名单并重启应用，核对原入口后再决定是否回切静态包。
 
 首次创建的生产库与本地开发库分离。若选择迁移本地业务数据，先停止本地 API/worker，备份并迁移匹配的 `EVE_TOKEN_KEY` 和数据库；不得让两边同时刷新同一批 EVE refresh token。恢复后清除旧浏览器会话与未完成的 OAuth 登录事务，再检查 River 任务恢复。此操作需按实际数据选择执行，不能假定已迁移。
 

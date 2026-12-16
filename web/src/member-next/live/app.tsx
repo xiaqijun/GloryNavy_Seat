@@ -184,7 +184,7 @@ function Site({ session }: { session: Session }) {
     page &&
     ["eve.contracts", "market.appraisal", "courier.service"].includes(page.id);
   const directory = path === "/services";
-  const old = page ? page.path + search : "/workspace";
+  const old = (page ? page.path + search : "/workspace") + "#original";
   const accessCheck =
     registered?.permission === "approval.self" ? approval : management.access;
   const checking =
