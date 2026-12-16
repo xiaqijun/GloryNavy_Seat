@@ -44,4 +44,4 @@ node scripts/build-release.mjs v0.1.0-preview-example --member-preview
 
 ## 尚未验证
 
-本次没有让实际成员试用，也未把生产登录回调指向测试站。上线前仍需用独立测试应用验证新版真实 EVE 回调，并在真机上完成验收。Linux 文件锁、网关挂载与轮换复核见 [9.14 预检](member-production-check.md)。
+[默认入口发布记录](../history/member-default-20261217.md)已包含正式站登录会话验证。真实 EVE 重新登录及手机真机仍待验收。Linux 文件锁、网关挂载与轮换复核见 [9.14 预检](member-production-check.md)。
