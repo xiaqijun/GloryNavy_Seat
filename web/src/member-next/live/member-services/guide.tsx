@@ -1,6 +1,12 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowUpRight, Printer, ChevronRight } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Printer,
+  ChevronRight,
+  BookOpen,
+} from "lucide-react";
 import { msg, getLocale } from "@/lib/i18n";
 import guide from "@/modules/system/help-content.json";
 import { IconAction } from "@/components/ui/icon-action";
@@ -62,6 +68,7 @@ export default function Guide({ nav }: { nav: MemberNavigation }) {
                         patch({ topic: article.id });
                       }}
                     >
+                      <BookOpen size={16} aria-hidden="true" />
                       <span>
                         {msg(article.title)}
                         {keyword.trim() && <small>{excerpt}</small>}

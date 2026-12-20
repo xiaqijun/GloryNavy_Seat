@@ -1,3 +1,4 @@
+import { Distribution } from "@/member-next/live/distribution";
 import { msg, getLocale } from "@/lib/i18n";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -123,15 +124,17 @@ export function Workspace({ csrf, member = false }: { csrf: string; member?: boo
   return (
     <div className="sentry-page">
       {!member && <PageHeading title={msg("预警平台")} className="sentry-heading" />}
-      {member && q.isSuccess && !items.length && !create.isError && <div className="sentry-state"><Button disabled={create.isPending || create.isSuccess} onClick={() => create.mutate()}>{msg("创建预警密钥")}</Button></div>}
       {rotate.error && <p role="alert">{rotate.error.message}</p>}
       {q.isError && <div className="sentry-state" role="alert">{q.error.message}<Button variant="outline" onClick={() => void q.refetch()}>{msg("重试")}</Button></div>}
       {q.isSuccess && create.isError && (!items.length || items[0].status === "sync_error") && <div className="sentry-state" role="alert"><span>{create.error.message || msg("密钥准备失败")}</span><Button variant="outline" onClick={retryAutoCreate}>{msg("重试")}</Button></div>}
-      <AlertUsagePanel member={member} csrf={csrf} keyActions={items.map((key) => <span className="sentry-key-actions" key={key.id} role="group" aria-label={key.name || key.prefix}>
+      <AlertUsagePanel member={member} csrf={csrf} keyActions={<>
+{member && q.isSuccess && !items.length && !create.isError && <Button disabled={create.isPending || create.isSuccess} onClick={() => create.mutate()}>{msg("创建预警密钥")}</Button>}
+      {items.map((key) => <span className="sentry-key-actions" key={key.id} role="group" aria-label={key.name || key.prefix}>
         {items.length > 1 && <strong>{key.name || key.prefix}</strong>}
         <Button variant="outline" disabled={key.status !== "active" || rotate.isPending} onClick={() => copyCardSecret(key.id)} aria-label={msg("复制密钥")}><Copy aria-hidden="true" />{msg(copied === key.id ? "已复制" : "复制密钥")}</Button>
         <Button onClick={() => refreshKey(key.id)} disabled={key.status !== "active" || rotate.isPending} aria-busy={rotate.isPending}><RefreshCw aria-hidden="true" />{msg("更新密钥")}</Button>
-      </span>)} />
+      </span>)}
+    </>} />
     </div>
   );
 }
@@ -227,6 +230,7 @@ function AlertUsagePanel({ csrf, keyActions, member }: { csrf: string; keyAction
       ) : (
         <p className="sentry-usage-loading" role="status">{msg("正在读取收费配置")}</p>
       )}
+      <div className={member ? "mn-card mt-usage-records" : undefined}>
       {member && <div className="mn-segments" role="group" aria-label={msg("流水类型")}>
         {[["all", msg("全部")], ["cost", msg("预警消费")], ["reward", msg("监控奖励")]].map(([id, label]) =>
           <button type="button" key={id} aria-pressed={kind === id} onClick={() => { setKind(id); setBefore(""); }}>{label}</button>
@@ -251,6 +255,11 @@ function AlertUsagePanel({ csrf, keyActions, member }: { csrf: string; keyAction
           <Button variant="outline" disabled={!page.data?.next_cursor} onClick={() => setBefore(page.data?.next_cursor || "")}>{msg("更早记录")}</Button>
         </div>
       )}
+      </div>
+      {member && page.isSuccess && rewards.isSuccess &&
+        <Distribution title={msg("时长") + " · " + msg("小时")} points={rows.slice().reverse().map(row => ({
+          label: row.system_name + " " + date(row.started_at), value: row.duration_seconds / 3600,
+        }))} />}
     </section>
   );
 }

@@ -241,18 +241,23 @@ export function Compose({
       busy={mutation.isPending || screenshots.busy}
       className="feedback-modal"
       footer={
-        <Button
-          form="feedback-create"
-          type="submit"
-          disabled={
-            mutation.isPending ||
-            screenshots.busy ||
-            !title.trim() ||
-            !body.trim()
-          }
-        >
-          {mutation.isPending ? msg("正在提交") : msg("提交")}
-        </Button>
+        <>
+          <Button type="button" variant="outline" disabled={mutation.isPending || screenshots.busy} onClick={close}>
+            {msg("取消")}
+          </Button>
+          <Button
+            form="feedback-create"
+            type="submit"
+            disabled={
+              mutation.isPending ||
+              screenshots.busy ||
+              !title.trim() ||
+              !body.trim()
+            }
+          >
+            {mutation.isPending ? msg("正在提交") : msg("提交")}
+          </Button>
+        </>
       }
     >
       <form

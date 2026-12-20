@@ -121,8 +121,27 @@ function Tasks({
   const next = list.data?.next_cursor;
   const current =
     list.data?.targets.find((t) => t.id === history?.id) ?? history;
+  const tasks = list.data?.targets;
+  const counts = [
+    [msg("本页任务"), tasks?.length],
+    [
+      msg("需要处理"),
+      tasks?.filter((t) => t.state === "blocked" || t.state === "failed")
+        .length,
+    ],
+    [msg("同步中"), tasks?.filter((t) => t.state === "running").length],
+    [msg("已排队"), tasks?.filter((t) => t.state === "queued").length],
+  ] as const;
   return (
     <>
+      <div className="mn-card mt-strip mt-sync">
+        {counts.map(([title, count]) => (
+          <div key={title}>
+            <span>{title}</span>
+            <b>{count ?? "—"}</b>
+          </div>
+        ))}
+      </div>
       <div className="ma-row">
         <form
           className="ma-actions"

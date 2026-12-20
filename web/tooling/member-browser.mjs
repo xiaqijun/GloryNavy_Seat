@@ -127,8 +127,94 @@ async function desktop(admin) {
       expect(table.x).toBeCloseTo(tabs.x, 0);
       await expect(admin.locator(".approval-table-wrap")).toBeInViewport({ ratio: 0.99 });
     }
-    if (path === "operations")
+    if (path === "operations") {
+      await expect(admin.locator(".mt-watch")).toBeInViewport({ ratio: 0.99 });
+      await button(admin, "运营报表").click();
+      await expect(admin.locator(".operations-queue")).toBeVisible();
       await expect(main(admin)).toContainText("暂无公开快照");
+      await button(admin, "运营概览").click();
+    }
+    if (path === "contracts") {
+      const scope = await admin.locator(".contract-scope-bar").boundingBox();
+      const tools = await admin.locator(".contract-toolbar").boundingBox();
+      expect(Math.abs(scope.y - tools.y)).toBeLessThan(3);
+      expect(scope.x + scope.width).toBeLessThanOrEqual(tools.x);
+      await expect(admin.locator(".contract-pager")).toBeInViewport({
+        ratio: 0.99,
+      });
+    }
+    if (path === "account") {
+      const profile = await admin.locator(".lm-profile").boundingBox();
+      const roster = await admin.locator(".lm-roster").boundingBox();
+      expect(profile.x + profile.width).toBeLessThan(roster.x);
+      expect(Math.abs(profile.y - roster.y)).toBeLessThan(2);
+      expect(Math.abs(profile.width - 425)).toBeLessThan(2);
+    }
+    if (path === "members") {
+      // Secondary toolbar actions must not submit the search or discard the selected member.
+      await button(admin, "查看 Pilot 202").click();
+      const profile = admin.locator(".co-profile");
+      await expect(profile).toContainText("Pilot 203");
+      const selected = admin.url();
+      await admin.locator('.co-bar input[aria-label="搜索成员"]').fill("Pilot 101");
+      await button(main(admin), "清理规则").click();
+      await expect(admin.getByRole("dialog")).toBeVisible();
+      await admin.keyboard.press("Escape");
+      await expect(admin.getByRole("dialog")).toBeHidden();
+      await expect(admin).toHaveURL(selected);
+      await button(main(admin), "刷新").click();
+      await expect(button(main(admin), "刷新")).toBeEnabled();
+      await expect(admin).toHaveURL(selected);
+      await expect(profile.getByRole("link", { name: "查看钱包" })).toHaveAttribute(
+        "href", "#/wallet?member=" + memberID + "&owner=202",
+      );
+    }
+    if (path === "loans/operations") {
+      await expect(
+        admin.locator(".mt-loan-cases .mt-distribution"),
+      ).toBeInViewport({ ratio: 0.99 });
+      await button(admin, "出借记录").click();
+      await expect(admin.locator(".ms-ledger aside")).toBeVisible();
+      await button(admin, "我的贷款").click();
+      await expect(admin.locator(".ms-ledger aside")).toBeHidden();
+    }
+    if (path === "community") {
+      await admin.locator(".mt-bot-summary > summary").click();
+      await expect(button(admin, "保存 QQ 配置")).toBeVisible();
+      await admin.locator(".mt-bot-summary > summary").click();
+      await expect(admin.locator(".mt-qq-history")).toBeVisible();
+    }
+    if (path === "attendance") {
+      const create = button(main(admin), "创建活动");
+      await create.click();
+      const modal = admin.getByRole("dialog", { name: "创建活动" });
+      await expect(modal).toBeVisible();
+      await expect(modal.locator("footer")).toBeInViewport({ ratio: 0.99 });
+      const name = await modal.getByLabel("活动名称").boundingBox();
+      const corporation = modal.locator(".ui-select-trigger").first();
+      const selector = await corporation.boundingBox();
+      expect(name.x + name.width).toBeLessThan(selector.x);
+      await corporation.click();
+      await expect(admin.getByRole("listbox")).toBeVisible();
+      await admin.keyboard.press("Escape");
+      await expect(admin.getByRole("listbox")).toBeHidden();
+      await expect(modal).toBeVisible();
+      await button(modal, "取消").click();
+      await expect(create).toBeFocused();
+    }
+    if (path === "feedback" || path === "rewards") {
+      const label = path === "feedback" ? "提交反馈" : "新增奖励";
+      await button(main(admin), label).first().click();
+      const panel = admin.getByRole("dialog", { name: label });
+      await expect(panel).toBeVisible();
+      await expect.poll(async () => {
+        const box = await panel.boundingBox();
+        return Math.round(box.x + box.width);
+      }).toBe(admin.viewportSize().width);
+      await expect(panel.locator("footer")).toBeInViewport({ ratio: 0.99 });
+      await admin.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+    }
     if (path === "structures") {
       await expect(main(admin)).toContainText("24 小时内");
       await admin.getByRole("button", { name: /只看告警/ }).click();
@@ -143,6 +229,17 @@ async function desktop(admin) {
   await expect(main(admin)).toContainText("暂无匹配的同步任务");
   await admin.goBack();
   await expect(main(admin)).toContainText("连接正常");
+  const memberScope = "contracts?member=" + memberID + "&kind=character&owner=202&q=9001";
+  await check(admin, memberScope, "QA 运输物资");
+  await main(admin).locator(".contract-title-link").first().click();
+  const contract = admin.getByRole("dialog", { name: "合同详情" });
+  await expect(contract).toContainText("Pilot 202");
+  await expect(contract.locator(".sv-contract-estimate")).toHaveCount(0);
+  await expect(main(admin).locator(".contract-list-card")).toBeAttached();
+  await admin.keyboard.press("Escape");
+  await expect(contract).toBeHidden();
+  await expect(admin).toHaveURL(origin + "/member.html#/" + memberScope);
+  await expect(main(admin).locator(".contract-title-link").first()).toBeFocused();
   await check(admin, "wallet?member=" + memberID, "1,244,568");
   await button(admin, "账户选项").click();
   await expect(
@@ -168,6 +265,22 @@ async function mobile(p) {
   for (const v of ["10,000", "-1,000", "1,234,567"])
     await expect(main(p)).toContainText(v);
   await check(p, "contracts", "QA 运输物资");
+  await main(p).locator(".contract-title-link").first().click();
+  const contract = p.getByRole("dialog", { name: "合同详情" });
+  await expect(contract).toContainText("50,000");
+  await expect(contract).toContainText("Pilot 202");
+  expect(await contract.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  await button(contract, "关闭").click();
+  await expect(contract).toBeHidden();
+  await expect(main(p)).toContainText("QA 运输物资");
+  await check(p, "feedback", "提交反馈");
+  await button(main(p), "提交反馈").first().click();
+  const panel = p.getByRole("dialog", { name: "提交反馈" });
+  await expect(panel).toBeVisible();
+  await expect(button(panel, "提交")).toBeInViewport({ ratio: 0.99 });
+  expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  await button(panel, "取消").click();
+  await expect(panel).toBeHidden();
   await check(p, "attendance", "暂无活动记录");
   await expect(main(p)).not.toContainText("QA 外团活动");
   await check(p, "structures", "暂无可查看的建筑");

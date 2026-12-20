@@ -1,4 +1,6 @@
 import { PageTitle } from "@/app/page-title";
+import { Distribution } from "@/member-next/live/distribution";
+import { structures } from "@/modules/structures/api";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
@@ -305,6 +307,16 @@ export function OperationsWorkspace({ user, member }: { user: string; member?: {
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
+  const sites = useQuery({
+    queryKey: ["operations", "structures", user, corpId],
+    queryFn: ({ signal }) => structures(corpId, signal),
+    enabled: !!member?.structures && !!corpId,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    retry: false,
+  });
+  const buildings = sites.data?.items.filter(s => s.corporation_id === corpId) ?? [];
+  const [showReports, setShowReports] = useState(false);
   const allianceFulfillment = useQuery({
     queryKey: ["operations", "alliance-pap-fulfillment", user],
     queryFn: ({ signal }) => getAlliancePAPFulfillment(signal),
@@ -415,7 +427,7 @@ export function OperationsWorkspace({ user, member }: { user: string; member?: {
   const activeView = views.find(({ id }) => id === params.get("view"))?.id ?? "overview";
   const queries = [
     catalog, context, pap, allianceFulfillment, online, events, approval, finance, financeTrend,
-    incomeTrend, taxRanking, welfareContext, welfareCases, publicCorp, publicActivity,
+    incomeTrend, taxRanking, welfareContext, welfareCases, publicCorp, publicActivity, sites,
   ].filter((query) => query.isEnabled);
   const refreshing = queries.some((query) => query.isFetching);
   const refresh = () => {
@@ -441,6 +453,9 @@ export function OperationsWorkspace({ user, member }: { user: string; member?: {
               <Select label={msg("选择军团")} value={selectedCorpId} onValueChange={setSelectedCorp} options={corpOptions} />
             )}
             {member?.structures && <Link className="operations-link" to={"/structures?corporation_id=" + encodeURIComponent(corpId)}>{msg("建筑管理")} <ArrowUpRight size={15} aria-hidden="true" /></Link>}
+            <button type="button" className="operations-link" aria-pressed={showReports} onClick={() => setShowReports(!showReports)}>
+              {showReports ? msg("运营概览") : msg("运营报表")}
+            </button>
             <IconAction label={msg("刷新运营数据")} disabled={refreshing} onClick={refresh}>
               <RefreshCw className={context.isFetching ? "is-spinning" : ""} />
             </IconAction>
@@ -452,6 +467,31 @@ export function OperationsWorkspace({ user, member }: { user: string; member?: {
           <Metric icon={Activity} label={msg("近 7 日在线成员")} value={onlineValue == null ? "—" : number(onlineValue)} hint={online.data ? msg("在线时长 {0}", hours(online.data.seconds)) : msg("等待采样")} to="/attendance?view=online" />
           {review && <Metric icon={ClipboardCheck} label={msg("待审批")} value={queueCount(queue, "pending")} hint={queue?.unavailable.length ? msg("部分来源不可用") : msg("管理员待办")} to="/approvals?view=pending" />}
         </section>
+        {!showReports && <div className="operations-grid mt-overview">
+          <Card className="operations-panel">
+            <header><h2>{msg("近 7 日在线时长趋势")}</h2><Link className="operations-link" to="/attendance?view=online">{msg("查看考勤")} ↗</Link></header>
+            {!online.isSuccess ? <Feedback error={online.error ?? undefined} retry={() => void online.refetch()} /> :
+              !online.data.days.length ? <p className="operations-empty">{msg("暂无数据")}</p> :
+              <Distribution title={msg("在线时长")} points={online.data.days.map(d => ({ label: d.date.slice(5), value: d.seconds / 3600, unit: msg("小时") }))} />}
+          </Card>
+          <Card className="operations-panel">
+            <header><h2>{msg("近期活动")}</h2><Link to="/attendance" className="operations-link">{msg("查看考勤")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
+            {!events.isSuccess ? <Feedback error={events.error ?? undefined} retry={() => void events.refetch()} /> : recentEvents.length === 0 ? <p className="operations-empty">{msg("暂无活动记录")}</p> : <div className="operations-event-list">{recentEvents.map((event) => <Link to={`/attendance?view=events&event=${event.id}`} key={event.id}><span className="operations-event-copy"><strong>{event.title}</strong><small>{date(event.starts_at)}</small></span><span className="operations-event-meta"><StateBadge state={event.state} upcoming={Date.parse(event.starts_at) > events.dataUpdatedAt} /><span>{event.participants} {msg("人")}</span></span><ArrowUpRight size={16} aria-hidden="true" /></Link>)}</div>}
+          </Card>
+          {member.structures && <Card className="operations-panel mt-watch">
+            <header><h2>{msg("建筑管理")}</h2><Link className="operations-link" to={"/structures?corporation_id=" + encodeURIComponent(corpId)}>{msg("建筑管理")} ↗</Link></header>
+            {!sites.isSuccess ? <Feedback error={sites.error ?? undefined} retry={() => void sites.refetch()} /> :
+              !buildings.length ? <p className="operations-empty">{msg("暂无数据")}</p> :
+              <div className="mt-watch-list"><table>
+                <thead><tr><th>{msg("建筑")}</th><th>{msg("星系")}</th><th>{msg("类型")}</th><th>{msg("燃料到期")}</th></tr></thead>
+                <tbody>{buildings.map(s => <tr key={s.kind + s.id}>
+                  <td>{s.name || msg("未命名建筑")}</td><td>{s.solar_system_name || "—"}</td>
+                  <td>{s.type_name || s.kind}</td><td>{s.fuel_expires ? date(s.fuel_expires) : "—"}</td>
+                </tr>)}</tbody>
+              </table></div>}
+          </Card>}
+        </div>}
+        <div hidden={!showReports}>
         <div className="operations-grid">
           {review && <Card className="operations-panel operations-queue">
             <header><h2>{member ? msg("全部可见待办") : msg("待办分布")}</h2><Link to="/approvals" className="operations-link">{msg("查看审批中心")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
@@ -516,10 +556,7 @@ export function OperationsWorkspace({ user, member }: { user: string; member?: {
               ? <Feedback error={welfareContext.error} retry={() => void welfareContext.refetch()} />
               : welfareContext.isSuccess && <p className="operations-public-note">{welfareContext.data.loss_quotas?.length ? msg("按本月补损案件与当前规则统计") : msg("补损额度未配置")}</p>}
           </Card>}
-          <Card className="operations-panel">
-            <header><h2>{msg("近期活动")}</h2><Link to="/attendance" className="operations-link">{msg("查看考勤")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
-            {!events.isSuccess ? <Feedback error={events.error ?? undefined} retry={() => void events.refetch()} /> : recentEvents.length === 0 ? <p className="operations-empty">{msg("暂无活动记录")}</p> : <div className="operations-event-list">{recentEvents.map((event) => <Link to={`/attendance?view=events&event=${event.id}`} key={event.id}><span className="operations-event-copy"><strong>{event.title}</strong><small>{date(event.starts_at)}</small></span><span className="operations-event-meta"><StateBadge state={event.state} upcoming={Date.parse(event.starts_at) > events.dataUpdatedAt} /><span>{event.participants} {msg("人")}</span></span><ArrowUpRight size={16} aria-hidden="true" /></Link>)}</div>}
-          </Card>
+
           <Card className="operations-panel operations-public">
             <header><h2>{msg("公开运营")}</h2><a href="/#strength" className="operations-link">{msg("查看公开资料")} <ArrowUpRight size={15} aria-hidden="true" /></a></header>
             <div className="operations-public-grid">
@@ -531,6 +568,7 @@ export function OperationsWorkspace({ user, member }: { user: string; member?: {
           </Card>
         </div>
         {isPublicCorp && publicCorp.data && <p className="operations-updated">{msg("公开军团数据更新于 {0}", date(publicCorp.data.updated_at))}</p>}
+        </div>
       </div>
     );
   }

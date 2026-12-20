@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiFetch, APIError, getData } from "@/lib/http";
 import { msg } from "@/lib/i18n";
 import { minor } from "@/modules/welfare/api";
-import { Button } from "@/components/ui/button";
+import { FormDialog } from "@/components/ui/form-dialog";
 import { Modal } from "@/components/ui/dialog";
 
 type Config = { amount_minor: number; version: number };
@@ -27,22 +27,13 @@ export function RewardSettings({
     queryFn: ({ signal }) =>
       getData("/api/v1/feedback/reward-settings", isConfig, signal),
   });
-  return (
-    <Modal title={msg("反馈奖励设置")} close={close}>
-      {q.isError ? (
-        <p role="alert">{q.error.message}</p>
-      ) : !q.data ? (
-        <p role="status">{msg("正在读取")}</p>
-      ) : (
-        <ConfigForm
-          key={q.data.version}
-          config={q.data}
-          csrf={csrf}
-          saved={close}
-        />
-      )}
-    </Modal>
-  );
+  if (q.isError || !q.data)
+    return (
+      <Modal title={msg("反馈奖励设置")} close={close} className="mn-detail">
+        {q.isError ? <p role="alert">{q.error.message}</p> : <p role="status">{msg("正在读取")}</p>}
+      </Modal>
+    );
+  return <ConfigForm key={q.data.version} config={q.data} csrf={csrf} saved={close} />;
 }
 function ConfigForm({
   config,
@@ -83,18 +74,13 @@ function ConfigForm({
     onSuccess: saved,
   });
   return (
-    <form
+    <FormDialog
+      title={msg("反馈奖励设置")}
       className="feedback-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (
-          !mutation.isPending &&
-          Number.isSafeInteger(value) &&
-          value >= 0 &&
-          value <= 1e12
-        )
-          mutation.mutate();
-      }}
+      close={saved}
+      busy={mutation.isPending}
+      disabled={!Number.isSafeInteger(value) || value < 0 || value > 1e12}
+      onSubmit={() => mutation.mutate()}
     >
       <label>
         {msg("采纳奖励 / 果壳币")}
@@ -113,17 +99,6 @@ function ConfigForm({
       {amount !== "" && !Number.isSafeInteger(value) && <p role="alert">{msg("金额最多保留两位小数")}</p>}
       {Number.isSafeInteger(value) && value > 1e12 && <p role="alert">{msg("金额超出范围")}</p>}
       {mutation.isError && <p role="alert">{mutation.error.message}</p>}
-      <Button
-        type="submit"
-        disabled={
-          mutation.isPending ||
-          !Number.isSafeInteger(value) ||
-          value < 0 ||
-          value > 1e12
-        }
-      >
-        {msg("保存")}
-      </Button>
-    </form>
+    </FormDialog>
   );
 }

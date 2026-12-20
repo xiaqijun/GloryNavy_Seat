@@ -13,6 +13,8 @@ import "@/components/ui/dialog.css";
 import "../ui.css";
 import "../shell.css";
 import "./live.css";
+import "./templates.css";
+import "./overlays.css";
 
 initializeLocale();
 const stop = initializeTheme();

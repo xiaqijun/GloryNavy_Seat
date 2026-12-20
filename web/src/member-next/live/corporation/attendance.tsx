@@ -15,7 +15,7 @@ import {
 import { Workspace, CreateForm, EventDetail } from "@/modules/attendance/page";
 import { BattlePanel } from "@/modules/attendance/battle-panel";
 import { StarLocation } from "@/modules/attendance/location";
-import { Button, Select, Modal, SearchBox, Status, StateBlock } from "../../ui";
+import { Button, Select, SearchBox, Status, StateBlock } from "../../ui";
 import { Failure, Loading, Refresh } from "../shared";
 import { Paging } from "../operations/common";
 import { useBusinessParams } from "../operations/params";
@@ -268,27 +268,21 @@ function EventBrowser({
         }
       />
       {create && context.corporations.length > 0 && (
-        <Modal
-          title={msg("创建活动")}
-          className="attendance-dialog"
-          size="compact"
+        <CreateForm
           close={() => show(false)}
-        >
-          <CreateForm
-            csrf={csrf}
-            context={sourceContext}
-            done={(id) => {
-              show(false);
-              filter("");
-              change("");
-              turn([""]);
-              void client.invalidateQueries({
-                queryKey: ["attendance", "events", user],
-              });
-              select(id);
-            }}
-          />
-        </Modal>
+          csrf={csrf}
+          context={sourceContext}
+          done={(id) => {
+            show(false);
+            filter("");
+            change("");
+            turn([""]);
+            void client.invalidateQueries({
+              queryKey: ["attendance", "events", user],
+            });
+            select(id);
+          }}
+        />
       )}
     </>
   );

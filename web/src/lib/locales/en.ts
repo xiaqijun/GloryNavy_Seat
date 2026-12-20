@@ -1,5 +1,12 @@
 // Chinese source text is the stable message key. Keep interpolation placeholders intact.
 export const english: Record<string, string> = {
+  "本页成员": "Members on this page",
+  "本页任务": "Tasks on this page",
+  "运营报表": "Operations reports",
+  "本页损失": "Losses on this page",
+  "本页损失趋势": "Loss trend on this page",
+  "本页借款本金": "Loan principal on this page",
+  "本页单位收益": "ISK per LP on this page",
   "本月收支": "Monthly cash flow",
   "本月净收支": "Net cash flow this month",
   "已缴军团税": "Corporation tax paid",

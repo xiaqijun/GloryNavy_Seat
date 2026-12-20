@@ -122,9 +122,15 @@ export function Management({ user, csrf, member = false }: { user: string; csrf:
     queryKey: ["access", "catalog", user],
     queryFn: ({ signal }) => getPermissions(signal),
   });
-  const [selected, setSelected] = useState<Role | null>(null);
+  const [chosenRole, setSelected] = useState<Role | null>(null);
+  const selected = chosenRole ?? (member ? roles.data?.[0] ?? null : null);
   const [dirty, setDirty] = useState(false);
   const [switchTo, setSwitchTo] = useState<Role | null>(null);
+  // Keep the same role while the first editor has unsaved changes.
+  const markDirty = (changed: boolean) => {
+    if (changed && !chosenRole && selected) setSelected(selected);
+    setDirty(changed);
+  };
   function openRole(next: Role) {
     if (member && next.id === selected?.id) return;
     if (member && dirty && selected) {
@@ -170,10 +176,27 @@ export function Management({ user, csrf, member = false }: { user: string; csrf:
   const matching = roles.data?.filter((role) =>
     role.name.toLocaleLowerCase().includes(term.trim().toLocaleLowerCase()),
   ) ?? [];
+  const newRoleButton = (
+    <Button
+      disabled={busy}
+      onClick={() => {
+        openRole({
+          id: crypto.randomUUID(),
+          name: "",
+          version: "0",
+          grants: [],
+        });
+      }}
+    >
+      <Plus aria-hidden="true" />
+      {msg("新建角色")}{" "}
+    </Button>
+  );
   return (
     <div className="access-page">
       <div className="page-heading">
         {!member && <h1>{msg("权限管理")}</h1>}
+        {member && tab === "roles" && roles.isSuccess && permissions.isSuccess && newRoleButton}
         <IconAction
           label={msg("刷新权限管理")}
           disabled={busy}
@@ -214,20 +237,7 @@ export function Management({ user, csrf, member = false }: { user: string; csrf:
                     <span className="muted">
                       {matching.length} {msg("个角色")}
                     </span>
-                    <Button
-                      disabled={busy}
-                      onClick={() => {
-                        openRole({
-                          id: crypto.randomUUID(),
-                          name: "",
-                          version: "0",
-                          grants: [],
-                        });
-                      }}
-                    >
-                      <Plus aria-hidden="true" />
-                      {msg("新建角色")}{" "}
-                    </Button>
+                    {!member && newRoleButton}
                   </div>
                   {!member && !!roles.data.length && <SearchInput aria-label={msg("平台角色列表") + " · " + msg("筛选")} placeholder={msg("角色名称")} value={term} clearable={!!term} onClear={() => setTerm("")} onChange={e => setTerm(e.target.value)} />}
                   {member && (
@@ -289,7 +299,7 @@ export function Management({ user, csrf, member = false }: { user: string; csrf:
                   <CardContent>
                     {selected ? (
                       <RoleEditor
-                        onDirty={member ? setDirty : undefined}
+                        onDirty={member ? markDirty : undefined}
                         user={user}
                         key={`${selected.id}-${editorKey}`}
                         role={selected}

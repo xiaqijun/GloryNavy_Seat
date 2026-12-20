@@ -100,12 +100,15 @@ export function paneSize(
   preferred?: number,
 ) {
   if (kind === "fittings" || kind === "feedback") {
-    const max = Math.min(520, Math.floor(container * 0.45));
+    const max = Math.min(
+      kind === "feedback" ? 720 : 520,
+      Math.floor(container * 0.45),
+    );
     const min = Math.min(256, max);
     const initial =
       preferred && Number.isFinite(preferred)
         ? preferred
-        : Math.round(container * 0.22);
+        : Math.round(container * (kind === "feedback" ? 0.34 : 0.22));
     return { min, max, width: Math.min(max, Math.max(min, initial)) };
   }
   const directory = kind === "members";

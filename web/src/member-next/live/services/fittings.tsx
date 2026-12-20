@@ -4,19 +4,33 @@ import { ArrowLeft, Copy, ChevronDown } from "lucide-react";
 import { msg } from "@/lib/i18n";
 import { memberDetailsPath } from "@/lib/use-member-character";
 import { useToast } from "@/components/ui/toast-context";
-import { Library, type BrowserProps, type SlotView } from "@/modules/fittings/library-page";
+import {
+  Library,
+  type BrowserProps,
+  type SlotView,
+} from "@/modules/fittings/library-page";
 import type { Session } from "@/modules/identity/api";
 import { Split } from "../corporation/split";
 import { useCompact } from "../corporation/hooks";
 import { Button } from "../../ui";
 import "../corporation/corporation.css";
 import "./services.css";
-function Browser({ children: [toolbar, list, details], selected }: BrowserProps) {
+function Browser({
+  children: [toolbar, list, details],
+  selected,
+}: BrowserProps) {
   return (
-    <>
-      {toolbar}
-      <Split kind="fittings" selected={selected} list={list} details={details} />
-    </>
+    <Split
+      kind="fittings"
+      selected={selected}
+      list={
+        <div className="mt-fitting-browser">
+          {toolbar}
+          {list}
+        </div>
+      }
+      details={details}
+    />
   );
 }
 const Slots: SlotView = ({ groups, eft }) => {

@@ -717,7 +717,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
                           )
                         }
                       >
-                        {msg("类型与编号")}
+                        {member ? msg("申请内容") : msg("类型与编号")}
                         {sort.startsWith("id_") ? (
                           sort === "id_desc" ? (
                             <ChevronDown size={14} aria-hidden="true" />
@@ -730,7 +730,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
                       </button>
                     </th>
                     <th>{msg("申请人")}</th>
-                    <th>{msg("项目或舰船")}</th>
+                    {!member && <th>{msg("项目或舰船")}</th>}
                     <th>{msg("金额与物品")}</th>
                     <th>{msg("状态")}</th>
                     <th
@@ -778,6 +778,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
                   {visibleBatches.map((batch) => (
                     <SettlementTableRow
                       key={`batch:${batch.id}`}
+                      member={member}
                       batch={batch}
                       selectable={tab === "fulfillment"}
                       mainAccount={
@@ -823,18 +824,11 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
                           />
                         </td>
                       )}
-                      <td>
-                        <strong>{typeLabel(v)}</strong>
-                        <small>#{v.id}</small>
-                      </td>
-                      <td>
-                        <strong>{v.applicant || v.recipient || "—"}</strong>
-                        {v.applicant && v.applicant !== v.recipient && (
-                          <small>{v.recipient}</small>
-                        )}
-                      </td>
-                  <td className="approval-title">
-                    {member ? (
+                      {member ? (
+                        <td className="approval-title">
+                          <div className="mt-request">
+                            <ClipboardCheck size={20} aria-hidden="true" />
+                            <div>
                       <button
                         type="button"
                         className="op-record-title"
@@ -849,8 +843,23 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
                       >
                         {v.title || typeLabel(v)}
                       </button>
-                    ) : v.title || typeLabel(v)}
-                  </td>
+                              <small>{typeLabel(v)} · #{v.id}</small>
+                            </div>
+                          </div>
+                        </td>
+                      ) : (
+                      <td>
+                        <strong>{typeLabel(v)}</strong>
+                        <small>#{v.id}</small>
+                      </td>
+                      )}
+                      <td>
+                        <strong>{v.applicant || v.recipient || "—"}</strong>
+                        {v.applicant && v.applicant !== v.recipient && (
+                          <small>{v.recipient}</small>
+                        )}
+                      </td>
+                      {!member && <td className="approval-title">{v.title || typeLabel(v)}</td>}
                       <td>
                         <ApprovalValue item={v} />
                       </td>
@@ -1140,7 +1149,7 @@ function WelfareDetail({
       }
       admin={q.data.administrator}
       personalActions={false}
-      approvalEntry
+      approvalEntry="center"
       policy={q.data.policies.find((p) => p.kind === item.kind)}
       close={close}
       done={done}
@@ -1149,11 +1158,13 @@ function WelfareDetail({
 }
 
 function SettlementTableRow({
+  member,
   batch,
   selectable,
   mainAccount,
   onOpen,
 }: {
+  member?: boolean;
   batch: settlement.SettlementBatch;
   selectable: boolean;
   mainAccount: string;
@@ -1175,15 +1186,16 @@ function SettlementTableRow({
             <Layers3 size={16} aria-hidden="true" />
           </span>
         )}
+        {member && <strong>{msg("{0} 条审批记录", String(batch.total_count))}</strong>}
         <strong>{msg("批量结算")}</strong>
         <small>#{batch.id}</small>
       </td>
       <td>
         <strong>{mainAccount}</strong>
       </td>
-      <td className="approval-title">
+      {!member && <td className="approval-title">
         {msg("{0} 条审批记录", String(batch.total_count))}
-      </td>
+      </td>}
       <td>
         <div className="approval-value">
           {amount && <strong>{amount} ISK</strong>}

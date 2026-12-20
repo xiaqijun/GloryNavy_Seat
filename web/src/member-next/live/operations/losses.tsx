@@ -1,3 +1,4 @@
+import { Distribution } from "../distribution";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, MapPin, RefreshCw } from "lucide-react";
@@ -145,8 +146,32 @@ function Log(props: Scope & { pilot: api.Character; pilots: api.Character[] }) {
       ),
     },
   ];
+  const days = new Map<string, number>();
+  for (const row of rows) {
+    const day = row.occurred_at.slice(0, 10);
+    days.set(day, (days.get(day) ?? 0) + 1);
+  }
+  const metrics = [
+    [msg("本页损失"), rows.length],
+    [msg("舰船"), new Set(rows.map((l) => l.ship_type_id)).size],
+    [
+      msg("星系"),
+      new Set(
+        rows.map((l) => l.solar_system_id).filter((id) => id && id !== "0"),
+      ).size,
+    ],
+    [msg("我的申请"), rows.filter((l) => l.reimbursement).length],
+  ] as const;
   return (
-    <div className="op-list">
+    <div className="op-list mt-losses">
+      <div className="mn-card mt-strip" aria-label={msg("本页损失")}>
+        {metrics.map(([title, count]) => (
+          <div key={title}>
+            <span>{title}</span>
+            <b>{q.isSuccess ? count : "—"}</b>
+          </div>
+        ))}
+      </div>
       <div className="op-tools">
         <Select
           label={msg("损失角色")}
@@ -213,6 +238,14 @@ function Log(props: Scope & { pilot: api.Character; pilots: api.Character[] }) {
         }
         newer={pages.length > 1 ? () => turn(pages.slice(0, -1)) : undefined}
       />
+      {q.isSuccess && (
+        <Distribution
+          title={msg("本页损失趋势")}
+          points={Array.from(days)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([label, value]) => ({ label, value }))}
+        />
+      )}
       {id && (
         <Evidence
           key={id}

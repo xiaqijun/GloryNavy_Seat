@@ -280,7 +280,7 @@ export function MemberShell({
         </Menu.Root>
       </header>
       <Sidebar key={path} nav={nav} path={path} badge={badge} />
-      <main id="member-main" ref={main} tabIndex={-1}>
+      <main id="member-main" data-page={path} ref={main} tabIndex={-1}>
         {children}
       </main>
       <nav className="mn-dock" aria-label={msg("主导航")}>

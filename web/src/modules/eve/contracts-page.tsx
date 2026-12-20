@@ -21,7 +21,7 @@ import {
   Truck,
   UserRound,
 } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -83,7 +83,15 @@ export default function ContractsPage() {
   return <ContractWorkspace user={session.data.session.user_id} />;
 }
 type ContractTools = (contract: Contract, owner: Owner) => ReactNode;
-export function ContractWorkspace({ user, tools }: { user: string; tools?: ContractTools }) {
+export function ContractWorkspace({
+  user,
+  tools,
+  detailPanel: Panel,
+}: {
+  user: string;
+  tools?: ContractTools;
+  detailPanel?: ComponentType<{ title: string; close: () => void; children: ReactNode }>;
+}) {
   const [params, setParams] = useSearchParams();
   const member = params.get("member") ?? "";
   const owners = useQuery({
@@ -129,12 +137,24 @@ export function ContractWorkspace({ user, tools }: { user: string; tools?: Contr
   };
   const changeScope = (scope: Record<string, string>) =>
     patch({ ...scope, type: "", status: "", before: "", trail: "" });
+  // Keep the list mounted under a panel. Unavailable owners still use the
+  // standalone error view with its original recovery link.
+  const standalone = !!contract && (!Panel || !owner);
+  const detail = contract && owner && (
+    <ContractDetail
+      key={`${owner.kind}:${owner.id}:${contract}`}
+      owner={owner}
+      id={contract}
+      user={user}
+      tools={member ? undefined : tools}
+    />
+  );
   return (
-    <div className="contracts-page" data-detail={!!contract} data-member={!!member}>
+    <div className="contracts-page" data-detail={standalone} data-member={!!member}>
       <PageTitle>{contract ? msg("合同详情") : msg("合同")}</PageTitle>
-      {(contract || member) && (
+      {(standalone || member) && (
         <div className="page-heading contract-page-title">
-          {contract && (
+          {standalone && (
             <IconAction
               label={msg("返回合同列表")}
               onClick={() => patch({ contract: "" })}
@@ -142,7 +162,7 @@ export function ContractWorkspace({ user, tools }: { user: string; tools?: Contr
               <ArrowLeft />
             </IconAction>
           )}
-          {!contract && member && (
+          {!standalone && member && (
             <Link
               className="contract-member-back"
               aria-label={msg("返回成员资料")}
@@ -162,7 +182,7 @@ export function ContractWorkspace({ user, tools }: { user: string; tools?: Contr
         </>
       ) : (
         <>
-          {!contract && (
+          {!standalone && (
             <div className="contract-scope-bar">
               <div
                 className="contract-tabs"
@@ -244,14 +264,8 @@ export function ContractWorkspace({ user, tools }: { user: string; tools?: Contr
                 </Link>
               )}
             </Card>
-          ) : contract ? (
-            <ContractDetail
-              key={`${owner.kind}:${owner.id}:${contract}`}
-              owner={owner}
-              id={contract}
-              user={user}
-              tools={member ? undefined : tools}
-            />
+          ) : standalone ? (
+            detail
           ) : (
             <ContractList
               key={`${owner.kind}:${owner.id}`}
@@ -261,6 +275,11 @@ export function ContractWorkspace({ user, tools }: { user: string; tools?: Contr
               patch={patch}
               grouped={!!tools}
             />
+          )}
+          {Panel && detail && (
+            <Panel title={msg("合同详情")} close={() => patch({ contract: "" })}>
+              {detail}
+            </Panel>
           )}
         </>
       )}

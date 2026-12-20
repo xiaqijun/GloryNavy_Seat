@@ -1,3 +1,4 @@
+import { Distribution } from "../distribution";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
@@ -367,6 +368,24 @@ export default function Loyalty({ user }: { user: string }) {
             )}
           />
         )
+      )}
+      {!!rows.length && !invalid && quote && (
+        <Distribution
+          title={msg("本页单位收益")}
+          points={rows
+            .slice((current - 1) * size, current * size)
+            .flatMap((r) =>
+              r.efficiency === null
+                ? []
+                : [
+                    {
+                      label: name(r.offer.type_id),
+                      value: r.efficiency,
+                      unit: "ISK/" + r.point,
+                    },
+                  ],
+            )}
+        />
       )}
       <details className="ms-method">
         <summary>{msg("计算口径与数据来源")}</summary>

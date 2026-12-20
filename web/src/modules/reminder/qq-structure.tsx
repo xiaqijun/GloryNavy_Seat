@@ -9,11 +9,11 @@ import { getLocale, msg } from "@/lib/i18n";
 import { getScopeOptions } from "@/modules/access/scope-api";
 import * as api from "./qq-structure-api";
 
-export function QQStructure({ user, csrf }: { user: string; csrf: string }) {
+export function QQStructure({ user, csrf, settingsOnly = false }: { user: string; csrf: string; settingsOnly?: boolean }) {
   const query = useQuery({ queryKey: ["community", "qq-structure", user], queryFn: ({ signal }) => api.settings(signal) });
   if (query.error) return <Card><CardContent className="reminder-config"><div className="reminder-title"><h2><Bot size={18} aria-hidden="true" />{msg("QQ群建筑提醒")}</h2></div><p role="alert">{query.error.message}</p><Button variant="outline" onClick={() => void query.refetch()}>{msg("重试")}</Button></CardContent></Card>;
   if (!query.data) return <p role="status">{msg("正在加载")}</p>;
-  return <QQStructureEditor key={`${user}:${query.data.revision}`} initial={query.data} user={user} csrf={csrf} />;
+  return <QQStructureEditor settingsOnly={settingsOnly} key={`${user}:${query.data.revision}`} initial={query.data} user={user} csrf={csrf} />;
 }
 
 export function QQStructureEditor({ initial, user, csrf, settingsOnly = false, onSaved }: { initial: api.QQStructureSettings; user: string; csrf: string; settingsOnly?: boolean; onSaved?: () => void }) {

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { Calculator } from "lucide-react";
 import { msg } from "@/lib/i18n";
-import { Button, Select } from "../../ui";
+import { Button, DetailDrawer, Select } from "../../ui";
 import { useMinute } from "../corporation/hooks";
 import {
   estimateContract,
@@ -103,6 +103,7 @@ export default function Trade({
       <section className="sv-root sv-contracts">
         <Contracts
           user={user}
+          detailPanel={DetailDrawer}
           tools={(contract, owner) =>
             market ? (
               <ContractEstimate

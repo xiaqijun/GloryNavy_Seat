@@ -3,7 +3,7 @@ import { assetSlotLabel } from "@/lib/eve-terminology";
 import { msg, getLocale } from "@/lib/i18n";
 import { useMemberCharacter } from "@/lib/use-member-character";
 import { Modal, ConfirmDialog } from "@/components/ui/dialog";
-import { useState, useRef, type ComponentType, type ReactNode } from "react";
+import { useId, useState, useRef, type ComponentType, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 
@@ -647,6 +647,7 @@ function ImportDialog({
   close: () => void;
   saved: (e: lib.Entry) => void;
 }) {
+  const formId = useId();
   const [eft, setEft] = useState(entry?.eft ?? "");
   const [description, setDescription] = useState(entry?.description ?? "");
   const [busy, setBusy] = useState(false);
@@ -682,8 +683,20 @@ function ImportDialog({
       title={entry ? msg("替换配置") : msg("导入配置")}
       close={close}
       busy={busy}
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={close} disabled={busy}>
+            {msg("取消")}
+          </Button>
+          <Button type="submit" form={formId} disabled={busy || !eft.trim()}>
+            <Upload size={18} />
+            {busy ? msg("正在导入") : entry ? msg("保存替换") : msg("导入军团库")}
+          </Button>
+        </>
+      }
     >
       <form
+        id={formId}
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -712,10 +725,6 @@ function ImportDialog({
           />
         </label>
         {error && <p role="alert">{error}</p>}
-        <Button type="submit" disabled={busy || !eft.trim()}>
-          <Upload size={18} />
-          {busy ? msg("正在导入") : entry ? msg("保存替换") : msg("导入军团库")}
-        </Button>
       </form>
     </Modal>
   );

@@ -1783,7 +1783,8 @@ export function CaseView({
   close: () => void;
   done: () => void;
   personalActions?: boolean;
-  approvalEntry?: boolean;
+  // The board links to approvals. The center already owns the current detail.
+  approvalEntry?: boolean | "center";
 }) {
   const q = useQuery({
     queryKey: ["welfare", "case", item.id],
@@ -2012,7 +2013,7 @@ export function CaseView({
   if (!action)
     return (
       <Modal
-        title={msg("福利记录")}
+        title={approvalEntry === "center" ? msg("审批详情") : msg("福利记录")}
         close={close}
         footer={
           actions.length ? (
@@ -2043,13 +2044,27 @@ export function CaseView({
           ) : undefined
         }
       >
-        {approvalEntry && user !== v.account_id && (
+        {approvalEntry === true && user !== v.account_id && (
           <Link to={approvalLink("welfare", v.id)}>{msg("前往审批中心")}</Link>
         )}
         {lossReview ? (
           <div className="welfare-loss-review">
-            <LossReviewOverview item={v} onOpenEvidence={openReviewEvidence} />
-            <details className="welfare-review-support" ref={reviewEvidenceRef}>
+            <div className="welfare-review-summary">
+              <LossReviewOverview item={v} onOpenEvidence={openReviewEvidence} />
+              <dl className="mn-facts">
+                <div>
+                  <dt>{msg("提交时间")}</dt>
+                  <dd><time dateTime={v.created_at}>{api.date(v.created_at)}</time></dd>
+                </div>
+                {v.kind === "srp" && (
+                  <div>
+                    <dt>{msg("核价金额")}</dt>
+                    <dd>{v.detail.base_minor > 0 ? `${api.money(v.detail.base_minor)} ISK` : msg("审核时确定")}</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+            <details className="welfare-review-support" ref={reviewEvidenceRef} open={approvalEntry === "center"}>
               <summary>{msg("损失与核价明细")}</summary>
               <LossCaseEvidence
                 item={v}

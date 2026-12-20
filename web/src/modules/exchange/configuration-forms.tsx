@@ -35,7 +35,7 @@ export function RateForm({
     <FormDialog
       close={close}
       busy={m.isPending}
-      className="exchange-form"
+      className="exchange-form exchange-settings"
       title={msg("果壳币价值设置")}
       onSubmit={(e) => {
         e.preventDefault();
@@ -139,7 +139,7 @@ export function RewardForm({
     <FormDialog
       close={close}
       busy={m.isPending}
-      className="exchange-form"
+      className="exchange-form exchange-settings"
       title={msg("兑换设置")}
       formLabel={msg("奖励物品配置")}
       size="form"
@@ -295,7 +295,7 @@ export function SourceForm({
     <FormDialog
       close={close}
       busy={m.isPending}
-      className="exchange-form"
+      className="exchange-form exchange-settings"
       title={msg("发币比例设置")}
       onSubmit={(e) => {
         e.preventDefault();

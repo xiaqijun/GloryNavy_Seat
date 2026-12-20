@@ -109,6 +109,23 @@ function Building({ item, now }: { item: Structure; now: number }) {
         </div>
         <Status tone={tones[level]}>{warnings[level]}</Status>
       </div>
+      {level !== "unknown" && item.fuel_expires && (
+        <div aria-hidden="true" className="mt-fuel" data-level={level}>
+          <i
+            style={{
+              width:
+                Math.max(
+                  0,
+                  Math.min(
+                    100,
+                    ((Date.parse(item.fuel_expires) - now) / (30 * 86400000)) *
+                      100,
+                  ),
+                ) + "%",
+            }}
+          />
+        </div>
+      )}
       {item.unanchors_at && (
         <div className="co-horizon">
           <span>{msg("拆除时间")}</span>

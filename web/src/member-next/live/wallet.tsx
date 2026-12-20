@@ -15,7 +15,6 @@ import {
   Refresh,
   Failure,
   Loading,
-  Pair,
   type ChartMode,
   type ChartStyle,
 } from "./shared";
@@ -216,6 +215,53 @@ const categories: {
   { id: "market", label: msg("市场交易"), key: "market" },
   { id: "fees", label: msg("市场费用"), key: "fees" },
 ];
+function WalletMetric({
+  label,
+  metric,
+  data,
+  hidden,
+}: {
+  label: string;
+  metric: "balance" | "income" | "expense" | "net";
+  data: Report;
+  hidden: boolean;
+}) {
+  const samples = data.points.map((p) => p[metric]);
+  const values = samples.filter(
+    (v): v is number => v != null && Number.isFinite(v),
+  );
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const chart =
+    !hidden &&
+    data.entries.length > 0 &&
+    values.length === samples.length &&
+    values.length > 1;
+  return (
+    <div className="mt-wallet-metric" data-key={metric}>
+      <small>{label}</small>
+      <b>{hidden ? mask : whole(data[metric])}</b>
+      {chart && (
+        <svg aria-hidden="true" viewBox="0 0 100 44" preserveAspectRatio="none">
+          <polyline
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            vectorEffect="non-scaling-stroke"
+            points={values
+              .map((v, i) =>
+                [
+                  (i * 100) / (values.length - 1),
+                  max === min ? 22 : 41 - (38 * (v - min)) / (max - min),
+                ].join(","),
+              )
+              .join(" ")}
+          />
+        </svg>
+      )}
+    </div>
+  );
+}
 function Statistics({
   user,
   member,
@@ -234,6 +280,11 @@ function Statistics({
   const q = useLedger(user, member, owners, range);
   const amount = (n: string | null) => (money.hidden ? mask : whole(n));
   const data = q.isSuccess ? q.data : undefined;
+  const volume = data ? Number(data.income) + Number(data.expense) : 0;
+  const incomeShare =
+    !money.hidden && volume > 0 && data
+      ? (100 * Number(data.income)) / volume
+      : null;
   const rows = data?.entries.filter((e) => !flow || matches(e, flow)) ?? [];
   return (
     <>
@@ -253,18 +304,27 @@ function Statistics({
       ) : (
         <>
           <div className="mn-card lm-totals">
-            <Pair
-              label={
-                range.until === localDay(new Date())
-                  ? msg("钱包余额")
-                  : msg("期末余额")
-              }
-            >
-              {amount(data.balance)}
-            </Pair>
-            <Pair label={msg("收入")}>{amount(data.income)}</Pair>
-            <Pair label={msg("支出")}>{amount(data.expense)}</Pair>
-            <Pair label={msg("净收入")}>{amount(data.net)}</Pair>
+            {(["balance", "income", "expense", "net"] as const).map(
+              (metric) => (
+                <WalletMetric
+                  key={metric}
+                  data={data}
+                  metric={metric}
+                  hidden={money.hidden}
+                  label={
+                    {
+                      balance:
+                        range.until === localDay(new Date())
+                          ? msg("钱包余额")
+                          : msg("期末余额"),
+                      income: msg("收入"),
+                      expense: msg("支出"),
+                      net: msg("净收入"),
+                    }[metric]
+                  }
+                />
+              ),
+            )}
           </div>
           <div className="lm-analysis">
             <Panel
@@ -302,6 +362,23 @@ function Statistics({
               />
             </Panel>
             <Panel title={msg("收支构成")} className="lm-breakdown">
+              {!money.hidden && (
+                <div
+                  className="mt-donut"
+                  style={{
+                    background:
+                      incomeShare == null
+                        ? "var(--border)"
+                        : `conic-gradient(var(--success) ${incomeShare}%,var(--destructive) 0)`,
+                  }}
+                >
+                  <b>
+                    {incomeShare == null
+                      ? "—"
+                      : msg("收入") + " " + Math.round(incomeShare) + "%"}
+                  </b>
+                </div>
+              )}
               {categories.map((c) => (
                 <button
                   key={c.id}

@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { taskPath } from "./rules";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Database, Globe2, Server, Layers3 } from "lucide-react";
+import { ArrowUpRight, Database, Globe2, Server } from "lucide-react";
 import { getLocale, msg } from "@/lib/i18n";
 import { getSystemStatus } from "@/modules/system/api";
 import {
@@ -83,18 +83,12 @@ export default function System({
               label: msg("数据库"),
               icon: Database,
               value: msg("已就绪"),
-              note: msg("数据结构版本") + " · v" + health.data.schema_version,
+              note: "",
             },
             {
               label: msg("游戏环境"),
               icon: Globe2,
               value: "Tranquility",
-              note: "",
-            },
-            {
-              label: msg("服务版本"),
-              icon: Layers3,
-              value: health.data.version,
               note: "",
             },
           ].map(({ label, icon: Icon, value, note }) => (
@@ -158,8 +152,28 @@ export default function System({
               )}
           </Panel>
         )}
-        {services.length > 0 && (
-          <Panel title={msg("系统管理")}>
+        {health.isSuccess && (
+          <Panel title={msg("平台服务")}>
+            <div className="mt-inset">
+              <span>{msg("服务版本")}</span>
+              <b>{health.data.version}</b>
+            </div>
+            <div className="mt-inset">
+              <span>{msg("数据结构版本")}</span>
+              <b>v{health.data.schema_version}</b>
+            </div>
+            <div className="mt-inset">
+              <span>{msg("上次成功检查")}</span>
+              <b>
+                {new Date(health.dataUpdatedAt).toLocaleString(getLocale())}
+              </b>
+            </div>
+          </Panel>
+        )}
+      </div>
+      {services.length > 0 && (
+        <Panel title={msg("系统管理")}>
+          <div className="mt-summary-links">
             {services.map(({ path, icon: Icon, label }) => (
               <Link className="ma-link" key={path} to={path}>
                 {Icon && <Icon size={18} />}
@@ -167,9 +181,9 @@ export default function System({
                 <ArrowUpRight size={16} />
               </Link>
             ))}
-          </Panel>
-        )}
-      </div>
+          </div>
+        </Panel>
+      )}
     </div>
   );
 }

@@ -281,6 +281,10 @@ export default function Feedback({ session }: { session: Session }) {
               updated={refresh}
               close={close}
             />
+          ) : !compact && q.isSuccess ? (
+            <section className="mn-card mt-empty-thread">
+              <StateBlock state="empty" title={msg("反馈详情")} />
+            </section>
           ) : null
         }
       />

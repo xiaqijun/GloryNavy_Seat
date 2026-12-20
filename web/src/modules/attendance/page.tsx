@@ -1,6 +1,7 @@
 import { PageTitle } from "@/app/page-title";
 import { msg } from "@/lib/i18n";
 import { ConfirmDialog, Modal } from "@/components/ui/dialog";
+import { FormDialog } from "@/components/ui/form-dialog";
 import { PAPEvent, PAPPanel } from "./pap-panel";
 import { AlliancePAPPage } from "./alliance-pap-page";
 import { captureSummary } from "./api";
@@ -348,14 +349,7 @@ function Events({
         </div>
       )}
       {create && (
-        <Modal
-          className="attendance-dialog"
-          size="compact"
-          title={msg("创建活动")}
-          close={() => setCreate(false)}
-        >
-          <CreateForm csrf={csrf} context={context} done={select} />
-        </Modal>
+        <CreateForm csrf={csrf} context={context} done={select} close={() => setCreate(false)} />
       )}
     </div>
   );
@@ -364,7 +358,9 @@ export function CreateForm({
   csrf,
   context,
   done,
+  close,
 }: {
+  close: () => void;
   csrf: string;
   context: Context;
   done: (id: string) => void;
@@ -394,12 +390,15 @@ export function CreateForm({
     onSuccess: (e) => done(e.id),
   });
   return (
-    <form
-      className="attendance-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!m.isPending) m.mutate();
-      }}
+    <FormDialog
+      title={msg("创建活动")}
+      className="attendance-form attendance-create"
+      size="form"
+      close={close}
+      busy={m.isPending}
+      disabled={!corp || !source}
+      submitLabel={msg("创建活动")}
+      onSubmit={() => m.mutate()}
     >
       <label>
         {msg("活动名称")}{" "}
@@ -434,10 +433,7 @@ export function CreateForm({
         />
       </label>
       {m.isError && <p role="alert">{m.error.message}</p>}
-      <Button type="submit" disabled={m.isPending || !corp || !source}>
-        {m.isPending ? msg("正在创建") : msg("创建活动")}
-      </Button>
-    </form>
+    </FormDialog>
   );
 }
 export function EventDetail({

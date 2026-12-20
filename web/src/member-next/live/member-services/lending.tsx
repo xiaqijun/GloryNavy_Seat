@@ -1,3 +1,4 @@
+import { Distribution } from "../distribution";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -192,8 +193,15 @@ export default function Lending({
   const view = loanView(path, params.get("view"));
   const business = view === "business",
     summary = view === "dashboard";
+  const [ledger, selectLedger] = useState("cases");
   const [form, setForm] = useState<Request>(),
     [scope, setScope] = useState("mine");
+  const history = useQuery({
+    queryKey: ["loan", "evaluations", user],
+    queryFn: ({ signal }) => api.evaluations(signal),
+    enabled: summary,
+    staleTime: 30_000,
+  });
   const ctx = useQuery({
     queryKey: ["loan", "context", user],
     queryFn: ({ signal }) => api.context(signal),
@@ -360,7 +368,7 @@ export default function Lending({
     </section>
   );
   return (
-    <div className="ms-loan">
+    <div className="ms-loan" data-ledger={business ? ledger : undefined}>
       <div className="mn-tools">
         <Segments
           label={msg("贷款页面")}
@@ -368,6 +376,18 @@ export default function Lending({
           items={tabs}
           onChange={choose}
         />
+        {business && (
+          <Segments
+            label={msg("贷款办理")}
+            value={ledger}
+            onChange={selectLedger}
+            items={[
+              { id: "cases", label: msg("我的贷款") },
+              { id: "guarantees", label: msg("我的担保邀请") },
+              { id: "lending", label: msg("出借记录") },
+            ]}
+          />
+        )}
         <Refresh
           pending={[
             ctx,
@@ -461,28 +481,63 @@ export default function Lending({
                 );
                 setForm(undefined);
                 setScope("mine");
+                selectLedger(form === "borrow" ? "cases" : "lending");
                 refresh();
                 if (!business) choose("business");
               }}
             />
           )}
-          {summary &&
-            (context.administrator || context.can_manage_pool) &&
-            pool && (
-              <Panel title={msg("整体借贷信息")}>
-                <dl className="ms-metrics">
-                  {total(msg("可放贷余额"), pool.available_minor)}
-                  {total(msg("资金池余额"), pool.cash_minor)}
-                  {total(msg("累计放款本金"), pool.disbursed_minor)}
-                  {total(msg("已预留本金"), pool.reserved_minor)}
-                  {total(msg("待核验入金"), pool.pending_minor)}
-                </dl>
-              </Panel>
-            )}
+
           <div className="ms-ledger" data-side={business}>
-            {loanRows}
+            {summary &&
+              (history.isError ? (
+                <Failure
+                  error={history.error}
+                  retry={() => void history.refetch()}
+                />
+              ) : history.isPending ? (
+                <Loading />
+              ) : (
+                <Distribution
+                  title={msg("信用评估记录") + " · " + msg("评分")}
+                  points={history.data.items
+                    .filter((x) => x.account_id === user)
+                    .sort(
+                      (a, b) =>
+                        Date.parse(b.evaluated_at) - Date.parse(a.evaluated_at),
+                    )
+                    .slice(0, 6)
+                    .reverse()
+                    .map((x) => ({
+                      label: new Date(x.evaluated_at).toLocaleDateString(
+                        getLocale(),
+                      ),
+                      value: x.score,
+                    }))}
+                />
+              ))}
+
+            <div
+              hidden={business && ledger !== "cases"}
+              className="mt-loan-cases"
+            >
+              {loanRows}
+              {business && cases.isSuccess && (
+                <Distribution
+                  title={msg("本页借款本金")}
+                  points={rows
+                    .slice()
+                    .reverse()
+                    .map((x) => ({
+                      label: "#" + x.id,
+                      value: x.principal_minor / 100,
+                      unit: "ISK",
+                    }))}
+                />
+              )}
+            </div>
             {business && (
-              <aside>
+              <aside hidden={ledger === "cases"} data-ledger={ledger}>
                 <Panel title={msg("我的担保邀请")}>
                   {guarantees.isError ? (
                     <Failure
@@ -534,6 +589,19 @@ export default function Lending({
               </aside>
             )}
           </div>
+          {summary &&
+            (context.administrator || context.can_manage_pool) &&
+            pool && (
+              <Panel title={msg("整体借贷信息")}>
+                <dl className="ms-metrics">
+                  {total(msg("可放贷余额"), pool.available_minor)}
+                  {total(msg("资金池余额"), pool.cash_minor)}
+                  {total(msg("累计放款本金"), pool.disbursed_minor)}
+                  {total(msg("已预留本金"), pool.reserved_minor)}
+                  {total(msg("待核验入金"), pool.pending_minor)}
+                </dl>
+              </Panel>
+            )}
         </>
       )}
     </div>

@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Settings2 } from "lucide-react";
+import { Bot, Mail, Send, Settings2 } from "lucide-react";
 import { msg, getLocale } from "@/lib/i18n";
 import * as mail from "@/modules/reminder/api";
 import * as smtp from "@/modules/reminder/email-api";
@@ -26,7 +26,6 @@ import {
   Button,
   DetailDrawer,
   Panel,
-  Segments,
   Status,
   StateBlock,
   Select,
@@ -53,28 +52,41 @@ export default function Channels({
   if (bot)
     return (
       <div className="ma-page ma-bot">
-        <QQBotSettings userID={user} csrf={csrf} />
+        <QQBotSettings compact userID={user} csrf={csrf} />
         <div className="ma-split">
-          <QQGroupSettings userID={user} csrf={csrf} />
+          <QQGroupSettings compact userID={user} csrf={csrf} />
           {building && (
             <div className="reminder-page">
-              <QQStructure user={user} csrf={csrf} />
+              <QQStructure settingsOnly user={user} csrf={csrf} />
             </div>
           )}
         </div>
+        {building && (
+          <div className="reminder-page mt-qq-history">
+            <DeliveryLog user={user} csrf={csrf} group events={[]} />
+          </div>
+        )}
       </div>
     );
   return (
-    <div className="ma-page">
+    <div className="ma-page mt-channels">
       <div className="ma-row">
-        <Segments
-          items={tabs}
-          value={selected.id}
-          label={msg("提醒渠道")}
-          onChange={(id) =>
-            patch({ channel: id === "eve" ? "" : id, error: "" })
-          }
-        />
+        <div
+          role="group"
+          aria-label={msg("提醒渠道")}
+          className="mn-card mt-channel-choices"
+        >
+          {tabs.map(({ id, label }) => (
+            <ChannelChoice
+              key={id}
+              user={user}
+              id={id}
+              label={label}
+              selected={selected.id === id}
+              pick={() => patch({ channel: id === "eve" ? "" : id, error: "" })}
+            />
+          ))}
+        </div>
         {selected.id === "qq" && (
           <Link className="mn-link" to="/community">
             {msg("QQ 机器人")} ↗
@@ -92,6 +104,46 @@ export default function Channels({
     </div>
   );
 }
+function ChannelChoice({
+  id,
+  user,
+  label,
+  selected,
+  pick,
+}: {
+  id: string;
+  user: string;
+  label: string;
+  selected: boolean;
+  pick: () => void;
+}) {
+  const Icon = id === "eve" ? Send : id === "email" ? Mail : Bot;
+  const { data } = useQuery({
+    queryKey:
+      id === "qq"
+        ? ["community", "qq-structure", user]
+        : ["reminder", id === "eve" ? "settings" : "email-settings", user],
+    queryFn: async ({ signal }) =>
+      id === "qq"
+        ? qq.settings(signal)
+        : id === "eve"
+          ? mail.settings(signal)
+          : smtp.settings(signal),
+    staleTime: 15000,
+  });
+  return (
+    <button type="button" aria-pressed={selected} onClick={pick}>
+      <Icon size={20} />
+      <strong>{label}</strong>
+      {data && (
+        <Status tone={data.enabled ? "mint" : "plain"}>
+          {data.enabled ? msg("已启用") : msg("已停用")}
+        </Status>
+      )}
+    </button>
+  );
+}
+
 function Channel({
   user,
   csrf,

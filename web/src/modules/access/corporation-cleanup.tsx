@@ -22,7 +22,7 @@ export function CorporationCleanupButton({ actor }: { actor: string }) {
   };
   return (
     <>
-      <Button ref={trigger} variant="outline" onClick={() => setOpen(true)}>
+      <Button type="button" ref={trigger} variant="outline" onClick={() => setOpen(true)}>
         <Settings2 size={16} aria-hidden="true" />
         {msg("清理规则")}
       </Button>

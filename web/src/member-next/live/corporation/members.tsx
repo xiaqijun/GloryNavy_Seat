@@ -135,8 +135,25 @@ export default function Members({ actor }: { actor: string }) {
       </footer>
     </div>
   );
+  const metrics = [
+    [msg("本页成员"), rows.length],
+    [msg("绑定角色"), rows.reduce((n, m) => n + m.character_count, 0)],
+    [msg("管理员"), rows.filter((m) => m.administrator).length],
+    [
+      msg("未分配角色"),
+      rows.filter((m) => !m.administrator && !m.roles.length).length,
+    ],
+  ] as const;
   return (
     <section className="co-root co-members" data-selected={!!target}>
+      <div className="mn-card mt-strip" aria-label={msg("本页成员")}>
+        {metrics.map(([title, count]) => (
+          <div key={title}>
+            <span>{title}</span>
+            <b>{q.isSuccess ? count : "—"}</b>
+          </div>
+        ))}
+      </div>
       <form
         className="co-bar"
         onSubmit={(e) => {

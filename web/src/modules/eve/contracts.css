@@ -296,6 +296,30 @@
   padding: 0 24px 24px;
   color: var(--primary);
 }
+/* A portalled drawer no longer inherits the page's container queries. */
+.mn-detail .contract-detail {
+  container: contract-workspace / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.mn-detail .contract-detail :is(.contract-overview, .contract-fact-card, .contract-lines-card) {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  gap: 12px;
+}
+.mn-detail .contract-detail :is(.contract-fact-card, .contract-lines-card) {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.mn-detail .contract-detail :is(.contract-fact-card h3, .contract-overview-title h2, .contract-money-strip strong) {
+  font-size: 16px;
+}
+.mn-detail .contract-detail .contract-money-strip {
+  gap: 12px 24px;
+  padding: 12px;
+}
 .contract-detail {
   display: grid;
   gap: 24px;

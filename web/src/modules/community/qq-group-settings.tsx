@@ -17,7 +17,7 @@ import {
   type QQGroupSetting,
 } from "./api";
 
-export function QQGroupSettings({ userID, csrf }: { userID: string; csrf: string }) {
+export function QQGroupSettings({ userID, csrf, compact = false }: { userID: string; csrf: string; compact?: boolean }) {
   const access = useQuery({
     queryKey: ["access", "me", userID],
     queryFn: ({ signal }) => getAccountAccess(signal),
@@ -31,10 +31,21 @@ export function QQGroupSettings({ userID, csrf }: { userID: string; csrf: string
   if (settings.error) return <div role="alert"><p className="login-error">{settings.error.message}</p><Button variant="outline" onClick={() => void settings.refetch()}>{msg("重试")}</Button></div>;
   if (!settings.data) return <p role="status">{msg("正在加载")}</p>;
   const key = JSON.stringify(settings.data.items);
-  return <QQGroupSettingsEditor key={key} initial={settings.data.items} csrf={csrf} />;
+  const editor = <QQGroupSettingsEditor key={key} initial={settings.data.items} csrf={csrf} />;
+  if (!compact) return editor;
+  return <section className="mn-card mt-group">
+    <h2>{msg("QQ 入群审批")} · {settings.data.items.length}</h2>
+    <div className="mt-group-rows">
+      {settings.data.items.map(item => <div key={item.group_openid} className="mt-group-row">
+        <b>{item.label || msg("未配置")}</b>
+        <span>{item.enabled ? msg("已启用") : msg("已停用")}</span>
+      </div>)}
+    </div>
+    <details><summary>{msg("管理员配置")}</summary>{editor}</details>
+  </section>;
 }
 
-export function QQBotSettings({ userID, csrf }: { userID: string; csrf: string }) {
+export function QQBotSettings({ userID, csrf, compact = false }: { userID: string; csrf: string; compact?: boolean }) {
   const access = useQuery({
     queryKey: ["access", "me", userID],
     queryFn: ({ signal }) => getAccountAccess(signal),
@@ -50,7 +61,19 @@ export function QQBotSettings({ userID, csrf }: { userID: string; csrf: string }
   if (settings.error) return <div role="alert"><p className="login-error">{settings.error.message}</p><Button variant="outline" onClick={() => void settings.refetch()}>{msg("重试")}</Button></div>;
   if (!settings.data) return <p role="status">{msg("正在加载")}</p>;
   const key = settings.data.revision;
-  return <QQBotSettingsEditor key={key} initial={settings.data} csrf={csrf} />;
+  const editor = <QQBotSettingsEditor key={key} initial={settings.data} csrf={csrf} />;
+  if (!compact) return editor;
+  return <details className="mn-card mt-bot-summary">
+    <summary>
+      <b><Bot size={20} aria-hidden="true" />{msg("官方 QQ Bot")}</b>
+      <span>{msg("状态")}<b>{settings.data.enabled ? msg("机器人已启用") : msg("机器人已停用")}</b></span>
+      <span>{msg("接收方式：WebSocket")}</span>
+      <span>{msg("AppID")}<b>{settings.data.app_id || "—"}</b></span>
+      <span>{settings.data.secret_configured ? msg("密钥已配置") : msg("尚未配置密钥")}</span>
+      <strong>{msg("管理员配置")} ›</strong>
+    </summary>
+    {editor}
+  </details>;
 }
 
 function QQBotSettingsEditor({ initial, csrf }: { initial: QQBotSettingsData; csrf: string }) {

@@ -100,12 +100,17 @@ export default function Catalog({
   const price = ({ entry, offer }: Row) => {
     if (!offer || entry.archived) return "—";
     const status = offer.pricing?.automatic && offer.pricing.status;
-    const value = msg("{0} 币", (offer.coins_minor / 100).toLocaleString(getLocale()));
+    const value = msg(
+      "{0} 币",
+      (offer.coins_minor / 100).toLocaleString(getLocale()),
+    );
     if (status !== "failed" && status !== "incomplete") return value;
     return (
       <span title={msg("上次核价未完成，保留原价值")}>
         {value}{" "}
-        <Status tone="gold">{status === "failed" ? msg("核价失败") : msg("报价不完整")}</Status>
+        <Status tone="gold">
+          {status === "failed" ? msg("核价失败") : msg("报价不完整")}
+        </Status>
       </span>
     );
   };
@@ -113,6 +118,34 @@ export default function Catalog({
     offer && !entry.archived ? offer.stock.toLocaleString(getLocale()) : "—";
   return (
     <div className="ma-page ma-catalog">
+      {settings?.shop.admin && (
+        <div className="mn-card ma-actions mt-rates">
+          {settings.context.sources.map((source) => (
+            <Button
+              key={source.id}
+              variant="outline"
+              onClick={() => show({ kind: "source", source })}
+            >
+              {msg("{0}兑换比例", source.id === "pap" ? "PAP" : source.name)}
+              <b>
+                1 → {(source.minor_per_unit / 100).toLocaleString(getLocale())}{" "}
+                {msg("果壳币")}
+              </b>
+            </Button>
+          ))}
+          <Button
+            variant="outline"
+            onClick={() => show({ kind: "rate", shop: settings.shop })}
+          >
+            {msg("果壳币价值")}
+            <b>
+              1 →{" "}
+              {settings.shop.isk_per_coin?.toLocaleString(getLocale()) ?? "—"}{" "}
+              ISK
+            </b>
+          </Button>
+        </div>
+      )}
       <div className="ma-row">
         <div className="ma-actions">
           <SearchBox
@@ -149,28 +182,7 @@ export default function Catalog({
           <Link className="mn-link" to="/exchange">
             {msg("兑换中心")} ↗
           </Link>
-          {settings?.shop.admin && (
-            <>
-              {settings.context.sources.map((source) => (
-                <Button
-                  key={source.id}
-                  variant="outline"
-                  onClick={() => show({ kind: "source", source })}
-                >
-                  {msg(
-                    "{0}兑换比例",
-                    source.id === "pap" ? "PAP" : source.name,
-                  )}
-                </Button>
-              ))}
-              <Button
-                variant="outline"
-                onClick={() => show({ kind: "rate", shop: settings.shop })}
-              >
-                {msg("果壳币价值")}
-              </Button>
-            </>
-          )}
+
           <Button onClick={() => show({ kind: "edit" })}>
             <Plus />
             {msg("新增奖励")}
@@ -181,77 +193,84 @@ export default function Catalog({
         <Failure error={config.error} retry={() => void config.refetch()} />
       )}
       {config.isPending && <p role="status">{msg("正在读取")}</p>}
-      {(!needsSettings || settings) && <DataTable<Row>
-        label={msg("奖励库")}
-        rows={rows.slice((active - 1) * size, active * size)}
-        rowKey={(r) => r.entry.id}
-        total={rows.length}
-        page={active}
-        size={size}
-        onPage={turn}
-        status={
-          !rows.length
-            ? {
-                state: "empty",
-                title:
-                  term.trim() || state !== "all"
-                    ? msg("暂无匹配奖励")
-                    : msg("暂无奖励"),
-              }
-            : undefined
-        }
-        columns={[
-          {
-            id: "name",
-            label: msg("奖励名称"),
-            width: "22%",
-            cell: ({ entry }) => (
-              <button
-                className="mn-link"
-                onClick={() => show({ kind: "edit", entry })}
-              >
-                {entry.name}
-              </button>
-            ),
-          },
-          {
-            id: "items",
-            label: msg("奖励内容"),
-            cell: (r) => <RewardSummary rewards={r.entry.content} compact />,
-          },
-          {
-            id: "price",
-            label: msg("兑换价格"),
-            width: "14%",
-            align: "right",
-            cell: price,
-          },
-          {
-            id: "stock",
-            label: msg("库存"),
-            width: "10%",
-            align: "right",
-            cell: stock,
-          },
-          { id: "status", label: msg("状态"), width: "12%", cell: status },
-          { id: "actions", label: msg("操作"), width: "116px", cell: actions },
-        ]}
-        mobileRow={(r) => (
-          <div className="ma-mobile">
-            <div className="ma-row">
-              <b>{r.entry.name}</b>
-              {status(r)}
+      {(!needsSettings || settings) && (
+        <DataTable<Row>
+          label={msg("奖励库")}
+          rows={rows.slice((active - 1) * size, active * size)}
+          rowKey={(r) => r.entry.id}
+          total={rows.length}
+          page={active}
+          size={size}
+          onPage={turn}
+          status={
+            !rows.length
+              ? {
+                  state: "empty",
+                  title:
+                    term.trim() || state !== "all"
+                      ? msg("暂无匹配奖励")
+                      : msg("暂无奖励"),
+                }
+              : undefined
+          }
+          columns={[
+            {
+              id: "name",
+              label: msg("奖励名称"),
+              width: "22%",
+              cell: ({ entry }) => (
+                <button
+                  className="mn-link"
+                  onClick={() => show({ kind: "edit", entry })}
+                >
+                  {entry.name}
+                </button>
+              ),
+            },
+            {
+              id: "items",
+              label: msg("奖励内容"),
+              cell: (r) => <RewardSummary rewards={r.entry.content} compact />,
+            },
+            {
+              id: "price",
+              label: msg("兑换价格"),
+              width: "14%",
+              align: "right",
+              cell: price,
+            },
+            {
+              id: "stock",
+              label: msg("库存"),
+              width: "10%",
+              align: "right",
+              cell: stock,
+            },
+            { id: "status", label: msg("状态"), width: "12%", cell: status },
+            {
+              id: "actions",
+              label: msg("操作"),
+              width: "116px",
+              cell: actions,
+            },
+          ]}
+          mobileRow={(r) => (
+            <div className="ma-mobile">
+              <div className="ma-row">
+                <b>{r.entry.name}</b>
+                {status(r)}
+              </div>
+              <RewardSummary rewards={r.entry.content} compact />
+              <div className="ma-row">
+                <span>
+                  {price(r)} · {msg("库存")} {stock(r)}
+                </span>
+                {actions(r)}
+              </div>
             </div>
-            <RewardSummary rewards={r.entry.content} compact />
-            <div className="ma-row">
-              <span>
-                {price(r)} · {msg("库存")} {stock(r)}
-              </span>
-              {actions(r)}
-            </div>
-          </div>
-        )}
-      />}
+          )}
+        />
+      )}
       {dialog?.kind === "edit" && (
         <Editor entry={dialog.entry} csrf={csrf} close={close} done={done} />
       )}

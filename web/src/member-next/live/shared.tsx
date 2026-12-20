@@ -47,6 +47,7 @@ export function Refresh({
 }) {
   return (
     <IconAction
+      type="button"
       label={pending ? msg("正在刷新") : msg("刷新")}
       disabled={pending}
       aria-busy={pending}

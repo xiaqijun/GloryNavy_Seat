@@ -26,7 +26,10 @@ it("limits the dashboard to the borrower even for operators, preserving the sour
 });
 it("keeps feedback width within reach on compact desktops and large screens", () => {
   expect(paneSize(900, "feedback", 1000).width).toBe(405);
-  expect(paneSize(3300, "feedback").width).toBe(520);
+  expect(paneSize(1636, "feedback").width).toBe(556);
+  expect(paneSize(3300, "feedback").width).toBe(720);
+  expect(paneSize(1636, "feedback", 420).width).toBe(420);
+  expect(paneSize(1636, "fittings").width).toBe(360);
   expect(paneSize(1400, "feedback", -5).width).toBe(256);
 });
 it("matches full width characters and searches the localized guide and body", () => {
