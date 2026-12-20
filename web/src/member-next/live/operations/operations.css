@@ -306,9 +306,15 @@
   min-height: var(--body-height);
   min-width: 0;
 }
-.op-business .approval-page > * {
+.op-business .approval-page > *,
+.op-business .approval-results > * {
   grid-column: 1/-1;
   min-width: 0;
+}
+/* The shared approval module uses a sidebar in the fallback shell. Place
+   its toolbar and result rows directly on the member page's grid. */
+.op-business .approval-page :is(.approval-layout, .approval-results) {
+  display: contents;
 }
 .op-business .approval-page .approval-heading {
   grid-row: 1;
@@ -320,6 +326,40 @@
 .op-business .approval-page .approval-tabs {
   grid-row: 1;
   grid-column: 1;
+  display: flex;
+  align-items: center;
+  align-self: center;
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
+  padding-inline: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.op-business .approval-layout .approval-tabs > button {
+  white-space: nowrap;
+  color: var(--muted);
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+.op-business .approval-tabs > button:hover {
+  background: var(--hover);
+}
+.op-business .approval-tabs > button[aria-current="page"] {
+  background: var(--selected);
+  color: var(--primary);
+  font-weight: 620;
+}
+.op-business .approval-tabs > button > svg {
+  display: none;
+}
+.op-business .approval-tabs .approval-tab-count {
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  padding: 0;
+  min-width: 0;
 }
 .op-business .approval-filters {
   background: var(--card);
@@ -338,7 +378,7 @@
 .op-business .approval-filters[data-expanded="false"] > :not(.approval-search) {
   display: none;
 }
-.op-business .approval-filters[data-expanded="false"] {
+.op-business .approval-page .approval-filters[data-expanded="false"] {
   background: none;
   border: none;
   padding: 0;
@@ -413,6 +453,16 @@
   scrollbar-width: thin;
   min-height: clamp(340px, calc(var(--body-height) - 302px), 1500px);
 }
+@media (min-width: 1111px) {
+  .op-business .approval-page .approval-table-wrap {
+    display: flex;
+    flex-direction: column;
+  }
+  .op-business .approval-table-wrap .approval-empty {
+    flex: 1;
+    align-content: center;
+  }
+}
 .op-business .approval-table th {
   position: sticky;
   top: 0;
@@ -480,13 +530,13 @@
     max-height: calc(var(--body-height) - 256px);
   }
   /* Optional filters, sync notices, and batch actions only take space when present. */
-  .op-business .approval-page:has(> .approval-table-wrap) {
+  .op-business .approval-page:has(.approval-results > .approval-table-wrap) {
     height: var(--body-height);
     grid-template-rows: repeat(4, max-content) minmax(300px, 1fr) max-content;
     row-gap: 0;
   }
   .op-business
-    .approval-page:has(> .approval-table-wrap)
+    .approval-page:has(.approval-table-wrap) .approval-results
     > :is(
       .approval-filters[data-expanded="true"],
       .approval-sync-status,
@@ -507,10 +557,10 @@
 }
 @media (min-width: 1111px) and (max-width: 1180px) {
   .op-business
-    .approval-page:has(> .approval-table-wrap)
+    .approval-page:has(.approval-table-wrap)
     .approval-filters[data-expanded="false"],
   .op-business
-    .approval-page:has(> .approval-table-wrap):has(
+    .approval-page:has(.approval-table-wrap):has(
       .approval-filters[data-expanded="false"]
     )
     .approval-heading {

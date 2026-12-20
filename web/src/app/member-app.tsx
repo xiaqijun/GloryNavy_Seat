@@ -1,7 +1,7 @@
 import { msg } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { House, Globe2, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw } from "lucide-react";
+import { House, Globe2, PanelLeftClose, PanelLeftOpen, RefreshCw } from "lucide-react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { IconAction } from "@/components/ui/icon-action";
 import { getModuleCatalog } from "@/app/catalog";
@@ -182,19 +182,10 @@ export default function MemberApp() {
               )}
             </div>
             <div className="topbar-actions">
-              {currentPage && memberSession.data?.member_preview === true &&
-              document.documentElement.hasAttribute("data-member-preview") ? (
-                <IconAction label={msg("体验新版")} asChild>
-                  <a href={`/member.html#${currentPage.path}${location.search}`}>
-                    <PanelsTopLeft aria-hidden="true" />
-                  </a>
-                </IconAction>
-              ) : (
-                <span className="environment-tag" title={msg("国际服 · Tranquility")}>
-                  <Globe2 size={14} aria-hidden="true" />
-                  <span>{msg("国际服 · Tranquility")}</span>
-                </span>
-              )}
+              <span className="environment-tag" title={msg("国际服 · Tranquility")}>
+                <Globe2 size={14} aria-hidden="true" />
+                <span>{msg("国际服 · Tranquility")}</span>
+              </span>
               <ThemeSwitch />
               <LanguageSwitch />
               {pages.some((page) => page.id === "eve.account") && (

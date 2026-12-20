@@ -101,14 +101,14 @@
   min-width: 0;
 }
 .lm-board {
-  --brief-height: clamp(56px, 5.85vh, 64px);
-  --summary: clamp(76px, 9.1vh, 106px);
-  --base: clamp(158px, 20vh, 224px);
+  --brief-height: clamp(56px, 5.55vh, 64px);
+  --summary: clamp(76px, 9.7vh, 106px);
+  --base: clamp(158px, 21.3vh, 238px);
   --available: calc(
     100dvh - var(--bar) - var(--pad) * 2 - var(--gap) * 2 - var(--base) -
       var(--summary)
   );
-  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
   grid-template-areas: "stats stats" "inbox wallet" "quick orders";
   grid-template-rows:
     var(--summary) clamp(
@@ -204,7 +204,13 @@
 }
 .lm-inbox > .mn-segments {
   flex: none;
-  width: fit-content;
+  width: 100%;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 0;
+  gap: clamp(12px, 1.3vw, 26px);
   max-width: 100%;
   margin-bottom: 5px;
   flex-wrap: nowrap;
@@ -213,7 +219,62 @@
 }
 .lm-inbox > .mn-segments button {
   white-space: nowrap;
-  padding-inline: 10px;
+  padding-inline: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.lm-inbox > .mn-segments button[aria-pressed="true"] {
+  border-color: var(--primary);
+}
+.lm-inbox > .mn-segments button:is(:hover, [aria-pressed="true"])::before {
+  background: none;
+  box-shadow: none;
+}
+.lm-inbox > .mn-segments button:hover {
+  color: var(--primary);
+}
+.lm-inbox > .mn-segments span {
+  background: var(--hover);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 12px;
+}
+.lm-inbox .lm-summary,
+.lm-inbox .lm-category {
+  display: none;
+}
+@media (min-width: 1280px) {
+  .lm-inbox .lm-category {
+    display: inline;
+  }
+  .lm-inbox .lm-compact-title {
+    display: none;
+  }
+  .lm-inbox .lm-summary {
+    display: block;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .lm-inbox .lm-brief:has(.lm-summary) > span:nth-last-child(2) {
+    flex: 1;
+  }
+}
+.lm-brief .lm-mark.eve-image {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--hover);
+}
+.lm-brief .lm-mark.eve-image > * {
+  grid-area: 1/1;
+}
+.lm-brief .lm-mark.eve-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .lm-inbox > .ui-select-trigger {
   width: fit-content;
@@ -278,6 +339,20 @@
   color: var(--muted);
   font-size: 14px;
 }
+.lm-pocket .lm-net {
+  color: var(--muted);
+  font-size: 13px;
+}
+.lm-net b {
+  margin-inline-start: 8px;
+  color: var(--success);
+}
+.lm-net b[data-negative="true"] {
+  color: var(--destructive);
+}
+.lm-net b[data-private="true"] {
+  color: inherit;
+}
 .lm-pair > button { align-self: center; min-height: 44px; white-space: nowrap; }
 .lm-pair {
   display: grid;
@@ -332,6 +407,45 @@
 }
 .lm-orders .lm-brief {
   min-height: clamp(50px, 5.5vh, 68px);
+}
+.lm-orders .lm-brief:nth-of-type(3),
+.lm-board-recent {
+  display: none;
+}
+@media (min-height: 960px) and (min-width: 1461px) {
+  .lm-orders .lm-brief:nth-of-type(3) {
+    display: flex;
+  }
+  .lm-orders .lm-brief {
+    min-height: clamp(44px, 4.4vh, 50px);
+    padding-block: 2px;
+  }
+  .lm-orders .lm-brief .lm-mark {
+    width: 34px;
+    height: 34px;
+  }
+  .lm-board > .lm-orders.mn-card:not(.lm-stats) {
+    padding-block: clamp(10px, 1.3vh, 16px);
+  }
+}
+@media (min-width: 2760px) and (min-height: 1660px) {
+  .lm-board:has(.lm-inbox):has(.lm-board-recent) {
+    --summary: clamp(112px, 7vh, 154px);
+    --base: clamp(244px, 14vh, 310px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    grid-template-areas: "stats stats" "inbox wallet" "inbox ledger" "quick orders";
+    grid-template-rows: var(--summary) minmax(0, 1fr) clamp(410px, 29vh, 610px) var(--base);
+    block-size: calc(100dvh - var(--bar) - 2 * var(--pad));
+  }
+  .lm-board:has(.lm-inbox) .lm-board-recent {
+    grid-area: ledger;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .lm-orders .lm-brief {
+    min-height: clamp(50px, 3vh, 68px);
+  }
 }
 .lm-board:not(:has(.lm-inbox)) .lm-pocket,
 .lm-board:not(:has(.lm-pocket)) .lm-inbox,

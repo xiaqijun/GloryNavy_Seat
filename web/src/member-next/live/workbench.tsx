@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -14,17 +14,19 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { msg } from "@/lib/i18n";
+import { EveImage } from "@/components/eve-image";
 import { getCharacters } from "@/modules/identity";
-import { approvalLink } from "@/modules/approval/api";
+import { approvalLink, type QueueItem } from "@/modules/approval/api";
 import { getPAP } from "@/modules/attendance/pap-api";
 import {
   getAlliancePAP,
   getPAPRequirement,
 } from "@/modules/attendance/alliance-pap-api";
-import { getShop, getOrders } from "@/modules/exchange/rewards-api";
+import { getShop, getOrders, type Order } from "@/modules/exchange/rewards-api";
 import * as welfare from "@/modules/welfare/api";
 import { summary } from "@/modules/wallet/api";
 import { monthlyWallet } from "./wallet-month";
+import { Recent } from "./history";
 import type { MemberNavigation } from "../navigation";
 import { DetailDrawer, Facts, Panel, Segments, Select, StateBlock, Status, type Tone } from "../ui";
 import { Loading, Failure, Period, Privacy, Trend, Pair } from "./shared";
@@ -187,6 +189,43 @@ const views = [
   { id: "information", label: msg("待补充") },
   { id: "exceptions", label: msg("异常") },
 ];
+function ReviewSummary({ item }: { item: QueueItem }) {
+  const detail = item.source === "welfare" ? (item.payload as Partial<welfare.Case>)?.detail : undefined;
+  const ship = detail?.ship_type_id || detail?.rewards?.fittings?.[0]?.ship_type_id;
+  const type = item.source === "exchange"
+    ? (item.payload as Partial<Order>)?.type_id
+    : detail?.rewards?.items?.[0]?.type_id;
+  const label = item.source === "loan" ? msg("贷款申请")
+    : item.source === "exchange" ? msg("兑换中心")
+    : item.source !== "welfare" ? item.title
+    : ["capital", "supercarrier", "titan"].includes(item.kind) ? msg("旗舰补贴")
+    : welfare.kinds[item.kind] || msg("军团福利");
+  return (
+    <>
+      {ship && ship !== "0" ? (
+        <EveImage className="lm-mark" kind="type" id={ship} variation="render" />
+      ) : type && type !== "0" ? (
+        <EveImage className="lm-mark" kind="type" id={type} />
+      ) : item.source === "loan" ? (
+        <Mark icon={Landmark} tone="mint" />
+      ) : item.source === "exchange" ? (
+        <Mark icon={Package} tone="gold" />
+      ) : (
+        <Mark icon={["srp", "solo", "alliance"].includes(item.kind) ? Ship : Gift} tone="iris" />
+      )}
+      <span>
+        <b title={item.title}>
+          <span className="lm-category">{label || item.kind}</span>
+          <span className="lm-compact-title">{item.title || label || item.kind}</span>
+        </b>
+        <small>{item.applicant || item.recipient || "—"} · #{item.id}</small>
+      </span>
+      {item.title && item.title !== label && (
+        <span className="lm-summary" title={item.title}>{item.title}</span>
+      )}
+    </>
+  );
+}
 function Review({ user, hidden }: { user: string; hidden: boolean }) {
   const [view, set] = useState("pending");
   const q = useQueue(user, view, true);
@@ -231,22 +270,7 @@ function Review({ user, hidden }: { user: string; hidden: boolean }) {
               key={item.source + ":" + item.id}
               to={approvalLink(item.source, item.id)}
             >
-              <Mark
-                icon={
-                  item.source === "loan"
-                    ? Landmark
-                    : item.source === "exchange"
-                      ? Package
-                      : Ship
-                }
-                tone="blue"
-              />
-              <span>
-                <b>{item.title || item.kind}</b>
-                <small>
-                  {item.applicant || item.recipient || "—"} · #{item.id}
-                </small>
-              </span>
+              <ReviewSummary item={item} />
               <span>
                 <b title={hidden ? undefined : award(item)}>
                   {hidden ? mask : award(item)}
@@ -358,13 +382,15 @@ function Orders({ user, hidden }: { user: string; hidden: boolean }) {
       ) : !q.data.items.length ? (
         <StateBlock state="empty" title={msg("暂无兑换记录")} />
       ) : (
-        q.data.items.slice(0, 2).map((r) => (
+        q.data.items.slice(0, 3).map((r) => (
           <Link
             key={r.id}
             className="lm-brief"
             to={"/exchange?view=orders&order=" + encodeURIComponent(r.id)}
           >
-            <Mark icon={Package} tone="gold" />
+            {r.type_id && r.type_id !== "0" ? (
+              <EveImage className="lm-mark" kind="type" id={r.type_id} />
+            ) : <Mark icon={Package} tone="gold" />}
             <span>
               <b>
                 {r.name} × {formatNumber(r.quantity)}
@@ -398,6 +424,14 @@ function Orders({ user, hidden }: { user: string; hidden: boolean }) {
 }
 function Pocket({ user, money }: { user: string; money: MoneyControls }) {
   const [open, setOpen] = useState(false);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 2760px) and (min-height: 1660px)");
+    const update = () => setWide(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const context = useWalletContext(user);
   const wallets = personal(context.isSuccess ? context.data.owners : []);
   const series = useLedger(user, "", wallets, money.period.value);
@@ -414,7 +448,7 @@ function Pocket({ user, money }: { user: string; money: MoneyControls }) {
   );
   const totals = monthlyWallet(data, now);
   const amount = (value: string | null) => (money.hidden ? mask : whole(value));
-  return (
+  const pocket = (
     <Panel
       className="lm-pocket"
       title={
@@ -444,6 +478,14 @@ function Pocket({ user, money }: { user: string; money: MoneyControls }) {
                 : amount(totals.balance)}{" "}
               <small>ISK</small>
             </strong>
+          )}
+          {sum.isSuccess && totals.net !== null && (
+            <span className="lm-net">
+              {msg("本月净收支")}
+              <b data-private={money.hidden} data-negative={!money.hidden && totals.net.startsWith("-")}>
+                {amount(totals.net)} ISK
+              </b>
+            </span>
           )}
           {series.isError ? (
             <Failure error={series.error} retry={series.refetch} />
@@ -482,6 +524,15 @@ function Pocket({ user, money }: { user: string; money: MoneyControls }) {
         </>
       )}
     </Panel>
+  );
+  if (!wide || !series.isSuccess || !wallets.length) return pocket;
+  return (
+    <>
+      {pocket}
+      <Panel title={msg("最近流水")} className="lm-board-recent" actions={<More to={"/wallet?" + rangeQuery(money.period.value)} />}>
+        <Recent key={rangeQuery(money.period.value)} items={series.data.entries} hidden={money.hidden} />
+      </Panel>
+    </>
   );
 }
 export default function Workbench(props: HomeProps) {

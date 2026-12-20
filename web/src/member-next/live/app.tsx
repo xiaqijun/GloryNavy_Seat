@@ -1,8 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DropdownMenu as Menu } from "radix-ui";
-import { PanelsTopLeft } from "lucide-react";
 import { getModuleCatalog } from "@/app/catalog";
 import { frontendModules } from "@/app/modules";
 import { selectPages } from "@/app/module-registry";
@@ -66,11 +64,7 @@ function Legacy({ target }: { target: string }) {
   useEffect(() => {
     window.location.replace(target);
   }, [target]);
-  return (
-    <a className="mn-link" href={target}>
-      {msg("打开原页面")}
-    </a>
-  );
+  return waiting;
 }
 export function LiveApp() {
   const auth = useSession();
@@ -184,7 +178,6 @@ function Site({ session }: { session: Session }) {
     page &&
     ["eve.contracts", "market.appraisal", "courier.service"].includes(page.id);
   const directory = path === "/services";
-  const old = (page ? page.path + search : "/workspace") + "#original";
   const accessCheck =
     registered?.permission === "approval.self" ? approval : management.access;
   const checking =
@@ -403,7 +396,7 @@ function Site({ session }: { session: Session }) {
           />
         );
       default:
-        return <Legacy target={old} />;
+        return <StateBlock state="denied" title={msg("当前身份无权查看该页面")} />;
     }
   }
   const counts =
@@ -425,14 +418,6 @@ function Site({ session }: { session: Session }) {
         counts ? (counts.pending ?? 0) + (counts.fulfillment ?? 0) : undefined
       }
       servicePath="/services"
-      accountItems={
-        <Menu.Item asChild>
-          <a href={old}>
-            <PanelsTopLeft />
-            {msg("打开原页面")}
-          </a>
-        </Menu.Item>
-      }
     >
       {accessIssue && !checking && (
         <div role="alert" className="lm-notice">

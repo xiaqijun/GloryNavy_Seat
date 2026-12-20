@@ -130,8 +130,6 @@ export const english: Record<string, string> = {
   "本页舰船 / 星系 / KM": "Ship, system or KM on this page",
   "兑换后余额": "Balance after redemption",
   // Live member workspace and wallet
-  "打开原页面": "Open original page",
-  "体验新版": "Try the new interface",
   "应用": "Apply",
   "请选择有效日期范围": "Select a valid date range",
   "部分审批来源暂不可用": "Some review sources are unavailable",

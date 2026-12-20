@@ -112,6 +112,21 @@ async function check(p, path, label) {
 async function desktop(admin) {
   for (const [path, label] of Object.entries(screens)) {
     await check(admin, path, label);
+    if (path === "workspace") {
+      const inbox = await admin.locator(".lm-inbox").boundingBox();
+      const wallet = await admin.locator(".lm-pocket").boundingBox();
+      expect(inbox.width / wallet.width).toBeCloseTo(1.32, 1);
+      await expect(admin.locator(".lm-orders")).toBeInViewport({ ratio: 0.99 });
+    }
+    if (path === "approvals") {
+      const tabs = await admin.locator(".approval-tabs").boundingBox();
+      const search = await admin.locator(".approval-search").boundingBox();
+      const table = await admin.locator(".approval-table-wrap").boundingBox();
+      expect(Math.abs(tabs.y - search.y)).toBeLessThan(5);
+      expect(table.y - tabs.y - tabs.height).toBeLessThan(26);
+      expect(table.x).toBeCloseTo(tabs.x, 0);
+      await expect(admin.locator(".approval-table-wrap")).toBeInViewport({ ratio: 0.99 });
+    }
     if (path === "operations")
       await expect(main(admin)).toContainText("暂无公开快照");
     if (path === "structures") {
@@ -132,14 +147,9 @@ async function desktop(admin) {
   await button(admin, "账户选项").click();
   await expect(
     admin.getByRole("menuitem", { name: "打开原页面" }),
-  ).toHaveAttribute("href", "/wallet?member=" + memberID + "#original");
-  await admin.getByRole("menuitem", { name: "打开原页面" }).click();
-  await expect(admin).toHaveURL(origin + "/wallet?member=" + memberID + "#original");
-  await expect(admin.locator("html[data-live-member]")).toHaveCount(0);
-  // The original wallet opens the first role. The new overview adds both.
-  await expect(main(admin)).toContainText("Pilot 202");
-  await expect(main(admin)).toContainText("1,234,567.89");
-  await admin.goBack();
+  ).toHaveCount(0);
+  await admin.keyboard.press("Escape");
+  await admin.goto(origin + "/wallet?member=" + memberID + "#original");
   await expect(admin).toHaveURL(origin + "/member.html#/wallet?member=" + memberID);
   await expect(main(admin)).toContainText("1,244,568");
   console.log(
@@ -423,17 +433,18 @@ async function previewSwitch() {
       await expect(pilot).toHaveURL(origin + "/member.html#" + original);
       await expect(main(pilot)).toContainText("追击赏金");
       await button(pilot, "账户选项").click();
-      await pilot.getByRole("menuitem", { name: "打开原页面" }).click();
-      await expect(pilot).toHaveURL(origin + original + "#original");
+      await expect(pilot.getByRole("menuitem", { name: "打开原页面" })).toHaveCount(0);
+      await pilot.keyboard.press("Escape");
+      await pilot.goto(origin + original + "#original");
+      await expect(pilot).toHaveURL(origin + "/member.html#" + original);
       await pilot.reload();
-      const link = activate(pilot);
-      await expect(link).toBeVisible();
-      await expect(link).toHaveAttribute("href", "/member.html#" + original);
+      await expect(activate(pilot)).toHaveCount(0);
       await expect.poll(() => pilot.evaluate(() =>
         document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-      await link.click();
       await expect(pilot).toHaveURL(origin + "/member.html#" + original);
       await expect(main(pilot)).toContainText("追击赏金");
+      await pilot.goto(origin + "/workspace/?ignored=1#original");
+      await expect(pilot).toHaveURL(origin + "/member.html#/workspace?ignored=1");
       await pilot.goto(origin + "/account");
       await expect(pilot).toHaveURL(origin + "/member.html#/account");
       await expect(main(pilot)).toContainText("生成入群绑定码");
@@ -459,7 +470,7 @@ async function previewSwitch() {
   } finally {
     await other.context().close();
   }
-  console.log("PASS new default on desktop and phone, home, account, deep links, explicit return and excluded accounts");
+  console.log("PASS unified member UI on desktop and phone, home, account, bookmarked links and excluded accounts");
 }
 
 async function run() {

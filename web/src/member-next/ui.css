@@ -1,15 +1,15 @@
 /* Loaded only by the member entry. Document scope includes Radix portals. */
 [data-member-ui] {
-  --background: #f4f5f7;
+  --background: #f3f4f6;
   --card: #fff;
-  --surface: #f9fafb;
+  --surface: #fcfcfd;
   --foreground: #1e2025;
-  --muted: #606571;
-  --border: #dfe2e8;
-  --hover: #eff1f5;
-  --primary: #835718;
+  --muted: #565c65;
+  --border: #e3e5e9;
+  --hover: #f5f6f7;
+  --primary: #353639;
   --primary-ink: #fff;
-  --selected: #f8edd8;
+  --selected: #e9eaed;
   --success: #11775e;
   --destructive: #b43738;
   --iris: #7055ad;
@@ -39,23 +39,41 @@
   background: var(--background);
 }
 [data-member-ui][data-theme="dark"] {
-  --background: #101114;
-  --card: #1d1f24;
-  --surface: #18191d;
+  --background: #101113;
+  --card: #1d1e21;
+  --surface: #17181b;
   --foreground: #f2f1ef;
-  --muted: #acafb9;
-  --border: #31343b;
-  --hover: #282b32;
-  --primary: #ebc37e;
+  --muted: #aaaeb8;
+  --border: #303136;
+  --hover: #26272b;
+  --primary: #e4c184;
   --primary-ink: #291d0d;
-  --selected: #332d25;
+  --selected: #302c25;
   --success: #6dd0b1;
   --destructive: #f78f8b;
-  --iris: #b8a6ef;
+  --iris: #b2a6ef;
   --info: #93badc;
   --shadow: 0 2px 6px #0001;
   --pop-shadow: 0 16px 48px #0007;
   --overlay: rgb(2 3 6 / 0.64);
+}
+@media (min-width: 1200px) {
+  [data-member-ui] {
+    --rail: clamp(188px, 11.45vw, 232px);
+    --space: clamp(12px, min(1vw, 1.65vh), 22px);
+    --inset: clamp(16px, 1.25vw, 24px);
+    --title: clamp(16px, 0.85vw, 18px);
+  }
+  [data-member-ui] .mn-card {
+    box-shadow: none;
+  }
+}
+@media (min-width: 2760px) and (min-height: 1560px) {
+  [data-member-ui] {
+    --title: clamp(20px, 1.12vh, 24px);
+    --space: 24px;
+    --inset: clamp(26px, 1.65vh, 36px);
+  }
 }
 [data-member-ui] *,
 [data-member-ui] *::before,
@@ -76,6 +94,17 @@
 [data-member-ui] h2 {
   font-size: var(--title);
   line-height: 1.4;
+}
+.mn-today {
+  display: none;
+  color: var(--muted);
+  margin-inline-start: 14px;
+  font-size: 13px;
+}
+@media (min-width: 1111px) {
+  .mn-today {
+    display: inline;
+  }
 }
 [data-member-ui] :where(a, button) {
   text-decoration: none;

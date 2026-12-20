@@ -228,6 +228,15 @@ export function MemberShell({
           </Link>
         )}
         <h1>{title}</h1>
+        {path === "/workspace" && (
+          <time className="mn-today">
+            {new Intl.DateTimeFormat(getLocale(), {
+              month: "long",
+              day: "numeric",
+              weekday: "short",
+            }).format(new Date())}
+          </time>
+        )}
         <div className="mn-actions">{actions}</div>
         <button
           className="mn-icon mn-lang"

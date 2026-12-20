@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { msg } from "@/lib/i18n";
 import { useSession } from "@/modules/identity";
@@ -14,16 +14,15 @@ const routes = new Set(
 // Only the dual-entry build loads this module. Never construct a target from
 // arbitrary paths, redirect parameters or an untrusted fragment.
 export default function MemberEntry() {
-  const { pathname, search, hash } = useLocation();
+  const { pathname, search } = useLocation();
   const path = pathname.toLowerCase().replace(/\/+$/, "");
-  // Keep an explicit return to the original SPA local to that visit. Do not
-  // persist a preference across tabs, users or subsequent EVE callbacks.
-  const [original] = useState(() => hash === "#original");
-  const eligible = !original && routes.has(path);
+  const eligible = path !== "/login";
   const session = useSession(eligible);
   const target =
     eligible && session.isSuccess && session.data.session && session.data.member_preview === true
-      ? `/member.html#${path}${search}`
+      ? routes.has(path)
+        ? `/member.html#${path}${search}`
+        : "/member.html#/workspace"
       : null;
   useEffect(() => {
     if (target) window.location.replace(target);
