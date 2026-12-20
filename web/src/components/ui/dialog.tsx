@@ -19,6 +19,7 @@ function useReturnFocus(returnFocusRef?: RefObject<HTMLElement | null>) {
 
 export function Modal({
   title,
+  titleExtra,
   close,
   children,
   footer,
@@ -29,6 +30,7 @@ export function Modal({
   returnFocusRef,
 }: {
   title: string;
+  titleExtra?: ReactNode;
   close: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -73,7 +75,7 @@ export function Modal({
           }}
         >
           <header className="ui-modal-header">
-            <Dialog.Title tabIndex={-1}>{title}</Dialog.Title>
+            <Dialog.Title tabIndex={-1}>{title}{titleExtra}</Dialog.Title>
             <Button type="button" variant="outline" size="icon" aria-label={msg("关闭")} onClick={close} disabled={busy}>
               <X size={18} aria-hidden="true" />
             </Button>

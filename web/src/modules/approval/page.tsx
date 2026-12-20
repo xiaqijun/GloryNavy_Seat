@@ -1,3 +1,5 @@
+import { ReviewContext } from "@/components/review-context";
+import { ReviewDialog } from "@/components/review-dialog";
 import { PageTitle } from "@/app/page-title";
 import { SearchInput } from "@/components/search-input";
 import { normalizeSearch, useSearchDraft } from "@/lib/use-search-draft";
@@ -935,7 +937,14 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
             key={`${params.get("source")}:${params.get("id")}`}
             source={params.get("source")!}
             id={params.get("id")!}
-            initialItem={q.data?.items.find((item) => item.source === params.get("source") && item.id === params.get("id"))}
+            entries={tab === "fulfillment" ? selectable : q.data?.items ?? []}
+            select={(row) => {
+              const next = new URLSearchParams(params);
+              next.delete("batch");
+              next.set("source", row.source);
+              next.set("id", row.id);
+              setParams(next, { replace: true });
+            }}
             user={user}
             csrf={csrf}
             close={close}
@@ -965,7 +974,8 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
 function Detail({
   source,
   id,
-  initialItem,
+  entries,
+  select,
   user,
   csrf,
   close,
@@ -973,12 +983,14 @@ function Detail({
 }: {
   source: string;
   id: string;
-  initialItem?: QueueItem;
+  entries: QueueItem[];
+  select: (row: QueueItem) => void;
   user: string;
   csrf: string;
   close: () => void;
   done: () => void;
 }) {
+  const initialItem = entries.find(row => row.source === source && row.id === id);
   const q = useQuery({
     queryKey: ["approval", "detail", user, source, id],
     queryFn: ({ signal }) => getItem(source, id, signal),
@@ -999,7 +1011,27 @@ function Detail({
       </Modal>
     );
   const Renderer = approvalDetailRegistry[q.data.detail_kind || q.data.source] || GenericDetail;
-  return <Renderer item={q.data} user={user} csrf={csrf} close={close} done={done} />;
+  const item = q.data;
+  const group = entries.filter(row => row.source === source && row.kind === item.kind && row.state === item.state);
+  const position = group.findIndex(row => row.id === id);
+  const applicant = item.applicant || initialItem?.applicant || item.recipient;
+  return (
+    <ReviewContext.Provider value={{
+      number: item.id,
+      kind: typeLabel(item),
+      status: statusLabel(item),
+      state: item.state,
+      applicant,
+      position,
+      total: group.length,
+      step: offset => {
+        const next = group[position + offset];
+        if (position >= 0 && next) select(next);
+      },
+    }}>
+      <Renderer item={item} user={user} csrf={csrf} close={close} done={done} />
+    </ReviewContext.Provider>
+  );
 }
 
 type ApprovalDetailProps = {
@@ -1034,12 +1066,12 @@ const approvalDetailRegistry: Record<string, ApprovalDetailRenderer> = {
 
 function GenericDetail({ item, close }: ApprovalDetailProps) {
   return (
-    <Modal title={msg("审批详情")} close={close}>
+    <ReviewDialog title={msg("审批详情")} close={close}>
       <div className="review-detail">
         <div className="review-detail-heading"><div><strong>{item.title || item.detail_kind || item.source}</strong><span>{item.reference || item.id}</span></div><span className="approval-status">{item.status || item.state}</span></div>
         <dl className="review-detail-facts"><div><dt>{msg("类型")}</dt><dd>{item.detail_kind || item.source}</dd></div></dl>
       </div>
-    </Modal>
+    </ReviewDialog>
   );
 }
 
@@ -1089,7 +1121,7 @@ function LoanDetail({
     }
   };
   return (
-    <Modal title={msg("贷款审批详情")} close={close} className="approval-loan-detail" footer={<div className="approval-modal-actions">
+    <ReviewDialog busy={busy} lockStep={revert} title={msg("贷款审批详情")} close={close} className="approval-loan-detail" footer={(canRevert || item.state === "submitted") && <div className="approval-modal-actions">
         {canRevert ? <Button variant="outline" disabled={busy || revert && (!revertNote.trim() || item.state === "approved" && !confirmedNotDisbursed)} onClick={() => revert ? void revertDecision() : setRevert(true)}>{msg(revert ? "确认回退" : "回退审批")}</Button> : item.state === "submitted" && <><Button variant="outline" disabled={busy} onClick={() => void decide("rejected")}>{msg("驳回")}</Button><Button disabled={busy || detail.isPending || detail.isError || !risk || risk.status === "unavailable" || risk.status !== "adequate" && (!risk.token || riskAck !== risk.token)} onClick={() => void decide("approved")}>{msg("批准")}</Button></>}
       </div>}>
       <div className="review-detail">
@@ -1103,7 +1135,7 @@ function LoanDetail({
       {revert && <div className="approval-risk"><label>{msg("回退原因")}<textarea value={revertNote} onChange={e => setRevertNote(e.target.value)} required /></label>{item.state === "approved" && <label><input type="checkbox" checked={confirmedNotDisbursed} onChange={e => setConfirmedNotDisbursed(e.target.checked)} />{msg("已在游戏中核对：未放款，且相关合同已撤销")}</label>}</div>}
       {message && <p role="alert">{message}</p>}
       </div>
-    </Modal>
+    </ReviewDialog>
   );
 }
 function WelfareDetail({
@@ -1150,6 +1182,7 @@ function WelfareDetail({
       admin={q.data.administrator}
       personalActions={false}
       approvalEntry="center"
+      corporationName={q.data.corporations.find(c => c.id === item.corporation_id)?.name}
       policy={q.data.policies.find((p) => p.kind === item.kind)}
       close={close}
       done={done}
@@ -1293,7 +1326,8 @@ function SettlementDetail({
   const amount = batch.isk_minor > 0 ? String(Math.floor(batch.isk_minor / 100)) : "";
   const recipients = batch.recipient_names?.join(", ") || "—";
   return (
-    <Modal title={msg("批量结算")} close={close} size="compact">
+    <ReviewDialog title={msg("批量结算")} close={close} className="rv-settlement"
+      record={{ kind: msg("批量结算"), number: batch.id, state: batch.state, status: settlementStatusLabel(batch) }}>
       <div className="approval-settlement-detail review-detail">
         <div className="review-detail-heading">
           <div><strong>{msg("批量结算")}</strong><span>{batch.settlement_reference || `#${batch.id}`}</span></div>
@@ -1327,7 +1361,7 @@ function SettlementDetail({
           <Button variant="outline" onClick={() => void retry(batch.id)}>{msg("重试")}</Button>
         )}
       </div>
-    </Modal>
+    </ReviewDialog>
   );
 }
 

@@ -1,3 +1,4 @@
+import { ReviewDialog } from "@/components/review-dialog";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Modal } from "@/components/ui/dialog";
@@ -46,7 +47,7 @@ export function ApprovalOrder({
       />
     );
   return (
-    <Modal
+    <ReviewDialog
       title={msg("兑换记录")}
       close={close}
       footer={
@@ -108,7 +109,7 @@ export function ApprovalOrder({
           </details>
         )}
       </div>
-    </Modal>
+    </ReviewDialog>
   );
 }
 

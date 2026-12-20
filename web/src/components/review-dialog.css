@@ -1,0 +1,428 @@
+/* Only source details opened by the review queue use this shell. */
+[data-live-member] .ui-modal.rv-dialog {
+  --dialog-width: 540px;
+  --rv-inset: var(--member-gutter, 24px);
+  background: var(--card);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  &.rv-loss:has(.rv-loss-grid[data-split="true"]) {
+    --dialog-width: 960px;
+  }
+  &.approval-loan-detail,
+  &.rv-settlement {
+    --dialog-width: 680px;
+  }
+  & > .ui-modal-header {
+    min-height: 64px;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  & > .ui-modal-header h2 {
+    display: flex;
+    flex: 1;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    min-width: 0;
+    font-size: 19px;
+    line-height: 1.35;
+  }
+  & h2 small,
+  & .rv-meta,
+  & time,
+  & .rv-applicant > span {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  & .rv-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 99px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--primary);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+  & .rv-status::before,
+  & .rv-activity li::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    background: currentColor;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  &
+    .rv-status:is(
+      [data-state="completed"],
+      [data-state="fulfilled"],
+      [data-state="settled"]
+    ) {
+    color: var(--success);
+  }
+  & .rv-status:is([data-state="cancelled"], [data-state="rejected"]) {
+    color: var(--destructive);
+  }
+  & > .ui-modal-body {
+    padding-block: 16px;
+    min-height: 0;
+  }
+  & .rv-applicant,
+  & .review-detail-facts > div,
+  & .rv-pricing > div,
+  & .rv-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-width: 0;
+    gap: 12px;
+  }
+  & .rv-applicant {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+  }
+  & .rv-applicant strong {
+    text-align: end;
+  }
+  & .review-detail-heading > .approval-status,
+  & .review-detail-heading > .welfare-status,
+  & .welfare-details > .review-detail-heading > div > span,
+  & .welfare-capital-detail > .welfare-capital-heading > div > span,
+  & .welfare-capital-heading > .welfare-status,
+  & .welfare-loss-heading > .welfare-status {
+    display: none;
+  }
+  & .review-detail-facts {
+    grid-template-columns: minmax(0, 1fr);
+    border-block: 1px solid var(--border);
+    gap: 10px;
+    padding-block: 14px;
+  }
+  & .review-detail-facts dt,
+  & .rv-pricing dt {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  & .review-detail-facts dd,
+  & .rv-pricing dd {
+    text-align: end;
+    margin: 0;
+    font-weight: 600;
+  }
+  & .review-detail-facts .is-award dd {
+    font-size: 20px;
+  }
+  & .rv-pager,
+  & .rv-actions,
+  & .approval-modal-actions,
+  & .welfare-actions,
+  & .rv-meta,
+  & .rv-meta > *,
+  & .rv-pager button,
+  & .rv-heading button,
+  & .rv-section h3,
+  & .rv-equipment summary {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  & .rv-pager button,
+  & .rv-heading button,
+  & .rv-km {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--primary);
+    min-height: 44px;
+    font-size: 13px;
+  }
+  & .rv-pager {
+    gap: 2px;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  & .rv-pager button {
+    width: 44px;
+    color: var(--foreground);
+    justify-content: center;
+    border-radius: 9px;
+  }
+  & .rv-pager button:disabled {
+    opacity: 0.32;
+  }
+  & .rv-pager button:enabled:hover {
+    background: var(--hover);
+  }
+  & > .ui-modal-footer {
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    min-height: 70px;
+    gap: 6px 12px;
+    padding-block: 12px;
+  }
+  & .rv-actions,
+  & .welfare-actions,
+  & .approval-modal-actions {
+    justify-content: flex-end;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  & .rv-actions {
+    margin-inline-start: auto;
+  }
+  & .rv-actions button[data-slot] {
+    min-height: 44px;
+    min-width: 78px;
+    white-space: normal;
+  }
+  & .rv-actions [data-action="reject"] {
+    color: var(--destructive);
+  }
+  &.rv-loss > .ui-modal-body {
+    padding: 0;
+  }
+  & .rv-loss-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "overview" "evidence" "activity";
+  }
+  & .rv-loss-grid > * {
+    padding-inline: var(--rv-inset);
+    min-width: 0;
+  }
+  & .rv-overview {
+    grid-area: overview;
+  }
+  & .rv-evidence {
+    grid-area: evidence;
+  }
+  & .rv-activity {
+    grid-area: activity;
+  }
+  & .rv-ship {
+    display: flex;
+    align-items: center;
+    padding-block: 16px;
+    gap: 16px;
+  }
+  & .rv-ship h3 {
+    font-size: 21px;
+    font-weight: 650;
+    margin: 0;
+  }
+  & .rv-picture {
+    display: grid;
+    place-items: center;
+    width: 96px;
+    height: 96px;
+    flex: none;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--member-field);
+    color: var(--muted);
+  }
+  & .rv-picture > :not(svg),
+  & .rv-picture img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  & .rv-meta {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-block: 4px;
+  }
+  & .rv-meta b {
+    font-weight: 500;
+    color: var(--foreground);
+  }
+  & .rv-section,
+  & .rv-equipment,
+  & .rv-activity {
+    border-top: 1px solid var(--border);
+    padding-block: 14px;
+  }
+  & .rv-activity {
+    margin-inline: var(--rv-inset);
+    padding-inline: 0;
+  }
+  & .rv-section h3,
+  & .rv-equipment summary,
+  & .welfare-battle-report header strong {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+  }
+  & .rv-equipment summary {
+    min-height: 44px;
+    cursor: pointer;
+    list-style: none;
+  }
+  & .rv-equipment summary span {
+    margin-inline-start: auto;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  & .rv-heading button[aria-expanded="true"] svg,
+  & .rv-equipment[open] summary > svg:last-child {
+    transform: rotate(180deg);
+  }
+  & .rv-equipment {
+    padding-block: 8px;
+  }
+  & .rv-equipment .welfare-km-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  & .rv-pricing {
+    display: grid;
+    margin: 6px 0 0;
+    gap: 12px;
+  }
+  & .rv-amount {
+    padding-top: 12px;
+    border-top: 1px dashed var(--border);
+  }
+  & .rv-amount dd {
+    font-size: 23px;
+    color: var(--primary);
+  }
+  & .rv-amount small {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  & .rv-activity ol {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+  }
+  & .rv-activity li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 34px;
+  }
+  & .rv-activity li::before {
+    color: var(--muted);
+  }
+  & .rv-activity li:last-child,
+  & .rv-activity li:last-child::before {
+    color: var(--primary);
+  }
+  & .rv-activity time {
+    margin-inline-start: auto;
+    flex: none;
+  }
+  & .rv-activity small {
+    margin-inline-start: 8px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  & .rv-notes p {
+    margin: 8px 0 0;
+    white-space: pre-wrap;
+  }
+  & .welfare-battle-report {
+    padding-block: 12px 18px;
+  }
+  & .welfare-battle-facts {
+    gap: 3px 10px;
+    margin-bottom: 15px;
+  }
+  & .welfare-battle-comparisons :is(th, td) {
+    height: 39px;
+  }
+  & .welfare-battle-comparisons tbody tr {
+    border: none;
+  }
+  & .welfare-battle-own {
+    display: inline;
+    margin-inline-start: 4px;
+  }
+  & .rv-balance {
+    display: flex;
+    gap: 4px;
+    height: 5px;
+    margin-bottom: 10px;
+  }
+  & .rv-balance span {
+    background: var(--destructive);
+    border-radius: 6px;
+  }
+  & .rv-balance span[data-own="true"] {
+    background: var(--success);
+  }
+  @media (min-width: 900px) {
+    & .rv-loss-grid[data-split="true"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas: "overview evidence" "activity evidence";
+      grid-template-rows: auto 1fr;
+    }
+    & .rv-loss-grid[data-split="true"] .rv-evidence {
+      border-inline-start: 1px solid var(--border);
+    }
+    & .rv-evidence > :first-child {
+      border-top: none;
+    }
+  }
+  @media (max-width: 760px) {
+    & > .ui-modal-header {
+      min-height: 56px;
+    }
+    & > .ui-modal-footer {
+      min-height: 62px;
+      gap: 2px 8px;
+      padding-block: 8px;
+    }
+    & .rv-ship {
+      gap: 12px;
+    }
+    & .rv-picture {
+      width: 74px;
+      height: 74px;
+    }
+    & .rv-meta {
+      font-size: 12px;
+    }
+    & .rv-actions button[data-slot] {
+      min-width: 0;
+      padding-inline: 10px;
+    }
+    & .rv-actions,
+    & .welfare-actions {
+      gap: 6px;
+    }
+    & .rv-pager {
+      margin-inline-start: -10px;
+    }
+    & .rv-amount dd {
+      font-size: 20px;
+    }
+  }
+}
+
+[data-live-member] .ui-modal:has(.rv-decision) {
+  --dialog-width: 580px;
+  & .welfare-form > .rv-decision,
+  & .rv-decision .welfare-loss-review-overview {
+    gap: 12px;
+  }
+  & .welfare-loss-preview {
+    padding: 14px;
+    background: var(--member-field);
+    border-radius: 10px;
+  }
+}

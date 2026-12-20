@@ -1,3 +1,5 @@
+import { ReviewDialog } from "@/components/review-dialog";
+import { LossApproval } from "./loss-approval";
 import { PageTitle } from "@/app/page-title";
 import { CapitalOverview, CapitalPreview, CapitalCaseContent, useCapitalCheck } from "./capital";
 import { CapitalContractPicker } from "./capital-contract-picker";
@@ -1766,6 +1768,7 @@ export function CaseView({
   item,
   initialItem,
   policy,
+  corporationName,
   manage,
   admin,
   close,
@@ -1777,6 +1780,7 @@ export function CaseView({
   csrf: string;
   item: api.Case;
   initialItem?: api.Case;
+  corporationName?: string;
   policy?: api.Policy;
   manage: boolean;
   admin: boolean;
@@ -2012,15 +2016,19 @@ export function CaseView({
     );
   if (!action)
     return (
-      <Modal
+      <ReviewDialog
+        loss={approvalEntry === "center" && loss}
         title={approvalEntry === "center" ? msg("审批详情") : msg("福利记录")}
         close={close}
         footer={
           actions.length ? (
             <div className="welfare-actions">
-              {actions.map((a) => (
+              {(approvalEntry === "center"
+                ? [...actions.filter(a => a.value !== "approve"), ...actions.filter(a => a.value === "approve")]
+                : actions).map((a) => (
                 <Button
                   key={a.value}
+                  data-action={a.value}
                   variant={
                     a.value === "approve" ||
                     a.value === "complete" ||
@@ -2037,7 +2045,7 @@ export function CaseView({
                   }}
                 >
                   {a.label}
-                  <ArrowUpRight size={14} />
+                  {approvalEntry !== "center" && <ArrowUpRight size={14} />}
                 </Button>
               ))}
             </div>
@@ -2047,7 +2055,18 @@ export function CaseView({
         {approvalEntry === true && user !== v.account_id && (
           <Link to={approvalLink("welfare", v.id)}>{msg("前往审批中心")}</Link>
         )}
-        {lossReview ? (
+        {loss && approvalEntry === "center" ? (
+          <LossApproval
+            item={v}
+            user={user}
+            manage={manage}
+            policy={policy}
+            corporation={corporationName}
+            csrf={csrf}
+            history={q.data?.history || []}
+            error={q.isError ? q.error.message : undefined}
+          />
+        ) : lossReview ? (
           <div className="welfare-loss-review">
             <div className="welfare-review-summary">
               <LossReviewOverview item={v} onOpenEvidence={openReviewEvidence} />
@@ -2064,7 +2083,7 @@ export function CaseView({
                 )}
               </dl>
             </div>
-            <details className="welfare-review-support" ref={reviewEvidenceRef} open={approvalEntry === "center"}>
+            <details className="welfare-review-support" ref={reviewEvidenceRef}>
               <summary>{msg("损失与核价明细")}</summary>
               <LossCaseEvidence
                 item={v}
@@ -2077,7 +2096,7 @@ export function CaseView({
             </details>
           </div>
         ) : content}
-      </Modal>
+      </ReviewDialog>
     );
   return (
     <Editor
@@ -2120,7 +2139,7 @@ export function CaseView({
         },
       })}
     >
-      <div className="wide">
+      <div className={approvalEntry === "center" ? "wide rv-decision" : "wide"}>
         {cancellationAction ? (
           <div className="welfare-cancellation-summary">
             <strong>
@@ -2136,7 +2155,7 @@ export function CaseView({
             )}
           </div>
         ) : lossReviewAction ? (
-          <LossReviewOverview item={v} onOpenEvidence={openReviewEvidence} />
+          <LossReviewOverview item={v} onOpenEvidence={openReviewEvidence} compact={approvalEntry === "center"} />
         ) : (
           content
         )}
@@ -2230,6 +2249,9 @@ export function CaseView({
       {lossReviewAction && (
         <details className="wide welfare-review-support" ref={reviewEvidenceRef}>
           <summary>{msg("损失与核价明细")}</summary>
+          {approvalEntry === "center" && v.kind === "solo" && (
+            <BattleReportPanel killmailID={v.detail.killmail_id} caseID={v.id} compare />
+          )}
           <LossCaseEvidence
             item={v}
             csrf={csrf}

@@ -118,7 +118,7 @@ function LossIdentity({ item: v, onOpenEvidence }: { item: api.Case; onOpenEvide
   );
 }
 
-export function LossReviewOverview({ item: v, onOpenEvidence }: { item: api.Case; onOpenEvidence: () => void }) {
+export function LossReviewOverview({ item: v, onOpenEvidence, compact = false }: { item: api.Case; onOpenEvidence: () => void; compact?: boolean }) {
   const valuation = v.detail.valuation;
   return (
     <section className="welfare-loss-review-overview" aria-label={msg("补损审查要点")}>
@@ -140,7 +140,7 @@ export function LossReviewOverview({ item: v, onOpenEvidence }: { item: api.Case
           )}
         </div>
       )}
-      {v.kind === "solo" && <BattleReportPanel killmailID={v.detail.killmail_id} caseID={v.id} />}
+      {!compact && v.kind === "solo" && <BattleReportPanel killmailID={v.detail.killmail_id} caseID={v.id} />}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { getData } from "@/lib/http";
@@ -28,7 +29,7 @@ function isk(value: number) {
   return `${(value / divisor).toLocaleString(getLocale(), { maximumFractionDigits: 2 })}${suffix}`;
 }
 
-export function BattleReportPanel({ killmailID, caseID, corporationID, characterID }: { killmailID: string; caseID?: string; corporationID?: string; characterID?: string }) {
+export function BattleReportPanel({ killmailID, caseID, corporationID, characterID, compare = false }: { compare?: boolean; killmailID: string; caseID?: string; corporationID?: string; characterID?: string }) {
   const link = battleReportURL(killmailID);
   const path = caseID ? `/api/v1/welfare/cases/${encodeURIComponent(caseID)}/battle-report` : `/api/v1/welfare/losses/battle-report?${new URLSearchParams({ corporation_id: corporationID || "", character_id: characterID || "", killmail_id: killmailID })}`;
   const q = useQuery({
@@ -57,7 +58,10 @@ export function BattleReportPanel({ killmailID, caseID, corporationID, character
       <div className="welfare-battle-comparisons">
         {Array.from({ length: Math.ceil(summary.teams.length / 2) }, (_, index) => {
           const teams = summary.teams.slice(index * 2, index * 2 + 2);
-          return <table key={index} aria-label={msg("战报摘要")}>
+          const split = compare && teams.length === 2 && teams.some(team => team.own) && teams.some(team => !team.own) && teams.every(team => team.pilots > 0);
+          return <Fragment key={index}>
+            {split && <div className="rv-balance" aria-hidden="true">{teams.map(team => <span key={team.id} data-own={team.own} style={{ flex: team.pilots }} />)}</div>}
+            <table aria-label={msg("战报摘要")}>
             <thead>
               <tr><th scope="col">{msg("阵营")}</th>{teams.map(team => <th scope="col" key={team.id}>{team.name}{team.own && <span className="welfare-battle-own">{msg("本方")}</span>}</th>)}</tr>
             </thead>
@@ -67,7 +71,8 @@ export function BattleReportPanel({ killmailID, caseID, corporationID, character
               <tr><th scope="row">{msg("损失")}</th>{teams.map(team => <td key={team.id}>{team.losses.toLocaleString(getLocale())}</td>)}</tr>
               <tr><th scope="row">{msg("损失 / ISK")}</th>{teams.map(team => <td key={team.id} title={`${team.losses_isk.toLocaleString(getLocale())} ISK`}>{isk(team.losses_isk)}</td>)}</tr>
             </tbody>
-          </table>;
+            </table>
+          </Fragment>;
         })}
       </div>
     </> : <div className="welfare-battle-state" role="status">
