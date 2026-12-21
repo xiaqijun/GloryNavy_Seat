@@ -78,6 +78,18 @@ describe("member navigation", () => {
     expect(award(item)).toBe("1,275,480,000 ISK");
     expect(award(item, "compact")).toBe("1.28B ISK");
   });
+  it("shows the loss quote without a prefix in the workbench review row", () => {
+    const item = {
+      source: "welfare",
+      kind: "srp",
+      state: "submitted",
+      unit: "ISK",
+      amount_minor: 0,
+      payload: { detail: { base_minor: 127548000000 } },
+    } as QueueItem;
+    expect(award(item)).toBe("1,275,480,000 ISK");
+    expect(award(item, "compact")).toBe("1.28B ISK");
+  });
   it("lists named items and fittings even if the approval queue has only a generic title", () => {
     const item = {
       source: "welfare",

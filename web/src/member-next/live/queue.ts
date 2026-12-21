@@ -52,10 +52,7 @@ export function award(item: QueueItem, display: "full" | "compact" = "full") {
     item.unit.toLowerCase() === "isk" &&
     (!resources.length || item.amount_minor)
   )
-    resources.push(
-      (loss?.label === "quote" ? msg("核价金额") + " · " : "") +
-        isk(loss?.amount ?? item.amount_minor),
-    );
+    resources.push(isk(loss?.amount ?? item.amount_minor));
   else if (pieces?.isk_minor)
     resources.push(isk(pieces.isk_minor));
   const coins = item.unit === "coin" ? item.amount_minor : reward?.coins_minor;

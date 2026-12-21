@@ -55,11 +55,10 @@ export function PeriodPicker({
   const preview = choosingEnd ? order(draft.from, hover || cursor) : draft;
   const valid = validRange(draft, today);
   const choose = (day: string) => {
-    if (choosingEnd) return apply(order(draft.from, day));
     setEditing(false);
     setHover("");
     setCursor(day);
-    setDraft({ from: day, until: "" });
+    setDraft(choosingEnd ? order(draft.from, day) : { from: day, until: "" });
   };
   const move = (day: string, keyboard = false) => {
     if (day < earliestDay || day > today || day === cursor) return;

@@ -176,15 +176,31 @@ async function checkWalletPeriod(page, days) {
   expect(await measure()).toEqual(before);
   expect(await openPicker()).toEqual(original);
   const today = picker.locator('[aria-current="date"]');
+  const apply = button(picker, "应用");
+  const originalURL = page.url();
   await today.click();
+  await expect(apply).toBeDisabled();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  await expect(apply).toBeEnabled();
+  await expect(picker).toBeVisible();
+  await expect(page).toHaveURL(originalURL);
+  await expect(trigger).toHaveText(`近 ${days} 天`);
   await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(originalURL);
   await expect(trigger).toHaveText(`近 ${days} 天`);
   await expect(trigger).toBeFocused();
   await openPicker();
+  const day = await today.getAttribute("aria-label");
   await today.click();
   await today.click();
+  await expect(picker).toBeVisible();
+  await expect(picker.getByLabel("开始日期")).toHaveValue(day);
+  await expect(picker.getByLabel("结束日期")).toHaveValue(day);
+  await expect(page).toHaveURL(originalURL);
+  await apply.click();
   await expect(picker).toBeHidden();
-  await expect(trigger).not.toHaveText(`近 ${days} 天`);
+  await expect(trigger).toHaveText(day);
   await expect(card).toContainText("暂无余额记录");
   expect(await measure()).toEqual(before);
   expect(await openPicker()).toEqual(original);
@@ -398,11 +414,31 @@ async function desktop(admin) {
   );
 }
 async function mobile(p) {
-  await check(p, "workspace", "1,244,568");
+  await check(p, "workspace", "1.24M ISK");
+  const balance = p.locator(".lm-pocket-summary strong span");
+  await expect(balance).toHaveText("1.24M ISK");
+  await expect(balance).toHaveAttribute("title", "1,244,568 ISK");
   await expect(main(p)).toContainText("我的申请");
   await check(p, "wallet", "16,650");
   for (const v of ["1,244,568", "1,000", "7,650"])
     await expect(main(p)).toContainText(v);
+  const walletURL = p.url();
+  const picker = p.getByRole("dialog", { name: "统计周期" });
+  await button(main(p), "统计周期").click();
+  await button(picker, "上个月").click();
+  const days = picker.locator(".lm-period-days button:not([data-outside])");
+  const start = await days.first().getAttribute("aria-label");
+  const end = await days.nth(1).getAttribute("aria-label");
+  await days.nth(1).click();
+  await days.first().click();
+  await expect(picker).toBeVisible();
+  await expect(p).toHaveURL(walletURL);
+  await expect(p.locator(".lm-totals")).toContainText("16,650");
+  await button(picker, "应用").click();
+  await expect(picker).toBeHidden();
+  await expect(main(p)).toContainText(`${start} — ${end}`);
+  await expect(p.locator(".lm-totals")).toContainText("期末余额");
+  await expect(p.locator(".lm-totals")).not.toContainText("16,650");
   await check(p, "wallet?owner=202&part=journal", "追击赏金");
   for (const v of ["10,000", "-1,000", "1,234,567"])
     await expect(main(p)).toContainText(v);
