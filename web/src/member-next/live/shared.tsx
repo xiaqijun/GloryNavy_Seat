@@ -1,16 +1,12 @@
-import { useState, type ReactNode } from "react";
-import { Eye, EyeOff, RefreshCw } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ChevronDown, Eye, EyeOff, RefreshCw } from "lucide-react";
+import { Popover } from "radix-ui";
 import { getLocale, msg } from "@/lib/i18n";
 import { APIError } from "@/lib/http";
 import { IconAction } from "@/components/ui/icon-action";
-import { Button, Select, Modal, TextField, StateBlock } from "../ui";
-import {
-  daysBack,
-  validRange,
-  earliestDay,
-  localDay,
-  type MoneyControls,
-} from "./period";
+import { StateBlock } from "../ui";
+import { daysBack, localDay, type MoneyControls } from "./period";
+import { PeriodPicker } from "./period-picker";
 import { mask, whole, type Report } from "./ledger";
 export function Loading() {
   return <StateBlock state="loading" title={msg("正在读取")} />;
@@ -71,85 +67,76 @@ export function Period({ money }: { money: MoneyControls }) {
   const {
     period: { value, change },
   } = money;
-  const [custom, setCustom] = useState(false),
-    [draft, setDraft] = useState(value);
+  const [open, setOpen] = useState(false);
+  const [beside, setBeside] = useState(false);
+  useEffect(() => {
+    const shortDesktop = window.matchMedia("(min-width: 1111px) and (max-height: 657px)");
+    const sync = () => setBeside(shortDesktop.matches);
+    sync();
+    shortDesktop.addEventListener("change", sync);
+    return () => shortDesktop.removeEventListener("change", sync);
+  }, []);
   const today = localDay(new Date());
   const options = [7, 14, 30];
   const selected = options.find(
     (n) => value.until === today && value.from === daysBack(n, today).from,
   );
-  const valid = validRange(draft, today);
+  const range = value.from + " – " + value.until;
+  const currentYear = value.from.slice(0, 4) === today.slice(0, 4);
+  const short = (day: string) =>
+    new Date(day + "T12:00:00").toLocaleDateString(getLocale(), {
+      month: "2-digit",
+      day: "2-digit",
+    });
   return (
     <div className="lm-period">
-      <Select
-        label={msg("统计周期")}
-        value={selected ? String(selected) : "dates"}
-        onValueChange={(v) => {
-          if (v === "custom") {
-            setDraft(value);
-            setCustom(true);
-          } else if (v !== "dates") change(daysBack(Number(v)));
-        }}
-        options={[
-          ...options.map((n) => ({
-            label: msg("近 {0} 天", n),
-            value: String(n),
-          })),
-          ...(!selected
-            ? [
-                {
-                  value: "dates",
-                  label: value.from + " – " + value.until,
-                },
-              ]
-            : []),
-          { value: "custom", label: msg("自定义时间") },
-        ]}
-      />
-      {custom && (
-        <Modal
-          title={msg("自定义时间")}
-          close={() => setCustom(false)}
-          footer={
-            <>
-              <Button variant="outline" onClick={() => setCustom(false)}>
-                {msg("取消")}
-              </Button>
-              <Button
-                disabled={!valid}
-                onClick={() => {
-                  if (valid) {
-                    change(draft);
-                    setCustom(false);
-                  }
-                }}
-              >
-                {msg("应用")}
-              </Button>
-            </>
-          }
+      <Popover.Root open={open} onOpenChange={setOpen}>
+        <Popover.Trigger
+          type="button"
+          className="ui-select-trigger"
+          aria-label={msg("统计周期")}
+          aria-description={range}
+          title={range}
         >
-          <div className="lm-fields">
-            <TextField
-              label={msg("开始日期")}
-              type="date"
-              min={earliestDay}
-              max={today}
-              value={draft.from}
-              onChange={(e) => setDraft({ ...draft, from: e.target.value })}
+          <span className="ui-select-value">
+            {selected ? (
+              msg("近 {0} 天", selected)
+            ) : value.from === value.until ? (
+              value.from
+            ) : currentYear ? (
+              short(value.from) + "–" + short(value.until)
+            ) : (
+              <>
+                {value.from}
+                <br />
+                {value.until}
+              </>
+            )}
+          </span>
+          <ChevronDown className="ui-select-chevron" size={16} aria-hidden />
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            className="mn-popup lm-period-picker"
+            aria-label={msg("统计周期")}
+            side={beside ? "left" : "bottom"}
+            align={beside ? "start" : "end"}
+            sideOffset={6}
+            collisionPadding={8}
+          >
+            <PeriodPicker
+              value={value}
+              today={today}
+              presets={options}
+              selected={selected}
+              apply={(range) => {
+                setOpen(false);
+                change(range);
+              }}
             />
-            <TextField
-              label={msg("结束日期")}
-              type="date"
-              max={today}
-              min={draft.from}
-              value={draft.until}
-              onChange={(e) => setDraft({ ...draft, until: e.target.value })}
-              error={!valid ? msg("请选择有效日期范围") : undefined}
-            />
-          </div>
-        </Modal>
-      )}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
     </div>
   );
 }

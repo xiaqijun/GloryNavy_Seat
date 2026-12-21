@@ -467,6 +467,15 @@ function Pocket({ user, money }: { user: string; money: MoneyControls }) {
   };
   const exact = (value: string | null) =>
     money.hidden || value === null ? undefined : whole(value) + " ISK";
+  const flowAmount = (value: string | null) => {
+    const text = compact(value);
+    const unit = " ISK";
+    return (
+      <span title={exact(value)}>
+        {text.endsWith(unit) ? <>{text.slice(0, -unit.length)}<small>{unit}</small></> : text}
+      </span>
+    );
+  };
   const net = money.hidden ? 0 : Math.trunc(Number(totals.net));
   const pocket = (
     <Panel
@@ -494,7 +503,7 @@ function Pocket({ user, money }: { user: string; money: MoneyControls }) {
           ) : (
             <div className="lm-pocket-summary">
               <strong>
-                {sum.isPending ? "…" : amount(totals.balance)} <small>ISK</small>
+                {sum.isPending ? "…" : flowAmount(totals.balance)}
               </strong>
               {sum.isSuccess && totals.net !== null && (
                 <span className="lm-net">
@@ -522,17 +531,13 @@ function Pocket({ user, money }: { user: string; money: MoneyControls }) {
           )}
           {sum.isSuccess && (
             <div className="lm-pair">
-              <div data-tone="mint">
-                <span className="lm-mark"><ArrowDownLeft aria-hidden="true" /></span>
-                <Pair label={msg("本月收入")}>
-                  <span title={exact(totals.income)}>{compact(totals.income)}</span>
-                </Pair>
+              <div>
+                <span className="lm-mark" data-tone="mint"><ArrowDownLeft aria-hidden="true" /></span>
+                <Pair label={msg("本月收入")}>{flowAmount(totals.income)}</Pair>
               </div>
-              <div data-tone="rose">
-                <span className="lm-mark"><ArrowUpRight aria-hidden="true" /></span>
-                <Pair label={msg("本月支出")}>
-                  <span title={exact(totals.expense)}>{compact(totals.expense)}</span>
-                </Pair>
+              <div>
+                <span className="lm-mark" data-tone="rose"><ArrowUpRight aria-hidden="true" /></span>
+                <Pair label={msg("本月支出")}>{flowAmount(totals.expense)}</Pair>
               </div>
               <button type="button" className="mn-link" aria-label={msg("本月收支")}
                 aria-haspopup="dialog" onClick={() => setOpen(true)}>
@@ -542,6 +547,7 @@ function Pocket({ user, money }: { user: string; money: MoneyControls }) {
                 <DetailDrawer title={msg("本月收支")} close={() => setOpen(false)}>
                   <h3>ISK</h3>
                   <Facts items={[
+                    [msg("当前余额"), amount(totals.balance)],
                     [msg("本月收入"), amount(totals.income)],
                     [msg("本月支出"), amount(totals.expense)],
                     [msg("本月净收支"), amount(totals.net)],
@@ -561,12 +567,19 @@ function Pocket({ user, money }: { user: string; money: MoneyControls }) {
       )}
     </Panel>
   );
-  if (!wide || !series.isSuccess || !wallets.length) return pocket;
+  // The wide grid depends on this panel being present, including between periods.
+  if (!wide || !wallets.length) return pocket;
   return (
     <>
       {pocket}
       <Panel title={msg("最近流水")} className="lm-board-recent" actions={<More to={"/wallet?" + rangeQuery(money.period.value)} />}>
-        <Recent key={rangeQuery(money.period.value)} items={series.data.entries} hidden={money.hidden} />
+        {series.isError ? (
+          <Failure error={series.error} retry={series.refetch} />
+        ) : series.isPending ? (
+          <Loading />
+        ) : (
+          <Recent key={rangeQuery(money.period.value)} items={series.data.entries} hidden={money.hidden} />
+        )}
       </Panel>
     </>
   );

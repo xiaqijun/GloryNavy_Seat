@@ -21,9 +21,11 @@ const unavailable = new Set([
   "/api/v1/lp/catalog",
   "/api/v1/eve/public/corporation",
 ]);
-async function pageFor(role, width = 1920, height = 1080, site = origin) {
+async function pageFor(role, width = 1920, height = 1080, site = origin, display) {
   const context = await browser.newContext({
     viewport: { width, height },
+    screen: display?.screen,
+    deviceScaleFactor: display?.deviceScaleFactor,
     locale: "zh-CN",
     serviceWorkers: "block",
   });
@@ -134,7 +136,113 @@ async function checkReviewTabs(page) {
     expect(await measure()).toEqual(before);
   }
 }
+async function checkWalletPeriod(page, days) {
+  const card = page.locator(".lm-pocket");
+  const trigger = card.locator(".lm-period .ui-select-trigger");
+  const picker = page.getByRole("dialog", { name: "统计周期" });
+  const openPicker = async () => {
+    await trigger.click();
+    await expect(picker).toBeVisible();
+    return picker.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return { x: rect.x, width: rect.width, fits: rect.left >= 0 && rect.right <= document.documentElement.clientWidth };
+    });
+  };
+  const measure = () => page.locator(".lm-board").evaluate(board =>
+    [".lm-inbox", ".lm-pocket", ".lm-period .ui-select-trigger", ".lm-pair", ".lm-board-recent", ".lm-quick"].map(selector => {
+      const el = board.querySelector(selector);
+      return el && [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight];
+    }),
+  );
+  await expect(card).toContainText("暂无余额记录");
+  const before = await measure();
+  const original = await openPicker();
+  expect(original.fits).toBe(true);
+  expect(await measure()).toEqual(before);
+  // Hold the next ledger response so a short-lived layout change cannot go unnoticed.
+  const gate = Promise.withResolvers();
+  await page.route(origin + "/api/v1/wallet/records?**", async route => {
+    await gate.promise;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await picker.getByRole("button", { name: `近 ${days} 天`, exact: true }).click();
+    await expect(card).toContainText("正在读取");
+    expect(await measure()).toEqual(before);
+  } finally {
+    gate.resolve();
+  }
+  await expect(card).toContainText("暂无余额记录");
+  expect(await measure()).toEqual(before);
+  expect(await openPicker()).toEqual(original);
+  const today = picker.locator('[aria-current="date"]');
+  await today.click();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toHaveText(`近 ${days} 天`);
+  await expect(trigger).toBeFocused();
+  await openPicker();
+  await today.click();
+  await today.click();
+  await expect(picker).toBeHidden();
+  await expect(trigger).not.toHaveText(`近 ${days} 天`);
+  await expect(card).toContainText("暂无余额记录");
+  expect(await measure()).toEqual(before);
+  expect(await openPicker()).toEqual(original);
+  await page.keyboard.press("Escape");
+}
+// Physical screen, OS scaling. Reserve 144 CSS pixels for the browser and
+// taskbar in this test only. Production layout follows the actual viewport.
+async function checkDesktopDisplays() {
+  const displays = [
+    [1920, 1080, [100, 125, 150]],
+    [1920, 1200, [125]],
+    [2560, 1440, [100, 125, 150]],
+    [2560, 1600, [125, 150]],
+    [3840, 2160, [150, 200]],
+  ];
+  for (const [width, height, scales] of displays) {
+    for (const scale of scales) {
+      const description = `${width}×${height} at ${scale}%`;
+      const deviceScaleFactor = scale / 100;
+      const screen = {
+        width: Math.round(width / deviceScaleFactor),
+        height: Math.round(height / deviceScaleFactor),
+      };
+      const page = await pageFor("admin", screen.width, screen.height - 144, origin, { screen, deviceScaleFactor });
+      try {
+        await check(page, "workspace", screens.workspace);
+        await expect(page.locator(".lm-pocket")).toContainText("暂无余额记录");
+        await page.evaluate(() => document.fonts.ready);
+        expect(await page.evaluate(() => window.devicePixelRatio), description).toBe(deviceScaleFactor);
+        const bounds = () => page.locator(".lm-board").evaluate(board =>
+          [".lm-inbox", ".lm-pocket", ".lm-quick", ".lm-orders"].map(selector => {
+            const el = board.querySelector(selector);
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return [x, y, width, height];
+          }),
+        );
+        const before = await bounds();
+        for (const [x, y, w, h] of before) {
+          expect(x >= 0 && y >= 0 && x + w <= screen.width && y + h <= page.viewportSize().height,
+            description).toBe(true);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight),
+          description).toBeLessThanOrEqual(1);
+        await page.locator(".lm-pocket .lm-period button").click();
+        const calendar = page.getByRole("dialog", { name: "统计周期" });
+        await expect(calendar).toBeInViewport({ ratio: 0.99 });
+        expect(await calendar.evaluate(el => el.scrollHeight - el.clientHeight), description).toBeLessThanOrEqual(1);
+        expect(await bounds(), description).toEqual(before);
+        await page.keyboard.press("Escape");
+        expect(await bounds(), description).toEqual(before);
+      } finally {
+        await page.context().close();
+      }
+    }
+  }
+}
 async function desktop(admin) {
+  await checkDesktopDisplays();
   for (const [path, label] of Object.entries(screens)) {
     await check(admin, path, label);
     if (path === "workspace") {
@@ -146,6 +254,10 @@ async function desktop(admin) {
       const original = admin.viewportSize();
       await admin.setViewportSize({ width: 320, height: 680 });
       await checkReviewTabs(admin);
+      await checkWalletPeriod(admin, 7);
+      await admin.setViewportSize({ width: 3840, height: 2160 });
+      await expect(admin.locator(".lm-board-recent")).toBeVisible();
+      await checkWalletPeriod(admin, 30);
       await admin.setViewportSize(original);
     }
     if (path === "approvals") {

@@ -139,6 +139,8 @@ export const english: Record<string, string> = {
   // Live member workspace and wallet
   "应用": "Apply",
   "请选择有效日期范围": "Select a valid date range",
+  "上个月": "Previous month",
+  "下个月": "Next month",
   "部分审批来源暂不可用": "Some review sources are unavailable",
   "数据统计": "Overview",
   "全部个人钱包": "All personal wallets",
