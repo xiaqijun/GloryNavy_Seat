@@ -1443,60 +1443,8 @@
 .welfare-activity-card-title strong { overflow-wrap: anywhere; }
 .welfare-activity-card > .growth-reward-summary { padding: 0; border: 0; background: transparent; gap: 6px; }
 .welfare-activity-card > button { justify-self: end; }
-.welfare-activity-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.welfare-activity-form .ui-select-trigger { width: 100%; align-self: start; }
-.welfare-character-picker { border: 0; padding: 0; margin: 0; }
-.welfare-character-picker legend { padding: 0; font-size: 14px; }
-.welfare-character-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; color: var(--muted-foreground); font-size: 12px; }
-.welfare-character-picker-actions { display: flex; align-items: center; }
-.welfare-character-picker-actions .button-motion { min-height: 32px; }
-.welfare-character-picker-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px; max-height: 148px; overflow: auto; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); }
-.welfare-character-option { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; min-width: 0; min-height: 42px; padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; transition: background var(--motion-quick) var(--motion-arrive), border-color var(--motion-quick) var(--motion-arrive); }
-.welfare-character-option:hover { background: var(--color-muted); }
-.welfare-character-option.is-selected { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); background: color-mix(in srgb, var(--primary) 7%, var(--card)); }
-.welfare-character-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.welfare-character-option input:focus-visible + .welfare-character-option-mark { outline: 2px solid var(--primary); outline-offset: 2px; }
-.welfare-character-option-mark { display: grid; place-items: center; width: 18px; height: 18px; color: var(--primary-foreground); border: 1px solid var(--border); border-radius: 5px; background: var(--card); }
-.welfare-character-option.is-selected .welfare-character-option-mark { border-color: var(--primary); background: var(--primary); }
-.welfare-character-option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.welfare-character-option small { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: .75rem; }
-.welfare-activity-fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(140px, .6fr); gap: 16px; align-items: start; }
-.welfare-activity-preview { display: grid; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
-.welfare-activity-preview > span { color: var(--muted-foreground); }
-.welfare-activity-preview > .growth-reward-summary { max-width: none; padding: 0; border: 0; background: transparent; gap: 8px; }
-.welfare-activity-form .welfare-field textarea { min-height: 96px; }
-.welfare-activity-upload { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; border: 1px dashed var(--border); border-radius: 8px; color: var(--foreground); cursor: pointer; }
-.welfare-activity-upload:hover { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 3%, var(--card)); }
-.welfare-activity-upload:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
-.welfare-activity-upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.welfare-activity-upload small { margin-left: auto; color: var(--muted-foreground); font-size: 12px; }
-.welfare-field-hint { color: var(--muted-foreground); font-size: 12px; }
-.welfare-activity-preview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.welfare-activity-preview-item { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: var(--muted); }
-.welfare-activity-preview-item a { display: block; cursor: zoom-in; }
-.welfare-activity-preview-item img { display: block; width: 100%; height: 92px; object-fit: cover; }
-.welfare-activity-preview-item > button { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; color: var(--foreground); background: color-mix(in srgb, var(--background) 88%, transparent); cursor: pointer; }
-.welfare-activity-contract-field { display: grid; gap: 8px; }
-.welfare-activity-contract-toggle { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--foreground); background: var(--card); text-align: left; cursor: pointer; }
-.welfare-activity-contract-toggle:hover, .welfare-activity-contract-toggle.is-open { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); background: color-mix(in srgb, var(--primary) 4%, var(--card)); }
-.welfare-activity-contract-toggle small { margin-left: auto; color: var(--muted-foreground); font-size: 12px; }
-.welfare-activity-contract-picker { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--muted); }
-.welfare-activity-contract-toolbar { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 8px; }
-.welfare-activity-contract-search { display: flex; gap: 6px; min-width: 0; }
-.welfare-activity-contract-search input { min-width: 0; flex: 1; }
-.welfare-activity-selected-contract { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; padding: 6px 9px; border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border)); border-radius: 7px; color: var(--primary); background: color-mix(in srgb, var(--primary) 6%, var(--card)); cursor: pointer; }
-.welfare-activity-selected-contract span { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.welfare-activity-contract-list { display: grid; gap: 4px; max-height: 190px; overflow: auto; }
-.welfare-activity-contract-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 8px 9px; border: 1px solid transparent; border-radius: 7px; color: var(--foreground); background: var(--card); text-align: left; cursor: pointer; }
-.welfare-activity-contract-option:hover, .welfare-activity-contract-option.is-selected { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
-.welfare-activity-contract-option > span { display: grid; gap: 2px; min-width: 0; }
-.welfare-activity-contract-option strong, .welfare-activity-contract-option small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.welfare-activity-contract-option small { color: var(--muted-foreground); font-size: .75rem; }
-.welfare-activity-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
-.welfare-activity-images img { display: block; width: 100%; height: 140px; object-fit: cover; border: 1px solid var(--border); border-radius: 8px; }
 .welfare-activity-records .welfare-empty { display: flex; justify-content: flex-start; padding: 18px 24px; }
 .welfare-activity-records .welfare-empty svg { width: 20px; height: 20px; }
-@media (max-width: 560px) { .welfare-activity-fields { grid-template-columns: minmax(0, 1fr); } .welfare-character-picker-list { grid-template-columns: minmax(0, 1fr); } .welfare-activity-contract-toolbar { grid-template-columns: minmax(0, 1fr); } .welfare-activity-preview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .welfare-growth-project {
   padding: 20px;
   gap: 12px;

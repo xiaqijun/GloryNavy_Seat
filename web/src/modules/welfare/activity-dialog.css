@@ -1,0 +1,374 @@
+/* The activity application follows the compact benefit template. */
+[data-live-member]
+  .ui-modal:is(.act-form-modal, .act-record-modal, :has(.act-record)) {
+  --dialog-width: 448px;
+  overflow-wrap: anywhere;
+  &.act-record-modal {
+    --dialog-width: 540px;
+  }
+  & > .ui-modal-header {
+    min-height: 60px;
+    padding-block: 10px;
+  }
+  & > .ui-modal-header h2 {
+    font-size: 18px;
+    line-height: 1.4;
+    min-width: 0;
+  }
+  & > .ui-modal-body {
+    padding-block: 16px 20px;
+  }
+  & > .ui-modal-footer {
+    min-height: 68px;
+    padding-block: 10px;
+  }
+  & :is(.act-form, .act-record) {
+    font-size: 14px;
+    line-height: 1.5;
+    min-width: 0;
+  }
+  & .act-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  & .act-form :is(textarea, input:not([type="checkbox"], [type="file"])),
+  & .act-form .ui-select-trigger {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  & :is(.act-form, #welfare-form) textarea {
+    min-height: 66px;
+    resize: vertical;
+  }
+  & :is(.act-form, .act-record) h3 {
+    font-size: 14px;
+    line-height: 1.5;
+    font-weight: 600;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  & .act-record h3 svg {
+    color: var(--primary);
+    flex-shrink: 0;
+  }
+  & .act-project h3 {
+    font-size: 16px;
+  }
+  & .act-form small,
+  & .act-record small,
+  & .act-line span,
+  & .act-record .act-kv > span:first-child {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  & .act-form [role="alert"] {
+    font-size: 13px;
+    color: var(--destructive);
+    margin: 0;
+  }
+  & .act-field,
+  & .act-files,
+  & .act-preview,
+  & .act-contract-body,
+  & .act-material {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-width: 0;
+  }
+  & .act-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+  }
+  & .act-open,
+  & .act-people label,
+  & .act-line,
+  & .act-kv,
+  & .act-upload,
+  & .act-contract-trigger,
+  & .act-search,
+  & .act-chosen,
+  & .act-attached :is(div, a) {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+  }
+  & .act-open,
+  & .act-people label {
+    min-height: 34px;
+    cursor: pointer;
+  }
+  & .act-people {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 18px;
+    max-height: 146px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 2px;
+  }
+  & .act-people input,
+  & .act-open input {
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    flex: none;
+    margin: 0;
+    cursor: pointer;
+  }
+  & .act-people label:has(:checked) {
+    color: var(--primary);
+  }
+  & .act-line {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  & .act-line > button {
+    color: var(--primary);
+    margin-left: auto;
+    min-height: 32px;
+  }
+  & .act-line > button,
+  & .act-contract-trigger,
+  & .act-chosen,
+  & .act-attached button {
+    border: 0;
+    background: none;
+    padding: 0;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  & .act-contract-trigger {
+    width: 100%;
+    color: var(--foreground);
+    min-height: 32px;
+    flex-wrap: wrap;
+  }
+  & .act-contract-trigger[aria-expanded="true"] svg {
+    transform: rotate(90deg);
+  }
+  & .act-contract-trigger strong {
+    margin-inline-start: auto;
+    color: var(--primary);
+    font-weight: 500;
+  }
+  & .act-contract-body {
+    padding-top: 8px;
+  }
+  & .act-contract-body .account-character-select {
+    width: 100%;
+    min-width: 0;
+  }
+  & .act-search > button {
+    flex: none;
+  }
+  & .act-options {
+    display: grid;
+    max-height: 168px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  & .act-options button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: start;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+    padding: 8px 4px;
+    color: inherit;
+    cursor: pointer;
+  }
+  & .act-options button small {
+    display: block;
+  }
+  & .act-options button:is(:hover, [aria-pressed="true"]),
+  & .act-chosen {
+    color: var(--primary);
+  }
+  & .act-chosen {
+    justify-self: start;
+    min-height: 34px;
+  }
+  & .act-upload {
+    position: relative;
+    justify-content: center;
+    min-height: 48px;
+    border: 1px dashed var(--border);
+    border-radius: 9px;
+    color: var(--primary);
+    cursor: pointer;
+  }
+  & .act-upload:hover {
+    border-color: var(--primary);
+  }
+  & .act-upload:focus-within {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  & .act-upload input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  & .act-attached > div {
+    justify-content: space-between;
+    min-height: 48px;
+  }
+  & .act-attached a span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .act-attached img {
+    width: 60px;
+    height: 42px;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+  & .act-attached button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    color: var(--muted);
+    flex: none;
+  }
+  & .act-attached button:hover {
+    color: var(--destructive);
+  }
+  & :is(.act-form, .act-record) .growth-reward-summary {
+    padding: 0;
+    max-width: none;
+    gap: 6px;
+    margin: 0;
+    background: none;
+    border: none;
+  }
+  & :is(.act-form, .act-record) .growth-reward-summary > div {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    min-height: 40px;
+  }
+  & :is(.act-form, .act-record) .growth-reward-summary > div > :first-child {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+  }
+  & :is(.act-form, .act-record) .growth-reward-summary b {
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+  }
+  & .act-record > section + section,
+  & .act-record > details,
+  & .act-preview {
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+    margin-top: 14px;
+  }
+  & .act-preview {
+    margin-top: 0;
+  }
+  & .act-kv {
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    margin-block: 8px;
+  }
+  & .act-kv time {
+    white-space: nowrap;
+  }
+  & .act-kv b {
+    text-align: end;
+    font-weight: 500;
+  }
+  & .act-material {
+    margin-top: 10px;
+  }
+  & .act-material p {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+  & .act-record summary {
+    cursor: pointer;
+  }
+  & .act-record summary svg {
+    display: inline-block;
+    vertical-align: middle;
+    margin-inline: 4px 6px;
+  }
+  & .act-images {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  & .act-images a {
+    aspect-ratio: 1.6;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    cursor: zoom-in;
+    display: grid;
+    place-items: center;
+  }
+  & .act-images img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    min-height: 0;
+  }
+  & .act-images span {
+    color: var(--destructive);
+    font-size: 12px;
+    padding: 4px;
+  }
+  & .act-files .act-line[role="alert"] {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  & .act-files [role="alert"] button {
+    min-width: 32px;
+    display: grid;
+    place-items: center;
+  }
+  & .act-record .welfare-loss-contract {
+    margin-bottom: 0;
+  }
+  & #welfare-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  @media (max-width: 760px) {
+    & .act-form {
+      gap: 12px;
+    }
+    & .act-people label,
+    & .act-line > button,
+    & .act-open,
+    & .act-contract-trigger {
+      min-height: 40px;
+    }
+    & .act-people {
+      max-height: 164px;
+    }
+    & > .ui-modal-footer {
+      padding-block: 8px;
+      min-height: 60px;
+    }
+  }
+}

@@ -46,6 +46,7 @@ import { GrowthProject } from "./growth-project";
 import { GrowthStatus } from "./growth-status";
 import { useGrowthStatus } from "./growth-query";
 import { ActivityPanel } from "./activity-panel";
+import { ActivityCaseContent } from "./activity-case";
 const groups = [
   {
     id: "loss",
@@ -1807,7 +1808,8 @@ export function CaseView({
   const [confirmedNotDelivered, setConfirmedNotDelivered] = useState(false);
   const capitalSubsidy = ["supercarrier", "titan"].includes(v.kind);
   const loss = api.activeLossKinds.includes(v.kind);
-  const unified = loss || capitalSubsidy || v.kind.startsWith("growth_") || v.kind.startsWith("activity_");
+  const activity = v.kind.startsWith("activity_");
+  const unified = loss || capitalSubsidy || v.kind.startsWith("growth_") || activity;
   const rewards = v.detail.rewards;
   const coinOnly =
     v.kind.startsWith("growth_") &&
@@ -1917,6 +1919,15 @@ export function CaseView({
     />
   ) : capitalSubsidy ? (
     <CapitalCaseContent item={v} user={user} manage={manage} history={q.data?.history || []} error={q.isError ? q.error.message : undefined} />
+  ) : activity ? (
+    <ActivityCaseContent
+      item={v}
+      user={user}
+      manage={manage}
+      compact={!!action}
+      history={q.data?.history || []}
+      error={q.isError ? q.error.message : undefined}
+    />
   ) : (
     <div className="welfare-details review-detail">
       <div className="review-detail-heading">
@@ -1927,7 +1938,7 @@ export function CaseView({
       </div>
       <dl className="review-detail-facts">
         <div><dt>{msg("接收角色")}</dt><dd>{v.detail.character_name || "—"}</dd></div>
-        {!v.kind.startsWith("growth_") && !v.kind.startsWith("activity_") && (
+        {!v.kind.startsWith("growth_") && (
           <div className="is-award">
             <dt>{msg("核准金额")}</dt>
             <dd>
@@ -1940,8 +1951,6 @@ export function CaseView({
       </dl>
       {v.detail.description && <p className="welfare-proof">{v.detail.description}</p>}
       <RewardSummary rewards={v.detail.rewards} />
-      {v.kind.startsWith("activity_") && (v.detail.image_count || 0) > 0 && <div className="welfare-activity-images">{Array.from({ length: v.detail.image_count || 0 }, (_, i) => <a key={i} href={`/api/v1/welfare/cases/${v.id}/images/${i + 1}`} target="_blank" rel="noreferrer"><img src={`/api/v1/welfare/cases/${v.id}/images/${i + 1}`} alt={msg("活动截图 {0}", i + 1)} loading="lazy" /></a>)}</div>}
-      {v.kind.startsWith("activity_") && v.detail.supporting_contract_id && v.detail.supporting_contract_id !== "0" && <p className="welfare-proof">{msg("合同材料 #")}{v.detail.supporting_contract_id}</p>}
       {v.kind === "solo" && (
         <ValuationView
           key={v.id + ":" + v.version}
@@ -2017,13 +2026,17 @@ export function CaseView({
   if (!action)
     return (
       <ReviewDialog
+        className={activity ? "act-record-modal" : undefined}
+        record={activity && approvalEntry !== "center" ? {
+          kind: msg("活动福利"), number: v.id, state: v.state, status: api.states[v.state],
+        } : undefined}
         loss={approvalEntry === "center" && loss}
         title={approvalEntry === "center" ? msg("审批详情") : msg("福利记录")}
         close={close}
         footer={
           actions.length ? (
             <div className="welfare-actions">
-              {(approvalEntry === "center"
+              {(approvalEntry === "center" || activity
                 ? [...actions.filter(a => a.value !== "approve"), ...actions.filter(a => a.value === "approve")]
                 : actions).map((a) => (
                 <Button
@@ -2045,7 +2058,7 @@ export function CaseView({
                   }}
                 >
                   {a.label}
-                  {approvalEntry !== "center" && <ArrowUpRight size={14} />}
+                  {approvalEntry !== "center" && !activity && <ArrowUpRight size={14} />}
                 </Button>
               ))}
             </div>
@@ -2140,7 +2153,7 @@ export function CaseView({
       })}
     >
       <div className={approvalEntry === "center" ? "wide rv-decision" : "wide"}>
-        {cancellationAction ? (
+        {cancellationAction && !activity ? (
           <div className="welfare-cancellation-summary">
             <strong>
               {api.caseLabel(v)} #{v.id} · {v.detail.character_name}
