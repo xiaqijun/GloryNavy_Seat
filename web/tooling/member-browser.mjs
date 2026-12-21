@@ -109,6 +109,31 @@ async function check(p, path, label) {
     )
     .toBeLessThanOrEqual(1);
 }
+async function checkReviewTabs(page) {
+  const card = page.locator(".lm-review");
+  const tabs = card.locator(".mn-segments button");
+  const body = card.locator(".lm-review-body");
+  const measure = () => card.evaluate(el => {
+    const bar = el.querySelector(".mn-segments");
+    const buttons = Array.from(bar.querySelectorAll("button"));
+    return {
+      size: [el.offsetWidth, el.offsetHeight],
+      overflow: bar.scrollWidth - bar.clientWidth,
+      tabs: buttons.map(b => [b.offsetLeft, b.offsetTop, b.offsetWidth]),
+    };
+  });
+  await expect(tabs).toHaveCount(4);
+  await expect(body).toHaveAttribute("aria-busy", "false");
+  const before = await measure();
+  expect(before.overflow).toBeLessThanOrEqual(1);
+  for (const index of [1, 2, 3, 0]) {
+    await tabs.nth(index).click();
+    await expect(tabs.nth(index)).toHaveAttribute("aria-pressed", "true");
+    expect(await measure()).toEqual(before);
+    await expect(body).toHaveAttribute("aria-busy", "false");
+    expect(await measure()).toEqual(before);
+  }
+}
 async function desktop(admin) {
   for (const [path, label] of Object.entries(screens)) {
     await check(admin, path, label);
@@ -117,6 +142,11 @@ async function desktop(admin) {
       const wallet = await admin.locator(".lm-pocket").boundingBox();
       expect(inbox.width / wallet.width).toBeCloseTo(1.32, 1);
       await expect(admin.locator(".lm-orders")).toBeInViewport({ ratio: 0.99 });
+      await checkReviewTabs(admin);
+      const original = admin.viewportSize();
+      await admin.setViewportSize({ width: 320, height: 680 });
+      await checkReviewTabs(admin);
+      await admin.setViewportSize(original);
     }
     if (path === "approvals") {
       const tabs = await admin.locator(".approval-tabs").boundingBox();

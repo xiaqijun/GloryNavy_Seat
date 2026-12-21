@@ -7,6 +7,7 @@ import {
 import type { Case } from "@/modules/welfare/api";
 import type { Order } from "@/modules/exchange/rewards-api";
 import { getLocale, msg } from "@/lib/i18n";
+import { formatCompactISK } from "@/modules/loan/amount-format";
 export const formatNumber = (n: number) =>
   n.toLocaleString(getLocale(), { maximumFractionDigits: 2 });
 export function useQueue(user: string, view: string, enabled: boolean) {
@@ -18,7 +19,7 @@ export function useQueue(user: string, view: string, enabled: boolean) {
     refetchInterval: 30000,
   });
 }
-export function award(item: QueueItem) {
+export function award(item: QueueItem, display: "full" | "compact" = "full") {
   const loss = lossQueueAmount(item);
   if (loss?.label === "pending")
     return item.kind === "solo" ? msg("待核价") : msg("审核时确定");
@@ -32,6 +33,9 @@ export function award(item: QueueItem) {
       : undefined;
   const pieces = order?.content ?? reward;
   const resources: string[] = [];
+  const isk = (minor: number) => display === "compact"
+    ? formatCompactISK(minor, getLocale())
+    : formatNumber(minor / 100) + " ISK";
   if (Array.isArray(pieces?.fittings))
     for (const f of pieces.fittings)
       resources.push(
@@ -50,11 +54,10 @@ export function award(item: QueueItem) {
   )
     resources.push(
       (loss?.label === "quote" ? msg("核价金额") + " · " : "") +
-        formatNumber((loss?.amount ?? item.amount_minor) / 100) +
-        " ISK",
+        isk(loss?.amount ?? item.amount_minor),
     );
   else if (pieces?.isk_minor)
-    resources.push(formatNumber(pieces.isk_minor / 100) + " ISK");
+    resources.push(isk(pieces.isk_minor));
   const coins = item.unit === "coin" ? item.amount_minor : reward?.coins_minor;
   if (coins) resources.push(msg("{0} 果壳币", formatNumber(coins / 100)));
   return resources.join(" · ") || item.title || "—";

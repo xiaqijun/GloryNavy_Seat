@@ -73,6 +73,11 @@ describe("member navigation", () => {
       false,
     );
   });
+  it("keeps exact ISK for the accessible name and shortens only the visible review amount", () => {
+    const item = { source: "loan", unit: "ISK", amount_minor: 127548000000 } as QueueItem;
+    expect(award(item)).toBe("1,275,480,000 ISK");
+    expect(award(item, "compact")).toBe("1.28B ISK");
+  });
   it("lists named items and fittings even if the approval queue has only a generic title", () => {
     const item = {
       source: "welfare",
@@ -104,6 +109,7 @@ describe("member navigation", () => {
       payload: { content: { items: [{ name: "Fuel", quantity: 4 }], isk_minor: 12550 } },
     } as QueueItem;
     expect(award(mixed)).toBe("Fuel × 4 · 125.5 ISK");
+    expect(award(mixed, "compact")).toBe("Fuel × 4 · 125.5 ISK");
     expect(award({ ...mixed, unit: "ISK", amount_minor: 12550 })).toBe("Fuel × 4 · 125.5 ISK");
   });
 });

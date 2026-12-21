@@ -1,9 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   ChevronRight,
   Coins,
+  EyeOff,
   Orbit,
   ShieldCheck,
   UsersRound,
@@ -13,7 +16,8 @@ import {
   Ship,
   type LucideIcon,
 } from "lucide-react";
-import { msg } from "@/lib/i18n";
+import { getLocale, msg } from "@/lib/i18n";
+import { formatCompactISK } from "@/modules/loan/amount-format";
 import { EveImage } from "@/components/eve-image";
 import { getCharacters } from "@/modules/identity";
 import { approvalLink, type QueueItem } from "@/modules/approval/api";
@@ -29,11 +33,13 @@ import { monthlyWallet } from "./wallet-month";
 import { Recent } from "./history";
 import type { MemberNavigation } from "../navigation";
 import { DetailDrawer, Facts, Panel, Segments, Select, StateBlock, Status, type Tone } from "../ui";
-import { Loading, Failure, Period, Privacy, Trend, Pair } from "./shared";
+import { Loading, Failure, Period, Privacy, Pair } from "./shared";
 import { formatNumber, award, useQueue } from "./queue";
 import { personal, useWalletContext, useLedger } from "./funds";
 import { mask, stamp, whole } from "./ledger";
 import { rangeQuery, type MoneyControls } from "./period";
+
+const BalanceTrend = lazy(() => import("./balance-trend"));
 
 function More({ to }: { to: string }) {
   return (
@@ -189,7 +195,7 @@ const views = [
   { id: "information", label: msg("待补充") },
   { id: "exceptions", label: msg("异常") },
 ];
-function ReviewSummary({ item }: { item: QueueItem }) {
+function ReviewSummary({ item, hidden }: { item: QueueItem; hidden: boolean }) {
   const detail = item.source === "welfare" ? (item.payload as Partial<welfare.Case>)?.detail : undefined;
   const ship = detail?.ship_type_id || detail?.rewards?.fittings?.[0]?.ship_type_id;
   const type = item.source === "exchange"
@@ -200,8 +206,18 @@ function ReviewSummary({ item }: { item: QueueItem }) {
     : item.source !== "welfare" ? item.title
     : ["capital", "supercarrier", "titan"].includes(item.kind) ? msg("旗舰补贴")
     : welfare.kinds[item.kind] || msg("军团福利");
+  const person = item.applicant || item.recipient || "—";
+  const subject = item.title !== label ? item.title : "";
+  const value = hidden ? mask : award(item);
+  const date = stamp(item.time);
+  const description = [label, "#" + item.id, person, subject, value, date].filter(Boolean).join(" · ");
   return (
-    <>
+    <Link
+      className="lm-brief lm-review-row"
+      to={approvalLink(item.source, item.id)}
+      aria-label={description}
+      title={description}
+    >
       {ship && ship !== "0" ? (
         <EveImage className="lm-mark" kind="type" id={ship} variation="render" />
       ) : type && type !== "0" ? (
@@ -213,75 +229,71 @@ function ReviewSummary({ item }: { item: QueueItem }) {
       ) : (
         <Mark icon={["srp", "solo", "alliance"].includes(item.kind) ? Ship : Gift} tone="iris" />
       )}
-      <span>
-        <b title={item.title}>
-          <span className="lm-category">{label || item.kind}</span>
-          <span className="lm-compact-title">{item.title || label || item.kind}</span>
-        </b>
-        <small>{item.applicant || item.recipient || "—"} · #{item.id}</small>
-      </span>
-      {item.title && item.title !== label && (
-        <span className="lm-summary" title={item.title}>{item.title}</span>
-      )}
-    </>
+      <b className="lm-review-type">{label || item.kind}</b>
+      <small className="lm-review-id">#{item.id}</small>
+      <span className="lm-review-person">{person}</span>
+      <span className="lm-review-subject">{subject}</span>
+      <b className="lm-review-award" title={hidden ? undefined : value}>
+        {hidden ? mask : award(item, "compact")}
+      </b>
+      <time dateTime={item.time}>{date}</time>
+      <ChevronRight size={16} />
+    </Link>
   );
 }
 function Review({ user, hidden }: { user: string; hidden: boolean }) {
   const [view, set] = useState("pending");
+  const [previous, setPrevious] = useState<{ user: string; counts: Record<string, number> }>();
   const q = useQueue(user, view, true);
   const partial = !!q.data?.unavailable.length;
+  // Counts cover every tab. Never carry rows, errors or another account's counts across views.
+  const counts = q.isSuccess && !partial ? q.data.counts
+    : q.isPending && previous?.user === user ? previous.counts : undefined;
   return (
     <Panel
-      className="lm-inbox"
+      className="lm-inbox lm-review"
       title={msg("审批待办")}
       actions={<More to={"/approvals?view=" + view} />}
     >
       <Segments
         label={msg("申请状态")}
         value={view}
-        onChange={set}
-        items={views.map((v) => ({
-          ...v,
-          count: !q.isSuccess || partial ? undefined : q.data.counts[v.id],
-        }))}
+        onChange={(next) => {
+          setPrevious(counts ? { user, counts } : undefined);
+          set(next);
+        }}
+        items={views.map((v) => ({ ...v, count: counts?.[v.id] }))}
       />
-      {partial && (
-        <div role="alert" className="lm-notice">
-          {msg("部分审批来源暂不可用")}{" "}
-          <button className="mn-link" onClick={() => void q.refetch()}>
-            {msg("重试")}
-          </button>
-        </div>
-      )}
-      {q.isError ? (
-        <Failure error={q.error} retry={q.refetch} />
-      ) : q.isPending ? (
-        <Loading />
-      ) : !q.data.items.length ? (
-        <StateBlock
-          state="empty"
-          title={partial ? msg("暂无可显示的待办") : msg("当前分类暂无待办")}
-        />
-      ) : (
-        <div className="lm-inbox-rows">
-          {q.data.items.map((item) => (
-            <Link
-              className="lm-brief"
-              key={item.source + ":" + item.id}
-              to={approvalLink(item.source, item.id)}
-            >
-              <ReviewSummary item={item} />
-              <span>
-                <b title={hidden ? undefined : award(item)}>
-                  {hidden ? mask : award(item)}
-                </b>
-                <small>{stamp(item.time)}</small>
-              </span>
-              <ChevronRight size={16} />
-            </Link>
-          ))}
-        </div>
-      )}
+      <div className="lm-review-body" aria-busy={q.isPending}>
+        {partial && (
+          <div role="alert" className="lm-notice">
+            {msg("部分审批来源暂不可用")}{" "}
+            <button className="mn-link" onClick={() => void q.refetch()}>
+              {msg("重试")}
+            </button>
+          </div>
+        )}
+        {q.isError ? (
+          <Failure error={q.error} retry={q.refetch} />
+        ) : q.isPending ? (
+          <Loading />
+        ) : !q.data.items.length ? (
+          <StateBlock
+            state="empty"
+            title={partial ? msg("暂无可显示的待办") : msg("当前分类暂无待办")}
+          />
+        ) : (
+          <div className="lm-inbox-rows" key={view}>
+            {q.data.items.map((item) => (
+              <ReviewSummary
+                key={item.source + ":" + item.id}
+                item={item}
+                hidden={hidden}
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </Panel>
   );
 }
@@ -448,6 +460,14 @@ function Pocket({ user, money }: { user: string; money: MoneyControls }) {
   );
   const totals = monthlyWallet(data, now);
   const amount = (value: string | null) => (money.hidden ? mask : whole(value));
+  const compact = (value: string | null) => {
+    if (money.hidden) return mask;
+    if (value === null) return "—";
+    return formatCompactISK(Math.trunc(Number(value)) * 100, getLocale());
+  };
+  const exact = (value: string | null) =>
+    money.hidden || value === null ? undefined : whole(value) + " ISK";
+  const net = money.hidden ? 0 : Math.trunc(Number(totals.net));
   const pocket = (
     <Panel
       className="lm-pocket"
@@ -472,32 +492,48 @@ function Pocket({ user, money }: { user: string; money: MoneyControls }) {
           {sum.isError ? (
             <Failure error={sum.error} retry={sum.refetch} />
           ) : (
-            <strong>
-              {sum.isPending
-                ? "…"
-                : amount(totals.balance)}{" "}
-              <small>ISK</small>
-            </strong>
-          )}
-          {sum.isSuccess && totals.net !== null && (
-            <span className="lm-net">
-              {msg("本月净收支")}
-              <b data-private={money.hidden} data-negative={!money.hidden && totals.net.startsWith("-")}>
-                {amount(totals.net)} ISK
-              </b>
-            </span>
+            <div className="lm-pocket-summary">
+              <strong>
+                {sum.isPending ? "…" : amount(totals.balance)} <small>ISK</small>
+              </strong>
+              {sum.isSuccess && totals.net !== null && (
+                <span className="lm-net">
+                  {msg("本月净收支")}
+                  <b data-tone={net > 0 ? "mint" : net < 0 ? "rose" : "plain"}
+                    title={exact(totals.net)}>
+                    {net > 0 && "+"}{compact(totals.net)}
+                  </b>
+                </span>
+              )}
+            </div>
           )}
           {series.isError ? (
             <Failure error={series.error} retry={series.refetch} />
           ) : series.isPending ? (
             <Loading />
+          ) : money.hidden ? (
+            <div className="lm-mask"><EyeOff aria-hidden="true" /></div>
+          ) : !series.data.points.length || series.data.balance === null ? (
+            <StateBlock state="empty" title={msg("暂无余额记录")} />
           ) : (
-            <Trend report={series.data} mode="balance" hidden={money.hidden} />
+            <Suspense fallback={<Loading />}>
+              <BalanceTrend points={series.data.points} />
+            </Suspense>
           )}
           {sum.isSuccess && (
             <div className="lm-pair">
-              <Pair label={msg("本月收入")}>{amount(totals.income)}</Pair>
-              <Pair label={msg("本月支出")}>{amount(totals.expense)}</Pair>
+              <div data-tone="mint">
+                <span className="lm-mark"><ArrowDownLeft aria-hidden="true" /></span>
+                <Pair label={msg("本月收入")}>
+                  <span title={exact(totals.income)}>{compact(totals.income)}</span>
+                </Pair>
+              </div>
+              <div data-tone="rose">
+                <span className="lm-mark"><ArrowUpRight aria-hidden="true" /></span>
+                <Pair label={msg("本月支出")}>
+                  <span title={exact(totals.expense)}>{compact(totals.expense)}</span>
+                </Pair>
+              </div>
               <button type="button" className="mn-link" aria-label={msg("本月收支")}
                 aria-haspopup="dialog" onClick={() => setOpen(true)}>
                 {msg("明细")} <ChevronRight size={15} aria-hidden="true" />

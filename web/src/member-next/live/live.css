@@ -239,29 +239,6 @@
   padding: 1px 6px;
   font-size: 12px;
 }
-.lm-inbox .lm-summary,
-.lm-inbox .lm-category {
-  display: none;
-}
-@media (min-width: 1280px) {
-  .lm-inbox .lm-category {
-    display: inline;
-  }
-  .lm-inbox .lm-compact-title {
-    display: none;
-  }
-  .lm-inbox .lm-summary {
-    display: block;
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--muted);
-  }
-  .lm-inbox .lm-brief:has(.lm-summary) > span:nth-last-child(2) {
-    flex: 1;
-  }
-}
 .lm-brief .lm-mark.eve-image {
   display: grid;
   place-items: center;
@@ -323,52 +300,222 @@
 .lm-brief .mn-status {
   flex: none;
 }
+.lm-review {
+  container: review-card / inline-size;
+  --brief-height: clamp(48px, 4.8vh, 72px);
+  --review-type: 5.2em;
+}
+.lm-review:lang(en) {
+  --review-type: 8.5em;
+}
+.lm-review > header {
+  flex: none;
+}
+.lm-review > .mn-segments button[aria-pressed] {
+  display: inline-grid;
+  grid-template-columns: auto minmax(28px, max-content);
+  flex: none;
+  font-weight: 550;
+}
+@container review-card (width < 570px) {
+  .lm-review:lang(en) > .mn-segments {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+  }
+  .lm-review:lang(en) > .mn-segments button[aria-pressed] {
+    white-space: normal;
+    font-size: 13px;
+    line-height: 1.25;
+    justify-content: space-between;
+    text-align: left;
+  }
+}
+.lm-review-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.lm-review .lm-inbox-rows {
+  container: review / inline-size;
+  scrollbar-gutter: stable;
+}
+.lm-brief.lm-review-row {
+  display: grid;
+  grid-template-columns: 34px var(--review-type) 6ch 16% minmax(0, 1fr) 21% 6em 16px;
+  gap: clamp(8px, 1.2cqi, 16px);
+  font-variant-numeric: tabular-nums;
+}
+/* Fit whole rows to the desktop card, independent of the number of tasks. */
+@media (min-width: 1111px) {
+  @supports (height: calc(1px / round(down, 1px / 1px, 1))) {
+    .lm-review .lm-inbox-rows {
+      flex: 1;
+      container-type: size;
+    }
+    .lm-brief.lm-review-row {
+      height: calc(100cqh / max(1, round(down, 100cqh / var(--brief-height), 1)));
+    }
+  }
+}
+.lm-review-row > :not(.lm-mark, svg) {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lm-review-row .lm-mark {
+  width: 34px;
+  height: 34px;
+}
+.lm-review-id,
+.lm-review-subject,
+.lm-review-row time {
+  color: var(--muted);
+}
+.lm-review-row time {
+  font-size: 0.9em;
+}
+.lm-review-award,
+.lm-review-row time {
+  text-align: right;
+}
+.lm-brief.lm-review-row > svg {
+  display: block;
+}
+@container review (width < 690px) {
+  .lm-brief.lm-review-row {
+    grid-template-columns: 12% 8% 16% minmax(0, 1fr) 25% 6em;
+    gap: 8px;
+  }
+  .lm-brief.lm-review-row > :is(.lm-mark, svg) {
+    display: none;
+  }
+}
+@container review (width < 600px) {
+  .lm-brief.lm-review-row {
+    grid-template-columns: 16% 10% 18% minmax(0, 1fr) 27%;
+  }
+  .lm-review-row time {
+    display: none;
+  }
+}
+@container review (width < 460px) {
+  .lm-brief.lm-review-row {
+    grid-template-columns: 4.8em minmax(0, 1fr) max(9.25em, 42%);
+  }
+  .lm-brief.lm-review-row > :is(.lm-review-id, .lm-review-subject) {
+    display: none;
+  }
+}
 .lm-pocket {
   grid-area: wallet;
+  container: pocket / inline-size;
   display: flex;
   flex-direction: column;
   overflow: auto;
   scrollbar-width: thin;
 }
-.lm-pocket > strong {
-  font-size: clamp(24px, 1.85vw, 38px);
-  overflow-wrap: anywhere;
-  line-height: 1.45;
+.lm-pocket > header h2 [data-slot="button"]:not(:hover, :focus-visible) {
+  color: var(--muted);
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
 }
-.lm-pocket > strong small {
+.lm-pocket-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.lm-pocket-summary strong {
+  font-size: clamp(24px, 6cqi, 40px);
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.lm-pocket-summary strong small {
   color: var(--muted);
   font-size: 14px;
+  letter-spacing: normal;
+  font-weight: 550;
 }
-.lm-pocket .lm-net {
+.lm-net {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--muted);
   font-size: 13px;
 }
 .lm-net b {
-  margin-inline-start: 8px;
-  color: var(--success);
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-size: 14px;
+  white-space: nowrap;
 }
-.lm-net b[data-negative="true"] {
-  color: var(--destructive);
-}
-.lm-net b[data-private="true"] {
-  color: inherit;
+.lm-balance-plot {
+  flex: 1;
+  min-height: 116px;
+  min-width: 0;
+  margin-block: clamp(6px, 1.3vh, 18px);
 }
 .lm-pair > button { align-self: center; min-height: 44px; white-space: nowrap; }
 .lm-pair {
   display: grid;
+  align-items: end;
   grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  column-gap: 6px;
+  column-gap: 10px;
   border-top: 1px solid var(--border);
   padding-top: 12px;
 }
+.lm-pair > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lm-pair .lm-mark {
+  color: var(--tone);
+}
+.lm-pair .lm-mark svg {
+  width: 20px;
+  height: 20px;
+}
 .lm-pair b {
-  font-size: clamp(16px, 1.1vw, 23px);
+  font-size: clamp(15px, 3.2cqi, 22px);
+  line-height: 1.35;
 }
-.lm-pair > div + div {
-  border-left: 1px solid var(--border);
-  padding-left: var(--inset);
+@container pocket (max-width: 480px) {
+  .lm-pair .lm-mark {
+    display: none;
+  }
+  .lm-pair {
+    column-gap: 4px;
+  }
+  .lm-net {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .lm-net b {
+    padding-block: 2px;
+    font-size: 13px;
+  }
 }
-.lm-pair small:before,
+@container pocket (max-width: 350px) {
+  .lm-pocket-summary strong {
+    font-size: 7cqi;
+  }
+  .lm-pair b {
+    font-size: 14px;
+  }
+  .lm-pair button svg {
+    display: none;
+  }
+}
 .lm-breakdown button > span:before {
   content: "";
   display: inline-block;
@@ -377,9 +524,6 @@
   border-radius: 50%;
   background: var(--tone, var(--success));
   margin-right: 7px;
-}
-.lm-pair > div + div small:before {
-  background: var(--destructive);
 }
 .lm-quick {
   grid-area: quick;
@@ -821,6 +965,10 @@
   .lm-inbox-rows {
     max-height: calc(var(--brief-height) * 5);
   }
+  .lm-review-body {
+    flex: none;
+    block-size: calc(var(--brief-height) * 5);
+  }
   .lm-pocket {
     min-height: 355px !important;
   }
@@ -869,6 +1017,29 @@
   .lm-inbox-rows {
     max-height: calc(var(--brief-height) * 3);
   }
+  .lm-review-body {
+    block-size: calc(var(--brief-height) * 3);
+  }
+  .lm-review > .mn-segments {
+    gap: 10px;
+    scrollbar-width: none;
+  }
+  .lm-review > .mn-segments button[aria-pressed] {
+    grid-template-columns: auto minmax(22px, max-content);
+    gap: 4px;
+  }
+  .lm-review > .mn-segments span {
+    padding-inline: 3px;
+  }
+  @container review-card (width < 300px) {
+    .lm-review > .mn-segments {
+      gap: 6px;
+    }
+    .lm-review > .mn-segments button[aria-pressed] {
+      gap: 3px;
+      font-size: 13px;
+    }
+  }
   .lm-inbox .lm-brief .lm-mark,
   .lm-brief > svg {
     display: none;
@@ -884,12 +1055,6 @@
   }
   .lm-quick a {
     gap: 5px;
-  }
-  .lm-pocket > strong {
-    font-size: 24px;
-  }
-  .lm-pair b {
-    font-size: 15px;
   }
   .lm-toolbar,
   .lm-controls {
