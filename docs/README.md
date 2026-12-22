@@ -53,6 +53,7 @@ GloryNavy 是面向 EVE Online 国际服 Tranquility 的自研军团管理平台
 | 尚未完成、需联调、需核实与暂停的事项 | [待办清单](backlog.md) |
 | 本地启动、配置、迁移与调试 | [开发指南](development.md) |
 | 发布、备份、反代、证书与恢复 | [生产部署](deployment.md)、[存储保留与清理](storage-retention.md) |
+| 成员区 10.1–10.12 | [组件与交互](ui/member-ant.md)、[合同](ui/contracts.md)、[贷款](ui/loan.md)、[钱包](ui/wallet.md)、[生产验证与回退](history/member-ui-20261223.md) |
 | 工作台钱包与短屏布局 | [工作台](ui/workspace.md)、[个人钱包](ui/wallet.md)、[发布验证与回退](history/workbench-wallet-20261221.md) |
 | 已采用技术及可选组件 | [技术栈](tech-stack.md) |
 | 模块边界与新增模块 | [架构](architecture.md)、[模块开发](module-development.md) |
