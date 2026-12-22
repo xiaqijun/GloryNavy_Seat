@@ -140,10 +140,16 @@ async function checkWalletPeriod(page, days) {
   const card = page.locator(".lm-pocket");
   const trigger = card.locator(".lm-period .ui-select-trigger");
   const picker = page.getByRole("dialog", { name: "统计周期" });
+  const custom = button(picker, "自定义");
   const openPicker = async () => {
     await trigger.click();
-    await expect(picker).toBeVisible();
-    return picker.evaluate(el => {
+    await expect(picker.getByRole("button")).toHaveText([
+      "近 7 天", "近 14 天", "近 30 天", "自定义",
+    ]);
+    await expect(picker.getByLabel("开始日期")).toHaveCount(0);
+    return picker.evaluate(async el => {
+      // Measure final bounds, not a frame of the menu's opening scale animation.
+      await Promise.all(el.getAnimations().map(animation => animation.finished));
       const rect = el.getBoundingClientRect();
       return { x: rect.x, width: rect.width, fits: rect.left >= 0 && rect.right <= document.documentElement.clientWidth };
     });
@@ -158,6 +164,7 @@ async function checkWalletPeriod(page, days) {
   const before = await measure();
   const original = await openPicker();
   expect(original.fits).toBe(true);
+  expect(original.width).toBe(88);
   expect(await measure()).toEqual(before);
   // Hold the next ledger response so a short-lived layout change cannot go unnoticed.
   const gate = Promise.withResolvers();
@@ -175,6 +182,14 @@ async function checkWalletPeriod(page, days) {
   await expect(card).toContainText("暂无余额记录");
   expect(await measure()).toEqual(before);
   expect(await openPicker()).toEqual(original);
+  const host = await picker.elementHandle();
+  await page.keyboard.press("End");
+  await expect(custom).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(picker.getByLabel("开始日期")).toBeVisible();
+  expect(await host.evaluate(el => el.isConnected && !!el.querySelector(".lm-period-days"))).toBe(true);
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(picker).not.toHaveAttribute("aria-modal", "true");
   const today = picker.locator('[aria-current="date"]');
   const apply = button(picker, "应用");
   const originalURL = page.url();
@@ -186,11 +201,18 @@ async function checkWalletPeriod(page, days) {
   await expect(picker).toBeVisible();
   await expect(page).toHaveURL(originalURL);
   await expect(trigger).toHaveText(`近 ${days} 天`);
+  await button(picker, "返回").click();
+  await expect(custom).toBeFocused();
+  await expect(button(picker, `近 ${days} 天`)).toHaveAttribute("aria-pressed", "true");
+  await custom.click();
+  await expect(picker.getByLabel("结束日期")).toHaveValue(await today.getAttribute("aria-label"));
+  await today.click();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(originalURL);
   await expect(trigger).toHaveText(`近 ${days} 天`);
   await expect(trigger).toBeFocused();
   await openPicker();
+  await custom.click();
   const day = await today.getAttribute("aria-label");
   await today.click();
   await today.click();
@@ -204,6 +226,7 @@ async function checkWalletPeriod(page, days) {
   await expect(card).toContainText("暂无余额记录");
   expect(await measure()).toEqual(before);
   expect(await openPicker()).toEqual(original);
+  await expect(custom).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
 }
 // Physical screen, OS scaling. Reserve 144 CSS pixels for the browser and
@@ -246,6 +269,8 @@ async function checkDesktopDisplays() {
           description).toBeLessThanOrEqual(1);
         await page.locator(".lm-pocket .lm-period button").click();
         const calendar = page.getByRole("dialog", { name: "统计周期" });
+        await button(calendar, "自定义").click();
+        await expect(calendar.getByLabel("开始日期")).toBeVisible();
         await expect(calendar).toBeInViewport({ ratio: 0.99 });
         expect(await calendar.evaluate(el => el.scrollHeight - el.clientHeight), description).toBeLessThanOrEqual(1);
         expect(await bounds(), description).toEqual(before);
@@ -277,6 +302,30 @@ async function desktop(admin) {
       await admin.setViewportSize(original);
     }
     if (path === "approvals") {
+      const emptyGrid = admin.locator(".approval-table-wrap");
+      await expect(emptyGrid.getByRole("table", { name: "审批中心" })).toBeVisible();
+      await expect(emptyGrid.locator(".mn-mobile-rows")).toHaveCount(0);
+      await expect(emptyGrid.getByText("暂无符合条件的记录")).toHaveCount(1);
+      await expect(emptyGrid.getByRole("row")).toHaveCount(1);
+      const views = admin.locator(".approval-tabs button");
+      const beforeMove = admin.url();
+      await views.first().press("ArrowRight");
+      await expect(views.nth(1)).toBeFocused();
+      await expect(admin).toHaveURL(beforeMove);
+      const byId = emptyGrid.locator('[data-grid-sort="id"]');
+      const byTime = emptyGrid.locator('[data-grid-sort="time"]');
+      const beforeSort = admin.url();
+      await byId.press("ArrowRight");
+      await expect(byTime).toBeFocused();
+      await expect(admin).toHaveURL(beforeSort);
+      await byTime.press("ArrowLeft");
+      await expect(byId).toBeFocused();
+      await admin.keyboard.press("Enter");
+      await expect(admin).toHaveURL(/sort=id_asc/);
+      await expect(emptyGrid.locator("th[aria-sort]")).toHaveAttribute("aria-sort", "ascending");
+      await byId.press("Space");
+      await expect(admin).toHaveURL(/sort=id_desc/);
+      await expect(emptyGrid.locator("th[aria-sort]")).toHaveAttribute("aria-sort", "descending");
       const tabs = await admin.locator(".approval-tabs").boundingBox();
       const search = await admin.locator(".approval-search").boundingBox();
       const table = await admin.locator(".approval-table-wrap").boundingBox();
@@ -284,6 +333,17 @@ async function desktop(admin) {
       expect(table.y - tabs.y - tabs.height).toBeLessThan(26);
       expect(table.x).toBeCloseTo(tabs.x, 0);
       await expect(admin.locator(".approval-table-wrap")).toBeInViewport({ ratio: 0.99 });
+      await button(main(admin), "筛选").click();
+      const pending = admin.getByRole("combobox", { name: "待办类型" });
+      await pending.click();
+      await pending.fill("submitted");
+      const options = admin.getByRole("listbox");
+      await expect(options.getByRole("option")).toHaveText("申请");
+      await pending.press("Enter");
+      await expect(admin).toHaveURL(/status=submitted/);
+      await pending.click();
+      await options.getByRole("option", { name: "全部待审批" }).click();
+      await expect(admin).not.toHaveURL(/status=/);
     }
     if (path === "operations") {
       await expect(admin.locator(".mt-watch")).toBeInViewport({ ratio: 0.99 });
@@ -300,6 +360,12 @@ async function desktop(admin) {
       await expect(admin.locator(".contract-pager")).toBeInViewport({
         ratio: 0.99,
       });
+      const character = admin.getByRole("combobox", { name: "查看角色" });
+      await expect(character).toHaveAttribute("aria-required", "true");
+      await character.click();
+      await expect(admin.getByRole("option", { name: "Pilot 101" })).toHaveAttribute("aria-selected", "true");
+      await character.press("Escape");
+      await expect(character).toBeFocused();
     }
     if (path === "account") {
       const profile = await admin.locator(".lm-profile").boundingBox();
@@ -308,7 +374,62 @@ async function desktop(admin) {
       expect(Math.abs(profile.y - roster.y)).toBeLessThan(2);
       expect(Math.abs(profile.width - 425)).toBeLessThan(2);
     }
+    if (path === "sync") {
+      const table = admin.getByRole("table", { name: "同步任务" });
+      await expect(table).toContainText("基础资料");
+      const historyButton = table.getByRole("button", { name: /运行记录/ }).first();
+      await historyButton.focus();
+      const original = admin.viewportSize();
+      await admin.setViewportSize({ width: 320, height: 680 });
+      const compact = admin.getByRole("list", { name: "同步任务" });
+      const row = compact.getByRole("listitem").filter({ hasText: "基础资料" }).first();
+      await expect(table).toHaveCount(0);
+      await expect(compact.getByRole("button", { name: /运行记录/ }).first()).toBeFocused();
+      await expect(row).toContainText("最近成功");
+      await expect(row).toContainText("下次执行");
+      await expect(row.getByRole("button", { name: /^重试/ })).toBeDisabled();
+      await row.getByRole("button", { name: /运行记录/ }).click();
+      await expect(admin.getByRole("dialog")).toBeVisible();
+      await admin.keyboard.press("Escape");
+      await expect(admin.getByRole("dialog")).toHaveCount(0);
+      await admin.setViewportSize(original);
+      await expect(table).toBeVisible();
+      await expect(compact).toHaveCount(0);
+    }
     if (path === "members") {
+      const original = admin.viewportSize();
+      const roster = admin.locator(".co-directory");
+      await expect(roster.getByRole("table", { name: "成员" })).toBeVisible();
+      const openers = roster.locator("[data-split-row]");
+      const before = admin.url();
+      await openers.first().press("ArrowDown");
+      await expect(openers.nth(1)).toBeFocused();
+      await expect(admin).toHaveURL(before);
+      const key = await openers.nth(1).getAttribute("data-split-row");
+      await admin.setViewportSize({ width: 390, height: 844 });
+      const people = roster.getByRole("list", { name: "成员" });
+      await expect(people.getByRole("button", { name: /Pilot 202/ })).toContainText("2 个角色");
+      await expect(people.getByRole("button", { name: /Pilot 303/ })).toContainText("福利专员");
+      await expect(roster.locator("table")).toHaveCount(0);
+      await expect(openers.nth(1)).toHaveAttribute("data-split-row", key);
+      await expect(openers.nth(1)).toBeFocused();
+      await admin.keyboard.press("Enter");
+      await expect(admin.locator(".co-profile h2:focus")).toBeVisible();
+      await button(admin, "返回成员列表").press("Enter");
+      await expect(openers.nth(1)).toBeFocused();
+      await admin.setViewportSize(original);
+      await expect(roster.getByRole("table")).toBeVisible();
+      await expect(openers.nth(1)).toHaveAttribute("data-split-row", key);
+      await expect(openers.nth(1)).toBeFocused();
+      const iconGap = await admin.locator(".co-members .search-field").evaluate((field) => {
+        const input = field.querySelector("input");
+        const icon = field.querySelector(".search-field-icon");
+        const style = getComputedStyle(input);
+        const textStart = input.getBoundingClientRect().left
+          + parseFloat(style.borderInlineStartWidth) + parseFloat(style.paddingInlineStart);
+        return textStart - icon.getBoundingClientRect().right;
+      });
+      expect(iconGap, "member search text must clear the icon").toBeGreaterThanOrEqual(6);
       // Secondary toolbar actions must not submit the search or discard the selected member.
       await button(admin, "查看 Pilot 202").click();
       const profile = admin.locator(".co-profile");
@@ -339,6 +460,28 @@ async function desktop(admin) {
     if (path === "community") {
       await admin.locator(".mt-bot-summary > summary").click();
       await expect(button(admin, "保存 QQ 配置")).toBeVisible();
+      const botSwitch = admin.locator(".mt-bot-summary").getByRole("switch", {
+        name: "启用",
+        exact: true,
+      });
+      await expect(botSwitch).toHaveAttribute("type", "button");
+      const enabled = await botSwitch.isChecked();
+      const track = () =>
+        botSwitch.evaluate((el) => getComputedStyle(el).backgroundColor);
+      const transparent = "rgba(0, 0, 0, 0)";
+      const original = await track();
+      expect(original).not.toBe(transparent);
+      await botSwitch.press("Space");
+      await expect(botSwitch).toBeChecked({ checked: !enabled });
+      await expect.poll(track).not.toBe(original);
+      // Wait for the CSS transition before checking the final off/on color.
+      await botSwitch.evaluate((el) =>
+        Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))),
+      );
+      expect(await track()).not.toBe(transparent);
+      await botSwitch.press("Space");
+      await expect(botSwitch).toBeChecked({ checked: enabled });
+      await expect.poll(track).toBe(original);
       await admin.locator(".mt-bot-summary > summary").click();
       await expect(admin.locator(".mt-qq-history")).toBeVisible();
     }
@@ -347,7 +490,8 @@ async function desktop(admin) {
       await create.click();
       const modal = admin.getByRole("dialog", { name: "创建活动" });
       await expect(modal).toBeVisible();
-      await expect(modal.locator("footer")).toBeInViewport({ ratio: 0.99 });
+      await expect(modal.locator(".ui-modal-footer")).toBeInViewport({ ratio: 0.99 });
+      await expect(button(modal, "取消")).toBeInViewport({ ratio: 0.99 });
       const name = await modal.getByLabel("活动名称").boundingBox();
       const corporation = modal.locator(".ui-select-trigger").first();
       const selector = await corporation.boundingBox();
@@ -369,7 +513,8 @@ async function desktop(admin) {
         const box = await panel.boundingBox();
         return Math.round(box.x + box.width);
       }).toBe(admin.viewportSize().width);
-      await expect(panel.locator("footer")).toBeInViewport({ ratio: 0.99 });
+      await expect(panel.locator(".ui-modal-footer")).toBeInViewport({ ratio: 0.99 });
+      await expect(button(panel, "取消")).toBeInViewport({ ratio: 0.99 });
       await admin.keyboard.press("Escape");
       await expect(panel).toBeHidden();
     }
@@ -389,6 +534,13 @@ async function desktop(admin) {
   await expect(main(admin)).toContainText("连接正常");
   const memberScope = "contracts?member=" + memberID + "&kind=character&owner=202&q=9001";
   await check(admin, memberScope, "QA 运输物资");
+  const issue = main(admin).locator(".sv-issue button").first();
+  await expect(issue).toContainText("日期未知");
+  await issue.press("ArrowLeft");
+  await expect(issue).toHaveAttribute("aria-expanded", "false");
+  await expect(main(admin).locator(".contract-title-link")).toHaveCount(0);
+  await issue.press("ArrowRight");
+  await expect(issue).toHaveAttribute("aria-expanded", "true");
   await main(admin).locator(".contract-title-link").first().click();
   const contract = admin.getByRole("dialog", { name: "合同详情" });
   await expect(contract).toContainText("Pilot 202");
@@ -399,6 +551,9 @@ async function desktop(admin) {
   await expect(admin).toHaveURL(origin + "/member.html#/" + memberScope);
   await expect(main(admin).locator(".contract-title-link").first()).toBeFocused();
   await check(admin, "wallet?member=" + memberID, "1,244,568");
+  await button(main(admin), "每日数据表").click();
+  const daily = admin.locator(".lm-chart-table tbody tr");
+  await expect(daily.first().locator("td b")).toHaveText(["18,000", "1,350", "16,650", "1,244,568"]);
   await button(admin, "账户选项").click();
   await expect(
     admin.getByRole("menuitem", { name: "打开原页面" }),
@@ -424,7 +579,8 @@ async function mobile(p) {
     await expect(main(p)).toContainText(v);
   const walletURL = p.url();
   const picker = p.getByRole("dialog", { name: "统计周期" });
-  await button(main(p), "统计周期").click();
+  const custom = button(main(p), "自定义");
+  await custom.click();
   await button(picker, "上个月").click();
   const days = picker.locator(".lm-period-days button:not([data-outside])");
   const start = await days.first().getAttribute("aria-label");
@@ -436,13 +592,75 @@ async function mobile(p) {
   await expect(p.locator(".lm-totals")).toContainText("16,650");
   await button(picker, "应用").click();
   await expect(picker).toBeHidden();
-  await expect(main(p)).toContainText(`${start} — ${end}`);
+  await expect(custom).toHaveAttribute("title", `${start} – ${end}`);
+  await expect(custom).toHaveAttribute("aria-pressed", "true");
   await expect(p.locator(".lm-totals")).toContainText("期末余额");
   await expect(p.locator(".lm-totals")).not.toContainText("16,650");
   await check(p, "wallet?owner=202&part=journal", "追击赏金");
   for (const v of ["10,000", "-1,000", "1,234,567"])
     await expect(main(p)).toContainText(v);
+  const log = p.locator(".lm-history");
+  const journal = log.getByRole("list", { name: "收支流水" });
+  await expect(log.locator("table, .mn-pagination")).toHaveCount(0);
+  const entries = journal.locator('[data-grid-action="open"]');
+  await entries.first().press("ArrowDown");
+  await expect(entries.nth(1)).toBeFocused();
+  const record = await entries.nth(1).evaluate((node) =>
+    node.closest("[data-row-key]").getAttribute("data-row-key"));
+  await p.setViewportSize({ width: 1536, height: 720 });
+  await expect(log.getByRole("table", { name: "收支流水" })).toBeVisible();
+  await expect(log.locator('[data-grid-action="open"]').nth(1)).toBeFocused();
+  await expect(log.locator("[data-row-key]").nth(1)).toHaveAttribute("data-row-key", record);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await expect(entries.nth(1)).toBeFocused();
+  const bounty = journal.getByRole("button", { name: /追击赏金/ }).first();
+  await bounty.click();
+  const details = p.getByRole("dialog", { name: "流水详情" });
+  await expect(details).toContainText("追击赏金");
+  await expect(details).toContainText("余额");
+  await p.keyboard.press("Escape");
+  await expect(bounty).toBeFocused();
+  const phoneSize = p.viewportSize();
+  await p.setViewportSize({ width: 1536, height: 720 });
+  await expect(log.getByRole("table", { name: "收支流水" })).toContainText("追击赏金");
+  await expect(log.getByRole("columnheader", { name: /余额/ })).toHaveCount(1);
+  await expect(journal).toHaveCount(0);
+  await p.setViewportSize(phoneSize);
+  await expect(bounty).toBeVisible();
+  const owner = p.getByRole("combobox", { name: "钱包归属" });
+  const sheet = p.getByRole("dialog", { name: "钱包归属" });
+  const journalURL = p.url();
+  await owner.click();
+  await expect(sheet.getByRole("group", { name: "个人钱包" })).toContainText("Pilot 202");
+  await sheet.getByRole("option", { name: "全部个人钱包" }).click();
+  await button(sheet, "取消").click();
+  await expect(p).toHaveURL(journalURL);
+  await expect(owner).toBeFocused();
+  await owner.click();
+  await sheet.getByRole("option", { name: "全部个人钱包" }).click();
+  await button(sheet, "确定").click();
+  await expect(owner).toContainText("全部个人钱包");
+  await expect(p).not.toHaveURL(/owner=/);
   await check(p, "contracts", "QA 运输物资");
+  const issue = main(p).locator(".sv-issue button").first();
+  await issue.click();
+  await expect(issue).toHaveAttribute("aria-expanded", "false");
+  const character = p.getByRole("combobox", { name: "查看角色" });
+  const choices = p.getByRole("dialog", { name: "查看角色" });
+  const wheel = choices.getByRole("spinbutton");
+  await character.click();
+  await wheel.press("ArrowDown");
+  await expect(wheel).toHaveAttribute("aria-valuetext", "Pilot 203");
+  await button(choices, "确定").click();
+  await expect(p).toHaveURL(/owner=203/);
+  await expect(main(p)).toContainText("暂无已同步合同");
+  await expect(issue).toHaveCount(0);
+  await character.click();
+  await wheel.press("ArrowUp");
+  await button(choices, "确定").click();
+  await expect(p).toHaveURL(/owner=202/);
+  await expect(issue).toHaveAttribute("aria-expanded", "true");
+  await expect(main(p)).toContainText("QA 运输物资");
   await main(p).locator(".contract-title-link").first().click();
   const contract = p.getByRole("dialog", { name: "合同详情" });
   await expect(contract).toContainText("50,000");
@@ -491,8 +709,19 @@ async function feedback(member, admin) {
   await visit(member, "feedback");
   await button(member, "提交反馈").first().click();
   const modal = member.getByRole("dialog");
-  await modal.getByLabel("标题", { exact: true }).fill(title);
-  await modal.locator("textarea").fill("测试截图与处理流程");
+  const heading = modal.getByRole("textbox", { name: "标题", exact: true });
+  const details = modal.getByRole("textbox", { name: "详细描述", exact: true });
+  await expect(heading).toHaveClass(/mn-input/);
+  await expect(details).toHaveClass(/mn-input/);
+  await heading.fill(title);
+  await details.fill("测试截图与处理流程");
+  await member.setViewportSize({ width: 1536, height: 720 });
+  await expect(details).toBeFocused();
+  await expect(details).toHaveValue("测试截图与处理流程");
+  await member.setViewportSize({ width: 390, height: 844 });
+  await expect(details).toBeFocused();
+  await expect(details).toHaveValue("测试截图与处理流程");
+  await expect(heading).toHaveValue(title);
   const png = await member.locator("h1").first().screenshot();
   await modal
     .locator('input[type="file"]')
@@ -505,6 +734,15 @@ async function feedback(member, admin) {
   await expect(
     member.getByRole("link", { name: "查看截图 1" }).first(),
   ).toBeVisible();
+  await button(member, "返回列表").press("Enter");
+  const subject = member.locator(".ms-subject").filter({ hasText: title });
+  await expect(subject).toBeFocused();
+  await subject.press("Enter");
+  await expect(member.locator(".ms-ticket")).toBeFocused();
+  await button(member, "返回列表").press("Enter");
+  await expect(subject).toBeFocused();
+  await subject.press("Enter");
+  await expect(member.locator(".feedback-detail-title")).toContainText(title);
   const decide = async (p, name, status, note) => {
     await button(p, name).click();
     if (note) await p.locator("form[id^=feedback-action] textarea").fill(note);
@@ -517,11 +755,51 @@ async function feedback(member, admin) {
   await decide(member, "撤销反馈", "withdrawn");
   await decide(member, "重新提交", "submitted", "补充复现步骤");
   await visit(admin, "feedback");
-  await button(admin, "奖励设置").click();
+  const settingsTrigger = button(admin, "奖励设置");
+  await settingsTrigger.click();
   const settings = admin.getByRole("dialog");
   await settings.locator("input").fill("12.34");
+  // Stall the first save locally. A second submit in the same turn, Escape and
+  // a mask click must not produce another write or abandon the form.
+  const url = "**/api/v1/feedback/reward-settings";
+  const attempts = [];
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const interrupt = async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    attempts.push(route.request().postDataJSON().request_key);
+    await held;
+    await route.abort("failed");
+  };
+  await admin.route(url, interrupt);
+  try {
+    await settings.locator("form").evaluate((form) => {
+      form.requestSubmit();
+      form.requestSubmit();
+    });
+    await expect.poll(() => attempts.length).toBe(1);
+    await expect(button(settings, "取消")).toBeDisabled();
+    await expect(button(settings, "关闭")).toBeDisabled();
+    await expect(button(settings, "正在提交")).toBeDisabled();
+    await admin.keyboard.press("Escape");
+    await admin.mouse.click(5, 5);
+    await expect(settings).toBeVisible();
+    release();
+    // Wait for the intercepted request to finish before removing its handler.
+    await expect(settings.getByRole("alert")).toBeVisible();
+  } finally {
+    release();
+    await admin.unroute(url, interrupt);
+  }
+  await expect(settings.locator("input")).toHaveValue("12.34");
+  expect(attempts).toHaveLength(1);
+  const retry = admin.waitForRequest((r) =>
+    r.method() === "POST" && r.url().endsWith("/api/v1/feedback/reward-settings"),
+  );
   await button(settings, "保存").click();
+  expect((await retry).postDataJSON().request_key).toBe(attempts[0]);
   await expect(settings).toHaveCount(0);
+  await expect(settingsTrigger).toBeFocused();
   await visit(admin, path);
   await decide(admin, "采纳反馈", "accepted");
   await expect(admin.locator(".is-award")).toContainText("12.34");
@@ -555,6 +833,42 @@ async function onboarding() {
   console.log("PASS onboarding");
 }
 
+async function checkReturnToRow(page, rows, back, detailFocus) {
+  const before = page.url();
+  await rows.first().press("ArrowDown");
+  await expect(rows.nth(1)).toBeFocused();
+  await expect(page).toHaveURL(before);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(detailFocus)).toBeFocused();
+  await button(page, back).press("Enter");
+  await expect(rows.nth(1)).toBeFocused();
+}
+
+// The isolated corporation has no fittings. Keep the live context and
+// response envelope. This page may refetch when navigating back to fittings.
+async function checkFittingRows(page) {
+  const endpoint = "**/api/v1/fittings/library?corporation_id=*";
+  const supply = async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const corp = new URL(route.request().url()).searchParams.get("corporation_id");
+    json.data = ["集结近程护卫", "集结远程护卫"].map((name, i) => ({
+      id: String(i + 1), corporation_id: corp, name, ship_name: "裂谷级",
+      description: "", group: "护卫舰", eft: "[Rifter, " + name + "]",
+      version: "1", updated_at: new Date().toISOString(),
+      fit: { name, ship_type_id: "587", skill_mode: "all5", items: [] },
+    }));
+    await route.fulfill({ response, json });
+  };
+  await page.route(endpoint, supply);
+  try {
+    await check(page, "fittings", "集结远程护卫");
+    await checkReturnToRow(page, page.locator(".library-choices button"), "返回方案列表", ".library-back");
+  } finally {
+    await page.unroute(endpoint, supply);
+  }
+}
+
 async function smallScreen(admin) {
   await admin.setViewportSize({ width: 390, height: 844 });
   try {
@@ -568,13 +882,95 @@ async function smallScreen(admin) {
       system: "平台概览",
       rewards: "新增奖励",
     };
-    for (const [path, label] of Object.entries(phone))
+    for (const [path, label] of Object.entries(phone)) {
       await check(admin, path, label);
+      if (path === "attendance")
+        await checkReturnToRow(admin, admin.locator(".co-activity"), "返回活动记录", ".attendance-detail-heading h2");
+      if (path === "help")
+        await checkReturnToRow(admin, admin.locator(".ms-guide nav button"), "返回目录", ".ms-guide article h2");
+    }
+    const fittings = await pageFor("admin", 390, 844);
+    try {
+      await checkFittingRows(fittings);
+    } finally {
+      await fittings.context().close();
+    }
     console.log("PASS phone", Object.keys(phone).length, "routes");
   } finally {
     await admin.setViewportSize({ width: 1920, height: 1080 });
   }
 }
+// One real unbatched order already exists. Expand the read in a separate
+// context to exercise the account boundary without creating any settlements.
+async function batchSelection() {
+  const p = await pageFor("admin", 1536, 720);
+  const writes = [];
+  await p.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() !== "GET") {
+      writes.push(url.pathname);
+      return route.abort();
+    }
+    if (
+      url.pathname !== "/api/v1/approval/items" ||
+      url.searchParams.get("view") !== "fulfillment"
+    ) {
+      return route.fallback();
+    }
+    const response = await route.fetch();
+    const json = await response.json();
+    const order = json.data.items.find((item) => item.source === "exchange");
+    if (order) {
+      json.data.items = [
+        order,
+        { ...order, id: "90102" },
+        { ...order, id: "90103", account_id: "90200" },
+      ];
+    }
+    return route.fulfill({ response, json });
+  });
+  try {
+    await visit(p, "approvals?view=fulfillment");
+    const all = main(p).getByRole("checkbox", { name: "全选同组" });
+    const rows = main(p).getByRole("checkbox", { name: /^选择 .*#/ });
+    await expect(rows).toHaveCount(3);
+    await rows.first().press("ArrowDown");
+    await expect(rows.nth(1)).toBeFocused();
+    await expect(rows.nth(1)).not.toBeChecked();
+    await expect(all).not.toBeChecked();
+    await rows.first().press("Space");
+    await expect(all).toBeChecked({ indeterminate: true });
+    await expect(rows.last()).toBeDisabled();
+    await rows.first().press("End");
+    await expect(rows.nth(1)).toBeFocused();
+    await expect(rows.nth(1)).not.toBeChecked();
+    await all.press("Space");
+    await expect(all).toBeChecked();
+    await expect(rows.nth(1)).toBeChecked();
+    await expect(rows.last()).not.toBeChecked();
+    await rows.nth(1).focus();
+    await p.setViewportSize({ width: 390, height: 844 });
+    await expect(main(p).getByRole("list", { name: "审批中心" })).toBeVisible();
+    await expect(rows.nth(1)).toBeFocused();
+    await expect(rows.nth(1)).toBeChecked();
+    await rows.nth(1).press("ArrowUp");
+    await expect(rows.first()).toBeFocused();
+    await rows.first().uncheck();
+    await expect(all).toBeChecked({ indeterminate: true });
+    await expect(rows.last()).toBeDisabled();
+    await rows.nth(1).uncheck();
+    await expect(rows.last()).toBeEnabled();
+    await rows.last().check();
+    await expect(all).toBeChecked();
+    await expect(rows.first()).toBeDisabled();
+    await expect(p.getByRole("dialog")).toHaveCount(0);
+    expect(writes).toEqual([]);
+    console.log("PASS fulfillment partial selection, account boundary and zero writes");
+  } finally {
+    await p.context().close();
+  }
+}
+
 async function exchange(member, admin) {
   await check(member, "exchange", "QA 补给");
   const balance = member.locator(".op-balance");
@@ -593,6 +989,31 @@ async function exchange(member, admin) {
   await admin.goto(origin + "/member.html#/approvals?view=fulfillment");
   await admin.reload();
   await expect(main(admin)).toContainText("QA 补给");
+  const desktopSize = admin.viewportSize();
+  const table = admin.getByRole("table", { name: "审批中心" });
+  const line = table.getByRole("row").filter({ hasText: "QA 补给" });
+  const selected = line.getByRole("checkbox");
+  await expect(selected).toHaveClass(/ant-checkbox-input/);
+  const applicant = line.getByRole("cell").nth(2).locator("strong");
+  await expect(applicant).toHaveText(/[^—\s]/);
+  const name = await applicant.innerText();
+  await selected.check();
+  try {
+    await admin.setViewportSize({ width: 390, height: 844 });
+    const list = admin.getByRole("list", { name: "审批中心" });
+    const entry = list.getByRole("listitem").filter({ hasText: "QA 补给" });
+    await expect(entry).toContainText(name);
+    await expect(table).toHaveCount(0);
+    await expect(entry.getByRole("checkbox")).toHaveClass(/ant-checkbox-input/);
+    await expect(entry.getByRole("checkbox")).toBeChecked();
+    await entry.getByRole("checkbox").uncheck();
+    await expect(admin.getByRole("dialog")).toHaveCount(0);
+  } finally {
+    await admin.setViewportSize(desktopSize);
+  }
+  await expect(line).toBeVisible();
+  await expect(selected).not.toBeChecked();
+  await batchSelection();
   await button(member, "撤销兑换").click();
   await button(member, "确认撤销").click();
   await expect(dialog).toHaveCount(0);
@@ -610,6 +1031,55 @@ async function exchange(member, admin) {
     "PASS redemption, fulfillment list, withdrawal, balance and stock recovery",
   );
 }
+async function accessScopes() {
+  const p = await pageFor("admin", 1536, 720);
+  // Supply extra names only in this context. Applying the picker must never
+  // grant rights before the operator saves the complete role.
+  const writes = [];
+  await p.route("**/api/v1/access/**", (r) => {
+    if (r.request().method() !== "GET") {
+      writes.push(new URL(r.request().url()).pathname);
+      return r.abort();
+    }
+    if (r.request().url().endsWith("/scope-options")) {
+      return r.fulfill({json: {data: {
+        corporations: [{id: "1", name: "Glory Navy"}, {id: "2", name: "QA Academy"}],
+        alliances: [{id: "3", name: "QA Alliance"}],
+      }}});
+    }
+    return r.fallback();
+  });
+  try {
+    await check(p, "access", "福利专员");
+    await button(p, "新建角色").click();
+    const grant = main(p).locator(".access-permission").filter({hasText: "补损审核与交付"});
+    const permission = grant.getByRole("checkbox").first();
+    await expect(permission).toHaveClass(/ant-checkbox-input/);
+    await permission.check();
+    const picker = button(grant, "补损审核与交付：军团");
+    await picker.click();
+    const panel = p.getByRole("dialog", {name: "补损审核与交付：军团"});
+    await panel.getByRole("checkbox", {name: "Glory Navy"}).check();
+    await panel.getByRole("textbox").fill("Academy");
+    await panel.getByRole("checkbox", {name: "QA Academy"}).check();
+    await button(panel, "应用").click();
+    await expect(picker).toBeFocused();
+    await expect(grant.locator(".access-scope-selected li")).toHaveCount(2);
+    await picker.click();
+    await button(panel, "清空选择").click();
+    await p.keyboard.press("Escape");
+    await expect(grant.locator(".access-scope-selected li")).toHaveCount(2);
+    const remove = button(grant, "移除QA Academy");
+    await expect(remove).toHaveAttribute("type", "button");
+    await remove.click();
+    await expect(grant.locator(".access-scope-selected li")).toHaveText("Glory Navy");
+    expect(writes).toEqual([]);
+    console.log("PASS multi-corporation scope draft and cancellation");
+  } finally {
+    await p.context().close();
+  }
+}
+
 async function roles(admin, officer) {
   await check(admin, "access", "福利专员");
   await admin.getByRole("tab", { name: "成员授权" }).click();
@@ -619,14 +1089,32 @@ async function roles(admin, officer) {
     .click();
   const revoke = button(admin, "撤销福利专员");
   await revoke.click();
+  const confirm = admin.getByRole("alertdialog");
+  await expect(button(confirm, "取消")).toBeFocused();
+  await expect(button(confirm, "确认")).toHaveAttribute("data-variant", "destructive");
+  await admin.keyboard.press("Escape");
+  await expect(confirm).toBeHidden();
+  await expect(revoke).toBeFocused();
+  await revoke.click();
   await button(admin, "确认").click();
   await expect(revoke).toHaveCount(0);
   await expect(main(admin)).toContainText("未分配角色");
   await officer.reload();
   await check(officer, "approvals", denied);
-  await admin.locator("#assignment-role").selectOption({ label: "福利专员" });
+  const role = admin.getByRole("combobox", { name: "授予角色" });
+  await expect(button(admin, "授予")).toBeDisabled();
+  await role.click();
+  await admin.getByRole("option", { name: "福利专员" }).click();
+  await expect(revoke).toHaveCount(0);
+  await expect(admin.getByRole("alertdialog")).toHaveCount(0);
   await button(admin, "授予").click();
-  await button(admin.getByRole("alertdialog"), "授予").click();
+  await expect(button(confirm, "取消")).toBeFocused();
+  await expect(button(confirm, "授予")).toHaveAttribute("data-variant", "default");
+  await button(confirm, "取消").click();
+  await expect(confirm).toBeHidden();
+  await expect(revoke).toHaveCount(0);
+  await button(admin, "授予").click();
+  await button(confirm, "授予").click();
   await expect(revoke).toBeVisible();
   await officer.reload();
   await expect(main(officer)).toContainText("暂无符合条件的记录");
@@ -641,6 +1129,11 @@ async function characters(p) {
     await expect(p).toHaveURL(new RegExp("character=" + id + "$"));
   };
   await visit(p, "account");
+  const roster = p.locator(".lm-roster button[aria-pressed]");
+  const beforeMove = p.url();
+  await roster.first().press("ArrowDown");
+  await expect(roster.nth(1)).toBeFocused();
+  await expect(p).toHaveURL(beforeMove);
   await select("203");
   await button(p, "设为主角色").click();
   await expect(p.locator(".lm-character-title")).toContainText("主角色");
@@ -697,10 +1190,21 @@ async function entryPoints() {
   }
   const p = await pageFor("member");
   try {
-    const path = origin + "/member.html#/wallet?owner=202&part=journal";
+    const wallet = "/wallet?owner=202&part=journal";
+    const path = origin + "/member.html#" + wallet;
     const status = "**/api/v1/identity/session";
     await p.route(status, (r) => r.abort());
-    await p.goto(path);
+    await p.goto(origin + wallet);
+    const retry = button(p, "重试登录状态");
+    await expect(retry).toBeVisible();
+    await expect(p).toHaveURL(origin + wallet);
+    await p.unroute(status);
+    await retry.press("Enter");
+    await expect(p).toHaveURL(path);
+    await expect(main(p)).toContainText("追击赏金");
+
+    await p.route(status, (r) => r.abort());
+    await p.reload();
     await expect(p.getByText("登录状态暂不可用，请重试。")).toBeVisible();
     await p.unroute(status);
     await button(p, "重试").click();
@@ -787,6 +1291,7 @@ async function run() {
   ]);
   await scenario("phone", () => smallScreen(admin));
   await scenario("feedback", () => feedback(member, admin));
+  await scenario("scope picker", accessScopes);
   await scenario("roles", () => roles(admin, officer));
   await scenario("exchange", () => exchange(member, admin));
   await scenario("characters", () => characters(member));

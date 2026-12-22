@@ -77,10 +77,10 @@ test("public home renders without a private module catalog or system status", as
   expect(reads).toEqual([]);
 });
 
-test("legacy login returns signed-in members to the public entry", async ({ page }) => {
+test("legacy login returns signed-in members to the public entry without unrelated parameters", async ({ page }) => {
   await setup(page);
   await page.goto("/login?source=test");
-  await expect(page).toHaveURL(/\/\?source=test$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("link", { name: "进入工作台" })).toBeVisible();
 });
 
@@ -111,8 +111,12 @@ test("member session failure can be retried on the same deep link", async ({ pag
   const retry = page.getByRole("button", { name: "重试登录状态" });
   await expect(retry).toBeVisible();
   await assertLayout(page);
-  unavailable = false;
   await retry.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("正在检查登录状态");
+  await expect(retry).toBeFocused();
+  expect(catalogReads).toBe(0);
+  unavailable = false;
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "我的角色" })).toBeVisible();
   await expect(page).toHaveURL(/\/account\?tab=characters$/);
   expect(catalogReads).toBeGreaterThan(0);

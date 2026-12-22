@@ -1,0 +1,195 @@
+/* Keep the existing trigger box, including page-specific widths. Legacy
+   forms can style native inputs, but not the internal combobox input. */
+[data-member-ui] :where(button).mn-select,
+[data-member-ui] .mn-select.ant-select {
+  height: auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--hit);
+  padding: 9px 12px;
+  gap: 12px;
+  text-align: start;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  background: var(--member-field);
+  border: 1px solid var(--member-edge);
+  border-radius: var(--member-control);
+}
+[data-member-ui] .mn-select.ant-select .mn-select-content {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+[data-member-ui]
+  .mn-select.ant-select-open
+  .mn-select-content.ant-select-content-has-value:not(
+    .ant-select-content-has-search-value
+  ) {
+  color: var(--muted);
+  opacity: 1;
+}
+[data-member-ui] .mn-select.ant-select input[role="combobox"] {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: 0;
+  font: inherit;
+}
+.mn-select .ui-select-value > :is(svg, img, .eve-image),
+.mn-select-menu .ui-select-value > :is(svg, img, .eve-image),
+.mn-option-list .ui-select-item > :is(svg, img, .eve-image) {
+  flex: none;
+}
+/* Keep a compact trigger in narrow form columns. Menu rows retain full names. */
+.mn-select .ui-select-value > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-member-ui] .mn-select .ui-select-chevron {
+  color: var(--muted);
+}
+[data-member-ui] .mn-select.ant-select .ant-select-suffix {
+  margin: 0;
+}
+[data-member-ui]
+  .mn-select.ant-select:has(input:focus-visible):not(.ant-select-open) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+[data-member-ui] .mn-select:is(:disabled, .ant-select-disabled) {
+  cursor: not-allowed;
+  opacity: var(--disabled-opacity);
+}
+[data-member-ui] .ant-select-dropdown.mn-select-menu {
+  max-width: min(540px, calc(100vw - 24px));
+  pointer-events: auto;
+  background: var(--card);
+  color: var(--foreground);
+}
+.mn-select-menu .ant-select-item-option-content,
+.mn-select-menu .ant-select-item-group {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.mn-select-menu .ant-select-item-option-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--option-ink);
+}
+.mn-select-menu .ant-select-item-option {
+  align-items: center;
+  gap: var(--field-gap);
+}
+.mn-select-menu .ant-select-item-empty {
+  padding: 12px;
+  color: var(--muted);
+}
+[data-member-ui] .mn-select-mask,
+[data-member-ui] .mn-select-sheet {
+  position: fixed;
+  z-index: 160;
+  inset: 0;
+}
+[data-member-ui] .mn-select-mask {
+  background: var(--overlay);
+}
+[data-member-ui] .mn-select-sheet {
+  inset-block-start: auto;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  max-width: 620px;
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)));
+  padding-block-end: max(10px, env(safe-area-inset-bottom));
+  outline: 0;
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  box-shadow: var(--sheet-shadow);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+.mn-select-sheet > header {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 2fr) 1fr;
+  align-items: center;
+  flex: none;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.mn-select-sheet h2 {
+  text-align: center;
+  font-size: var(--text-touch);
+  font-weight: var(--weight-selected);
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.mn-select-sheet > header .adm-button {
+  justify-self: start;
+  padding: 0 8px;
+  min-height: var(--hit);
+  min-width: var(--hit);
+  font-size: var(--text-touch);
+  color: var(--option-ink);
+}
+.mn-select-sheet > header .adm-button:last-child {
+  justify-self: end;
+  font-weight: var(--weight-selected);
+}
+[data-member-ui] .mn-select-sheet .mn-search {
+  flex: none;
+  width: auto;
+  margin: 10px 14px 5px;
+}
+.mn-select-sheet .mn-option-list {
+  min-height: 0;
+  max-height: min(58dvh, 480px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 5px;
+}
+[data-member-ui] .mn-select-sheet .ui-select-item[aria-selected="true"] {
+  background-color: var(--option-bg);
+  color: var(--option-ink);
+  font-weight: var(--weight-selected);
+  box-shadow: var(--option-frame);
+}
+.mn-select-sheet [role="status"] {
+  padding: 16px;
+  text-align: center;
+  color: var(--muted);
+}
+.mn-select-sheet
+  :is([role="spinbutton"], [role="listbox"], button):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+[data-member-ui] .mn-select-sheet .adm-picker-view {
+  --height: min(var(--picker-height, 220px), calc(100dvh - 110px));
+}
+.mn-select-sheet [aria-valuemax="2"],
+.mn-select-sheet [aria-valuemax="3"] {
+  --picker-height: calc(3 * var(--hit));
+}
+[data-member-ui]
+  .mn-select-sheet
+  :is(.adm-picker-view-mask-top, .adm-picker-view-mask-bottom) {
+  opacity: 0.2;
+}
+[data-member-ui] .mn-select-sheet .adm-picker-view-column-item-active {
+  color: var(--option-ink);
+  font-weight: var(--weight-selected);
+}
+@media (forced-colors: active) {
+  [data-member-ui] .mn-select-sheet .ui-select-item[aria-selected="true"] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

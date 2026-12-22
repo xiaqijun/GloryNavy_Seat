@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2 } from "lucide-react";
@@ -86,11 +87,11 @@ function ConnectionForm({ userID, csrf, settings, close }: { userID: string; csr
         <>
           <label className="sentry-connection-field">
             {msg("Sentry 服务地址")}
-            <input autoFocus type="url" maxLength={2048} required value={origin} onChange={(e) => setOrigin(e.target.value)} />
+            <FormInput autoFocus type="url" maxLength={2048} required value={origin} onChange={(e) => setOrigin(e.target.value)} />
           </label>
           <label className="sentry-connection-field">
             {msg("服务令牌")}
-            <input type="password" autoComplete="new-password" maxLength={512} minLength={32} required={!retainToken}
+            <FormInput type="password" autoComplete="new-password" maxLength={512} minLength={32} required={!retainToken}
               value={token} placeholder={retainToken ? msg("留空保持现有密钥") : undefined} onChange={(e) => setToken(e.target.value)} />
           </label>
           {save.isError && <p role="alert">{save.error.message}</p>}

@@ -1,8 +1,11 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ChevronLeft,
   ChevronRight,
+  Coins,
+  Landmark,
+  Store,
+  Target,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
@@ -20,6 +23,7 @@ import {
   Facts,
   SearchBox,
 } from "../ui";
+import { PageControls } from "../page-controls";
 import { DataTable, type Column } from "../table";
 import { Failure, Loading, Refresh } from "./shared";
 import {
@@ -34,34 +38,104 @@ import { stamp, whole, mask, groupRecords, type Entry } from "./ledger";
 function recordKey({ row, owner }: Entry) {
   return [owner.id, row.id, row.display_kind, row.entry_key].join(":");
 }
+function JournalIcon({ row }: Pick<Entry, "row">) {
+  const ref = row.ref_type ?? "";
+  const Icon =
+    row.display_kind === "tax" || ref.endsWith("_tax")
+      ? Landmark
+      : ref === "market_transaction"
+        ? Store
+        : ref.startsWith("bounty_prize")
+          ? Target
+          : Coins;
+  return <Icon size={16} aria-hidden />;
+}
+function counterparty({ row, owner, names }: Entry) {
+  const id = [row.first_party_id, row.second_party_id, row.client_id].find(
+    (v) => v && v !== "0" && v !== owner.id,
+  );
+  return id ? names?.[id] || "#" + id : "—";
+}
 function EntryTable({
   items,
   hidden,
   market = false,
+  overview = false,
   names = {},
   empty,
 }: {
   items: Entry[];
   hidden: boolean;
   market?: boolean;
+  overview?: boolean;
   names?: Record<string, string>;
   empty?: () => void;
 }) {
   const [detail, select] = useState("");
   const selected = items.find((e) => recordKey(e) === detail);
   const row = selected?.row;
-  const party = (id?: string) => (id && id !== "0" ? names[id] || id : "—");
+  const party = (id?: string) =>
+    id && id !== "0" ? selected?.names?.[id] || names[id] || id : "—";
   const amount = (n?: string | null) => (hidden ? mask : whole(n));
   const label = (e: Entry) =>
     market ? e.row.type_name || "#" + e.row.type_id : journalRowLabel(e.row);
   const heading = market ? msg("市场交易") : msg("收支流水");
-  const columns: Column<Entry>[] = [
+  const signed = (e: Entry) => {
+    const value = amount(e.row.amount);
+    return overview && /^[1-9]/.test(value) ? "+" + value : value;
+  };
+  const date: Column<Entry> = {
+    id: "date",
+    label: msg("时间"),
+    width: overview ? "12%" : "15%",
+    cell: (e) => stamp(e.row.date),
+  };
+  const summary: Column<Entry>[] = [
     {
-      id: "date",
-      label: msg("时间"),
-      width: "15%",
-      cell: (e) => stamp(e.row.date),
+      id: "type",
+      label: msg("类型"),
+      width: "21%",
+      cell: (e) => (
+        <button
+          type="button"
+          data-grid-action="open"
+          className="lm-journal-link"
+          aria-label={msg("查看记录 {0}", e.row.id) + " · " + label(e)}
+          onClick={() => select(recordKey(e))}
+        >
+          <JournalIcon row={e.row} />
+          <span title={label(e)}>{label(e)}</span>
+        </button>
+      ),
     },
+    {
+      id: "party",
+      label: msg("交易对象"),
+      width: "17%",
+      cell: (e) => (
+        <span className="lm-journal-text" title={counterparty(e)}>
+          {counterparty(e)}
+        </span>
+      ),
+    },
+    {
+      id: "content",
+      label: msg("内容"),
+      cell: (e) => {
+        const detail = hidden
+          ? mask
+          : e.row.reason || e.row.description || e.owner.name;
+        return (
+          <span className="lm-journal-text" title={detail}>
+            {detail}
+          </span>
+        );
+      },
+    },
+    date,
+  ];
+  const history: Column<Entry>[] = [
+    date,
     {
       id: "type",
       label: market ? msg("物品") : msg("类型"),
@@ -83,18 +157,21 @@ function EntryTable({
     ...(market
       ? [{ id: "qty", label: msg("数量"), cell: (e: Entry) => e.row.quantity }]
       : []),
+  ];
+  const columns: Column<Entry>[] = [
+    ...(overview ? summary : history),
     {
       id: "amount",
       label: market ? msg("单价") : msg("金额（ISK）"),
       align: "right",
-      width: "19%",
+      width: overview ? "17%" : "19%",
       cell: (e) => (
         <b
           data-tone={
             market ? "plain" : e.row.amount?.startsWith("-") ? "rose" : "mint"
           }
         >
-          {amount(market ? e.row.unit_price : e.row.amount)}
+          {market ? amount(e.row.unit_price) : signed(e)}
         </b>
       ),
     },
@@ -110,21 +187,24 @@ function EntryTable({
             : msg("卖出")
           : amount(e.row.balance),
     },
-    {
+  ];
+  if (!overview) {
+    columns.push({
       id: "open",
       label: msg("操作"),
       width: "76px",
       align: "right",
       cell: (e) => (
         <IconAction
+          data-grid-action="open"
           label={msg("查看记录 {0}", e.row.id)}
           onClick={() => select(recordKey(e))}
         >
           <ChevronRight />
         </IconAction>
       ),
-    },
-  ];
+    });
+  }
   return (
     <>
       <DataTable
@@ -132,10 +212,7 @@ function EntryTable({
         columns={columns}
         rows={items}
         rowKey={recordKey}
-        page={1}
-        size={Math.max(1, items.length)}
-        total={items.length}
-        onPage={() => {}}
+        minWidth={780}
         status={
           !items.length
             ? {
@@ -147,21 +224,29 @@ function EntryTable({
             : undefined
         }
         mobileRow={(e) => (
-          <button className="lm-brief" onClick={() => select(recordKey(e))}>
+          <button
+            className="lm-brief"
+            data-grid-action="open"
+            onClick={() => select(recordKey(e))}
+          >
             <span>
-              <b>{label(e)}</b>
+              <b>
+                {overview && <JournalIcon row={e.row} />}
+                {label(e)}
+              </b>
               <small>
-                {stamp(e.row.date)} · {e.owner.name}
+                {stamp(e.row.date)}
+                {!overview && " · " + e.owner.name}
               </small>
             </span>
             <span>
-              <b>{amount(market ? e.row.unit_price : e.row.amount)}</b>
+              <b>{market ? amount(e.row.unit_price) : signed(e)}</b>
               <small>
                 {market
                   ? (e.row.is_buy ? msg("买入") : msg("卖出")) +
                     " × " +
                     e.row.quantity
-                  : amount(e.row.balance)}
+                  : (overview ? msg("余额") + " " : "") + amount(e.row.balance)}
               </small>
             </span>
             <ChevronRight size={15} />
@@ -265,18 +350,19 @@ function Pager({
   next?: () => void;
 }) {
   return (
-    <div className="lm-pager">
-      <IconAction label={msg("上一页")} disabled={!back} onClick={back}>
-        <ChevronLeft />
-      </IconAction>
-      <span aria-live="polite">{page}</span>
-      <IconAction label={msg("下一页")} disabled={!next} onClick={next}>
-        <ChevronRight />
-      </IconAction>
-    </div>
+    <PageControls className="lm-pager" page={page} back={back} next={next} />
   );
 }
-export function Recent({ items, hidden }: { items: Entry[]; hidden: boolean }) {
+export function Recent({
+  items,
+  hidden,
+  header,
+}: {
+  items: Entry[];
+  hidden: boolean;
+  header?: (pager: ReactNode) => ReactNode;
+}) {
+  const overview = !!header;
   const [page, set] = useState(0);
   const [capacity, size] = useState(6);
   const container = useRef<HTMLDivElement>(null);
@@ -284,32 +370,50 @@ export function Recent({ items, hidden }: { items: Entry[]; hidden: boolean }) {
     const el = container.current;
     if (!el) return;
     const observer = new ResizeObserver(([{ contentRect }]) => {
-      const height = Number.parseFloat(
-        getComputedStyle(el).getPropertyValue("--row-height"),
-      );
-      // Reserve the pager even on the last page, so a tax pair can never cause a resize loop.
+      const style = getComputedStyle(el);
+      const height = Number.parseFloat(style.getPropertyValue("--row-height"));
+      const heading =
+        Number.parseFloat(style.getPropertyValue("--heading-height")) || 48;
+      // The workbench reserves a footer even on short pages. Wallet paging lives in the header.
       size(
         height
-          ? Math.max(2, Math.floor((contentRect.height - 48 - 46) / height))
-          : 6,
+          ? Math.max(
+              2,
+              Math.floor(
+                (contentRect.height - heading - (overview ? 0 : 46)) / height,
+              ),
+            )
+          : overview
+            ? 5
+            : 6,
       );
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [overview]);
   const pages = useMemo(() => groupRecords(items, capacity), [items, capacity]);
   const index = Math.min(page, Math.max(0, pages.length - 1));
+  const pager = pages.length > 1 && (
+    <PageControls
+      className="lm-pager"
+      page={index + 1}
+      pages={overview ? pages.length : undefined}
+      back={index ? () => set(index - 1) : undefined}
+      next={index + 1 < pages.length ? () => set(index + 1) : undefined}
+    />
+  );
   return (
-    <div ref={container} className="lm-recent-rows">
-      <EntryTable items={pages[index] ?? []} hidden={hidden} />
-      {pages.length > 1 && (
-        <Pager
-          page={index + 1}
-          back={index ? () => set(index - 1) : undefined}
-          next={index + 1 < pages.length ? () => set(index + 1) : undefined}
+    <>
+      {header?.(pager)}
+      <div ref={container} className="lm-recent-rows">
+        <EntryTable
+          items={pages[index] ?? []}
+          hidden={hidden}
+          overview={overview}
         />
-      )}
-    </div>
+        {!overview && pager}
+      </div>
+    </>
   );
 }
 export function History({

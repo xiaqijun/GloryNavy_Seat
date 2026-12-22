@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { msg } from "@/lib/i18n";
 import { useState } from "react";
 import { EveImage } from "@/components/eve-image";
@@ -99,14 +100,15 @@ function LossIdentity({ item: v, onOpenEvidence }: { item: api.Case; onOpenEvide
       {loss && (
         <div className="welfare-loss-facts">
           {onOpenEvidence ? (
-            <button
+            <Button
+              variant="link"
               type="button"
               className="welfare-km-link"
               onClick={onOpenEvidence}
               aria-label={`${msg("查看KM详情")} ${loss.id}`}
             >
               KM #{loss.id} <ChevronDown size={12} aria-hidden="true" />
-            </button>
+            </Button>
           ) : (
             <span>KM #{loss.id}</span>
           )}

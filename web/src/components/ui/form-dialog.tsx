@@ -1,4 +1,12 @@
-import { useId, type FormEventHandler, type ReactNode, type RefObject } from "react";
+import { OverlayControl, type ModalProps } from "./overlay-context";
+import { useDialogAction } from "./use-dialog-action";
+import {
+  useContext,
+  useId,
+  type FormEventHandler,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { msg } from "@/lib/i18n";
 import { Modal } from "./dialog";
 import { Button } from "./button";
@@ -8,11 +16,12 @@ export function FormDialog({
   title,
   formLabel = title,
   close,
-  busy = false,
+  busy: submitting = false,
   disabled = false,
   submitLabel = msg("保存"),
   destructive = false,
   size = "compact",
+  presentation,
   className,
   children,
   extraActions,
@@ -28,6 +37,7 @@ export function FormDialog({
   submitLabel?: string;
   destructive?: boolean;
   size?: "compact" | "form";
+  presentation?: ModalProps["presentation"];
   className?: string;
   children: ReactNode;
   extraActions?: ReactNode;
@@ -36,17 +46,20 @@ export function FormDialog({
   returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const id = useId();
+  const Action = useContext(OverlayControl)?.Button ?? Button;
+  const { busy, run } = useDialogAction(submitting);
   return (
     <Modal
       title={title}
       close={close}
       busy={busy}
       size={size}
+      presentation={presentation}
       returnFocusRef={returnFocusRef}
       footer={
         <>
           {extraActions}
-          <Button
+          <Action
             type="button"
             variant="outline"
             disabled={busy}
@@ -54,9 +67,9 @@ export function FormDialog({
             onClick={close}
           >
             {msg("取消")}
-          </Button>
+          </Action>
           {showSubmit && (
-            <Button
+            <Action
               type="submit"
               form={id}
               variant={destructive ? "destructive" : "default"}
@@ -64,7 +77,7 @@ export function FormDialog({
               aria-busy={busy}
             >
               {busy ? msg("正在提交") : submitLabel}
-            </Button>
+            </Action>
           )}
         </>
       }
@@ -75,7 +88,7 @@ export function FormDialog({
         aria-label={formLabel}
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy && !disabled) onSubmit(e);
+          if (showSubmit && !disabled) void run(() => onSubmit(e));
         }}
       >
         {children}

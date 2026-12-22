@@ -1,0 +1,137 @@
+/* Scope fields to the two member documents. Business grids own widths, text
+   area heights and grouping. The search icon and clear affordance need space. */
+[data-member-ui] .mn-input.ant-input {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--hit);
+  border-radius: var(--member-control);
+  font-family: inherit;
+  font-size: var(--text-field);
+  color: var(--foreground);
+  background-color: var(--member-field);
+  border-color: var(--member-edge);
+  box-shadow: none;
+  scroll-margin-block: 12px;
+}
+[data-member-ui] .mn-input.ant-input:not(.search-field-input) {
+  padding: 9px 12px;
+}
+[data-member-ui] textarea.mn-input.ant-input {
+  resize: vertical;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[data-member-ui] .mn-input.ant-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+[data-member-ui] .mn-input.ant-input:enabled:hover {
+  border-color: var(--muted);
+}
+[data-member-ui] .mn-input.ant-input:disabled {
+  color: var(--muted);
+  -webkit-text-fill-color: currentColor;
+  background-color: var(--hover);
+  cursor: not-allowed;
+}
+[data-member-ui] .mn-input.ant-input:focus {
+  border-color: var(--member-open-edge);
+  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline-offset: 1px;
+}
+[data-member-ui] .mn-input.ant-input:is([aria-invalid="true"], :user-invalid) {
+  border-color: var(--destructive);
+  outline-color: var(--destructive);
+}
+[data-member-ui] .search-field > .search-field-icon {
+  z-index: 1;
+}
+[data-member-ui] .search-field > .mn-input.search-field-input {
+  padding-inline: 36px var(--hit);
+}
+[data-member-ui] .approval-search .search-field > .mn-input.search-field-input {
+  padding-inline-start: 0;
+  background: transparent;
+}
+[data-member-ui]
+  :is(form, fieldset)
+  input:is([type="checkbox"], [type="radio"]) {
+  accent-color: var(--option-ink);
+}
+[data-member-ui]
+  :is(form, fieldset)
+  input:is([type="checkbox"], [type="radio"]):focus-visible {
+  outline: 2px solid var(--option-ink);
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  [data-member-ui] .mn-input.ant-input:focus {
+    outline-color: Highlight;
+  }
+}
+[data-member-ui] .mn-multi-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+[data-member-ui] .mn-multi-trigger > span {
+  overflow-wrap: anywhere;
+}
+[data-member-ui] .mn-multi-content {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+[data-member-ui] .mn-multi-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+[data-member-ui] .mn-multi-list {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  overflow: auto;
+  padding: 2px;
+  max-height: min(22rem, 44dvh);
+  overscroll-behavior: contain;
+}
+[data-member-ui] .mn-multi-list label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: var(--hit);
+  padding: 8px 12px;
+  border-radius: var(--option-radius);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+[data-member-ui] .mn-multi-list input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--option-ink);
+}
+[data-member-ui] .mn-multi-list label:has(:disabled) {
+  cursor: not-allowed;
+  color: var(--muted);
+}
+[data-member-ui] .mn-multi-list label:hover {
+  background-color: var(--hover);
+}
+[data-member-ui] .mn-multi-list label:has(:checked) {
+  background: var(--option-bg);
+  color: var(--option-ink);
+  box-shadow: var(--option-frame);
+}
+[data-member-ui] .mn-multi-list label:has(:focus-visible) {
+  outline: 2px solid var(--primary);
+}
+[data-member-ui] .mn-multi-list p {
+  text-align: center;
+  color: var(--muted);
+}

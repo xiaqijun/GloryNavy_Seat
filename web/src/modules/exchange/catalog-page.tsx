@@ -1,3 +1,5 @@
+import { FormChoice } from "@/components/ui/form-choice";
+import { FormInput } from "@/components/ui/form-fields";
 import { PageTitle } from "@/app/page-title";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -269,6 +271,7 @@ export function Editor({
   const errorRef = useRef<HTMLParagraphElement>(null);
   return (
     <Modal
+      presentation="drawer"
       title={entry ? msg("编辑奖励") : msg("新增奖励")}
       close={close}
       busy={busy}
@@ -341,7 +344,7 @@ export function Editor({
         <fieldset disabled={busy}>
           <label className="welfare-field wide">
             {msg("奖励名称")}
-            <input
+            <FormInput
               value={name}
               required
               maxLength={100}
@@ -350,14 +353,14 @@ export function Editor({
           </label>
           {entry && (
             <>
-              <label className="welfare-check">
-                <input
-                  type="checkbox"
-                  checked={archived}
-                  onChange={(e) => setArchived(e.target.checked)}
-                />
+              <FormChoice
+                className="welfare-check"
+                type="checkbox"
+                checked={archived}
+                onChange={(isChecked) => setArchived(isChecked)}
+              >
                 {msg("停用奖励")}
-              </label>
+              </FormChoice>
               <small className="wide">
                 {msg("修改后需重新设置兑换库存并上架，历史订单不变。")}
               </small>

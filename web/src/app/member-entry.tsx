@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom";
 import { msg } from "@/lib/i18n";
 import { useSession } from "@/modules/identity";
 import { frontendModules } from "./modules";
-import Original from "./member-app";
+import Original, { SessionRecovery } from "./member-app";
 
 const routes = new Set(
   frontendModules.flatMap((module) =>
@@ -30,5 +30,8 @@ export default function MemberEntry() {
 
   if (target || (eligible && session.isPending))
     return <p role="status">{msg("正在检查登录状态")}</p>;
+  // Mounting the other entry on error would start a new session request,
+  // unmount its retry button, and repeat while the endpoint stays offline.
+  if (eligible && session.isError) return <SessionRecovery session={session} />;
   return <Original />;
 }

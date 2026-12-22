@@ -76,7 +76,6 @@
   gap: 8px;
 }
 .co-members .search-field-input {
-  padding-left: 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--card);
@@ -164,9 +163,9 @@
   width: 64px;
 }
 .co-directory :is(td, th):last-child {
-  padding-inline: 6px;
+  --grid-pad-x: 6px;
 }
-.co-directory tr[data-active="true"] td {
+.co-directory .co-selected {
   background: var(--selected);
 }
 .co-directory td:first-child button {
@@ -181,10 +180,26 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.co-directory td:first-child small,
-.co-directory td:nth-child(3) span {
+.co-directory td:first-child small {
   display: none;
 }
+.co-person {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(0, 0.7fr) 16px;
+  gap: 10px;
+  align-items: center;
+  min-height: 64px;
+  padding: 10px 12px;
+  text-align: left;
+}
+.co-person span:last-of-type {
+  text-align: right;
+}
+.co-person small {
+  display: block;
+}
+.co-person .eve-image,
 .co-directory td:first-child .eve-image,
 .co-unit > .eve-image {
   width: 34px;
@@ -261,29 +276,8 @@
   .co-directory th:nth-child(3) {
     width: 18%;
   }
-  .co-root .co-directory :is(td, th) {
-    padding-inline: 10px;
-  }
-}
-@container master (max-width:540px) {
-  .co-directory :is(td, th):nth-child(4) {
-    display: none;
-  }
-  .co-directory th:first-child {
-    width: 58%;
-  }
-  .co-directory th:nth-child(3) {
-    width: auto;
-  }
-  .co-root .co-directory :is(td, th) {
-    padding-inline: 6px;
-    font-size: 13px;
-  }
-  .co-directory td:first-child button {
-    gap: 6px;
-  }
-  .co-directory th:last-child {
-    width: 52px;
+  .co-root .co-directory {
+    --grid-pad-x: 10px;
   }
 }
 .co-structures > section + section {

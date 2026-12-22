@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { PageTitle } from "@/app/page-title";
 import { Distribution } from "@/member-next/live/distribution";
 import { structures } from "@/modules/structures/api";
@@ -453,9 +454,9 @@ export function OperationsWorkspace({ user, member }: { user: string; member?: {
               <Select label={msg("选择军团")} value={selectedCorpId} onValueChange={setSelectedCorp} options={corpOptions} />
             )}
             {member?.structures && <Link className="operations-link" to={"/structures?corporation_id=" + encodeURIComponent(corpId)}>{msg("建筑管理")} <ArrowUpRight size={15} aria-hidden="true" /></Link>}
-            <button type="button" className="operations-link" aria-pressed={showReports} onClick={() => setShowReports(!showReports)}>
+            <Button variant="link" type="button" className="operations-link" aria-pressed={showReports} onClick={() => setShowReports(!showReports)}>
               {showReports ? msg("运营概览") : msg("运营报表")}
-            </button>
+            </Button>
             <IconAction label={msg("刷新运营数据")} disabled={refreshing} onClick={refresh}>
               <RefreshCw className={context.isFetching ? "is-spinning" : ""} />
             </IconAction>

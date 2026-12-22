@@ -1,0 +1,82 @@
+.ui-choice-field {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+.ui-choice-anchor {
+  position: relative;
+  min-width: 0;
+}
+.ui-choice-field .ui-choice-anchor input[role="combobox"],
+[data-member-ui] .ui-choice-anchor input.mn-input.ant-input {
+  width: 100%;
+  padding-inline-end: var(--hit, 44px);
+}
+.ui-choice-anchor > button {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  width: var(--hit, 44px);
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.ui-choice-menu {
+  box-sizing: border-box;
+  width: min(
+    var(--radix-popover-trigger-width),
+    var(--radix-popover-content-available-width)
+  );
+  max-height: min(288px, var(--radix-popover-content-available-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border: 1px solid var(--member-edge, var(--border));
+  border-radius: var(--menu-radius, 8px);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--menu-shadow, var(--ui-popup-shadow));
+  font-size: var(--text-body, 14px);
+  z-index: 160;
+}
+.ui-choice-menu [role="option"],
+.ui-choice-menu [role="status"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--hit, 44px);
+  padding: 8px 10px;
+  border-radius: var(--option-radius, 6px);
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.ui-choice-menu [role="option"] {
+  cursor: pointer;
+}
+.ui-choice-menu [role="option"] svg {
+  flex: none;
+}
+.ui-choice-menu [role="option"]:is(:hover, [data-active="true"]) {
+  background-color: var(--hover, var(--surface-muted));
+}
+.ui-choice-menu [role="option"][aria-selected="true"] {
+  background-color: var(--option-bg, var(--surface-muted));
+  box-shadow: var(--option-frame, inset 0 0 0 1px var(--primary));
+  color: var(--option-ink, var(--primary));
+}
+.ui-choice-menu [data-active="true"] {
+  outline: 2px solid var(--member-open-edge, var(--primary));
+  outline-offset: -2px;
+}
+.ui-choice-menu small,
+.ui-choice-menu [role="status"] {
+  display: block;
+  font-size: var(--text-small, 13px);
+  color: var(--muted-foreground);
+}

@@ -1,0 +1,105 @@
+/* Keep the label as the hit area, including when the control has no text. */
+[data-member-ui] .mn-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--field-gap);
+  min-width: var(--hit);
+  max-width: 100%;
+  min-height: var(--hit);
+  margin-inline: 0;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+[data-member-ui] .mn-check::after {
+  content: none;
+}
+[data-member-ui] .mn-check > :is(.ant-checkbox, .ant-radio) {
+  display: block;
+  flex: none;
+  align-self: center;
+}
+[data-member-ui] .mn-check > :is(.ant-checkbox-label, .ant-radio-label) {
+  min-width: 0;
+  padding-inline: 0;
+}
+/* Legacy module CSS sized bare inputs. Ant positions these inside its mark. */
+[data-member-ui]
+  .mn-check
+  :is(input.ant-checkbox-input, input.ant-radio-input) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+[data-member-ui] .mn-check:has(:disabled) {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+[data-member-ui] fieldset:disabled .mn-check > :is(.ant-checkbox, .ant-radio) {
+  opacity: var(--disabled-opacity);
+}
+[data-member-ui] .mn-check:has(input:focus-visible),
+[data-member-ui] .mn-switch:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+/* The focus indicator belongs to the whole label. */
+[data-member-ui]
+  :where(.mn-check:not(.market-contract-row, .welfare-capital-contract)) {
+  border-radius: var(--option-radius);
+}
+[data-member-ui]
+  .mn-check:has(input:focus-visible)
+  > :is(.ant-checkbox, .ant-radio) {
+  outline: none;
+}
+[data-member-ui] .mn-switch {
+  flex: none;
+}
+/* Preserve the module's responsive columns across Ant's extra label span. */
+[data-member-ui] .mn-check:is(.market-contract-row, .welfare-capital-contract) {
+  display: grid;
+  gap: 8px 10px;
+}
+[data-member-ui]
+  .mn-check:is(.market-contract-row, .welfare-capital-contract)
+  > .ant-radio-label {
+  display: contents;
+}
+[data-member-ui]
+  .mn-check:is(.market-contract-row, .welfare-capital-contract).is-selected {
+  border-color: var(--option-ink);
+  background: var(--option-bg);
+  color: var(--option-ink);
+}
+@media (forced-colors: active) {
+  [data-member-ui] .mn-check :is(.ant-checkbox, .ant-radio),
+  [data-member-ui] .mn-switch {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background-color: ButtonFace;
+  }
+  [data-member-ui] .mn-check :is(.ant-checkbox-checked, .ant-radio-checked),
+  [data-member-ui] .mn-switch[aria-checked="true"] {
+    background-color: Highlight;
+  }
+  [data-member-ui] .mn-check .ant-checkbox-checked::after {
+    border-color: HighlightText;
+  }
+  [data-member-ui] .mn-check .ant-radio-checked::after,
+  [data-member-ui] .mn-switch .ant-switch-handle::before {
+    background-color: HighlightText;
+  }
+  [data-member-ui] .mn-check .ant-checkbox-indeterminate::after,
+  [data-member-ui] .mn-switch[aria-checked="false"] .ant-switch-handle::before {
+    background-color: ButtonText;
+  }
+}

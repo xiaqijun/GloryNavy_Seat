@@ -562,6 +562,43 @@
 .loan-asset-picker label { display: grid; gap: 6px; min-width: 0; font-size: 14px; }
 .loan-asset-picker input:not([type="checkbox"]), .loan-asset-picker select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; font: inherit; color: var(--foreground); background: var(--card); border: 1px solid var(--muted); border-radius: 8px; }
 .loan-asset-picker input:focus-visible, .loan-asset-picker select:focus-visible, .loan-asset-row summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.loan-asset-owners {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 224px), 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.loan-asset-owners .account-character-select[role="group"] {
+  grid-column: 1 / -1;
+}
+.loan-asset-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.loan-asset-tools button[data-slot] {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 48%;
+  flex-shrink: 0;
+  padding: 6px 8px;
+  color: var(--option-ink, var(--primary));
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.loan-asset-picker .loan-security-quote {
+  gap: 6px;
+  padding-top: 0;
+}
+.loan-asset-picker .loan-security-quote .loan-detail-facts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
+  margin-top: 4px;
+}
+.loan-asset-picker .loan-asset-row {
+  scroll-margin-block: 12px;
+}
 .loan-asset-meta { font-size: 13px; color: var(--muted); margin: 0; overflow-wrap: anywhere; }
 .loan-asset-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .loan-asset-row .loan-asset-choice { display: flex; align-items: center; min-height: 44px; gap: 10px; cursor: pointer; }

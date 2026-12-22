@@ -1,3 +1,4 @@
+import { FormTextArea } from "@/components/ui/form-fields";
 import { msg, getLocale } from "@/lib/i18n";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -150,7 +151,7 @@ export function CoinConversion({
                   </strong>
                   <label>
                     {msg("兑换说明")}{" "}
-                    <textarea
+                    <FormTextArea
                       rows={3}
                       autoFocus
                       required

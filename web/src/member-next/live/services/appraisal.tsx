@@ -1,3 +1,5 @@
+import { FormTextArea } from "@/components/ui/form-fields";
+import { RecordGrid, type GridColumn } from "@/components/ui/record-grid";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
@@ -38,6 +40,32 @@ const problems: Record<string, string> = {
 };
 const amount = (v: string | null) =>
   v === null ? "—" : v.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+type Line = market.Appraisal["lines"][number];
+const item = (l: Line) => (
+  <div className="sv-item">
+    {l.type_id !== "0" && <EveImage kind="type" id={l.type_id} />}
+    <div>
+      {l.name || l.input}
+      {l.status !== "ready" && (
+        <small className="sv-warning">{problems[l.status]}</small>
+      )}
+    </div>
+  </div>
+);
+const quantity = (l: Line) =>
+  "× " +
+  (l.quantity === "0" ? "—" : BigInt(l.quantity).toLocaleString(getLocale()));
+const priceColumns: GridColumn<Line>[] = [
+  { id: "item", label: msg("物品"), cell: item },
+  { id: "quantity", label: msg("数量"), align: "right", cell: quantity },
+  ...prices.map(([key, label]) => ({
+    id: key,
+    label: label + " / ISK",
+    align: "right" as const,
+    cell: (l: Line) => amount(l[key]),
+  })),
+];
+
 export default function Appraisal({
   user,
   csrf,
@@ -146,7 +174,7 @@ export default function Appraisal({
             )}
           </header>
           {source && <strong>{source}</strong>}
-          <textarea
+          <FormTextArea
             id="sv-items"
             disabled={busy}
             readOnly={!!source}
@@ -265,50 +293,25 @@ export default function Appraisal({
         </section>
       </div>
       <section className="mn-table sv-price-table">
-        <table>
-          <thead>
-            <tr>
-              <th>{msg("物品")}</th>
-              <th>{msg("数量")}</th>
+        <RecordGrid
+          label={msg("物品估价")}
+          rows={result?.lines.map((line, index) => ({ ...line, index })) ?? []}
+          rowKey={(row) => row.index}
+          columns={priceColumns}
+          minWidth={720}
+          mobileRow={(l) => (
+            <div className="sv-price-entry">
+              {item(l)}
+              <span>{quantity(l)}</span>
               {prices.map(([key, label]) => (
-                <th key={key}>{label} / ISK</th>
+                <span key={key}>
+                  <small>{label}</small>
+                  {amount(l[key])}
+                </span>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {result?.lines.map((l, i) => (
-              <tr key={i}>
-                <td>
-                  <div className="sv-item">
-                    {l.type_id !== "0" && (
-                      <EveImage kind="type" id={l.type_id} />
-                    )}
-                    <div>
-                      {l.name || l.input}
-                      {l.status !== "ready" && (
-                        <small className="sv-warning">
-                          {problems[l.status]}
-                        </small>
-                      )}
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  ×{" "}
-                  {l.quantity === "0"
-                    ? "—"
-                    : BigInt(l.quantity).toLocaleString(getLocale())}
-                </td>
-                {prices.map(([key, label]) => (
-                  <td key={key}>
-                    <small>{label}</small>
-                    {amount(l[key])}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+            </div>
+          )}
+        />
         {!result?.lines.length && (
           <StateBlock
             state="empty"

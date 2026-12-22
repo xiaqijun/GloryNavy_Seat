@@ -1,3 +1,4 @@
+import { FormTextArea } from "@/components/ui/form-fields";
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -110,6 +111,7 @@ export function FeedbackWorkflow({
   const formID = `feedback-action-${id}`;
   return (
     <Frame
+      presentation="drawer"
       title={`${msg("反馈详情")} #${id}`}
       close={close}
       busy={blocked}
@@ -193,7 +195,7 @@ export function FeedbackWorkflow({
             {action.target === "withdrawn" && <p>{msg("撤销后停止处理，原记录会保留。")}</p>}
             <label>
               {msg(action.required ? "处理结果或原因" : "补充说明（选填）")}
-              <textarea
+              <FormTextArea
                 autoFocus
                 rows={3}
                 maxLength={2000}

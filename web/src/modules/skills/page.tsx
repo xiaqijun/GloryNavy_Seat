@@ -1,3 +1,4 @@
+import { FormChoice } from "@/components/ui/form-choice";
 import { PageTitle } from "@/app/page-title";
 import { msg, getLocale } from "@/lib/i18n";
 import { useMemberCharacter } from "@/lib/use-member-character";
@@ -328,14 +329,14 @@ export function Queue({ data }: { data: api.Snapshot }) {
       <div className="skills-toolbar">
         <h2>{msg("训练队列")}</h2>
         <Meta value={data.queue_meta} />
-        <label className="skill-toggle">
-          <input
-            type="checkbox"
-            checked={showCompleted}
-            onChange={(e) => setShowCompleted(e.target.checked)}
-          />
+        <FormChoice
+          className="skill-toggle"
+          type="checkbox"
+          checked={showCompleted}
+          onChange={(isChecked) => setShowCompleted(isChecked)}
+        >
           {msg("显示已完成")}{" "}
-        </label>
+        </FormChoice>
       </div>
       {!data.queue_meta.observed_at ? (
         <p className="skills-empty">

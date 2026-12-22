@@ -13,7 +13,10 @@
   justify-content: space-between;
   overflow-wrap: anywhere;
 }
-.session-recovery p { margin: 0; }
+.session-recovery p {
+  margin: 0;
+  text-wrap: balance;
+}
 
 /* Keep the member layout stable when page content starts or stops scrolling. */
 :root:has(.app-shell) {

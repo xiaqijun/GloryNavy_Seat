@@ -144,6 +144,24 @@ for (const language of ["zh-CN", "en"]) {
     await opener.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("radio")).toHaveCount(1);
+    const search = dialog.getByRole("textbox", { name: text("搜索合同", "Search contracts") });
+    const action = dialog.getByRole("button", { name: text("估价", "Appraise"), exact: true });
+    await dialog.getByRole("radio").check();
+    await expect(action).toBeEnabled();
+    await search.fill("Ishtar 88");
+    await expect(action).toBeDisabled();
+    await expect(dialog.getByRole("radio")).toHaveCount(0);
+    const searched = page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return url.pathname.endsWith("/contracts/character/123") && url.searchParams.get("q") === "Ishtar 88";
+    });
+    await search.press("Enter");
+    await searched;
+    await expect(dialog.getByRole("radio")).not.toBeChecked();
+    await dialog.getByRole("button", {name: text("清除搜索", "Clear search")}).click();
+    await expect(search).toBeFocused();
+    await expect(action).toBeDisabled();
+    expect(requests).toHaveLength(0);
     await dialog
       .getByRole("combobox", { name: text("合同来源", "Contract source") })
       .click();

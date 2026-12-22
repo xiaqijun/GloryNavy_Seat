@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { msg, getLocale } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -51,7 +52,7 @@ export function TokenPanel({ user }: { user: string }) {
             <label htmlFor="token-search" className="sr-only">
               {msg("搜索令牌角色")}{" "}
             </label>
-            <input
+            <FormInput
               id="token-search"
               value={draft}
               maxLength={80}

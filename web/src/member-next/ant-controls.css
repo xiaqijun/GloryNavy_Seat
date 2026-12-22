@@ -1,0 +1,90 @@
+/* Only the two runtime helpers from the mobile reset are needed. Keep
+   document typography and legacy controls under the member stylesheet. */
+[data-member-ui] .adm-px-tester {
+  position: fixed;
+  top: 0;
+  left: -100vw;
+  width: 0;
+  height: calc(var(--size, 1) * 1px);
+  pointer-events: none;
+}
+[data-member-ui] body.adm-overflow-hidden {
+  overflow: hidden;
+}
+[data-member-ui][data-prefers-color-scheme] {
+  --adm-font-family: var(--seat-font-sans);
+  --adm-font-size-main: var(--text-body);
+  --adm-font-size-4: var(--text-caption);
+  --adm-font-size-5: var(--text-small);
+  --adm-font-size-6: var(--text-body);
+  --adm-font-size-8: var(--text-touch);
+  --adm-font-size-10: var(--text-dialog);
+  --adm-radius-m: var(--member-control);
+  --adm-radius-l: var(--menu-radius);
+  --adm-color-primary: var(--option-ink);
+  --adm-color-success: var(--success);
+  --adm-color-warning: var(--warning-text);
+  --adm-color-danger: var(--destructive);
+  --adm-color-highlight: var(--destructive);
+  --adm-color-wathet: var(--option-bg);
+  --adm-color-box: var(--hover);
+  --adm-color-fill-content: var(--hover);
+  --adm-color-text-secondary: var(--muted);
+  --adm-color-weak: var(--muted);
+  --adm-color-text-light-solid: var(--primary-ink);
+  --adm-border-color: var(--border);
+  --adm-color-background-body: var(--background);
+  --adm-color-background: var(--card);
+  --adm-color-text: var(--foreground);
+  --adm-color-border: var(--border);
+}
+[data-member-ui] .adm-picker-header-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--hit);
+  min-width: var(--hit);
+  color: var(--adm-color-primary);
+}
+[data-member-ui] .adm-picker,
+[data-member-ui] .adm-picker-view {
+  --item-height: var(--hit);
+}
+[data-member-ui] .adm-picker-view-column-wheel {
+  touch-action: none;
+}
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  [data-member-ui] .ant-select.ant-select-open:not(.ant-select-status-error) {
+    background-color: var(--card);
+    border-color: var(--member-open-edge);
+    box-shadow: var(--member-open-shadow);
+  }
+}
+[data-member-ui] .ant-select-dropdown {
+  padding: var(--menu-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--menu-radius);
+  box-shadow: var(--menu-shadow);
+}
+[data-member-ui] .ant-select-dropdown .ant-select-item {
+  border-radius: var(--option-radius);
+}
+[data-member-ui]
+  .ant-select-dropdown
+  .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  box-shadow: var(--option-frame);
+}
+
+[data-member-ui]
+  .ant-select-dropdown:has(
+    .ant-select-item-option-active:not(.ant-select-item-option-selected)
+  )
+  .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  box-shadow: none;
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  [data-member-ui] .ant-select-item-option-active {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+}

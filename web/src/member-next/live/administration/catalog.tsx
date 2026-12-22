@@ -219,12 +219,13 @@ export default function Catalog({
               label: msg("奖励名称"),
               width: "22%",
               cell: ({ entry }) => (
-                <button
+                <Button
+                  variant="link"
                   className="mn-link"
                   onClick={() => show({ kind: "edit", entry })}
                 >
                   {entry.name}
-                </button>
+                </Button>
               ),
             },
             {

@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { RefreshCw } from "lucide-react";
 import { IconAction } from "@/components/ui/icon-action";
 import { useState } from "react";
@@ -33,6 +34,7 @@ export function RateForm({
   });
   return (
     <FormDialog
+      presentation="drawer"
       close={close}
       busy={m.isPending}
       className="exchange-form exchange-settings"
@@ -44,7 +46,7 @@ export function RateForm({
     >
       <label>
         {msg("每 1 果壳币的 ISK 价值")}{" "}
-        <input
+        <FormInput
           autoFocus
           type="number"
           min={1}
@@ -137,6 +139,7 @@ export function RewardForm({
   });
   return (
     <FormDialog
+      presentation="drawer"
       close={close}
       busy={m.isPending}
       className="exchange-form exchange-settings"
@@ -155,7 +158,7 @@ export function RewardForm({
         <label>
           {msg("价值")}
           <div className="exchange-valuation">
-            <input
+            <FormInput
               type="number"
               min={1}
               max={1e12}
@@ -184,7 +187,7 @@ export function RewardForm({
         </label>
         <label>
           {msg("可用库存（份）")}
-          <input
+          <FormInput
             autoFocus
             type="number"
             min={0}
@@ -293,6 +296,7 @@ export function SourceForm({
   });
   return (
     <FormDialog
+      presentation="drawer"
       close={close}
       busy={m.isPending}
       className="exchange-form exchange-settings"
@@ -304,7 +308,7 @@ export function SourceForm({
     >
       <label>
         {msg("每 1 PAP 发放果壳币")}{" "}
-        <input
+        <FormInput
           autoFocus
           type="number"
           min={0.01}

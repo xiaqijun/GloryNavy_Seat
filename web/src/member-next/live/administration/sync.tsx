@@ -1,3 +1,4 @@
+import { RecordGrid } from "@/components/ui/record-grid";
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { History, RefreshCw, Search } from "lucide-react";
@@ -122,6 +123,77 @@ function Tasks({
   const current =
     list.data?.targets.find((t) => t.id === history?.id) ?? history;
   const tasks = list.data?.targets;
+  const person = (t: SyncTarget) => (
+    <>
+      <Button variant="link" className="mn-link" onClick={() => inspect(t)}>
+        {t.name || t.character_id}
+      </Button>
+      {t.name && t.name !== t.character_id && <small>{t.character_id}</small>}
+    </>
+  );
+  const resource = (t: SyncTarget) => (
+    <>
+      {resourceLabel(t.resource)}
+      {contractDetailLabel(t) && <small>{contractDetailLabel(t)}</small>}
+    </>
+  );
+  const status = (t: SyncTarget) => (
+    <>
+      <button
+        type="button"
+        className="ma-sync-filter"
+        aria-label={msg("按状态筛选") + " · " + syncLabel(t)}
+        aria-pressed={t.state === state}
+        onClick={() =>
+          patch({
+            search: term.trim(),
+            state: t.state === state ? "" : t.state,
+          })
+        }
+      >
+        <Status
+          tone={
+            t.state === "failed"
+              ? "rose"
+              : t.state === "blocked" || t.failed_details
+                ? "gold"
+                : t.state === "idle" && t.freshness === "fresh"
+                  ? "mint"
+                  : "plain"
+          }
+        >
+          {syncLabel(t)}
+        </Status>
+      </button>
+      {t.reason && <small>{reasonLabel(t.reason)}</small>}
+    </>
+  );
+  const due = (t: SyncTarget) =>
+    t.state === "blocked" ? msg("等待处理") : syncDate(t.next_due_at);
+  const controls = (t: SyncTarget) => {
+    const item = resourceLabel(t.resource),
+      name = t.name || t.character_id;
+    return (
+      <div className="ma-actions">
+        <IconAction
+          data-grid-action="open"
+          label={msg("{0}{1}运行记录", msg("查看"), item) + " · " + name}
+          onClick={() => inspect(t)}
+        >
+          <History />
+        </IconAction>
+        <IconAction
+          label={msg("重试{0}的{1}", name, item)}
+          disabled={
+            !mayRetry(t.state, list.data?.available === true, retry.isPending)
+          }
+          onClick={() => retry.mutate(t.id)}
+        >
+          <RefreshCw />
+        </IconAction>
+      </div>
+    );
+  };
   const counts = [
     [msg("本页任务"), tasks?.length],
     [
@@ -195,108 +267,57 @@ function Tasks({
                 onAction={() => patch({ search: "", state: "" })}
               />
             ) : (
-              <table className="ma-table">
-                <thead>
-                  <tr>
-                    {[
-                      msg("角色"),
-                      msg("数据项"),
-                      msg("状态"),
-                      msg("最近成功"),
-                      msg("下次执行"),
-                      msg("操作"),
-                    ].map((title) => (
-                      <th key={title}>{title}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.data.targets.map((t) => {
-                    const item = resourceLabel(t.resource),
-                      name = t.name || t.character_id;
-                    const show = () => inspect(t);
-                    const text = syncLabel(t);
-                    return (
-                      <tr key={t.id}>
-                        <td>
-                          <button className="mn-link" onClick={show}>
-                            {name}
-                          </button>
-                          <small>{t.character_id}</small>
-                        </td>
-                        <td>
-                          {item}
-                          {contractDetailLabel(t) && (
-                            <small>{contractDetailLabel(t)}</small>
-                          )}
-                        </td>
-                        <td>
-                          <button
-                            aria-label={msg("按状态筛选") + " · " + text}
-                            onClick={() =>
-                              patch({
-                                search: term.trim(),
-                                state: t.state === state ? "" : t.state,
-                              })
-                            }
-                          >
-                            <Status
-                              tone={
-                                t.state === "failed"
-                                  ? "rose"
-                                  : t.state === "blocked" || t.failed_details
-                                    ? "gold"
-                                    : t.state === "idle" &&
-                                        t.freshness === "fresh"
-                                      ? "mint"
-                                      : "plain"
-                              }
-                            >
-                              {text}
-                            </Status>
-                          </button>
-                          {t.reason && <small>{reasonLabel(t.reason)}</small>}
-                        </td>
-                        <td data-label={msg("最近成功")}>
-                          {syncDate(t.last_success_at)}
-                        </td>
-                        <td data-label={msg("下次执行")}>
-                          {t.state === "blocked"
-                            ? msg("等待处理")
-                            : syncDate(t.next_due_at)}
-                        </td>
-                        <td>
-                          <div className="ma-actions">
-                            <IconAction
-                              label={
-                                msg("{0}{1}运行记录", msg("查看"), item) +
-                                " · " +
-                                name
-                              }
-                              onClick={show}
-                            >
-                              <History />
-                            </IconAction>
-                            <IconAction
-                              label={msg("重试{0}的{1}", name, item)}
-                              disabled={
-                                !mayRetry(
-                                  t.state,
-                                  list.data.available,
-                                  retry.isPending,
-                                )
-                              }
-                              onClick={() => retry.mutate(t.id)}
-                            >
-                              <RefreshCw />
-                            </IconAction>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <RecordGrid
+                className="ma-table"
+                label={msg("同步任务")}
+                rows={list.data.targets}
+                rowKey={(t) => t.id}
+                minWidth={790}
+                columns={[
+                  { id: "name", label: msg("角色"), cell: person },
+                  {
+                    id: "resource",
+                    label: msg("数据项"),
+                    cell: resource,
+                    width: "19%",
+                  },
+                  {
+                    id: "status",
+                    label: msg("状态"),
+                    cell: status,
+                    width: "20%",
+                  },
+                  {
+                    id: "last",
+                    label: msg("最近成功"),
+                    cell: (t) => syncDate(t.last_success_at),
+                  },
+                  { id: "due", label: msg("下次执行"), cell: due },
+                  {
+                    id: "actions",
+                    label: msg("操作"),
+                    align: "right",
+                    cell: controls,
+                    width: "122px",
+                  },
+                ]}
+                mobileRow={(t) => (
+                  <div className="ma-sync-row">
+                    <div>{person(t)}</div>
+                    <div>{status(t)}</div>
+                    <div>{resource(t)}</div>
+                    {controls(t)}
+                    <div>
+                      <span>{msg("最近成功")}</span>
+                      {syncDate(t.last_success_at)}
+                    </div>
+                    <div>
+                      <span>{msg("下次执行")}</span>
+                      {due(t)}
+                    </div>
+                  </div>
+                )}
+              />
             )}
           </>
         )}

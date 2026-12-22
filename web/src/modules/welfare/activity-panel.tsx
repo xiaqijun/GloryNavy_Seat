@@ -1,3 +1,5 @@
+import { FormChoice } from "@/components/ui/form-choice";
+import { FormInput, FormTextArea } from "@/components/ui/form-fields";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -228,7 +230,7 @@ function ProjectEditor({
       >
         <label className="act-field">
           {msg("项目名称")}
-          <input
+          <FormInput
             autoFocus
             required
             maxLength={100}
@@ -249,7 +251,7 @@ function ProjectEditor({
         <div className="act-pair">
           <label className="act-field">
             {msg("果壳币数量")}
-            <input
+            <FormInput
               type="number"
               min="0"
               step="0.01"
@@ -259,7 +261,7 @@ function ProjectEditor({
           </label>
           <label className="act-field">
             {msg("每个角色上限")}
-            <input
+            <FormInput
               type="number"
               min="0"
               max="1000"
@@ -270,14 +272,14 @@ function ProjectEditor({
             <small>{msg("填 0 表示不限制")}</small>
           </label>
         </div>
-        <label className="act-open">
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
-          />
+        <FormChoice
+          className="act-open"
+          type="switch"
+          checked={enabled}
+          onChange={(isChecked) => setEnabled(isChecked)}
+        >
           {msg("开放申请")}
-        </label>
+        </FormChoice>
         {(selected || previewCoins > 0) && (
           <section className="act-preview">
             <h3>{msg("发放内容")}</h3>
@@ -461,32 +463,33 @@ function ApplicationEditor({
             <span aria-live="polite">
               {msg("已选 {0} 个", recipients.length)}
             </span>
-            <button
+            <Button
+              variant="link"
               type="button"
               onClick={() =>
                 selectRecipients(allSelected ? [] : characters.map((c) => c.id))
               }
             >
               {allSelected ? msg("清空") : msg("全选")}
-            </button>
+            </Button>
           </div>
           <div className="act-people">
             {characters.map((character) => (
-              <label key={character.id}>
-                <input
-                  type="checkbox"
-                  checked={selectedCharacters.includes(character.id)}
-                  onChange={() => toggleCharacter(character.id)}
-                />
+              <FormChoice
+                key={character.id}
+                type="checkbox"
+                checked={selectedCharacters.includes(character.id)}
+                onChange={() => toggleCharacter(character.id)}
+              >
                 <span>{character.name}</span>
-              </label>
+              </FormChoice>
             ))}
           </div>
           {!recipients.length && (
             <p role="alert">{msg("请至少选择一个领取角色")}</p>
           )}
         </div>
-        <textarea
+        <FormTextArea
           aria-label={msg("申请说明")}
           placeholder={msg("申请说明（选填）")}
           rows={2}
@@ -520,7 +523,7 @@ function ApplicationEditor({
                   />
                 )}
                 <div className="act-search">
-                  <input
+                  <FormInput
                     aria-label={msg("搜索合同")}
                     placeholder={msg("搜索合同描述或 ID")}
                     value={contractSearch}
@@ -561,12 +564,13 @@ function ApplicationEditor({
                 ) : contractList.isError ? (
                   <div className="act-line">
                     <span role="alert">{msg("合同读取失败，请重试")}</span>
-                    <button
+                    <Button
+                      variant="link"
                       type="button"
                       onClick={() => void contractList.refetch()}
                     >
                       {msg("重试")}
-                    </button>
+                    </Button>
                   </div>
                 ) : (
                   <div className="act-options">
@@ -638,13 +642,15 @@ function ApplicationEditor({
           {fileError && (
             <div role="alert" className="act-line">
               {fileError}
-              <button
+              <Button
+                variant="ghost"
+                size="icon"
                 type="button"
                 aria-label={msg("关闭")}
                 onClick={() => setFileError("")}
               >
                 <X size={16} />
-              </button>
+              </Button>
             </div>
           )}
           {previews.length > 0 && (
@@ -655,7 +661,9 @@ function ApplicationEditor({
                     <img src={url} alt={msg("活动截图 {0}", index + 1)} />
                     <span>{file.name}</span>
                   </a>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     type="button"
                     aria-label={msg("移除截图 {0}", index + 1)}
                     onClick={() => {
@@ -666,7 +674,7 @@ function ApplicationEditor({
                     }}
                   >
                     <X size={16} />
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>

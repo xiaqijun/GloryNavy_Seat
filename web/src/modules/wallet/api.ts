@@ -212,6 +212,7 @@ export async function journal(
   signal?: AbortSignal,
 ): Promise<Records> {
   const items: Row[] = [];
+  const names: Records["names"] = Object.create(null);
   let before = "";
   for (let page = 0; page < 200; page += 1) {
     const current = await records(
@@ -222,8 +223,9 @@ export async function journal(
       signal,
     );
     items.push(...current.items);
+    Object.assign(names, current.names);
     if (!current.next_cursor) {
-      return { items, names: {}, next_cursor: "" };
+      return { items, names, next_cursor: "" };
     }
     before = current.next_cursor;
   }

@@ -1,6 +1,7 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { PageTitle } from "@/app/page-title";
-import { useQuery } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Check, ChevronRight, Copy, RefreshCw, ShieldCheck } from "lucide-react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { initialRepayment, repaymentInput } from "./repayment-model";
@@ -14,6 +15,7 @@ import { IconAction } from "@/components/ui/icon-action";
 import { useToast } from "@/components/ui/toast-context";
 import { AccountCharacterSelect, type AccountCharacterOption } from "@/components/account-character-select";
 import { getLocale, msg } from "@/lib/i18n";
+import { FormSelect } from "@/components/ui/form-select";
 import { getCharacters, useSession } from "@/modules/identity";
 import { getProfile } from "@/modules/community/api";
 import { CollateralPicker } from "./collateral-picker";
@@ -21,7 +23,8 @@ import { CollateralDelivery } from "./collateral-delivery";
 import { LoanCaseDetail, CollateralItems } from "./case-detail";
 import * as api from "./api";
 import { LoanCreditSummary, LoanDashboardPanel } from "./dashboard-page";
-import { LoanOfficerSelect, selectedOfficer } from "./officer-select";
+import { LoanOfficerSelect } from "./officer-select";
+import { selectedOfficer } from "./selected-officer";
 import { LoanAmount } from "./amount";
 import { parseSecurityAmount, parseWholeISK } from "./security-format";
 import "./loan.css";
@@ -116,7 +119,15 @@ export function PolicySettings({ csrf, pools, context, onRefresh }: { csrf: stri
   const save = async (event: FormEvent) => { event.preventDefault(); if (!draft) return; setBusy(true); setMessage(""); try { await api.updatePolicy(csrf, draft as unknown as Record<string, unknown>); setDraftState(null); toast.success(msg("风控设置已保存")); await policy.refetch(); } catch (e) { setMessage(e instanceof Error ? e.message : msg("风控设置保存失败")); } finally { setBusy(false); } };
   const fundingMinor = parseWholeISK(adminFunding);
   const saveAdminFunding = async (event: FormEvent) => { event.preventDefault(); const pool = pools[0]; if (!pool || fundingMinor === null) return; setBusy(true); setMessage(""); try { await api.addAdminFunding(csrf, { pool_id: Number(pool.id), amount_minor: fundingMinor }); setAdminFunding(""); setAdminFundingOpen(false); onRefresh(); toast.success(msg("管理员入池资金已登记")); } catch (e) { setMessage(e instanceof Error ? e.message : msg("管理员入池资金登记失败")); } finally { setBusy(false); } };
-  return <div className="loan-settings-grid"><section className="loan-list"><div className="loan-section-head"><div><h2>{msg("授信规则")}</h2><p>{msg("收入和个人资产合成个人额度，借款超出剩余额度的部分需担保或抵押。")}</p></div><span className="loan-state">v{draft?.version ?? "—"}</span></div>{policy.isPending || !draft ? <p role="status">{msg("正在读取")}</p> : <form className="loan-policy-form" onSubmit={save}><PolicyField label={msg("钱包观察窗口（天）")} help={msg("汇总已同步的钱包流水，排除同一账号角色间转账；收入按每 30 天折算，消费不提高额度。")}><input type="number" min="30" max="730" value={draft.income_window_days} onChange={(e) => update("income_window_days", Number(e.target.value))} /></PolicyField><PolicyField label={msg("年利率（bps）")} help={msg("按年名义利率计算固定单利；100 bps = 1%。申请提交时按年利率 × 期数 × 间隔天数 ÷ 365 计算利息，并将利率与利息一起冻结到贷款条款。")}><input type="number" min="0" max="10000" value={draft.annual_rate_bps} onChange={(e) => update("annual_rate_bps", Number(e.target.value))} /></PolicyField><PolicyField label={msg("收入负债率（bps）")} help={msg("收入按此比例和授信期限测算。100 bps = 1%，3000 bps = 30%。")}><input type="number" min="0" max="10000" value={draft.debt_ratio_bps} onChange={(e) => update("debt_ratio_bps", Number(e.target.value))} /></PolicyField><PolicyField label={msg("个人资产授信比例（bps）")} help={msg("个人资产总值 × 此比例计入个人额度，默认 1000 bps（10%）；与收入测算合成一个额度。") }><input type="number" min="0" max="10000" value={draft.asset_credit_ltv_bps} onChange={(e) => update("asset_credit_ltv_bps", Number(e.target.value))} /></PolicyField><PolicyField label={msg("授信期限（月）")} help={msg("按月收入、收入负债率和此期限测算基础额度。审批另按实际还款期限提示风险。") }><input type="number" min="1" max="60" value={draft.term_months} onChange={(e) => update("term_months", Number(e.target.value))} /></PolicyField><PolicyField label={msg("评分系数（bps）")} help={msg("额度先乘以信用分 ÷ 100，再乘此系数。10000 bps = 100%（不额外调整），5000 bps = 50%（再减半），0 表示额度为 0；不改变信用分本身。") }><input type="number" min="0" max="20000" value={draft.score_factor_bps} onChange={(e) => update("score_factor_bps", Number(e.target.value))} /></PolicyField><PolicyField label={msg("最低钱包样本数")} help={msg("每个成功同步钱包流水的角色最多计 1 个样本；最低为 0 时仍需有效收入。") }><input type="number" min="0" max="12" value={draft.min_income_samples} onChange={(e) => update("min_income_samples", Number(e.target.value))} /></PolicyField><PolicyField label={msg("钱包数据最长有效时间（小时）")} help={msg("钱包流水、资产和活动证据分别检查有效时间；超过设定小时数不计入评估。72 小时等于 3 天。") }><input type="number" min="1" max="8760" value={draft.stale_after_hours} onChange={(e) => update("stale_after_hours", Number(e.target.value))} /></PolicyField><PolicyField label={msg("担保覆盖上限（bps）")} help={msg("限制每份新担保邀请的金额：贷款本金 × 此比例。10000 bps = 100%，5000 bps = 50%。担保人接受时还需通过责任额度校验；此项不是多份担保合计上限。") }><input type="number" min="0" max="10000" value={draft.guarantee_cap_bps} onChange={(e) => update("guarantee_cap_bps", Number(e.target.value))} /></PolicyField><PolicyField label={msg("单人借款上限（bps）")} help={msg("0 表示不额外限制；10000 bps 等于资金池总额的 100%。")}><input type="number" min="0" max="10000" value={draft.borrower_limit_bps ?? 0} onChange={(e) => update("borrower_limit_bps", Number(e.target.value))} /></PolicyField><PolicyField label={msg("钱包证据不足时")} help={msg("收入不足时，按所选规则回退资金池评分或将收入部分归零；有效个人资产仍按配置计入。") }><select value={draft.insufficient_income_policy} onChange={(e) => update("insufficient_income_policy", e.target.value)}><option value="fallback_pool">{msg("回退到资金池评分")}</option><option value="zero">{msg("收入部分归零")}</option></select></PolicyField><div className="loan-form-actions"><Button type="submit" disabled={busy}>{msg("保存规则")}</Button></div>{message && <p className="loan-form-message" role="status">{message}</p>}</form>}</section>{context.administrator && <section className="loan-list"><Button onClick={() => { setMessage(""); setAdminFundingOpen(true); }}>{msg("管理员添加资金")}</Button></section>}{adminFundingOpen && <FormDialog title={msg("管理员添加资金")} close={() => { if (!busy) setAdminFundingOpen(false); }} busy={busy} submitLabel={msg("登记入池资金")} disabled={fundingMinor === null || !pools.length} onSubmit={saveAdminFunding} className="loan-form loan-settings-form"><p className="loan-dialog-note">{msg("这笔资金直接写入贷款池账本，不创建或核验游戏合同。")}</p><label>{msg("入池金额（ISK）")}<input value={adminFunding} onChange={(e) => setAdminFunding(e.target.value)} inputMode="numeric" required autoFocus /></label>{adminFunding && fundingMinor === null && <p className="loan-form-message" role="alert">{msg("请输入正整数 ISK")}</p>}{message && <p className="loan-form-message" role="alert">{message}</p>}</FormDialog>}</div>;
+  return <div className="loan-settings-grid"><section className="loan-list"><div className="loan-section-head"><div><h2>{msg("授信规则")}</h2><p>{msg("收入和个人资产合成个人额度，借款超出剩余额度的部分需担保或抵押。")}</p></div><span className="loan-state">v{draft?.version ?? "—"}</span></div>{policy.isPending || !draft ? <p role="status">{msg("正在读取")}</p> : <form className="loan-policy-form" onSubmit={save}><PolicyField label={msg("钱包观察窗口（天）")} help={msg("汇总已同步的钱包流水，排除同一账号角色间转账；收入按每 30 天折算，消费不提高额度。")}><FormInput type="number" min="30" max="730" value={draft.income_window_days} onChange={(e) => update("income_window_days", Number(e.target.value))} /></PolicyField><PolicyField label={msg("年利率（bps）")} help={msg("按年名义利率计算固定单利；100 bps = 1%。申请提交时按年利率 × 期数 × 间隔天数 ÷ 365 计算利息，并将利率与利息一起冻结到贷款条款。")}><FormInput type="number" min="0" max="10000" value={draft.annual_rate_bps} onChange={(e) => update("annual_rate_bps", Number(e.target.value))} /></PolicyField><PolicyField label={msg("收入负债率（bps）")} help={msg("收入按此比例和授信期限测算。100 bps = 1%，3000 bps = 30%。")}><FormInput type="number" min="0" max="10000" value={draft.debt_ratio_bps} onChange={(e) => update("debt_ratio_bps", Number(e.target.value))} /></PolicyField><PolicyField label={msg("个人资产授信比例（bps）")} help={msg("个人资产总值 × 此比例计入个人额度，默认 1000 bps（10%）；与收入测算合成一个额度。") }><FormInput type="number" min="0" max="10000" value={draft.asset_credit_ltv_bps} onChange={(e) => update("asset_credit_ltv_bps", Number(e.target.value))} /></PolicyField><PolicyField label={msg("授信期限（月）")} help={msg("按月收入、收入负债率和此期限测算基础额度。审批另按实际还款期限提示风险。") }><FormInput type="number" min="1" max="60" value={draft.term_months} onChange={(e) => update("term_months", Number(e.target.value))} /></PolicyField><PolicyField label={msg("评分系数（bps）")} help={msg("额度先乘以信用分 ÷ 100，再乘此系数。10000 bps = 100%（不额外调整），5000 bps = 50%（再减半），0 表示额度为 0；不改变信用分本身。") }><FormInput type="number" min="0" max="20000" value={draft.score_factor_bps} onChange={(e) => update("score_factor_bps", Number(e.target.value))} /></PolicyField><PolicyField label={msg("最低钱包样本数")} help={msg("每个成功同步钱包流水的角色最多计 1 个样本；最低为 0 时仍需有效收入。") }><FormInput type="number" min="0" max="12" value={draft.min_income_samples} onChange={(e) => update("min_income_samples", Number(e.target.value))} /></PolicyField><PolicyField label={msg("钱包数据最长有效时间（小时）")} help={msg("钱包流水、资产和活动证据分别检查有效时间；超过设定小时数不计入评估。72 小时等于 3 天。") }><FormInput type="number" min="1" max="8760" value={draft.stale_after_hours} onChange={(e) => update("stale_after_hours", Number(e.target.value))} /></PolicyField><PolicyField label={msg("担保覆盖上限（bps）")} help={msg("限制每份新担保邀请的金额：贷款本金 × 此比例。10000 bps = 100%，5000 bps = 50%。担保人接受时还需通过责任额度校验；此项不是多份担保合计上限。") }><FormInput type="number" min="0" max="10000" value={draft.guarantee_cap_bps} onChange={(e) => update("guarantee_cap_bps", Number(e.target.value))} /></PolicyField><PolicyField label={msg("单人借款上限（bps）")} help={msg("0 表示不额外限制；10000 bps 等于资金池总额的 100%。")}><FormInput type="number" min="0" max="10000" value={draft.borrower_limit_bps ?? 0} onChange={(e) => update("borrower_limit_bps", Number(e.target.value))} /></PolicyField><PolicyField label={msg("钱包证据不足时")} help={msg("收入不足时，按所选规则回退资金池评分或将收入部分归零；有效个人资产仍按配置计入。") }><FormSelect
+    label={msg("钱包证据不足时")}
+    value={draft.insufficient_income_policy}
+    onValueChange={(policy) => update("insufficient_income_policy", policy)}
+    options={[
+      { value: "fallback_pool", label: msg("回退到资金池评分") },
+      { value: "zero", label: msg("收入部分归零") },
+    ]}
+  /></PolicyField><div className="loan-form-actions"><Button type="submit" disabled={busy}>{msg("保存规则")}</Button></div>{message && <p className="loan-form-message" role="status">{message}</p>}</form>}</section>{context.administrator && <section className="loan-list"><Button onClick={() => { setMessage(""); setAdminFundingOpen(true); }}>{msg("管理员添加资金")}</Button></section>}{adminFundingOpen && <FormDialog title={msg("管理员添加资金")} close={() => { if (!busy) setAdminFundingOpen(false); }} busy={busy} submitLabel={msg("登记入池资金")} disabled={fundingMinor === null || !pools.length} onSubmit={saveAdminFunding} className="loan-form loan-settings-form"><p className="loan-dialog-note">{msg("这笔资金直接写入贷款池账本，不创建或核验游戏合同。")}</p><label>{msg("入池金额（ISK）")}<FormInput value={adminFunding} onChange={(e) => setAdminFunding(e.target.value)} inputMode="numeric" required autoFocus /></label>{adminFunding && fundingMinor === null && <p className="loan-form-message" role="alert">{msg("请输入正整数 ISK")}</p>}{message && <p className="loan-form-message" role="alert">{message}</p>}</FormDialog>}</div>;
 }
 
 export function EvaluationHistory() {
@@ -128,7 +139,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
   const toast = useToast();
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   return <div className="loan-contract-copy">
-    <label>{label}<input readOnly value={value} onFocus={(event) => event.currentTarget.select()} /></label>
+    <label>{label}<FormInput readOnly value={value} onFocus={(event) => event.currentTarget.select()} /></label>
     <IconAction type="button" label={msg("复制 {0}", label)} disabled={!value} onClick={async () => {
       try { await navigator.clipboard.writeText(value); setStatus("copied"); toast.success(msg("已复制")); }
       catch { setStatus("failed"); }
@@ -200,7 +211,28 @@ export function GuaranteeInvite({ csrf, item, onDone }: { csrf: string; item: ap
   return <article className="loan-contribution"><div><strong><LoanAmount minor={item.amount_minor} /></strong><span>{item.case_public_id ? `${msg("贷款申请")} ${item.case_public_id}` : msg("贷款担保邀请")} · {item.state}</span></div>{item.state === "invited" && <div className="loan-form-actions"><Button disabled={busy} onClick={() => void decide("accepted")}>{msg("接受担保")}</Button><Button disabled={busy} variant="outline" onClick={() => void decide("rejected")}>{msg("拒绝")}</Button></div>}{message && <p className="loan-form-message" role="alert">{message}</p>}</article>;
 }
 
-export function CaseRow({ due, csrf, userId, item, administrator, guarantors, characters, officers, pool, defaultHaircutBPS, onDone }: { due?: string; csrf: string; userId: string; item: api.Case; administrator: boolean; guarantors: api.Character[]; characters: AccountCharacterOption[]; officers: api.Character[]; pool?: api.Pool; defaultHaircutBPS: number; onDone: () => void }) {
+export function CaseRow({
+  csrf, userId, item, administrator, guarantors, characters, officers,
+  pool, defaultHaircutBPS, onDone, renderRow, inline,
+}: {
+  csrf: string;
+  userId: string;
+  item: api.Case;
+  administrator: boolean;
+  guarantors: api.Character[];
+  characters: AccountCharacterOption[];
+  officers: api.Character[];
+  pool?: api.Pool;
+  defaultHaircutBPS: number;
+  onDone: () => void;
+  renderRow?: (actions: {
+    status: string;
+    show: () => void;
+    cancel?: () => void;
+    busy: boolean;
+  }) => ReactNode;
+  inline?: (query: UseQueryResult<api.CaseDetail>) => ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"guarantee" | "collateral" | null>(null);
   const [delivery, setDelivery] = useState<api.CollateralRequest | null>(null);
@@ -208,7 +240,13 @@ export function CaseRow({ due, csrf, userId, item, administrator, guarantors, ch
   const [guarantorCharacter, setGuarantorCharacter] = useState("");
   const [guaranteeDraft, setGuaranteeDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [message, setMessage] = useState("");
-  const detail = useQuery({ queryKey: ["loan", "case", item.id], queryFn: ({ signal }) => api.detail(item.id, signal), enabled: open || mode !== null, staleTime: 0 });
+  // The read-only row and the action dialog observe the same authorized case.
+  const detail = useQuery({
+    queryKey: ["loan", "case", item.id, userId],
+    queryFn: ({ signal }) => api.detail(item.id, signal),
+    enabled: open || mode !== null || !!inline,
+    staleTime: 0,
+  });
   const current = detail.data?.case ?? item;
   const security = detail.data?.security;
   const guaranteeAmount = security?.credit_ready && !security.legacy_pending ? security.unallocated_minor : 0;
@@ -232,7 +270,13 @@ export function CaseRow({ due, csrf, userId, item, administrator, guarantors, ch
     finally { setBusy(false); }
   };
   const decideCollateral = async (id: string, version: number, state: "approved" | "disputed") => { setBusy(true); setMessage(""); try { await api.decideCollateral(csrf, id, { version, state }); await detail.refetch(); onDone(); } catch (e) { setMessage(e instanceof Error ? e.message : msg("抵押审批失败")); } finally { setBusy(false); } };
-  return <><tr><td data-label={msg("编号")}>{item.public_id}</td><td data-label={msg("状态")}><span className={`loan-state loan-state-${item.state}`}>{loanState(item.state)}</span></td><td data-label={msg("本金")}><LoanAmount minor={item.principal_minor} /></td><td data-label={msg("总应还")}><LoanAmount minor={item.total_due_minor} />{item.requested_due_at && !item.first_due_at && ` ${msg("（预计）")}`}</td>{due !== undefined && <td className="ms-due" data-label={msg("还款日期")}>{due}</td>}<td className="loan-case-actions"><Button variant="outline" onClick={() => { setMessage(""); setOpen(true); }}>{msg("查看详情")}</Button>{borrower && item.state === "submitted" && <Button variant="outline" disabled={busy} onClick={requestCancel}>{msg("撤销申请")}</Button>}</td></tr>
+  const show = () => { setMessage(""); setOpen(true); };
+  const canCancel = borrower && item.state === "submitted" && current.state === "submitted";
+  return <>
+    {renderRow ? renderRow({ status: loanState(item.state), show, cancel: canCancel ? requestCancel : undefined, busy }) : (
+      <tr><td data-label={msg("编号")}>{item.public_id}</td><td data-label={msg("状态")}><span className={`loan-state loan-state-${item.state}`}>{loanState(item.state)}</span></td><td data-label={msg("本金")}><LoanAmount minor={item.principal_minor} /></td><td data-label={msg("总应还")}><LoanAmount minor={item.total_due_minor} />{item.requested_due_at && !item.first_due_at && ` ${msg("（预计）")}`}</td><td className="loan-case-actions"><Button variant="outline" onClick={show}>{msg("查看详情")}</Button>{canCancel && <Button variant="outline" disabled={busy} onClick={requestCancel}>{msg("撤销申请")}</Button>}</td></tr>
+    )}
+    {inline?.(detail)}
     {cancelOpen && <ConfirmDialog title={msg("撤销贷款申请")} description={msg("撤销后将结束此申请，相关担保和抵押额度会释放。")} confirmLabel={msg("确认撤销申请")} busy={busy} error={message} onConfirm={() => void cancelApplication()} onClose={() => setCancelOpen(false)} />}
     {open && <Modal title={msg("贷款详情")} size="form" close={() => setOpen(false)} busy={busy} className="loan-detail-dialog" footer={<>
       {borrower && current.state === "submitted" && <Button variant="outline" disabled={busy} onClick={requestCancel}>{msg("撤销申请")}</Button>}
@@ -250,7 +294,7 @@ export function CaseRow({ due, csrf, userId, item, administrator, guarantors, ch
       </article>)} />}
       {message && <p className="loan-form-message" role="alert">{message}</p>}
     </Modal>}
-    {mode === "guarantee" && <FormDialog title={msg("找人担保")} close={() => { setMode(null); setOpen(true); }} busy={busy} disabled={!guarantorCharacter || !allocation || allocation > guaranteeAmount || detail.isFetching || detail.isError} submitLabel={msg("发送邀请")} className="loan-form loan-application-form" onSubmit={submit}><p className="loan-dialog-note">{msg("默认填入剩余缺口，可调整本次担保金额。")}</p><AccountCharacterSelect label={msg("担保角色")} characters={guarantors} value={guarantorCharacter} onChange={setGuarantorCharacter} autoFocus /><label>{msg("担保金额（ISK）")}<input inputMode="decimal" value={guaranteeDraft ?? (guaranteeAmount > 0 ? String(guaranteeAmount / 100) : "")} onChange={e => setGuaranteeDraft(e.target.value)} /></label>{guaranteeDraft !== null && (!allocation || allocation > guaranteeAmount) && <p role="alert">{msg("请输入不超过剩余缺口的有效金额。")}</p>}{message && <p className="loan-form-message" role="alert">{message}</p>}</FormDialog>}
+    {mode === "guarantee" && <FormDialog title={msg("找人担保")} close={() => { setMode(null); setOpen(true); }} busy={busy} disabled={!guarantorCharacter || !allocation || allocation > guaranteeAmount || detail.isFetching || detail.isError} submitLabel={msg("发送邀请")} className="loan-form loan-application-form" onSubmit={submit}><p className="loan-dialog-note">{msg("默认填入剩余缺口，可调整本次担保金额。")}</p><AccountCharacterSelect label={msg("担保角色")} characters={guarantors} value={guarantorCharacter} onChange={setGuarantorCharacter} autoFocus /><label>{msg("担保金额（ISK）")}<FormInput inputMode="decimal" value={guaranteeDraft ?? (guaranteeAmount > 0 ? String(guaranteeAmount / 100) : "")} onChange={e => setGuaranteeDraft(e.target.value)} /></label>{guaranteeDraft !== null && (!allocation || allocation > guaranteeAmount) && <p role="alert">{msg("请输入不超过剩余缺口的有效金额。")}</p>}{message && <p className="loan-form-message" role="alert">{message}</p>}</FormDialog>}
     {mode === "collateral" && <CollateralPicker officers={officers} csrf={csrf} item={current} security={security!} characters={characters} close={() => { setMode(null); setOpen(true); }} saved={saved} />}
     {delivery && <CollateralDelivery csrf={csrf} userId={userId} request={delivery} haircut={(delivery.coverage_minor ?? 0) > 0 ? 8000 : defaultHaircutBPS} close={() => { setDelivery(null); setOpen(true); }} saved={saved} />}
     {cancelRequest && <ConfirmDialog title={msg("取消待交付")} description={msg("取消后可重新选择物品。若游戏合同已交付，请先联系贷款专员处理退还。")} busy={busy} error={message} onClose={() => { setCancelRequest(null); setOpen(true); }} onConfirm={async () => {

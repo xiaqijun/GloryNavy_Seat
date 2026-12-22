@@ -14,6 +14,7 @@ import { title, type Contract, type Owner } from "@/modules/eve/contracts-api";
 import type { Session } from "@/modules/identity/api";
 import type { Valuation } from "./appraisal";
 import { canEstimate } from "./rules";
+import { ContractDays } from "./contract-days";
 import "./services.css";
 const Contracts = lazy(() =>
   import("@/modules/eve/contracts-page").then((m) => ({
@@ -104,6 +105,7 @@ export default function Trade({
         <Contracts
           user={user}
           detailPanel={DetailDrawer}
+          rows={ContractDays}
           tools={(contract, owner) =>
             market ? (
               <ContractEstimate

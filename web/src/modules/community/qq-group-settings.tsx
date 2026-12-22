@@ -1,3 +1,5 @@
+import { FormChoice } from "@/components/ui/form-choice";
+import { FormInput } from "@/components/ui/form-fields";
 import { msg } from "@/lib/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Globe, KeyRound, Plus, Save, Trash2, UsersRound } from "lucide-react";
@@ -103,19 +105,19 @@ function QQBotSettingsEditor({ initial, csrf }: { initial: QQBotSettingsData; cs
           </div>
           <span className={initial.enabled ? "status-chip success" : "status-chip muted"}>{initial.enabled ? msg("机器人已启用") : msg("机器人已停用")}</span>
         </div>
-        <label className="qq-group-enabled"><input type="checkbox" checked={enabled} disabled={busy} onChange={e => setEnabled(e.target.checked)} />{msg("启用")}</label>
+        <FormChoice className="qq-group-enabled" type="switch" checked={enabled} disabled={busy} onChange={(isChecked) => setEnabled(isChecked)}>{msg("启用")}</FormChoice>
         <div className="qq-bot-settings-grid">
           <div className="community-field">
             <label htmlFor="qq-bot-app-id"><KeyRound size={14} aria-hidden="true" />{msg("AppID")}</label>
-            <input id="qq-bot-app-id" value={appID} maxLength={128} disabled={busy} onChange={(event) => setAppID(event.target.value)} autoComplete="off" />
+            <FormInput id="qq-bot-app-id" value={appID} maxLength={128} disabled={busy} onChange={(event) => setAppID(event.target.value)} autoComplete="off" />
           </div>
           <div className="community-field">
             <label htmlFor="qq-bot-api-base"><Globe size={14} aria-hidden="true" />{msg("API 地址")}</label>
-            <input id="qq-bot-api-base" value={apiBase} maxLength={256} disabled={busy} onChange={(event) => setAPIBase(event.target.value)} autoComplete="url" />
+            <FormInput id="qq-bot-api-base" value={apiBase} maxLength={256} disabled={busy} onChange={(event) => setAPIBase(event.target.value)} autoComplete="url" />
           </div>
           <div className="community-field qq-bot-secret-field">
             <label htmlFor="qq-bot-secret"><KeyRound size={14} aria-hidden="true" />{msg("App Secret")}</label>
-            <input id="qq-bot-secret" type="password" value={secret} maxLength={512} disabled={busy} onChange={(event) => setSecret(event.target.value)} placeholder={initial.secret_configured ? msg("留空保持现有密钥") : msg("请输入密钥")} autoComplete="new-password" />
+            <FormInput id="qq-bot-secret" type="password" value={secret} maxLength={512} disabled={busy} onChange={(event) => setSecret(event.target.value)} placeholder={initial.secret_configured ? msg("留空保持现有密钥") : msg("请输入密钥")} autoComplete="new-password" />
             <span className={initial.secret_configured ? "status-chip success" : "status-chip muted"}>
               {initial.secret_configured ? msg("密钥已配置") : msg("尚未配置密钥")}
             </span>
@@ -178,7 +180,7 @@ function QQGroupSettingsEditor({ initial, csrf }: { initial: QQGroupSetting[]; c
             <div className="qq-group-settings-row" key={index}>
               <div className="community-field">
                 <label htmlFor={`qq-group-openid-${index}`}>{msg("群 OpenID")}</label>
-                <input
+                <FormInput
                   id={`qq-group-openid-${index}`}
                   value={item.group_openid}
                   aria-invalid={!!errors[index]}
@@ -192,7 +194,7 @@ function QQGroupSettingsEditor({ initial, csrf }: { initial: QQGroupSetting[]; c
               </div>
               <div className="community-field">
                 <label htmlFor={`qq-group-label-${index}`}>{msg("显示名称")}</label>
-                <input
+                <FormInput
                   id={`qq-group-label-${index}`}
                   value={item.label}
                   maxLength={128}
@@ -202,21 +204,21 @@ function QQGroupSettingsEditor({ initial, csrf }: { initial: QQGroupSetting[]; c
                   autoComplete="off"
                 />
               </div>
-              <label className="qq-group-enabled">
-                <input
-                  type="checkbox"
-                  checked={item.enabled}
-                  disabled={busy}
-                  onChange={(event) => setItems((rows) => rows.map((row, i) => i === index ? { ...row, enabled: event.target.checked } : row))}
-                />
+              <FormChoice
+                className="qq-group-enabled"
+                type="switch"
+                checked={item.enabled}
+                disabled={busy}
+                onChange={(isChecked) => setItems((rows) => rows.map((row, i) => i === index ? { ...row, enabled: isChecked } : row))}
+              >
                 {msg("启用")}
-              </label>
+              </FormChoice>
               <IconAction label={msg("移除群配置")} disabled={busy} onClick={() => setItems((rows) => rows.filter((_, i) => i !== index))}>
                 <Trash2 aria-hidden="true" />
               </IconAction>
               <div className="community-field col-span-full">
                 <label htmlFor={`qq-group-join-url-${index}`}>{msg("QQ 加群链接")}</label>
-                <input
+                <FormInput
                   id={`qq-group-join-url-${index}`}
                   type="url"
                   aria-invalid={invalidLinks[index]}

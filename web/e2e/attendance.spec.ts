@@ -472,10 +472,12 @@ test("fleet notice notifies only after the queued update finishes", async ({ pag
 
 test("fleet notice channels and live PAP", async ({ page }, testInfo) => {
   await setup(page);
+  let releaseSearch!: () => void;
+  const pending = new Promise<void>((resolve) => { releaseSearch = resolve; });
   await page.route("**/api/v1/eve/solar-systems/search?*", async route => {
     const term = new URL(route.request().url()).searchParams.get("q") ?? "";
     const rows = [{id:"30000142",name:"Jita",name_zh:"吉他",name_en:"Jita"},{id:"30004759",name:"1DQ1-A",name_zh:"",name_en:"1DQ1-A"}];
-    if (term === "Ji") await new Promise(resolve => setTimeout(resolve, 1000));
+    if (term === "Ji") await pending;
     return route.fulfill({json:{data:rows.filter(row => !term || `${row.name} ${row.name_zh}`.toLowerCase().includes(term.toLowerCase()))}});
   });
   await page.route("**/api/v1/fittings/library?*", route => {
@@ -491,13 +493,22 @@ test("fleet notice channels and live PAP", async ({ page }, testInfo) => {
   await page.getByLabel("星系", {exact:true}).click();
   await expect(notice.getByRole("option", {name:/Jita/})).toBeVisible();
   const systemSearch = page.waitForRequest(request => request.url().includes("/solar-systems/search?q=Ji"));
-  await page.getByLabel("星系", {exact:true}).fill("Ji");
+  const system = notice.getByRole("combobox", {name:"星系", exact:true});
+  await system.fill("Ji");
+  await systemSearch;
+  await expect(notice.getByRole("option")).toHaveCount(0);
+  await system.press("ArrowDown");
+  await expect(system).not.toHaveAttribute("aria-activedescendant", /.+/);
+  releaseSearch();
   await expect(notice.getByRole("option", {name:/Jita/})).toBeVisible();
+  await system.dispatchEvent("compositionstart");
+  await system.dispatchEvent("keydown", {key:"Enter", isComposing:true});
+  await expect(system).toHaveValue("Ji");
+  await system.dispatchEvent("compositionend");
   await page.getByLabel("星系", {exact:true}).press("Escape");
   await expect(notice).toBeVisible();
   await expect(notice.getByRole("option", {name:/Jita/})).toHaveCount(0);
   await page.getByLabel("星系", {exact:true}).click();
-  await systemSearch;
   await page.getByLabel("星系", {exact:true}).press("ArrowDown");
   await page.getByLabel("星系", {exact:true}).press("Enter");
   await expect(page.getByLabel("星系", {exact:true})).toHaveValue("Jita");

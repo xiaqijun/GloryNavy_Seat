@@ -1,3 +1,4 @@
+import { Button } from "../ui";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -396,7 +397,9 @@ function Site({ session }: { session: Session }) {
           />
         );
       default:
-        return <StateBlock state="denied" title={msg("当前身份无权查看该页面")} />;
+        return (
+          <StateBlock state="denied" title={msg("当前身份无权查看该页面")} />
+        );
     }
   }
   const counts =
@@ -422,9 +425,9 @@ function Site({ session }: { session: Session }) {
       {accessIssue && !checking && (
         <div role="alert" className="lm-notice">
           {msg("授权状态读取失败，请重试。")}{" "}
-          <button className="mn-link" onClick={retry}>
+          <Button variant="link" className="mn-link" onClick={retry}>
             {msg("重试")}
-          </button>
+          </Button>
         </div>
       )}
       <PageBoundary key={trading ? "trade" : path}>

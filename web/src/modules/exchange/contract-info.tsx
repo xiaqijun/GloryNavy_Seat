@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Check } from "lucide-react";
@@ -142,7 +143,7 @@ export function ContractInfo({
           <div className="exchange-copy-field">
             <label>
               {msg("接收角色")}
-              <input readOnly value={data.recipient_name} />
+              <FormInput readOnly value={data.recipient_name} />
             </label>
             {data.state === "pending" && (
               <CopyButton
@@ -155,7 +156,7 @@ export function ContractInfo({
             <div className="exchange-copy-field">
               <label>
                 {msg("支付金额 / ISK")}
-                <input readOnly value={data.amount} />
+                <FormInput readOnly value={data.amount} />
               </label>
               {data.state === "pending" && (
                 <CopyButton value={data.amount} label={msg("复制支付金额")} />
@@ -165,7 +166,7 @@ export function ContractInfo({
           <div className="exchange-copy-field">
             <label>
               {msg("合同结算 ID")}
-              <input readOnly value={data.reference} />
+              <FormInput readOnly value={data.reference} />
             </label>
             {data.state === "pending" && (
               <CopyButton

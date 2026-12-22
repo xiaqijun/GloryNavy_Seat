@@ -72,13 +72,9 @@
 }
 .ms-lp .mn-mobile-rows li {
   padding: 13px var(--inset);
-  border-bottom: 1px solid var(--border);
 }
 .ms-lp .mn-mobile-rows .mn-row {
   margin-top: 7px;
-}
-.ms-lp .mn-mobile-rows li:last-child {
-  border-bottom: none;
 }
 .ms-lp .mn-tools > small {
   margin-left: auto;
@@ -126,17 +122,11 @@
   .ms-pricing > div:nth-child(2) {
     grid-column: span 2;
   }
-  .ms-lp .mn-table :is(th, td) {
-    padding-inline: 8px;
+  .ms-lp .mn-table {
+    --grid-pad-x: 8px;
   }
 }
 @container lp (max-width:830px) {
-  .ms-lp .mn-table table {
-    display: none;
-  }
-  .ms-lp .mn-table .mn-mobile-rows {
-    display: block;
-  }
   .ms-lp .mn-scroll {
     max-height: none;
   }

@@ -1,3 +1,5 @@
+import { FormChoice } from "@/components/ui/form-choice";
+import { FormInput } from "@/components/ui/form-fields";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Settings2 } from "lucide-react";
@@ -132,18 +134,18 @@ function CleanupForm({
         </>
       }
     >
-      <label className="corp-cleanup-toggle">
-        <input
-          type="checkbox"
-          checked={enabled}
-          disabled={busy}
-          onChange={(e) => setEnabled(e.target.checked)}
-        />
+      <FormChoice
+        className="corp-cleanup-toggle"
+        type="switch"
+        checked={enabled}
+        disabled={busy}
+        onChange={(isChecked) => setEnabled(isChecked)}
+      >
         <span>{msg("每周自动清理")}</span>
-      </label>
+      </FormChoice>
       <label className="corp-cleanup-field">
         {msg("保留军团")}
-        <input
+        <FormInput
           type="search"
           value={search}
           disabled={busy}

@@ -1,3 +1,4 @@
+import { FormChoice } from "@/components/ui/form-choice";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getData } from "@/lib/http";
@@ -51,6 +52,6 @@ export function LossQuotaConfirmation({ review }: { review: ReturnType<typeof us
       <span>{msg("额度缺口")}<b>{money(Math.max(0, value - (source.remaining_minor || 0)))} ISK</b></span>
       {level !== "blocked" && <span>{level === "weekly" ? msg("本周剩余") : msg("本月剩余")}<b>{target.remaining_minor === undefined ? msg("不限制") : `${money(target.remaining_minor)} ISK`}</b></span>}
     </div>
-    {level !== "blocked" && <label><input type="checkbox" checked={review.confirmed} onChange={e => review.confirm(e.target.checked)} />{level === "weekly" ? msg("确认使用周额度") : msg("确认使用月额度")}</label>}
+    {level !== "blocked" && <FormChoice type="checkbox" checked={review.confirmed} onChange={(isChecked) => review.confirm(isChecked)}>{level === "weekly" ? msg("确认使用周额度") : msg("确认使用月额度")}</FormChoice>}
   </section>;
 }

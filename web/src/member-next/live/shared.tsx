@@ -1,13 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, Eye, EyeOff, RefreshCw } from "lucide-react";
-import { Popover } from "radix-ui";
+import type { ReactNode } from "react";
+import { Eye, EyeOff, RefreshCw } from "lucide-react";
 import { getLocale, msg } from "@/lib/i18n";
 import { APIError } from "@/lib/http";
 import { IconAction } from "@/components/ui/icon-action";
 import { StateBlock } from "../ui";
-import { daysBack, localDay, type MoneyControls } from "./period";
-import { PeriodPicker } from "./period-picker";
+import type { MoneyControls } from "./period";
+import { PeriodControl } from "./period-control";
 import { mask, whole, type Report } from "./ledger";
+import { DailyComparison } from "./daily-comparison";
 export function Loading() {
   return <StateBlock state="loading" title={msg("正在读取")} />;
 }
@@ -64,81 +64,7 @@ export function Privacy({ money }: { money: MoneyControls }) {
   );
 }
 export function Period({ money }: { money: MoneyControls }) {
-  const {
-    period: { value, change },
-  } = money;
-  const [open, setOpen] = useState(false);
-  const [beside, setBeside] = useState(false);
-  useEffect(() => {
-    const shortDesktop = window.matchMedia("(min-width: 1111px) and (max-height: 657px)");
-    const sync = () => setBeside(shortDesktop.matches);
-    sync();
-    shortDesktop.addEventListener("change", sync);
-    return () => shortDesktop.removeEventListener("change", sync);
-  }, []);
-  const today = localDay(new Date());
-  const options = [7, 14, 30];
-  const selected = options.find(
-    (n) => value.until === today && value.from === daysBack(n, today).from,
-  );
-  const range = value.from + " – " + value.until;
-  const currentYear = value.from.slice(0, 4) === today.slice(0, 4);
-  const short = (day: string) =>
-    new Date(day + "T12:00:00").toLocaleDateString(getLocale(), {
-      month: "2-digit",
-      day: "2-digit",
-    });
-  return (
-    <div className="lm-period">
-      <Popover.Root open={open} onOpenChange={setOpen}>
-        <Popover.Trigger
-          type="button"
-          className="ui-select-trigger"
-          aria-label={msg("统计周期")}
-          aria-description={range}
-          title={range}
-        >
-          <span className="ui-select-value">
-            {selected ? (
-              msg("近 {0} 天", selected)
-            ) : value.from === value.until ? (
-              value.from
-            ) : currentYear ? (
-              short(value.from) + "–" + short(value.until)
-            ) : (
-              <>
-                {value.from}
-                <br />
-                {value.until}
-              </>
-            )}
-          </span>
-          <ChevronDown className="ui-select-chevron" size={16} aria-hidden />
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Content
-            className="mn-popup lm-period-picker"
-            aria-label={msg("统计周期")}
-            side={beside ? "left" : "bottom"}
-            align={beside ? "start" : "end"}
-            sideOffset={6}
-            collisionPadding={8}
-          >
-            <PeriodPicker
-              value={value}
-              today={today}
-              presets={options}
-              selected={selected}
-              apply={(range) => {
-                setOpen(false);
-                change(range);
-              }}
-            />
-          </Popover.Content>
-        </Popover.Portal>
-      </Popover.Root>
-    </div>
-  );
+  return <PeriodControl {...money.period} />;
 }
 export type ChartMode = "balance" | "net" | "flow";
 export type ChartStyle = "line" | "bar" | "table";
@@ -155,18 +81,32 @@ export function Trend({
 }) {
   if (hidden) return <div className="lm-mask">{mask}</div>;
   const points = report.points;
+  if (style === "table") {
+    if (!points.length || (!report.entries.length && report.balance == null))
+      return <StateBlock state="empty" title={msg("暂无符合条件的记录")} />;
+    return (
+      <DailyComparison
+        key={points[0].day + "/" + points[points.length - 1].day}
+        points={points}
+      />
+    );
+  }
   if (!points.length || (mode === "balance" && report.balance == null))
     return <StateBlock state="empty" title={msg("暂无余额记录")} />;
   if (!report.entries.length && mode !== "balance")
     return <StateBlock state="empty" title={msg("暂无符合条件的记录")} />;
-  const series =
-    mode === "flow"
-      ? [points.map((p) => p.income), points.map((p) => p.expense)]
-      : [points.map((p) => p[mode] ?? 0)];
+  const columns = mode === "flow" ? (["income", "expense"] as const) : [mode];
   const labels =
     mode === "flow"
       ? [msg("收入"), msg("支出")]
       : [mode === "balance" ? msg("余额") : msg("净收入")];
+  const series = columns.map((column) => points.map((p) => p[column] ?? 0));
+  const tooltip = (i: number, j: number) =>
+    points[i].day +
+    " · " +
+    labels[j] +
+    " " +
+    whole(points[i].exact[columns[j]]);
   const colors =
     mode === "flow"
       ? ["var(--success)", "var(--destructive)"]
@@ -184,31 +124,6 @@ export function Trend({
       maximumFractionDigits: 1,
       notation: "compact",
     }).format(v);
-  if (style === "table")
-    return (
-      <div className="lm-chart-table">
-        <table>
-          <thead>
-            <tr>
-              <th>{msg("日期")}</th>
-              {labels.map((l) => (
-                <th key={l}>{l}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {points.map((p, i) => (
-              <tr key={p.day}>
-                <td>{p.day}</td>
-                {series.map((s, j) => (
-                  <td key={labels[j]}>{whole(String(s[i]))}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
   return (
     <div
       className="lm-chart"
@@ -255,7 +170,9 @@ export function Trend({
                     y={Math.min(y(n), y(0))}
                     width={width}
                     height={Math.abs(y(n) - y(0))}
-                  />
+                  >
+                    {s.length <= 31 && <title>{tooltip(i, j)}</title>}
+                  </rect>
                 ))
               ) : (
                 <>
@@ -283,13 +200,7 @@ export function Trend({
                         cy={y(n)}
                         r={s.length === 1 ? 5 : 2.7}
                       >
-                        <title>
-                          {points[i].day +
-                            " · " +
-                            labels[j] +
-                            " " +
-                            whole(String(n))}
-                        </title>
+                        <title>{tooltip(i, j)}</title>
                       </circle>
                     ))}
                 </>

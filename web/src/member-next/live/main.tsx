@@ -6,6 +6,7 @@ import { queryClient } from "@/lib/query";
 import { initializeLocale } from "@/lib/i18n";
 import { initializeTheme } from "@/lib/theme";
 import { PageBoundary } from "@/app/page-boundary";
+import { MemberAntProvider } from "../ant-provider";
 import { ToastProvider } from "../ui";
 import { LiveApp } from "./app";
 import "@/index.css";
@@ -30,7 +31,9 @@ root.render(
       <HashRouter>
         <ToastProvider>
           <PageBoundary>
-            <LiveApp />
+            <MemberAntProvider>
+              <LiveApp />
+            </MemberAntProvider>
           </PageBoundary>
         </ToastProvider>
       </HashRouter>

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import { initializeLocale } from "@/lib/i18n";
 import { initializeTheme } from "@/lib/theme";
+import { MemberAntProvider } from "../ant-provider";
 import { ToastProvider } from "../ui";
 import { PreviewApp } from "./app";
 import "../ui.css";
@@ -21,7 +22,9 @@ root.render(
   <StrictMode>
     <HashRouter>
       <ToastProvider>
-        <PreviewApp />
+        <MemberAntProvider>
+          <PreviewApp />
+        </MemberAntProvider>
       </ToastProvider>
     </HashRouter>
   </StrictMode>,

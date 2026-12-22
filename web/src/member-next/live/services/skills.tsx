@@ -10,6 +10,7 @@ import { Queue, Plans, Meta, Levels } from "@/modules/skills/page";
 import type { Session } from "@/modules/identity/api";
 import { Status, Button, SearchBox, Select, StateBlock } from "../../ui";
 import { DataTable } from "../../table";
+import { moveFocus } from "../../keyboard";
 import { useBusinessParams } from "../operations/params";
 import { Failure, Loading, Refresh } from "../shared";
 import { skillGroups, matchSkills } from "./rules";
@@ -151,7 +152,8 @@ export default function Training({ session }: { session: Session }) {
                   : "—"}
               </strong>
             </div>
-            <button
+            <Button
+              variant="link"
               type="button"
               className="mn-link"
               onClick={() =>
@@ -161,7 +163,7 @@ export default function Training({ session }: { session: Session }) {
               <Clock3 size={16} />
               {data?.queue.find((r) => r.state === "training")?.name ||
                 msg("训练队列")}
-            </button>
+            </Button>
           </div>
           {snapshot.isError && (
             <Failure error={snapshot.error} retry={snapshot.refetch} />
@@ -300,18 +302,22 @@ function Overview({
     );
   const matches = (r: api.Skill) =>
     linked.get(r.id)?.map((p) => (
-      <button
+      <Button
+        variant="link"
         type="button"
         key={p.id}
         onClick={() => open(p.id)}
         className="mn-link"
       >
         {p.name}
-      </button>
+      </Button>
     )) ?? "—";
   return (
     <div className="sv-overview" ref={area}>
-      <aside className="mn-card sv-groups">
+      <aside
+        className="mn-card sv-groups"
+        onKeyDown={(event) => moveFocus(event, "button[aria-pressed]")}
+      >
         <button type="button" aria-pressed={!group} onClick={() => change("")}>
           <b>{msg("已投入 SP")}</b>
           <b>{number(total)}</b>
@@ -368,7 +374,8 @@ function Overview({
             ]}
           />
           {(catalog.isError || plans.isError) && (
-            <button
+            <Button
+              variant="link"
               type="button"
               className="mn-link"
               onClick={() => {
@@ -377,7 +384,7 @@ function Overview({
               }}
             >
               {msg("技能目录或方案读取失败，重试")}
-            </button>
+            </Button>
           )}
         </div>
         <DataTable

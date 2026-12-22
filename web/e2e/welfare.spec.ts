@@ -940,6 +940,49 @@ test("普通成员隐藏管理操作，统一申请弹窗可关闭", async ({ pa
     page.getByRole("button", { name: "发放果壳币", exact: true }),
   ).toHaveCount(0);
 });
+test("手动补损修改舰名后必须重新选择，空结果可以重查", async ({ page }) => {
+  await setup(page);
+  const terms: string[] = [];
+  await page.route("**/api/v1/welfare/ships?**", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    expect(query.get("corporation_id")).toBe("10");
+    const term = query.get("q") ?? "";
+    terms.push(term);
+    const items =
+      term === "毒蜥"
+        ? [{ id: "17715", name: "毒蜥级" }]
+        : terms.filter((q) => q === term).length > 1
+          ? [{ id: "587", name: "裂谷级" }]
+          : [];
+    return route.fulfill({ json: { data: { items } } });
+  });
+  await page.getByRole("button", { name: "手动录入", exact: true }).click();
+  const modal = page.getByRole("dialog", { name: "手动录入 · 军团补损" });
+  const ship = modal.getByRole("textbox", { name: "舰船名称" });
+  const search = modal.getByRole("button", { name: "搜索", exact: true });
+  const choices = modal.getByRole("combobox", { name: "损失或购入舰船" });
+  const submit = modal.getByRole("button", { name: "提交录入" });
+  await ship.fill("毒");
+  await expect(search).toBeDisabled();
+  await ship.fill("毒蜥");
+  await search.click();
+  await choices.click();
+  await page.getByRole("option", { name: /毒蜥级/ }).click();
+  await expect(submit).toBeEnabled();
+  await ship.fill("裂谷");
+  await expect(choices).toBeDisabled();
+  await expect(submit).toBeDisabled();
+  await expect(choices).not.toContainText("毒蜥级");
+  await search.click();
+  await expect(modal.getByText("没有找到舰船")).toBeVisible();
+  await expect(choices).toBeDisabled();
+  await search.click();
+  await choices.click();
+  await page.getByRole("option", { name: /裂谷级/ }).click();
+  await expect(submit).toBeEnabled();
+  expect(terms).toEqual(["毒蜥", "裂谷", "裂谷"]);
+});
+
 test("管理员可核价，业务操作不使用原生确认框", async ({ page }) => {
   await setup(page);
   await expect(

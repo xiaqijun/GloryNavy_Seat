@@ -1,3 +1,4 @@
+import { FormInput, FormTextArea } from "@/components/ui/form-fields";
 import { PageTitle } from "@/app/page-title";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -236,6 +237,7 @@ export function Compose({
   const screenshots = useScreenshots(edit, mutation.isPending);
   return (
     <Modal
+      presentation="drawer"
       title={msg("提交反馈")}
       close={close}
       busy={mutation.isPending || screenshots.busy}
@@ -284,7 +286,7 @@ export function Compose({
         </label>
         <label>
           {msg("标题")}
-          <input
+          <FormInput
             autoFocus
             required
             maxLength={120}
@@ -298,7 +300,7 @@ export function Compose({
         </label>
         <label>
           {msg("详细描述")}
-          <textarea
+          <FormTextArea
             required
             rows={8}
             maxLength={6000}
@@ -499,7 +501,7 @@ export function Thread({
           >
             <label>
               {msg("补充说明")}
-              <textarea
+              <FormTextArea
                 autoFocus
                 maxLength={2000}
                 rows={3}

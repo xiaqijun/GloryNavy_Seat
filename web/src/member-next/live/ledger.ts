@@ -1,14 +1,23 @@
 import { getLocale } from "@/lib/i18n";
 import { money, type Row, type Owner } from "@/modules/wallet/api";
-import { journalRows, type JournalRow } from "@/modules/wallet/journal-rows";
+import {
+  journalRowLabel,
+  journalRows,
+  type JournalRow,
+} from "@/modules/wallet/journal-rows";
 import { localDay, dayAfter, type Interval } from "./period";
 
 export type AccountLedger = {
   owner: Owner;
   rows: Row[];
+  names?: Record<string, string>;
   closing?: string | null;
 };
-export type Entry = { row: JournalRow; owner: Owner };
+export type Entry = {
+  row: JournalRow;
+  owner: Owner;
+  names?: Record<string, string>;
+};
 export type Flow = "income" | "expense" | "tax" | "market" | "fees";
 const market = new Set([
   "market_transaction",
@@ -37,6 +46,17 @@ export function matches({ row }: Entry, flow: Flow) {
 export function whole(value: string | null | undefined) {
   const raw = money(value);
   return raw === "—" ? raw : raw.split(".")[0].replace(/^-0$/, "0");
+}
+export function summaryISK(value: string | null, compact: boolean) {
+  if (!compact || value == null) return whole(value);
+  const n = Number(value);
+  const units = [
+    [1e12, "T"],
+    [1e9, "B"],
+    [1e6, "M"],
+  ] as const;
+  const unit = units.find(([size]) => Math.abs(n) >= size);
+  return unit ? Number((n / unit[0]).toFixed(2)) + unit[1] : whole(value);
 }
 export const mask = "••••••";
 export const stamp = (d?: string) =>
@@ -84,8 +104,16 @@ export function summarize(ledgers: AccountLedger[], range: Interval) {
     earned = 0n,
     spent = 0n;
   const entries: Entry[] = [];
+  const groups = {
+    income: new Map<string, bigint>(),
+    expense: new Map<string, bigint>(),
+  };
+  const parts = (values: Map<string, bigint>) =>
+    [...values]
+      .sort(([, a], [, b]) => (a === b ? 0 : a > b ? -1 : 1))
+      .map(([label, amount]) => ({ label, amount: display(amount) }));
   const days = new Map<string, { income: bigint; expense: bigint }>();
-  for (const { owner, rows, closing } of ledgers) {
+  for (const { owner, rows, closing, names } of ledgers) {
     if (closing == null) known = false;
     else total += decimal(closing);
     const seen = new Set<string>();
@@ -106,9 +134,14 @@ export function summarize(ledgers: AccountLedger[], range: Interval) {
         [raw],
         owner.kind === "character" ? owner.id : undefined,
       )) {
-        const entry = { row, owner };
+        const entry = { row, owner, names };
         entries.push(entry);
         const v = decimal(row.amount);
+        if (v !== 0n) {
+          const group = v > 0n ? groups.income : groups.expense;
+          const label = journalRowLabel(row);
+          group.set(label, (group.get(label) ?? 0n) + (v > 0n ? v : -v));
+        }
         if (v > 0n) {
           income += v;
           day.income += v;
@@ -129,12 +162,21 @@ export function summarize(ledgers: AccountLedger[], range: Interval) {
   const points = [];
   for (let day = range.until; day >= range.from; day = dayAfter(day, -1)) {
     const row = days.get(day) ?? { income: 0n, expense: 0n };
+    // The graph uses numbers for coordinates. Daily comparisons must never
+    // round-trip the ledger's decimal strings through floating point.
+    const exact = {
+      income: display(row.income),
+      expense: display(row.expense),
+      net: display(row.income - row.expense),
+      balance: known ? display(balance) : null,
+    };
     points.push({
       day,
-      income: Number(display(row.income)),
-      expense: Number(display(row.expense)),
-      net: Number(display(row.income - row.expense)),
-      balance: known ? Number(display(balance)) : null,
+      exact,
+      income: Number(exact.income),
+      expense: Number(exact.expense),
+      net: Number(exact.net),
+      balance: exact.balance == null ? null : Number(exact.balance),
     });
     balance -= row.income - row.expense;
   }
@@ -149,6 +191,10 @@ export function summarize(ledgers: AccountLedger[], range: Interval) {
     earned: display(earned),
     spent: display(spent),
     entries,
+    composition: {
+      income: parts(groups.income),
+      expense: parts(groups.expense),
+    },
     points: points.reverse(),
   };
 }

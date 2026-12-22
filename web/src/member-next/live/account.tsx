@@ -18,6 +18,7 @@ import { SyncRows } from "@/modules/eve/sync-rows";
 import { useLoginError } from "@/modules/eve/use-login-error";
 import { Panel, Status, StateBlock, Button, ConfirmDialog } from "../ui";
 import { Failure, Loading, Refresh } from "./shared";
+import { moveFocus } from "../keyboard";
 import "@/modules/reminder/reminder.css";
 
 export default function Account({
@@ -220,7 +221,11 @@ export default function Account({
           ) : !list.length ? (
             <StateBlock state="empty" title={msg("暂无绑定角色")} />
           ) : (
-            <div role="group" aria-label={msg("选择查看角色")}>
+            <div
+              role="group"
+              aria-label={msg("选择查看角色")}
+              onKeyDown={(event) => moveFocus(event, "button[aria-pressed]")}
+            >
               <div className="lm-identity-columns" aria-hidden="true">
                 <span>{msg("角色")}</span>
                 <span>{msg("军团")}</span>

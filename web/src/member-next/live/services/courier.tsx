@@ -1,3 +1,4 @@
+import { FormInput, FormTextArea } from "@/components/ui/form-fields";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { ArrowRight, Copy, Check, ExternalLink, FileText } from "lucide-react";
@@ -233,7 +234,7 @@ export default function Courier({
           {!manual && (
             <>
               {source && <b>{source}</b>}
-              <textarea
+              <FormTextArea
                 aria-label={msg("物品清单")}
                 rows={7}
                 value={text}
@@ -291,7 +292,7 @@ export default function Courier({
           <div className="sv-fields">
             <label>
               {manual ? msg("货物体积 / m³") : msg("额外体积 / m³")}
-              <input
+              <FormInput
                 inputMode="decimal"
                 value={volume}
                 onChange={(e) => {
@@ -302,7 +303,7 @@ export default function Courier({
             </label>
             <label>
               {manual ? msg("押金 / ISK") : msg("额外押金 / ISK")}
-              <input
+              <FormInput
                 inputMode="decimal"
                 value={collateral}
                 onChange={(e) => {
@@ -363,7 +364,7 @@ export default function Courier({
                     <div key={label} className="sv-copy">
                       <label>
                         {label}
-                        <input
+                        <FormInput
                           readOnly
                           value={v}
                           onFocus={(e) => e.target.select()}

@@ -1,3 +1,4 @@
+import { FormChoice } from "@/components/ui/form-choice";
 import { useState, type ComponentProps } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -128,14 +129,14 @@ function Store({ session, shop }: BusinessProps & { shop: Shop }) {
           value={search}
           onChange={filter}
         />
-        <label className="op-check">
-          <input
-            type="checkbox"
-            checked={available}
-            onChange={(e) => toggle(e.target.checked)}
-          />
+        <FormChoice
+          className="op-check"
+          type="checkbox"
+          checked={available}
+          onChange={(isChecked) => toggle(isChecked)}
+        >
           {msg("仅可兑换")}
-        </label>
+        </FormChoice>
       </div>
       {!chars.length && (
         <Link className="mn-link" to="/account">

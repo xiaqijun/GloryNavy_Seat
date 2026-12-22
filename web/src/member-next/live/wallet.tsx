@@ -1,16 +1,36 @@
-import { useState } from "react";
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  CalendarDays,
+  ChartColumn,
+  ChartSpline,
+  Table2,
+  WalletCards,
+} from "lucide-react";
+import { IconAction } from "@/components/ui/icon-action";
+import { journalRowLabel } from "@/modules/wallet/journal-rows";
+import { WalletBreakdown } from "./wallet-breakdown";
+import { useId, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { msg } from "@/lib/i18n";
-import { Panel, Select, Segments, StateBlock } from "../ui";
+import { getLocale, msg } from "@/lib/i18n";
+import { PeriodControl } from "./period-control";
+import { Button, Select, Segments, StateBlock } from "../ui";
 import { EveImage } from "@/components/eve-image";
 import { records, type Owner } from "@/modules/wallet/api";
 import { personal, useLedger, useWalletContext } from "./funds";
-import { type Flow, type Report, matches, whole, mask } from "./ledger";
+import {
+  type Flow,
+  type Report,
+  matches,
+  whole,
+  mask,
+  summaryISK,
+} from "./ledger";
 import { localDay, type MoneyControls } from "./period";
 import {
   Trend,
-  Period,
   Privacy,
   Refresh,
   Failure,
@@ -176,7 +196,7 @@ function Accounts({
               onValueChange={(v) => patch({ division: v })}
             />
           )}
-          <Privacy money={money} />
+          {part !== "stats" && <Privacy money={money} />}
         </div>
       </header>
       {part === "stats" ? (
@@ -220,12 +240,21 @@ function WalletMetric({
   metric,
   data,
   hidden,
+  compact,
 }: {
+  compact: boolean;
   label: string;
   metric: "balance" | "income" | "expense" | "net";
   data: Report;
   hidden: boolean;
 }) {
+  const gradient = useId();
+  const Icon = {
+    balance: WalletCards,
+    income: ArrowDownLeft,
+    expense: ArrowUpRight,
+    net: ArrowLeftRight,
+  }[metric];
   const samples = data.points.map((p) => p[metric]);
   const values = samples.filter(
     (v): v is number => v != null && Number.isFinite(v),
@@ -237,25 +266,47 @@ function WalletMetric({
     data.entries.length > 0 &&
     values.length === samples.length &&
     values.length > 1;
+  const path = chart
+    ? values
+        .map((v, i) =>
+          [
+            (i * 100) / (values.length - 1),
+            max === min ? 22 : 41 - (38 * (v - min)) / (max - min),
+          ].join(","),
+        )
+        .join(" ")
+    : "";
   return (
     <div className="mt-wallet-metric" data-key={metric}>
-      <small>{label}</small>
-      <b>{hidden ? mask : whole(data[metric])}</b>
+      <small>
+        <Icon size={16} aria-hidden />
+        {label}
+      </small>
+      <b title={hidden ? undefined : whole(data[metric])}>
+        {hidden ? mask : summaryISK(data[metric], compact)}
+        <span> ISK</span>
+      </b>
       {chart && (
-        <svg aria-hidden="true" viewBox="0 0 100 44" preserveAspectRatio="none">
+        <svg
+          className="lm-spark"
+          aria-hidden="true"
+          viewBox="0 0 100 44"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="currentColor" stopOpacity=".2" />
+              <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <polygon points={`0,44 ${path} 100,44`} fill={`url(#${gradient})`} />
           <polyline
+            strokeLinejoin="round"
             fill="none"
             stroke="currentColor"
             strokeWidth={1.5}
             vectorEffect="non-scaling-stroke"
-            points={values
-              .map((v, i) =>
-                [
-                  (i * 100) / (values.length - 1),
-                  max === min ? 22 : 41 - (38 * (v - min)) / (max - min),
-                ].join(","),
-              )
-              .join(" ")}
+            points={path}
           />
         </svg>
       )}
@@ -275,25 +326,70 @@ function Statistics({
 }) {
   const [mode, setMode] = useState<ChartMode>("flow");
   const [style, setStyle] = useState<ChartStyle>("line");
+  const [compact, setCompact] = useState(false);
   const [flow, filter] = useState<Flow>();
+  const [side, setSide] = useState<"income" | "expense">("income");
+  const [category, pickCategory] = useState<string>();
   const range = money.period.value;
+  const formatRange = (day: string, year: boolean) =>
+    new Date(day + "T12:00:00").toLocaleDateString(getLocale(), {
+      year: year ? "numeric" : undefined,
+      month: "2-digit",
+      day: "2-digit",
+    });
   const q = useLedger(user, member, owners, range);
   const amount = (n: string | null) => (money.hidden ? mask : whole(n));
   const data = q.isSuccess ? q.data : undefined;
-  const volume = data ? Number(data.income) + Number(data.expense) : 0;
-  const incomeShare =
-    !money.hidden && volume > 0 && data
-      ? (100 * Number(data.income)) / volume
-      : null;
-  const rows = data?.entries.filter((e) => !flow || matches(e, flow)) ?? [];
+  const selected = data?.composition[side].some((p) => p.label === category)
+    ? category
+    : undefined;
+  const rows =
+    data?.entries.filter((e) =>
+      selected
+        ? matches(e, side) && journalRowLabel(e.row) === selected
+        : !flow || matches(e, flow),
+    ) ?? [];
+  const costs = data && (
+    <div className="lm-costs">
+      <span>
+        {msg("军团税")}
+        <b title={money.hidden ? undefined : whole(data.tax)}>
+          {money.hidden ? mask : summaryISK(data.tax, compact)}{" "}
+          <small>ISK</small>
+        </b>
+      </span>
+      <span>
+        {msg("市场交易净额")}
+        <b title={money.hidden ? undefined : whole(data.market)}>
+          {money.hidden ? mask : summaryISK(data.market, compact)}{" "}
+          <small>ISK</small>
+        </b>
+      </span>
+    </div>
+  );
   return (
     <>
-      <div className="lm-toolbar">
+      <div className="lm-toolbar lm-stats-bar">
         <b>
-          {range.from} — {range.until} · ISK
+          <CalendarDays size={16} aria-hidden />
+          {formatRange(range.from, true)} –{" "}
+          {formatRange(
+            range.until,
+            range.from.slice(0, 4) !== range.until.slice(0, 4),
+          )}
         </b>
+        <PeriodControl {...money.period} inlinePresets />
         <div className="lm-controls">
-          <Period money={money} />
+          <button
+            type="button"
+            className="lm-compact"
+            aria-pressed={compact}
+            title={msg("缩写金额")}
+            onClick={() => setCompact(!compact)}
+          >
+            M / B / T
+          </button>
+          <Privacy money={money} />
           <Refresh pending={q.isFetching} onClick={() => void q.refetch()} />
         </div>
       </div>
@@ -310,6 +406,7 @@ function Statistics({
                   key={metric}
                   data={data}
                   metric={metric}
+                  compact={compact}
                   hidden={money.hidden}
                   label={
                     {
@@ -325,99 +422,134 @@ function Statistics({
                 />
               ),
             )}
+            {costs}
           </div>
           <div className="lm-analysis">
-            <Panel
-              title={msg("资金趋势")}
-              actions={
-                <div className="lm-controls">
+            <section className="mn-card lm-trend">
+              <div className="lm-stat-heading">
+                <h2>{style === "table" ? msg("每日明细") : msg("资金趋势")}</h2>
+                {costs}
+                <div
+                  className="lm-chart-types"
+                  role="group"
+                  aria-label={msg("图表类型")}
+                >
+                  {(
+                    [
+                      ["line", msg("折线图"), ChartSpline],
+                      ["bar", msg("柱状图"), ChartColumn],
+                      ["table", msg("每日数据表"), Table2],
+                    ] as const
+                  ).map(([key, label, Icon]) => (
+                    <IconAction
+                      type="button"
+                      key={key}
+                      variant="ghost"
+                      label={label}
+                      aria-pressed={style === key}
+                      onClick={() => setStyle(key)}
+                    >
+                      <Icon size={18} />
+                    </IconAction>
+                  ))}
+                </div>
+              </div>
+              <div className="lm-subhead">
+                <div>
+                  {style !== "table" &&
+                    (mode === "flow" ? (
+                      <>
+                        <span className="lm-incoming">{msg("收入")}</span>
+                        <span className="lm-outgoing">{msg("支出")}</span>
+                      </>
+                    ) : (
+                      <span>
+                        {mode === "balance" ? msg("余额") : msg("净收入")}
+                      </span>
+                    ))}
+                  <small>ISK</small>
+                </div>
+                {style !== "table" && (
                   <Segments
                     label={msg("统计类型")}
                     items={[
                       { id: "flow", label: msg("收支") },
                       { id: "balance", label: msg("余额") },
-                      { id: "net", label: msg("净收入") },
+                      { id: "net", label: msg("净额") },
                     ]}
                     value={mode}
                     onChange={setMode}
                   />
-                  <Select
-                    label={msg("图表类型")}
-                    value={style}
-                    options={[
-                      { value: "line", label: msg("折线图") },
-                      { value: "bar", label: msg("柱状图") },
-                      { value: "table", label: msg("每日数据") },
-                    ]}
-                    onValueChange={(v) => setStyle(v as ChartStyle)}
-                  />
-                </div>
-              }
-            >
+                )}
+              </div>
               <Trend
                 report={data}
                 mode={mode}
                 style={style}
                 hidden={money.hidden}
               />
-            </Panel>
-            <Panel title={msg("收支构成")} className="lm-breakdown">
-              {!money.hidden && (
-                <div
-                  className="mt-donut"
-                  style={{
-                    background:
-                      incomeShare == null
-                        ? "var(--border)"
-                        : `conic-gradient(var(--success) ${incomeShare}%,var(--destructive) 0)`,
-                  }}
-                >
-                  <b>
-                    {incomeShare == null
-                      ? "—"
-                      : msg("收入") + " " + Math.round(incomeShare) + "%"}
-                  </b>
-                </div>
-              )}
-              {categories.map((c) => (
-                <button
-                  key={c.id}
-                  aria-pressed={flow === c.id}
-                  onClick={() => filter(flow === c.id ? undefined : c.id)}
-                >
-                  <span
-                    data-tone={
-                      c.id === "income"
-                        ? "mint"
-                        : c.id === "expense"
-                          ? "rose"
-                          : "plain"
-                    }
-                  >
-                    {c.label}
-                  </span>
-                  <b>{amount(data[c.key])}</b>
-                </button>
-              ))}
-            </Panel>
+            </section>
+            <WalletBreakdown
+              data={data}
+              side={side}
+              hidden={money.hidden}
+              change={(v) => {
+                setSide(v);
+                pickCategory(undefined);
+                filter(undefined);
+              }}
+              selected={selected}
+              pick={(v) => {
+                filter(undefined);
+                pickCategory(v);
+              }}
+            />
           </div>
-          <Panel
-            title={msg("最近流水")}
-            className="lm-latest"
-            actions={
-              flow ? (
-                <button className="mn-link" onClick={() => filter(undefined)}>
-                  {msg("重置筛选")}
-                </button>
-              ) : undefined
-            }
-          >
+          <section className="mn-card lm-latest">
             <Recent
-              key={range.from + range.until + flow}
+              key={JSON.stringify([range, flow, side, selected])}
               items={rows}
               hidden={money.hidden}
+              header={(pager) => (
+                <header className="mn-row">
+                  <h2>
+                    {msg("最近流水")}
+                    {selected && " · " + selected}
+                  </h2>
+                  <div className="lm-controls">
+                    {pager}
+                    {flow || selected ? (
+                      <Button
+                        variant="link"
+                        className="mn-link"
+                        onClick={() => {
+                          filter(undefined);
+                          pickCategory(undefined);
+                        }}
+                      >
+                        {msg("重置筛选")}
+                      </Button>
+                    ) : null}
+                    <Select
+                      label={msg("流水筛选")}
+                      value={flow ?? ""}
+                      options={[
+                        { value: "", label: msg("全部流水") },
+                        ...categories.map((c) => ({
+                          value: c.id,
+                          label: c.label + " · " + amount(data[c.key]),
+                        })),
+                      ]}
+                      onValueChange={(value) => {
+                        pickCategory(undefined);
+                        filter(categories.find((c) => c.id === value)?.id);
+                      }}
+                    />
+                  </div>
+                </header>
+              )}
             />
-          </Panel>
+          </section>
         </>
       )}
     </>

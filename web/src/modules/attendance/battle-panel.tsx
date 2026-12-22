@@ -1,3 +1,4 @@
+import { FormTextArea } from "@/components/ui/form-fields";
 import { assetSlotLabel } from "@/lib/eve-terminology";
 import { msg, getLocale } from "@/lib/i18n";
 import { useState, useRef } from "react";
@@ -353,7 +354,7 @@ function LossRecord({
                 </div>
                 <label>
                   {msg("确认原因")}{" "}
-                  <textarea
+                  <FormTextArea
                     rows={3}
                     required
                     maxLength={200}

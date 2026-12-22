@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useContext, type ComponentProps } from "react";
 import { ReviewContext, type ReviewInfo } from "./review-context";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -36,25 +37,29 @@ export function ReviewDialog({
     total > 1 &&
     !lockStep && (
       <nav className="rv-pager" aria-label={msg("本页同类申请")}>
-        <button
+        <Button
+          variant="ghost"
+          size="icon"
           type="button"
           aria-label={msg("上一份申请")}
           disabled={!!props.busy || position === 0}
           onClick={() => step(-1)}
         >
           <ChevronLeft size={16} />
-        </button>
+        </Button>
         <span>
           {position + 1} / {total}
         </span>
-        <button
+        <Button
+          variant="ghost"
+          size="icon"
           type="button"
           aria-label={msg("下一份申请")}
           disabled={!!props.busy || position + 1 === total}
           onClick={() => step(1)}
         >
           <ChevronRight size={16} />
-        </button>
+        </Button>
       </nav>
     );
   return (

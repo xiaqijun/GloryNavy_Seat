@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { msg } from "@/lib/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useRef } from "react";
@@ -369,7 +370,7 @@ function ProfileEditor({
             <MessageCircle size={16} aria-hidden="true" />
             {msg("QQ 号")}{" "}
           </label>
-          <input
+          <FormInput
             ref={qqRef}
             id="community-qq"
             name="qq_number"
@@ -404,7 +405,7 @@ function ProfileEditor({
             <AtSign size={16} aria-hidden="true" />
             {msg("昵称")}{" "}
           </label>
-          <input
+          <FormInput
             ref={kookRef}
             id="community-kook"
             name="kook_name"

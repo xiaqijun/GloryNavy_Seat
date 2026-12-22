@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { Distribution } from "@/member-next/live/distribution";
 import { msg, getLocale } from "@/lib/i18n";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -313,8 +314,8 @@ function AlertPricingPanel({ pricing: initial, csrf, editing, setEditing }: { pr
             <Switch id={chargingId} checked={chargingEnabled} onChange={setChargingEnabled} disabled={save.isPending} />
             <label htmlFor={chargingId}>{msg("启用预警收费")}</label>
           </div>
-          <label><span>{msg("预警消费价格（果壳币/小时）")}</span><input autoFocus type="number" min={0.01} max={10000000000} step={0.01} value={alertPrice} onChange={(event) => setAlertPrice(event.target.value)} required /></label>
-          <label><span>{msg("监控奖励价格（果壳币/小时）")}</span><input type="number" min={0} max={10000000000} step={0.01} value={monitorPrice} onChange={(event) => setMonitorPrice(event.target.value)} required /></label>
+          <label><span>{msg("预警消费价格（果壳币/小时）")}</span><FormInput autoFocus type="number" min={0.01} max={10000000000} step={0.01} value={alertPrice} onChange={(event) => setAlertPrice(event.target.value)} required /></label>
+          <label><span>{msg("监控奖励价格（果壳币/小时）")}</span><FormInput type="number" min={0} max={10000000000} step={0.01} value={monitorPrice} onChange={(event) => setMonitorPrice(event.target.value)} required /></label>
           {save.isError && <p role="alert">{save.error.message}</p>}
         </FormDialog>
       )}

@@ -197,17 +197,17 @@
   margin: 2px 0;
   accent-color: var(--primary);
 }
-.welfare-capital-contract > span {
+.welfare-capital-description {
   display: grid;
   gap: 4px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.welfare-capital-contract > span > span {
+.welfare-capital-description > span {
   color: var(--muted-foreground);
   font-size: 12px;
 }
-.welfare-capital-contract > b {
+.welfare-capital-contract b {
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -219,7 +219,7 @@
   border-color: var(--primary);
   background: var(--secondary);
 }
-.welfare-capital-contract:focus-within {
+.welfare-capital-contract:has(input:focus-visible) {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
@@ -231,7 +231,7 @@
   .welfare-capital-contract {
     grid-template-columns: 18px minmax(0, 1fr);
   }
-  .welfare-capital-contract > b {
+  .welfare-capital-contract b {
     grid-column: 2;
   }
 }

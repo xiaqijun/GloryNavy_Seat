@@ -1,5 +1,7 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { PageTitle } from "@/app/page-title";
 import { msg, getLocale } from "@/lib/i18n";
+import { FormSelect } from "@/components/ui/form-select";
 import { ConfirmDialog as Confirm } from "@/components/ui/dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -241,7 +243,7 @@ export function Management({ user, csrf, member = false }: { user: string; csrf:
                   </div>
                   {!member && !!roles.data.length && <SearchInput aria-label={msg("平台角色列表") + " · " + msg("筛选")} placeholder={msg("角色名称")} value={term} clearable={!!term} onClear={() => setTerm("")} onChange={e => setTerm(e.target.value)} />}
                   {member && (
-                    <input className="ma-role-filter" type="search" value={term}
+                    <FormInput className="ma-role-filter" type="search" value={term}
                       aria-label={msg("搜索平台角色")} placeholder={msg("搜索平台角色")}
                       onChange={(event) => setTerm(event.target.value)} />
                   )}
@@ -423,7 +425,7 @@ function Members({
           {msg("搜索成员")}{" "}
         </label>
         <Search size={18} aria-hidden="true" />
-        <input
+        <FormInput
           id="member-search"
           placeholder={msg("角色名或角色 ID")}
           value={search}
@@ -568,23 +570,19 @@ function Members({
                     }}
                   >
                     <label htmlFor="assignment-role">{msg("授予角色")}</label>
-                    <select
+                    <FormSelect
                       id="assignment-role"
+                      label={msg("授予角色")}
                       value={roleID}
                       disabled={assignment.isPending}
-                      onChange={(e) => setRoleID(e.target.value)}
-                    >
-                      <option value="">{msg("选择平台角色")}</option>
-                      {roles
-                        .filter(
-                          (r) => !current.roles.some((own) => own.id === r.id),
-                        )
-                        .map((r) => (
-                          <option value={r.id} key={r.id}>
-                            {r.name}
-                          </option>
-                        ))}
-                    </select>
+                      onValueChange={setRoleID}
+                      options={[
+                        { value: "", label: msg("选择平台角色") },
+                        ...roles
+                          .filter((r) => !current.roles.some((own) => own.id === r.id))
+                          .map((r) => ({ value: r.id, label: r.name })),
+                      ]}
+                    />
                     <Button
                       type="submit"
                       disabled={!roleID || assignment.isPending}
@@ -614,6 +612,7 @@ function Members({
           title={msg("授予“{0}”？", grant.name)}
           description={msg("将此平台角色授予 {0} 所属账号。", current.name)}
           confirmLabel={msg("授予")}
+          destructive={false}
           busy={assignment.isPending}
           error={assignment.error?.message}
           onClose={() => { setGrant(null); assignment.reset(); }}

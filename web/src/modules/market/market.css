@@ -277,13 +277,14 @@
   min-height: 44px;
 }
 .market-contract-row.is-selected {
-  border-color: var(--primary);
-  background: var(--background);
+  color: var(--option-ink, var(--foreground));
+  border-color: var(--option-ink, var(--primary));
+  background: var(--option-bg, var(--background));
 }
 .market-contract-row input {
   accent-color: var(--primary);
 }
-.market-contract-row:focus-within {
+.market-contract-row:has(input:focus-visible) {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }

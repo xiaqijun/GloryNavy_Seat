@@ -119,7 +119,11 @@ function Log(props: Scope & { pilot: api.Character; pilots: api.Character[] }) {
       label: msg("舰船"),
       width: "25%",
       cell: (l) => (
-        <button className="op-name" onClick={() => open(l)}>
+        <button
+          className="op-name"
+          data-grid-action="open"
+          onClick={() => open(l)}
+        >
           {ship(l)}
         </button>
       ),
@@ -203,10 +207,7 @@ function Log(props: Scope & { pilot: api.Character; pilots: api.Character[] }) {
           columns={columns}
           rows={rows}
           rowKey={(l) => l.id}
-          size={Math.max(1, rows.length)}
-          page={1}
-          total={rows.length}
-          onPage={() => {}}
+          minWidth={720}
           status={
             rows.length
               ? undefined
@@ -220,7 +221,11 @@ function Log(props: Scope & { pilot: api.Character; pilots: api.Character[] }) {
                 : { state: "empty", title: msg("暂无已同步的损失记录") }
           }
           mobileRow={(l) => (
-            <button className="op-mobile" onClick={() => open(l)}>
+            <button
+              className="op-mobile"
+              data-grid-action="open"
+              onClick={() => open(l)}
+            >
               {ship(l)}
               <LossStatus loss={l} />
               <ChevronRight />
@@ -330,6 +335,7 @@ function Evidence({
     );
   return (
     <DetailDrawer
+      wide
       title={msg("损失记录") + " · KM #" + id}
       close={close}
       footer={

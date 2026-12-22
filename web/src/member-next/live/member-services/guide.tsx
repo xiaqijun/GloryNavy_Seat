@@ -1,3 +1,4 @@
+import { Button } from "../../ui";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -11,6 +12,7 @@ import { msg, getLocale } from "@/lib/i18n";
 import guide from "@/modules/system/help-content.json";
 import { IconAction } from "@/components/ui/icon-action";
 import type { MemberNavigation } from "../../navigation";
+import { moveFocus } from "../../keyboard";
 import { SearchBox, StateBlock } from "../../ui";
 import { useBusinessParams } from "../operations/params";
 import { useCompact } from "../corporation/hooks";
@@ -47,7 +49,10 @@ export default function Guide({ nav }: { nav: MemberNavigation }) {
           value={keyword}
           onChange={(q) => patch({ q, topic: "" }, true)}
         />
-        <nav aria-label={msg("帮助目录")}>
+        <nav
+          aria-label={msg("帮助目录")}
+          onKeyDown={(event) => moveFocus(event, "button")}
+        >
           {guide.groups.map((group) => {
             const choices = results.filter(
               ({ article }) => article.group === group,
@@ -164,7 +169,8 @@ export default function Guide({ nav }: { nav: MemberNavigation }) {
                   .filter((a) => a !== current && a.group === current.group)
                   .slice(0, 4)
                   .map((a) => (
-                    <button
+                    <Button
+                      variant="link"
                       type="button"
                       key={a.id}
                       className="mn-link"
@@ -172,7 +178,7 @@ export default function Guide({ nav }: { nav: MemberNavigation }) {
                     >
                       {msg(a.title)}
                       <ChevronRight size={15} />
-                    </button>
+                    </Button>
                   ))}
               </section>
             </aside>

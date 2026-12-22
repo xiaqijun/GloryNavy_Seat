@@ -1,3 +1,4 @@
+import { FormChoice } from "@/components/ui/form-choice";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, APIError, getData } from "@/lib/http";
@@ -32,7 +33,7 @@ export function FleetDispatch({eventID,user,csrf,revision,ready,onBusyChange}:{e
   const toggle=(channel:Channel)=>{setChannels(current=>current.includes(channel)?current.filter(c=>c!==channel):[...current,channel]);setKey(crypto.randomUUID());};
   return <section className="fleet-dispatch">
     <strong>{msg("推送公告")}</strong>
-    <div className="fleet-dispatch-options">{(["qq","eve_mail","email"] as const).map(channel=><label key={channel}><input type="checkbox" checked={channels.includes(channel)} onChange={()=>toggle(channel)} />{msg(label[channel])}</label>)}</div>
+    <div className="fleet-dispatch-options">{(["qq","eve_mail","email"] as const).map(channel=><FormChoice key={channel} type="checkbox" checked={channels.includes(channel)} onChange={()=>toggle(channel)}>{msg(label[channel])}</FormChoice>)}</div>
     {channels.includes("qq") && <p>{msg("QQ群使用当前军团配置的提醒群。")}</p>}
     {channels.includes("email") && <p>{msg("普通邮箱仅发送给已绑定本站并验证邮箱的军团成员。")}</p>}
     <Button variant="outline" disabled={!ready || channels.length===0 || send.isPending} onClick={()=>send.mutate()}>{send.isPending?msg("正在提交"):msg("推送")}</Button>

@@ -1,4 +1,7 @@
+import { FormChoice } from "@/components/ui/form-choice";
+import { FormInput } from "@/components/ui/form-fields";
 import { msg } from "@/lib/i18n";
+import { FormSelect } from "@/components/ui/form-select";
 import { useEffect, useRef, useState } from "react";
 import { Filter, Save, ShieldCheck, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -150,7 +153,7 @@ export function RoleEditor({
       )}
       <div className="access-field">
         <label htmlFor="role-name">{msg("角色名称")}</label>
-        <input
+        <FormInput
           id="role-name"
           value={name}
           maxLength={80}
@@ -193,29 +196,29 @@ export function RoleEditor({
                     className={`access-permission ${grant ? "is-selected" : ""}`}
                     key={p.id}
                   >
-                    <label className="access-check">
-                      <input
-                        type="checkbox"
-                        checked={!!grant}
-                        disabled={busy}
-                        onChange={(e) =>
-                          setGrants((gs) =>
-                            e.target.checked
-                              ? [
-                                  ...gs,
-                                  {
-                                    permission: p.id,
-                                    corporations: [],
-                                    alliances: [],
-                                    limited: p.scope === "corporation",
-                                  },
-                                ]
-                              : gs.filter((g) => g.permission !== p.id),
-                          )
-                        }
-                      />
+                    <FormChoice
+                      className="access-check"
+                      type="checkbox"
+                      checked={!!grant}
+                      disabled={busy}
+                      onChange={(isChecked) =>
+                        setGrants((gs) =>
+                          isChecked
+                            ? [
+                                ...gs,
+                                {
+                                  permission: p.id,
+                                  corporations: [],
+                                  alliances: [],
+                                  limited: p.scope === "corporation",
+                                },
+                              ]
+                            : gs.filter((g) => g.permission !== p.id),
+                        )
+                      }
+                    >
                       <span title={p.id}>{p.label}</span>
-                    </label>
+                    </FormChoice>
                     {grant && p.scope === "global" && (
                       <p className="access-scope-note">
                         {msg("可管理全部平台角色和成员授权")}{" "}
@@ -227,21 +230,20 @@ export function RoleEditor({
                           <Filter size={14} aria-hidden="true" />
                           <span className="sr-only">{p.label}</span>
                           {msg("授权范围")}{" "}
-                          <select
-                            aria-label={msg("{0}授权范围", p.label)}
+                          <FormSelect
+                            label={msg("{0}授权范围", p.label)}
                             value={grant.limited ? "limited" : "all"}
                             disabled={busy}
-                            onChange={(e) =>
+                            onValueChange={(value) =>
                               update(p.id, {
-                                limited: e.target.value === "limited",
+                                limited: value === "limited",
                               })
                             }
-                          >
-                            <option value="limited">
-                              {msg("指定军团 / 联盟")}
-                            </option>
-                            <option value="all">{msg("不限范围")}</option>
-                          </select>
+                            options={[
+                              { value: "limited", label: msg("指定军团 / 联盟") },
+                              { value: "all", label: msg("不限范围") },
+                            ]}
+                          />
                         </label>
                         {grant.limited && (
                           <ScopePicker user={user} label={p.label} value={grant} disabled={busy}

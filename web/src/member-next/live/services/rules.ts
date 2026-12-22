@@ -1,5 +1,4 @@
 import type { Skill } from "@/modules/skills/api";
-import type { Contract } from "@/modules/eve/contracts-api";
 import type { Appraisal } from "@/modules/market/api";
 import { contains } from "../operations/records";
 export function skillState(s: Skill) {
@@ -27,15 +26,7 @@ export function matchSkills(
       contains(q, r.id, r.name, english.get(r.id), r.group),
   );
 }
-export function canEstimate(c: Contract, now: number) {
-  return (
-    c.status === "outstanding" &&
-    (c.type === "item_exchange" || c.type === "auction") &&
-    c.acceptor.id === "0" &&
-    !c.date_accepted &&
-    Date.parse(c.date_expired) > now
-  );
-}
+export { canEstimate } from "@/modules/market/contract-eligibility";
 export function itemText(value: Appraisal) {
   return value.lines
     .map((l) => (l.name || l.input) + "\t" + l.quantity)

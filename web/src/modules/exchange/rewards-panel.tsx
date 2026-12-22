@@ -1,3 +1,5 @@
+import { FormChoice } from "@/components/ui/form-choice";
+import { FormInput, FormTextArea } from "@/components/ui/form-fields";
 import { OrderRecord } from "./order-record";
 import { ContractInfo } from "./contract-info";
 import { maxRewardUnits, scaledReward } from "./reward-quantity";
@@ -475,7 +477,7 @@ export function ClaimForm({
         </div>
         <label>
           {msg("兑换份数")}
-          <input
+          <FormInput
             type="number"
             inputMode="numeric"
             min={1}
@@ -657,7 +659,7 @@ export function DecisionForm({
         {!withdrawing && (
           <label>
             {action.label}
-            <textarea
+            <FormTextArea
               autoFocus={decision.state !== "cancelled"}
               rows={3}
               required
@@ -675,19 +677,19 @@ export function DecisionForm({
           <small>{msg("审核期间保留果壳币占用和库存预留。")}</small>
         )}
         {decision.state === "cancelled" && (
-          <label className="exchange-cancel-check">
-            <input
-              type="checkbox"
-              required
-              checked={undelivered}
-              disabled={m.isPending}
-              onChange={(e) => {
-                setUndelivered(e.target.checked);
-                setKey(crypto.randomUUID());
-              }}
-            />
+          <FormChoice
+            className="exchange-cancel-check"
+            type="checkbox"
+            required
+            checked={undelivered}
+            disabled={m.isPending}
+            onChange={(isChecked) => {
+              setUndelivered(isChecked);
+              setKey(crypto.randomUUID());
+            }}
+          >
             {msg("已核实未交付，相关合同已取消或不存在")}
-          </label>
+          </FormChoice>
         )}
         {m.isError && <p role="alert">{m.error.message}</p>}
       </form>

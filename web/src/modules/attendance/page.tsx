@@ -1,5 +1,7 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { PageTitle } from "@/app/page-title";
 import { msg } from "@/lib/i18n";
+import { FormSelect } from "@/components/ui/form-select";
 import { ConfirmDialog, Modal } from "@/components/ui/dialog";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { PAPEvent, PAPPanel } from "./pap-panel";
@@ -402,7 +404,7 @@ export function CreateForm({
     >
       <label>
         {msg("活动名称")}{" "}
-        <input
+        <FormInput
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           required
@@ -425,7 +427,7 @@ export function CreateForm({
       <AccountCharacterSelect label={msg("点名来源角色")} characters={context.characters} value={source} onChange={setSource} disabled={m.isPending} />
       <label>
         {msg("开始时间（北京时间）")}{" "}
-        <input
+        <FormInput
           type="datetime-local"
           value={at}
           onChange={(e) => setAt(e.target.value)}
@@ -611,7 +613,16 @@ export function EventDetail({
       <div className="attendance-operation-main">
       {e.can_manage && e.state === "open" && (
         <div className="attendance-toolbar attendance-capture">
-          {sourceQuery.isPending ? <p role="status">{msg("正在读取")}</p> : sourceQuery.isError ? <div role="alert"><span>{sourceQuery.error.message}</span><Button variant="outline" onClick={() => void sourceQuery.refetch()}>{msg("重试")}</Button></div> : missingSource ? <label className="account-character-select">{msg("点名来源角色")}<select aria-label={msg("点名来源角色")} value="" disabled={changeSource.isPending} onChange={(event) => changeSource.mutate(event.target.value)}><option value="" disabled>{msg("请选择角色")}</option>{context.characters.map((character) => <option key={character.id} value={character.id}>{character.name}</option>)}</select></label> : <AccountCharacterSelect
+          {sourceQuery.isPending ? <p role="status">{msg("正在读取")}</p> : sourceQuery.isError ? <div role="alert"><span>{sourceQuery.error.message}</span><Button variant="outline" onClick={() => void sourceQuery.refetch()}>{msg("重试")}</Button></div> : missingSource ? <label className="account-character-select">{msg("点名来源角色")}<FormSelect
+              label={msg("点名来源角色")}
+              placeholder={msg("请选择角色")}
+              value=""
+              disabled={changeSource.isPending}
+              onValueChange={(id) => changeSource.mutate(id)}
+              options={context.characters.map((character) => ({
+                value: character.id, label: character.name,
+              }))}
+            /></label> : <AccountCharacterSelect
             label={msg("点名来源角色")}
             value={source}
             onChange={(next) => changeSource.mutate(next)}
@@ -663,6 +674,7 @@ export function EventDetail({
       </div>
       {confirmPAP && e.can_manage && e.state === "open" && source && (
         <ConfirmDialog
+          destructive={false}
           title={msg("点名并发放 PAP")}
           description={msg("活动「{0}」将使用 {1} 点名，每个符合条件的角色发放 {2} PAP。已发角色不会重复领取。", e.title, context.characters.find(c => c.id === source)?.name || source, e.pap_points ?? 1)}
           busy={fleetPAP.isPending}
@@ -818,7 +830,7 @@ function ManualForm({
     >
       <label>
         {msg("角色 ID")}{" "}
-        <input
+        <FormInput
           value={id}
           onChange={(e) => setID(e.target.value)}
           inputMode="numeric"
@@ -841,7 +853,7 @@ function ManualForm({
       </label>
       <label>
         {msg("修订原因")}{" "}
-        <input
+        <FormInput
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           maxLength={200}
@@ -891,7 +903,7 @@ function StateForm({
       ) : (
         <label>
           {msg("重新开启原因")}{" "}
-          <input
+          <FormInput
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             maxLength={200}

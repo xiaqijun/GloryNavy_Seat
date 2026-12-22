@@ -293,23 +293,22 @@ test("中英文切换保留路由和原始数据，钱包弹窗及菜单同步�
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
 });
 
-test("登录页可切换语言，切换后保留登录错误查询参数", async ({ page }) => {
+test("登录入口只显示已知错误，切换语言后不恢复来源参数", async ({ page }) => {
   await setup(page);
-  await page.route("**/api/v1/identity/session", (r) =>
-    r.fulfill({ json: { data: { authenticated: false, session: null } } }),
-  );
   await page.route("**/api/v1/identity/session", (r) =>
     r.fulfill({ json: { data: { authenticated: false, session: null } } }),
   );
   await page.route("**/api/v1/eve/login-status", (r) =>
     r.fulfill({ json: { data: { configured: true } } }),
   );
-  await page.goto("/login?source=test");
+  await page.goto("/login?error=cancelled&source=test");
+  await expect(page.getByRole("alert")).toHaveText("已取消登录，可以重新尝试。");
+  await expect(page).toHaveURL(/\/$/);
   await page.getByRole("button", { name: "切换为英文", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Sign in with EVE Online", exact: true }),
   ).toBeVisible();
-  expect(new URL(page.url()).searchParams.get("source")).toBe("test");
+  await expect(page).toHaveURL(/\/$/);
   await expect(
     page.getByRole("button", { name: "Switch to Chinese", exact: true }),
   ).toBeVisible();

@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { useState, useDeferredValue } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2, Package } from "lucide-react";
@@ -67,7 +68,7 @@ export function PhysicalFields({
           <div className="growth-reward-row" key={f.fitting_id}>
             <EveImage kind="type" id={f.ship_type_id || "0"} />
             <span>{f.name || `#${f.fitting_id}`}</span>
-            <input
+            <FormInput
               aria-label={msg("{0}数量", f.name || f.fitting_id)}
               type="number"
               min={1}
@@ -161,7 +162,7 @@ export function PhysicalFields({
           <div className="growth-reward-row" key={i.type_id}>
             <EveImage kind="type" id={i.type_id} />
             <span>{i.name || `#${i.type_id}`}</span>
-            <input
+            <FormInput
               aria-label={msg("{0}数量", i.name || i.type_id)}
               type="number"
               min={1}
@@ -195,7 +196,7 @@ export function PhysicalFields({
         ))}
         <label className="welfare-field">
           {msg("搜索奖励物品")}
-          <input
+          <FormInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             maxLength={80}
@@ -232,7 +233,7 @@ export function PhysicalFields({
       </section>
       <label className="welfare-field wide">
         {msg("ISK 奖励")}
-        <input
+        <FormInput
           type="number"
           min={0}
           max={1e12}

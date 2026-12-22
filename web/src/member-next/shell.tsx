@@ -1,4 +1,10 @@
-import { useEffect, useState, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useRef,
+  type FocusEvent,
+  type ReactNode,
+} from "react";
 import { Link, useLocation } from "react-router-dom";
 import { DropdownMenu as Menu } from "radix-ui";
 import {
@@ -18,6 +24,7 @@ import { msg, changeLocale, getLocale } from "@/lib/i18n";
 import { setThemePreference, useThemePreference } from "@/lib/theme";
 import type { MemberNavigation, MemberPage } from "./navigation";
 import { SearchBox, StateBlock } from "./ui";
+import { available, focusItem, moveFocus, plainKey } from "./keyboard";
 
 const themes = [
   { id: "system", name: msg("跟随系统"), icon: Monitor },
@@ -98,13 +105,41 @@ function Sidebar({
     );
   }
   return (
-    <nav id="member-sidebar" className="mn-side" aria-label={msg("主导航")}>
+    <nav
+      id="member-sidebar"
+      className="mn-side"
+      aria-label={msg("主导航")}
+      onKeyDown={(event) => {
+        const { key, target } = event;
+        if (!(target instanceof HTMLElement) || !plainKey(event)) return;
+        if (key === "ArrowRight" && target instanceof HTMLButtonElement) {
+          event.preventDefault();
+          if (target.getAttribute("aria-expanded") === "true")
+            focusItem(target.nextElementSibling?.querySelector("a"));
+          else setOpen(target.dataset.section);
+        } else if (key === "ArrowLeft" || key === "Escape") {
+          const group =
+            target.closest(".mn-nested")?.previousElementSibling ?? target;
+          if (
+            !(group instanceof HTMLButtonElement) ||
+            group.getAttribute("aria-expanded") !== "true"
+          )
+            return;
+          event.preventDefault();
+          setOpen(undefined);
+          focusItem(group);
+        } else {
+          moveFocus(event, "a, button");
+        }
+      }}
+    >
       <div className="mn-sidebody" ref={scroll}>
         <div className="mn-toplinks">{nav.top.map(item)}</div>
         {nav.sections.map((group) => (
           <div key={group.id}>
             <button
               type="button"
+              data-section={group.id}
               aria-expanded={open === group.id}
               aria-controls={"nav-" + group.id}
               onClick={() => setOpen(open === group.id ? undefined : group.id)}
@@ -154,6 +189,39 @@ function AccountPortrait({ src }: { src?: string }) {
   );
 }
 
+function restoreNavigationFocus(event: FocusEvent<HTMLDivElement>) {
+  const { target, currentTarget: shell, relatedTarget } = event;
+  const old = target.closest<HTMLElement>(
+    ".mn-side, .mn-dock, .mn-fold, .mn-back",
+  );
+  if (!old || relatedTarget || available(old)) return;
+  // Only bridge a navigation bar disappearing at the breakpoint. Focus
+  // changes in the content, portals and inputs belong to their owner.
+  queueMicrotask(() => {
+    if (document.activeElement !== document.body || !old.isConnected) return;
+    const next = shell.querySelector<HTMLElement>(
+      old.matches(".mn-side, .mn-fold") ? ".mn-dock" : ".mn-side",
+    );
+    if (!next || !available(next)) {
+      focusItem(shell.querySelector(".mn-fold"));
+      return;
+    }
+    const link =
+      Array.from(next.querySelectorAll("a")).find(
+        (item) =>
+          target instanceof HTMLAnchorElement && item.href === target.href,
+      ) ?? next.querySelector<HTMLAnchorElement>("a[aria-current]");
+    const group = link?.closest(".mn-nested")?.previousElementSibling;
+    focusItem(
+      link && available(link)
+        ? link
+        : group instanceof HTMLButtonElement
+          ? group
+          : next.querySelector("a, button"),
+    );
+  });
+}
+
 export function MemberShell({
   nav,
   title,
@@ -187,7 +255,11 @@ export function MemberShell({
     window.scrollTo(0, 0);
   }, [path, title]);
   return (
-    <div className="mn-shell" data-collapsed={collapsed}>
+    <div
+      className="mn-shell"
+      data-collapsed={collapsed}
+      onBlurCapture={restoreNavigationFocus}
+    >
       <a
         href="#member-main"
         className="mn-skip"
@@ -280,17 +352,45 @@ export function MemberShell({
         </Menu.Root>
       </header>
       <Sidebar key={path} nav={nav} path={path} badge={badge} />
-      <main id="member-main" data-page={path} ref={main} tabIndex={-1}>
+      <main
+        id="member-main"
+        data-page={path}
+        ref={main}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          // Only direct view buttons in a labelled navigation landmark.
+          // Search fields, nested menus and previous/next controls keep their keys.
+          if (!(event.target instanceof HTMLButtonElement)) return;
+          const nav = event.target.parentElement;
+          if (
+            nav?.matches("nav[aria-label]") &&
+            nav.querySelector(
+              ":scope > button[aria-current=page], :scope > button[aria-pressed]",
+            )
+          )
+            moveFocus(event, "button", "horizontal", false, nav);
+        }}
+      >
         {children}
       </main>
-      <nav className="mn-dock" aria-label={msg("主导航")}>
+      <nav
+        className="mn-dock"
+        aria-label={msg("主导航")}
+        onKeyDown={(event) => moveFocus(event, "a", "horizontal")}
+      >
         {tabs.map(([key, label]) => {
           const Icon = nav.byPath.get(key)?.icon ?? Grid2X2;
           return (
             <Link
               to={key}
               key={key}
-              aria-current={key === path ? "page" : undefined}
+              aria-current={
+                key === path
+                  ? "page"
+                  : !top && key === servicePath
+                    ? "location"
+                    : undefined
+              }
               data-active={key === path || (!top && key === servicePath)}
               onClick={(e) => {
                 if (key === path) {
@@ -335,7 +435,10 @@ export function ServiceDirectory({
       {sections.map((g) => (
         <section className="mn-card" key={g.id}>
           <h2>{g.label}</h2>
-          <div className="mn-shortcuts">
+          <div
+            className="mn-shortcuts"
+            onKeyDown={(event) => moveFocus(event, "a", "horizontal")}
+          >
             {g.items.map((p) => (
               <Link to={nav.destination(p)} key={p.id}>
                 <p.icon />

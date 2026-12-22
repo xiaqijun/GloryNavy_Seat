@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useContext, useRef, useState } from "react";
 import {
   Calculator,
@@ -75,7 +76,7 @@ export function LossApproval({
   const parts = loss?.items ?? [];
   return (
     <div className="rv-loss-grid" data-split={!!loss || hasReport}>
-      <div className="rv-overview">
+      <section className="rv-overview" aria-label={msg("补损审查要点")}>
         <section className="rv-ship">
           <div className="rv-picture">
             {typeID && typeID !== "0" ? (
@@ -113,14 +114,15 @@ export function LossApproval({
               {msg("补损核价")}
             </h3>
             {pvp && (
-              <button
+              <Button
+                variant="link"
                 type="button"
                 aria-expanded={pricing}
                 onClick={() => showPricing(!pricing)}
               >
                 {msg("核价明细")}
                 <ChevronDown size={14} />
-              </button>
+              </Button>
             )}
           </div>
           <dl className="rv-pricing">
@@ -177,7 +179,7 @@ export function LossApproval({
         {!pending && (
           <FulfillmentSummary item={item} user={user} manage={manage} />
         )}
-      </div>
+      </section>
       <div className="rv-evidence">
         {hasReport && (
           <BattleReportPanel compare killmailID={km} caseID={item.id} />
@@ -229,7 +231,8 @@ export function LossApproval({
           </li>
         </ol>
         {loss && (
-          <button
+          <Button
+            variant="link"
             type="button"
             className="rv-km"
             onClick={() => {
@@ -242,7 +245,7 @@ export function LossApproval({
             }}
           >
             {msg("查看KM详情")} · #{loss.id}
-          </button>
+          </Button>
         )}
         {error && <p role="alert">{error}</p>}
       </section>

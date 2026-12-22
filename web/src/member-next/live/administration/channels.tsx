@@ -1,4 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { FormChoice } from "@/components/ui/form-choice";
+import { FormInput } from "@/components/ui/form-fields";
+import { DeliveryGrid } from "@/modules/reminder/delivery-grid";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   useIsMutating,
@@ -7,7 +10,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Bot, Mail, Send, Settings2 } from "lucide-react";
-import { msg, getLocale } from "@/lib/i18n";
+import { msg } from "@/lib/i18n";
 import * as mail from "@/modules/reminder/api";
 import * as smtp from "@/modules/reminder/email-api";
 import * as qq from "@/modules/reminder/qq-structure-api";
@@ -32,6 +35,7 @@ import {
 } from "../../ui";
 import { useBusinessParams } from "../operations/params";
 import { Failure, Loading, Refresh } from "../shared";
+import { moveFocus } from "../../keyboard";
 
 type Actor = { user: string; csrf: string };
 export default function Channels({
@@ -75,6 +79,9 @@ export default function Channels({
           role="group"
           aria-label={msg("提醒渠道")}
           className="mn-card mt-channel-choices"
+          onKeyDown={(event) =>
+            moveFocus(event, "button[aria-pressed]", "horizontal")
+          }
         >
           {tabs.map(({ id, label }) => (
             <ChannelChoice
@@ -296,7 +303,7 @@ function EmailForm({
     >
       <label>
         {msg("SMTP 服务器")}
-        <input
+        <FormInput
           value={value.host}
           required={value.enabled}
           onChange={(e) => set({ ...value, host: e.target.value })}
@@ -305,7 +312,7 @@ function EmailForm({
       <div className="ma-actions">
         <label>
           {msg("端口")}
-          <input
+          <FormInput
             type="number"
             required
             min={1}
@@ -329,7 +336,7 @@ function EmailForm({
       </div>
       <label>
         {msg("发件账号")}
-        <input
+        <FormInput
           autoComplete="off"
           value={value.username}
           required={value.enabled}
@@ -338,7 +345,7 @@ function EmailForm({
       </label>
       <label>
         {msg("发件邮箱")}
-        <input
+        <FormInput
           type="email"
           value={value.sender}
           required={value.enabled}
@@ -347,7 +354,7 @@ function EmailForm({
       </label>
       <label>
         {msg("SMTP 授权码")}
-        <input
+        <FormInput
           autoComplete="new-password"
           type="password"
           required={value.enabled && needsSecret}
@@ -389,34 +396,35 @@ function EmailForm({
         </div>
         <div className="reminder-event-grid">
           {available_events.map((e) => (
-            <label key={e.id} className="reminder-toggle">
-              <input
-                type="checkbox"
-                checked={value.events.includes(e.id)}
-                onChange={(ev) =>
-                  set({
-                    ...value,
-                    events: ev.target.checked
-                      ? [...value.events, e.id]
-                      : value.events.filter((id) => id !== e.id),
-                  })
-                }
-              />
+            <FormChoice
+              key={e.id}
+              className="reminder-toggle"
+              type="checkbox"
+              checked={value.events.includes(e.id)}
+              onChange={(isChecked) =>
+                set({
+                  ...value,
+                  events: isChecked
+                    ? [...value.events, e.id]
+                    : value.events.filter((id) => id !== e.id),
+                })
+              }
+            >
               {msg(e.name)}
-            </label>
+            </FormChoice>
           ))}
         </div>
       </fieldset>
       {save.error && <p role="alert">{save.error.message}</p>}
       <div className="ma-row">
-        <label className="reminder-toggle">
-          <input
-            type="checkbox"
-            checked={value.enabled}
-            onChange={(e) => set({ ...value, enabled: e.target.checked })}
-          />
+        <FormChoice
+          className="reminder-toggle"
+          type="switch"
+          checked={value.enabled}
+          onChange={(isChecked) => set({ ...value, enabled: isChecked })}
+        >
           {msg("启用推送")}
-        </label>
+        </FormChoice>
         <Button
           type="submit"
           disabled={
@@ -462,57 +470,48 @@ function DeliveryLog({
       await records.refetch();
     },
   });
-  const headers = group
-    ? [msg("时间"), msg("内容"), msg("状态")]
-    : [
-        msg("时间"),
-        msg("收件人"),
-        msg("提醒类型"),
-        msg("数量"),
-        msg("状态"),
-        msg("操作"),
-      ];
-  const cells = (
-    item: smtp.EmailDelivery | qq.QQStructureDelivery,
-  ): ReactNode[] => {
-    const date = new Date(item.created_at).toLocaleString(getLocale());
-    if ("body" in item)
-      return [
-        date,
-        item.body,
-        msg(states[item.status] ?? "结果待确认") +
+  const rows = records.data?.map((item) => {
+    const common = { id: item.id, createdAt: item.created_at };
+    if ("body" in item) {
+      return {
+        ...common,
+        body: item.body,
+        status:
+          msg(states[item.status] ?? "结果待确认") +
           (item.error_code ? " (" + item.error_code + ")" : ""),
-      ];
-    return [
-      date,
-      item.recipient,
-      msg(events.find((e) => e.id === item.event)?.name ?? "提醒"),
-      item.notice_count,
-      <span key="state">
-        {msg(states[item.state] ?? "结果待确认")}
-        {item.state === "failed" && item.reason === "context_changed" && (
-          <span className="reminder-reason">{msg("收件人或待办已变化")}</span>
-        )}
-      </span>,
-      item.state === "failed" ? (
-        <Button
-          key={item.id}
-          type="button"
-          variant="outline"
-          aria-label={msg("重试发给 {0} 的提醒", item.recipient)}
-          disabled={retry.isPending}
-          onClick={() => retry.mutate(item.id)}
-        >
-          {msg("重试")}
-        </Button>
-      ) : (
-        "—"
+      };
+    }
+    return {
+      ...common,
+      recipient: item.recipient,
+      event: msg(events.find((e) => e.id === item.event)?.name ?? "提醒"),
+      count: item.notice_count,
+      status: (
+        <>
+          {msg(states[item.state] ?? "结果待确认")}
+          {item.state === "failed" && item.reason === "context_changed" && (
+            <span className="reminder-reason">{msg("收件人或待办已变化")}</span>
+          )}
+        </>
       ),
-    ];
-  };
+      action:
+        item.state === "failed" ? (
+          <Button
+            type="button"
+            variant="outline"
+            aria-label={msg("重试发给 {0} 的提醒", item.recipient)}
+            disabled={retry.isPending}
+            onClick={() => retry.mutate(item.id)}
+          >
+            {msg("重试")}
+          </Button>
+        ) : null,
+    };
+  });
+  const label = group ? msg("QQ群发送记录") : msg("邮箱发送记录");
   return (
     <Panel
-      title={group ? msg("QQ群发送记录") : msg("邮箱发送记录")}
+      title={label}
       actions={
         <Refresh
           pending={records.isFetching}
@@ -524,31 +523,10 @@ function DeliveryLog({
         <Failure error={records.error} retry={() => void records.refetch()} />
       ) : records.isPending ? (
         <Loading />
-      ) : !records.data.length ? (
+      ) : !rows?.length ? (
         <StateBlock state="empty" title={msg("暂无发送记录")} />
       ) : (
-        <div className="reminder-table-scroll qq-structure-records">
-          <table className="reminder-table">
-            <thead>
-              <tr>
-                {headers.map((h) => (
-                  <th key={h}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {records.data.map((d) => (
-                <tr key={d.id}>
-                  {cells(d).map((cell, i) => (
-                    <td key={headers[i]} data-label={headers[i]}>
-                      {cell}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DeliveryGrid group={group} label={label} rows={rows} />
       )}
       {retry.error && <p role="alert">{retry.error.message}</p>}
     </Panel>

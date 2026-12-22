@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { PageTitle } from "@/app/page-title";
 import { msg, getLocale } from "@/lib/i18n";
 import { useState } from "react";
@@ -303,7 +304,7 @@ export function RatioEditor({
         }}
       >
         <label htmlFor="market-ratio-input">{msg("统一比例 / %")}</label>
-        <input
+        <FormInput
           id="market-ratio-input"
           inputMode="decimal"
           value={ratio}

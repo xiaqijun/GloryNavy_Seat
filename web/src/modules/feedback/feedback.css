@@ -383,7 +383,8 @@
   height: 100%;
   object-fit: contain;
 }
-.feedback-image-draft > button {
+.feedback-image-draft > button,
+.feedback-image-draft > button[data-slot][data-variant] {
   position: absolute;
   top: 0;
   right: 0;

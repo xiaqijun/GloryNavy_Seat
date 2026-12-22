@@ -20,6 +20,29 @@ import { warmNavigationPages } from "@/app/navigation-warmup";
 import { queryClient } from "@/lib/query";
 import "./macos-workspace.css";
 
+export function SessionRecovery({
+  session,
+}: {
+  session: Pick<ReturnType<typeof useSession>, "isFetching" | "refetch">;
+}) {
+  return (
+    <main className="session-recovery">
+      <div className="error-panel" role="alert">
+        <p id="session-error">{msg("登录状态暂不可用，请重试。")}</p>
+        <IconAction
+          autoFocus
+          aria-describedby="session-error"
+          label={msg("重试登录状态")}
+          disabled={session.isFetching}
+          onClick={() => void session.refetch()}
+        >
+          <RefreshCw aria-hidden="true" />
+        </IconAction>
+      </div>
+    </main>
+  );
+}
+
 export default function MemberApp() {
   const memberSession = useSession(true);
   const catalog = useQuery({
@@ -100,21 +123,7 @@ export default function MemberApp() {
   }, [pathname]);
   if (pathname === "/login")
     return <Navigate to={{ pathname: "/", search: loginErrorSearch(location.search) }} replace />;
-  if (memberSession.isError)
-    return (
-      <main className="session-recovery">
-        <div className="error-panel" role="alert">
-          <p>{msg("登录状态暂不可用，请重试。")}</p>
-          <IconAction
-            label={msg("重试登录状态")}
-            disabled={memberSession.isFetching}
-            onClick={() => void memberSession.refetch()}
-          >
-            <RefreshCw aria-hidden="true" />
-          </IconAction>
-        </div>
-      </main>
-    );
+  if (memberSession.isError) return <SessionRecovery session={memberSession} />;
   if (!memberSession.data) return <p role="status">{msg("正在检查登录状态")}</p>;
   if (!memberSession.data.session) {
     // Do not forward member filters or object IDs to the public landing page.

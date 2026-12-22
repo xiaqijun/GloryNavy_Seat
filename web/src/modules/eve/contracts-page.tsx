@@ -1,7 +1,8 @@
+import { Button } from "@/components/ui/button";
 import { PageTitle } from "@/app/page-title";
 import { SearchInput } from "@/components/search-input";
 import { normalizeSearch, useSearchDraft } from "@/lib/use-search-draft";
-import { getLocale, msg } from "@/lib/i18n";
+import { msg } from "@/lib/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -17,11 +18,14 @@ import {
   MapPin,
   Package,
   RefreshCw,
+  RotateCcw,
+  Rows3,
   Search,
+  SlidersHorizontal,
   Truck,
   UserRound,
 } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -48,6 +52,7 @@ import {
 import "./contracts.css";
 import { ContractExportButton } from "./contract-export-button";
 import { contractDetailQuery, contractListQuery } from "./contracts-queries";
+import { FormSelect } from "@/components/ui/form-select";
 import { Select } from "@/components/ui/select";
 
 function Feedback({
@@ -83,14 +88,26 @@ export default function ContractsPage() {
   return <ContractWorkspace user={session.data.session.user_id} />;
 }
 type ContractTools = (contract: Contract, owner: Owner) => ReactNode;
+export type ContractRowsProps = {
+  items: Contract[];
+  preload: (id: string) => void;
+  open: (id: string) => void;
+};
+
 export function ContractWorkspace({
   user,
   tools,
+  rows,
   detailPanel: Panel,
 }: {
   user: string;
   tools?: ContractTools;
-  detailPanel?: ComponentType<{ title: string; close: () => void; children: ReactNode }>;
+  rows?: ComponentType<ContractRowsProps>;
+  detailPanel?: ComponentType<{
+    title: string;
+    close: () => void;
+    children: ReactNode;
+  }>;
 }) {
   const [params, setParams] = useSearchParams();
   const member = params.get("member") ?? "";
@@ -150,7 +167,11 @@ export function ContractWorkspace({
     />
   );
   return (
-    <div className="contracts-page" data-detail={standalone} data-member={!!member}>
+    <div
+      className="contracts-page"
+      data-detail={standalone}
+      data-member={!!member}
+    >
       <PageTitle>{contract ? msg("合同详情") : msg("合同")}</PageTitle>
       {(standalone || member) && (
         <div className="page-heading contract-page-title">
@@ -194,48 +215,73 @@ export function ContractWorkspace({
                     key={k}
                     type="button"
                     aria-pressed={kind === k}
+                    aria-label={
+                      k === "character" ? msg("个人合同") : msg("军团合同")
+                    }
                     onClick={() =>
                       kind !== k && changeScope({ kind: k, owner: "" })
                     }
                   >
-                    {k === "character" ? (
+                    {rows ? null : k === "character" ? (
                       <UserRound size={17} />
                     ) : (
                       <Building2 size={17} />
                     )}
                     <span>
-                      {k === "character" ? msg("个人合同") : msg("军团合同")}
+                      {rows
+                        ? k === "character"
+                          ? msg("个人")
+                          : msg("军团")
+                        : k === "character"
+                          ? msg("个人合同")
+                          : msg("军团合同")}
                     </span>
                   </button>
                 ))}
               </div>
               {choices.length > 0 && (
                 <div className="contract-owner">
-                  {kind === "character" ? <AccountCharacterSelect
-                    label={msg("查看角色")}
-                    value={owner?.id ?? ""}
-                    onChange={(id) => changeScope({ owner: id })}
-                    characters={choices.map((o) => ({ id: o.id, name: o.name || o.id, account_id: "current" }))}
-                  /> : <Select
-                    label={
-                      kind === "character" ? msg("查看角色") : msg("查看军团")
-                    }
-                    value={owner?.id ?? ""}
-                    onValueChange={(id) =>
-                      changeScope({ owner: id })
-                    }
-                    options={choices.map((o) => ({
-                      value: o.id,
-                      label: o.name || o.id,
-                      leading: (
-                        <EveImage
-                          id={o.id}
-                          kind={o.kind}
-                          className="contract-select-avatar"
-                        />
-                      ),
-                    }))}
-                  />}
+                  {kind === "character" && !rows ? (
+                    <AccountCharacterSelect
+                      label={msg("查看角色")}
+                      value={owner?.id ?? ""}
+                      onChange={(id) => changeScope({ owner: id })}
+                      characters={choices.map((o) => ({
+                        id: o.id,
+                        name: o.name || o.id,
+                        account_id: "current",
+                      }))}
+                    />
+                  ) : kind === "character" ? (
+                    <FormSelect
+                      required
+                      label={msg("查看角色")}
+                      placeholder={msg("请选择角色")}
+                      value={owner?.id ?? ""}
+                      onValueChange={(id) => changeScope({ owner: id })}
+                      options={choices.map((o) => ({
+                        value: o.id,
+                        label: o.name || o.id,
+                      }))}
+                    />
+                  ) : (
+                    <Select
+                      label={msg("查看军团")}
+                      value={owner?.id ?? ""}
+                      onValueChange={(id) => changeScope({ owner: id })}
+                      options={choices.map((o) => ({
+                        value: o.id,
+                        label: o.name || o.id,
+                        leading: rows ? undefined : (
+                          <EveImage
+                            id={o.id}
+                            kind={o.kind}
+                            className="contract-select-avatar"
+                          />
+                        ),
+                      }))}
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -273,11 +319,14 @@ export function ContractWorkspace({
               user={user}
               params={params}
               patch={patch}
-              grouped={!!tools}
+              rows={rows}
             />
           )}
           {Panel && detail && (
-            <Panel title={msg("合同详情")} close={() => patch({ contract: "" })}>
+            <Panel
+              title={msg("合同详情")}
+              close={() => patch({ contract: "" })}
+            >
               {detail}
             </Panel>
           )}
@@ -401,16 +450,17 @@ function ContractList({
   user,
   params,
   patch,
-  grouped,
+  rows: Rows,
 }: {
   owner: Owner;
   user: string;
   params: URLSearchParams;
   patch: (v: Record<string, string>) => void;
-  grouped?: boolean;
+  rows?: ComponentType<ContractRowsProps>;
 }) {
-  const issueDay = (c: Contract) => Number.isFinite(Date.parse(c.date_issued))
-    ? new Date(c.date_issued).toLocaleDateString(getLocale()) : "—";
+  const grouped = !!Rows;
+  const [compact, setCompact] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const search = params.get("q") ?? "";
   const type = params.get("type") ?? "";
   const status = params.get("status") ?? "";
@@ -422,6 +472,32 @@ function ContractList({
       .filter((v) => /^[1-9]\d*$/.test(v)),
   ];
   const query = useQuery(contractListQuery(user, owner, params));
+  const pageKey = JSON.stringify([
+    user,
+    params.get("member"),
+    search,
+    type,
+    status,
+    params.get("before"),
+  ]);
+  const table = useRef<HTMLDivElement>(null);
+  const paging = useRef(false);
+  useLayoutEffect(() => {
+    if (!paging.current || query.isPending) return;
+    paging.current = false;
+    const target = table.current?.querySelector<HTMLButtonElement>(
+      '[role="rowheader"] button',
+    );
+    if (
+      target &&
+      !params.has("contract") &&
+      (document.activeElement === document.body ||
+        document.activeElement?.closest(".contract-pager"))
+    ) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "nearest" });
+    }
+  }, [pageKey, params, query.isPending]);
   const filters = useQuery({
     queryKey: ["eve", "contracts", "filters", user, owner.kind, owner.id],
     queryFn: ({ signal }) => getContractFilterOptions(owner, signal),
@@ -432,7 +508,8 @@ function ContractList({
     .map((value) => ({
       value,
       label: contractTypes[value],
-      group: value === "loan" || value === "unknown" ? msg("兼容数据") : undefined,
+      group:
+        value === "loan" || value === "unknown" ? msg("兼容数据") : undefined,
     }));
   const statuses = Object.entries(contractStatuses)
     .filter(([value]) => filters.data?.statuses.includes(value))
@@ -453,121 +530,245 @@ function ContractList({
   const update = (values: Record<string, string>) => {
     patch({ ...values, before: "", trail: "" });
   };
-  return (
-    <Card className="contract-list-card py-0">
-      <div className="contract-toolbar">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const next = normalizeSearch(draft);
-            setDraft(next);
-            update({ q: next });
+  const toolbar = (
+    <div className="contract-toolbar" data-expanded={showFilters}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const next = normalizeSearch(draft);
+          setDraft(next);
+          update({ q: next });
+        }}
+      >
+        <label className="sr-only" htmlFor="contract-search">
+          {msg("搜索合同")}{" "}
+        </label>
+        <SearchInput
+          id="contract-search"
+          clearable={!!search}
+          onClear={() => {
+            setDraft("");
+            update({ q: "" });
           }}
-        >
-          <label className="sr-only" htmlFor="contract-search">
-            {msg("搜索合同")}{" "}
-          </label>
-          <SearchInput
-            id="contract-search"
-            clearable={!!search}
-            onClear={() => { setDraft(""); update({ q: "" }); }}
-            placeholder={msg("编号 / 描述 / 物品 / 合同双方")}
-            value={draft}
-            maxLength={100}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <IconAction label={msg("搜索合同")} type="submit">
-            <Search />
-          </IconAction>
-        </form>
-        <Select
-          className="contract-type-select"
-          label={msg("合同类型")}
-          value={type}
-          placeholder={Object.hasOwn(contractTypes, type) ? contractTypes[type] : msg("全部类型")}
-          disabled={filters.isPending && !type}
-          onValueChange={(value) => update({ type: value })}
-          options={[{ value: "", label: msg("全部类型") }, ...types]}
+          placeholder={
+            grouped
+              ? msg("编号、描述、物品或合同双方")
+              : msg("编号 / 描述 / 物品 / 合同双方")
+          }
+          value={draft}
+          maxLength={100}
+          onChange={(e) => setDraft(e.target.value)}
         />
-        <Select
-          className="contract-status-select"
-          label={msg("合同状态")}
-          value={status}
-          placeholder={Object.hasOwn(contractStatuses, status) ? contractStatuses[status] : msg("全部状态")}
-          disabled={filters.isPending && !status}
-          onValueChange={(value) => update({ status: value })}
-          options={[{ value: "", label: msg("全部状态") }, ...statuses]}
-        />
-        <IconAction
-          label={msg("刷新合同列表")}
-          className="contract-refresh"
-          disabled={query.isFetching}
-          aria-busy={query.isFetching}
-          onClick={() => {
-            void query.refetch();
-            void filters.refetch();
-          }}
-        >
-          <RefreshCw />
+        <IconAction label={msg("搜索合同")} type="submit">
+          <Search />
         </IconAction>
-        <ContractExportButton
-          key={`${user}:${owner.kind}:${owner.id}:${new URLSearchParams({ q: search, type, status })}`}
-          owner={owner}
-          filters={new URLSearchParams({ q: search, type, status }).toString()}
-          disabled={query.isPending || query.isError || (!!grouped && !query.data?.items.length)}
-        />
-        {filters.isError && !query.isError && (
-          <p className="contract-filter-feedback" role="status">{msg("合同筛选选项暂不可用，请刷新重试")}</p>
-        )}
-      </div>
-      {query.isPending ? (
-        <Feedback text={msg("正在读取合同")} />
-      ) : query.isError ? (
-        <Feedback error={query.error} retry={() => void query.refetch()} />
-      ) : (
+      </form>
+      {grouped && (
+        <IconAction
+          className="sv-filters"
+          label={msg("筛选合同")}
+          aria-expanded={showFilters}
+          data-active={!!(type || status)}
+          onClick={() => setShowFilters(!showFilters)}
+        >
+          <SlidersHorizontal />
+        </IconAction>
+      )}
+      <Select
+        className="contract-type-select"
+        label={msg("合同类型")}
+        value={type}
+        placeholder={
+          Object.hasOwn(contractTypes, type)
+            ? contractTypes[type]
+            : msg("全部类型")
+        }
+        disabled={filters.isPending && !type}
+        onValueChange={(value) => update({ type: value })}
+        options={[{ value: "", label: msg("全部类型") }, ...types]}
+      />
+      <Select
+        className="contract-status-select"
+        label={msg("合同状态")}
+        value={status}
+        placeholder={
+          Object.hasOwn(contractStatuses, status)
+            ? contractStatuses[status]
+            : msg("全部状态")
+        }
+        disabled={filters.isPending && !status}
+        onValueChange={(value) => update({ status: value })}
+        options={[{ value: "", label: msg("全部状态") }, ...statuses]}
+      />
+      {grouped && (
         <>
-          {query.data.items.length === 0 ? (
-            <Feedback
-              text={
-                search || type || status
-                  ? msg("没有匹配的合同")
-                  : msg("暂无已同步合同")
-              }
-            />
-          ) : (
-            <div
-              className="contract-table"
-              role="table"
-              aria-label={msg("合同列表")}
+          {(draft || search || type || status) && (
+            <IconAction
+              className="sv-clear"
+              label={msg("重置合同筛选")}
+              onClick={() => {
+                setDraft("");
+                update({ q: "", type: "", status: "" });
+              }}
             >
-              <div className="contract-table-head" role="row">
-                {[
-                  msg("合同"),
-                  msg("交易方向"),
-                  msg("发起方"),
-                  msg("接收人"),
-                  msg("金额 · ISK"),
-                  msg("到期时间"),
-                  "",
-                ].map((label, i) => (
-                  <span key={i} role="columnheader">
-                    {label || <span className="sr-only">{msg("操作")}</span>}
-                  </span>
-                ))}
-              </div>
-              {query.data.items.map((c, i) => (
-                <Fragment key={c.id}>
-                {grouped && (i === 0 || issueDay(query.data.items[i-1]) !== issueDay(c)) && (
-                  <div role="row" className="sv-issue"><span role="rowheader">{issueDay(c)}</span></div>
-                )}
-                <div className="contract-table-row" role="row">
-                  <div role="cell" className="contract-subject">
-                    <span className="contract-type-icon">
-                      <TypeIcon type={c.type} />
+              <RotateCcw />
+            </IconAction>
+          )}
+          <IconAction
+            className="sv-density"
+            label={msg("紧凑行距")}
+            aria-pressed={compact}
+            onClick={() => setCompact(!compact)}
+          >
+            <Rows3 />
+          </IconAction>
+        </>
+      )}
+      <IconAction
+        label={msg("刷新合同列表")}
+        className="contract-refresh"
+        disabled={query.isFetching}
+        aria-busy={query.isFetching}
+        onClick={() => {
+          void query.refetch();
+          void filters.refetch();
+        }}
+      >
+        <RefreshCw />
+      </IconAction>
+      <ContractExportButton
+        key={`${user}:${owner.kind}:${owner.id}:${new URLSearchParams({ q: search, type, status })}`}
+        owner={owner}
+        filters={new URLSearchParams({ q: search, type, status }).toString()}
+        disabled={
+          query.isPending ||
+          query.isError ||
+          (grouped && !query.data?.items.length)
+        }
+      />
+      {filters.isError && !query.isError && (
+        <p className="contract-filter-feedback" role="status">
+          {msg("合同筛选选项暂不可用，请刷新重试")}
+        </p>
+      )}
+    </div>
+  );
+  return (
+    <>
+      {grouped && toolbar}
+      <Card className="contract-list-card py-0">
+        {!grouped && toolbar}
+        {query.isPending ? (
+          <Feedback text={msg("正在读取合同")} />
+        ) : query.isError ? (
+          <Feedback error={query.error} retry={() => void query.refetch()} />
+        ) : query.data.items.length === 0 ? (
+          <Feedback
+            text={
+              search || type || status
+                ? msg("没有匹配的合同")
+                : msg("暂无已同步合同")
+            }
+          />
+        ) : (
+          <div
+            key={pageKey}
+            ref={table}
+            className="contract-table"
+            data-compact={compact}
+            role="table"
+            aria-label={msg("合同列表")}
+          >
+            {Rows ? (
+              <Rows
+                items={query.data.items}
+                preload={warmDetail}
+                open={(id) =>
+                  patch({ kind: owner.kind, owner: owner.id, contract: id })
+                }
+              />
+            ) : (
+              <>
+                <div className="contract-table-head" role="row">
+                  {[
+                    msg("合同"),
+                    msg("交易方向"),
+                    msg("发起方"),
+                    msg("接收人"),
+                    msg("金额 · ISK"),
+                    msg("到期时间"),
+                    "",
+                  ].map((label, i) => (
+                    <span key={i} role="columnheader">
+                      {label || <span className="sr-only">{msg("操作")}</span>}
                     </span>
-                    <div>
-                      <button
-                        className="contract-title-link"
+                  ))}
+                </div>
+                {query.data.items.map((c) => (
+                  <div className="contract-table-row" key={c.id} role="row">
+                    <div role="cell" className="contract-subject">
+                      <span className="contract-type-icon">
+                        <TypeIcon type={c.type} />
+                      </span>
+                      <div>
+                        <Button
+                          variant="link"
+                          className="contract-title-link"
+                          onPointerEnter={() => warmDetail(c.id)}
+                          onFocus={() => warmDetail(c.id)}
+                          onClick={() =>
+                            patch({
+                              kind: owner.kind,
+                              owner: owner.id,
+                              contract: c.id,
+                            })
+                          }
+                        >
+                          {title(c)}
+                        </Button>
+                        <div className="contract-row-meta">
+                          <span>#{c.id}</span>
+                          <span>{contractTypes[c.type] ?? c.type}</span>
+                          <Status value={c.status} />
+                        </div>
+                      </div>
+                    </div>
+                    <div role="cell" className="contract-row-trade">
+                      <TradeDirection value={c.trade_direction} />
+                    </div>
+                    <div role="cell" className="contract-issuer">
+                      <span className="contract-mobile-label">
+                        {msg("发起方")}
+                      </span>
+                      <Person entity={c.issuer} />
+                    </div>
+                    <div role="cell" className="contract-recipient">
+                      <span className="contract-mobile-label">
+                        {msg("接收人")}
+                      </span>
+                      <Recipient contract={c} />
+                    </div>
+                    <div role="cell" className="contract-row-amount">
+                      <span className="contract-mobile-label">
+                        {c.type === "courier" ? msg("报酬") : msg("金额")}
+                      </span>
+                      <strong>
+                        <NumberText
+                          value={c.type === "courier" ? c.reward : c.price}
+                        />
+                      </strong>
+                      {c.type === "courier" && <small>{msg("报酬")}</small>}
+                    </div>
+                    <time
+                      role="cell"
+                      className="contract-expiry"
+                      dateTime={c.date_expired}
+                    >
+                      {contractDate(c.date_expired)}
+                    </time>
+                    <div role="cell" className="contract-row-action">
+                      <IconAction
+                        label={msg("查看合同 {0}", c.id)}
                         onPointerEnter={() => warmDetail(c.id)}
                         onFocus={() => warmDetail(c.id)}
                         onClick={() =>
@@ -578,76 +779,21 @@ function ContractList({
                           })
                         }
                       >
-                        {title(c)}
-                      </button>
-                      {grouped && c.summary && c.summary !== title(c) && (
-                        <div className="sv-summary">{c.summary}</div>
-                      )}
-                      <div className="contract-row-meta">
-                        <span>#{c.id}</span>
-                        <span>{contractTypes[c.type] ?? c.type}</span>
-                        <Status value={c.status} />
-                      </div>
+                        <ArrowRight />
+                      </IconAction>
                     </div>
                   </div>
-                  <div role="cell" className="contract-row-trade">
-                    <TradeDirection value={c.trade_direction} />
-                  </div>
-                  <div role="cell" className="contract-issuer">
-                    <span className="contract-mobile-label">
-                      {msg("发起方")}
-                    </span>
-                    <Person entity={c.issuer} />
-                  </div>
-                  <div role="cell" className="contract-recipient">
-                    <span className="contract-mobile-label">
-                      {msg("接收人")}
-                    </span>
-                    <Recipient contract={c} />
-                  </div>
-                  <div role="cell" className="contract-row-amount">
-                    <span className="contract-mobile-label">
-                      {c.type === "courier" ? msg("报酬") : msg("金额")}
-                    </span>
-                    <strong>
-                      <NumberText
-                        value={c.type === "courier" ? c.reward : c.price}
-                      />
-                    </strong>
-                    {c.type === "courier" && <small>{msg("报酬")}</small>}
-                  </div>
-                  <time
-                    role="cell"
-                    className="contract-expiry"
-                    dateTime={c.date_expired}
-                  >
-                    {contractDate(c.date_expired)}
-                  </time>
-                  <div role="cell" className="contract-row-action">
-                    <IconAction
-                      label={msg("查看合同 {0}", c.id)}
-                      onPointerEnter={() => warmDetail(c.id)}
-                      onFocus={() => warmDetail(c.id)}
-                      onClick={() =>
-                        patch({
-                          kind: owner.kind,
-                          owner: owner.id,
-                          contract: c.id,
-                        })
-                      }
-                    >
-                      <ArrowRight />
-                    </IconAction>
-                  </div>
-                </div>
-                </Fragment>
-              ))}
-            </div>
-          )}
+                ))}
+              </>
+            )}
+          </div>
+        )}
+        {(grouped || query.isSuccess) && (
           <Pager
             index={cursors.length}
-            next={!!query.data.next_cursor}
+            next={query.isSuccess && !!query.data.next_cursor}
             back={() => {
+              paging.current = grouped;
               const previous = cursors.slice(0, -1);
               patch({
                 before: previous.at(-1) ?? "",
@@ -655,15 +801,17 @@ function ContractList({
               });
             }}
             forward={() => {
+              if (!query.isSuccess || !query.data.next_cursor) return;
+              paging.current = grouped;
               patch({
                 before: query.data.next_cursor,
                 trail: [...cursors.slice(1), query.data.next_cursor].join(","),
               });
             }}
           />
-        </>
-      )}
-    </Card>
+        )}
+      </Card>
+    </>
   );
 }
 function ContractDetail({

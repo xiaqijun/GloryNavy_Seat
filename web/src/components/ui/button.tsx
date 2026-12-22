@@ -2,6 +2,7 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { Slot } from "radix-ui";
+import { ActionControl } from "./action-context";
 
 type ButtonVariant = "default" | "destructive" | "outline" | "secondary" | "ghost" | "link";
 
@@ -27,17 +28,30 @@ const buttonSizes = cva(
   },
 );
 
+export type ButtonProps = React.ComponentProps<"button"> &
+  VariantProps<typeof buttonSizes> & {
+    variant?: ButtonVariant | null;
+    asChild?: boolean;
+  };
+
 function Button({
   className,
   variant = "default",
   size = "default",
   asChild = false,
   ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonSizes> & {
-    variant?: ButtonVariant | null;
-    asChild?: boolean;
-  }) {
+}: ButtonProps) {
+  const member = React.useContext(ActionControl);
+  if (member && !asChild) {
+    return (
+      <member.Button
+        {...props}
+        variant={variant}
+        size={size}
+        className={className}
+      />
+    );
+  }
   const Comp = asChild ? Slot.Root : "button";
 
   return (
@@ -45,7 +59,7 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonSizes({ size, className }))}
+      className={cn(buttonSizes({ size, className }), member && "mn-button")}
       {...props}
     />
   );

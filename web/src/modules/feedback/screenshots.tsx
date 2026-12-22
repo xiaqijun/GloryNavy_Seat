@@ -103,14 +103,16 @@ export function ScreenshotPicker({
           {value.images.map((image, i) => (
             <div className="feedback-image-draft" key={i}>
               <ScreenshotPreview file={image} index={i} />
-              <button
+              <Button
+                variant="ghost"
+                size="icon"
                 type="button"
                 aria-label={msg("移除截图 {0}", i + 1)}
                 disabled={disabled || value.busy}
                 onClick={() => value.remove(i)}
               >
                 <X size={18} />
-              </button>
+              </Button>
             </div>
           ))}
         </div>

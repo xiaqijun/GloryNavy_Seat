@@ -293,6 +293,7 @@ export default function Loyalty({ user }: { user: string }) {
         !offers.isError && (
           <DataTable
             label={msg("兑换项目")}
+            minWidth={830}
             rows={rows.slice((current - 1) * size, current * size)}
             total={rows.length}
             page={current}

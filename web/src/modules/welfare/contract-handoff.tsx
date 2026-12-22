@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ function CopyField({
     <div className={`welfare-contract-copy${wide ? " wide" : ""}`}>
       <label>
         {label}
-        <input
+        <FormInput
           readOnly
           value={value}
           onFocus={(e) => e.currentTarget.select()}

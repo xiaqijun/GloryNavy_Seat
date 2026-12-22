@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw } from "lucide-react";
@@ -77,7 +78,7 @@ export function BattleReportPanel({ killmailID, caseID, corporationID, character
       </div>
     </> : <div className="welfare-battle-state" role="status">
       <span>{msg(loading ? "正在生成战报摘要" : "战报摘要暂不可用")}</span>
-      {!loading && <button type="button" onClick={() => void q.refetch()} disabled={q.isFetching}><RefreshCw size={14} aria-hidden="true" />{msg("重试")}</button>}
+      {!loading && <Button variant="link" type="button" onClick={() => void q.refetch()} disabled={q.isFetching}><RefreshCw size={14} aria-hidden="true" />{msg("重试")}</Button>}
     </div>}
   </section>;
 }

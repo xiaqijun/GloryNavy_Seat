@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { getLocale, msg } from "@/lib/i18n";
+import { FormSelect } from "@/components/ui/form-select";
 import { getContracts, type Contract, type Owner } from "@/modules/eve/contracts-api";
 import { CollateralItems } from "./case-detail";
 import * as api from "./api";
@@ -32,7 +33,19 @@ export function CollateralDelivery({ csrf, userId, request, haircut, close, save
   }}>
     <p className="loan-dialog-note">{msg("选择已完成的交付合同，系统会核对物品与数量并自动估值。")}</p>
     <CollateralItems items={request.items} />
-    {contracts.isPending ? <p role="status">{msg("正在读取合同")}</p> : contracts.isError ? <p role="alert">{contracts.error.message}</p> : contracts.data?.length ? <label>{msg("交付合同")}<select value={selected} onChange={e => setSelected(e.target.value)} required autoFocus><option value="" disabled>{msg("请选择已完成合同")}</option>{contracts.data.map(c => <option key={c.id} value={c.id}>#{c.id} · {c.title || new Date(c.date_completed).toLocaleDateString(getLocale())}</option>)}</select></label> : <p role="status">{msg("暂无匹配方向的已完成合同。请完成游戏交付，等待合同同步后刷新。")}</p>}
+    {contracts.isPending ? <p role="status">{msg("正在读取合同")}</p> : contracts.isError ? <p role="alert">{contracts.error.message}</p> : contracts.data?.length ? <label>{msg("交付合同")}<FormSelect
+      label={msg("交付合同")}
+      value={selected}
+      onValueChange={setSelected}
+      required
+      autoFocus
+      searchable
+      placeholder={msg("请选择已完成合同")}
+      options={contracts.data.map((c) => ({
+        value: c.id,
+        label: `#${c.id} · ${c.title || new Date(c.date_completed).toLocaleDateString(getLocale())}`,
+      }))}
+    /></label> : <p role="status">{msg("暂无匹配方向的已完成合同。请完成游戏交付，等待合同同步后刷新。")}</p>}
     <Button type="button" variant="outline" disabled={busy || contracts.isFetching} onClick={() => void contracts.refetch()}>{msg("刷新合同")}</Button>
     {error && <p role="alert">{error}</p>}
   </FormDialog>;

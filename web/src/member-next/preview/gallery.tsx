@@ -15,6 +15,10 @@ import {
 } from "../ui";
 import { RecordList } from "./records";
 import type { Sample } from "./examples";
+import FeedbackType from "./feedback-type";
+import { FormTextArea } from "@/components/ui/form-fields";
+import { ActionExamples } from "./action-examples";
+import { FieldExamples } from "./field-examples";
 
 const pages = [
   { id: "records", label: msg("列表与表格") },
@@ -36,19 +40,23 @@ function FormExamples() {
   const [edit, open] = useState(false),
     [discard, ask] = useState(false);
   const [title, setTitle] = useState(""),
-    [kind, pick] = useState("bug");
+    [kind, pick] = useState("bug"),
+    [details, describe] = useState("");
   const [error, issue] = useState("");
   const reset = () => {
     setTitle("");
+    describe("");
     pick("bug");
     issue("");
     open(false);
     ask(false);
   };
-  const close = () => (title || kind !== "bug" ? ask(true) : reset());
+  const close = () =>
+    title || details || kind !== "bug" ? ask(true) : reset();
   return (
     <Panel title={msg("意见反馈")}>
       <div className="mn-options">
+        <FeedbackType options={types} value={kind} onChange={pick} />
         <Button onClick={() => open(true)}>{msg("提交反馈")}</Button>
         <Button
           variant="outline"
@@ -80,7 +88,9 @@ function FormExamples() {
               e.preventDefault();
               if (!title.trim()) {
                 issue(msg("请填写标题"));
-                e.currentTarget.querySelector("input")?.focus();
+                e.currentTarget
+                  .querySelector<HTMLInputElement>("input[required]")
+                  ?.focus();
                 return;
               }
               reset();
@@ -107,6 +117,15 @@ function FormExamples() {
                 issue("");
               }}
             />
+            <label className="mn-field">
+              {msg("详细描述")}
+              <FormTextArea
+                value={details}
+                rows={4}
+                maxLength={6000}
+                onChange={(event) => describe(event.target.value)}
+              />
+            </label>
           </form>
         </Modal>
       )}
@@ -165,7 +184,11 @@ export function Gallery({ rows }: { rows: Sample[] }) {
       {tab === "records" ? (
         <RecordList rows={rows} />
       ) : tab === "forms" ? (
-        <FormExamples />
+        <>
+          <FormExamples />
+          <FieldExamples />
+          <ActionExamples />
+        </>
       ) : (
         <States />
       )}

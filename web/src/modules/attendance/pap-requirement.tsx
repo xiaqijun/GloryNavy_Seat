@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { lazy, Suspense, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Award, Check, RefreshCw, Settings2 } from "lucide-react";
@@ -274,7 +275,7 @@ export function PAPRequirement({
           >
             <label>
               {msg("每人每月最低联盟 PAP")}
-              <input
+              <FormInput
                 type="number"
                 min={1}
                 max={100000}

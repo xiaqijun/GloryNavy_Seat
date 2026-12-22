@@ -20,13 +20,14 @@ import {
   Facts,
   Panel,
   Segments,
-  Select,
   StateBlock,
   Status,
   type Tone,
 } from "../ui";
 import type { MemberNavigation } from "../navigation";
 import { phoneQuery } from "../navigation";
+import { dayAfter, localDay, usePeriod } from "../live/period";
+import { PeriodControl } from "../live/period-control";
 
 import { labels, type Sample } from "./examples";
 const number = (n: number) => n.toLocaleString(getLocale());
@@ -92,7 +93,7 @@ export function RecordRow({
   hidden?: boolean;
 }) {
   return (
-    <button className="mn-record" onClick={open}>
+    <button className="mn-record" data-grid-action="open" onClick={open}>
       <Mark icon={r.icon} tone={r.tone} />
       <span>
         <b>{r.label}</b>
@@ -115,25 +116,36 @@ const history = [
   7.58, 7.65, 7.6, 7.74, 7.91, 7.83, 7.95, 8.13, 7.99, 8.05, 7.96, 8.11, 8.18,
   8.21, 8.37, 8.34, 8.36254,
 ];
-function BalanceChart({ days }: { days: number }) {
-  const samples = history.slice(-days);
-  const min = Math.min(...samples),
-    max = Math.max(...samples);
+function BalanceChart({
+  samples,
+  first,
+}: {
+  samples: number[];
+  first: string;
+}) {
+  const days = samples.length;
+  const min = Math.min(...samples);
+  const max = Math.max(...samples);
+  const middle = (min + max) / 2;
+  const span = Math.max(max - min, 0.02);
   const path = samples
     .map(
       (n, i) =>
         (i ? "L" : "M") +
-        ((i * 600) / (days - 1)).toFixed(2) +
+        ((i * 600) / Math.max(days - 1, 1)).toFixed(2) +
         " " +
-        (135 - (120 * (n - min)) / (max - min)).toFixed(1),
+        (75 - (120 * (n - middle)) / span).toFixed(1),
     )
     .join(" ");
+  const format = new Intl.DateTimeFormat(getLocale(), {
+    month: "2-digit",
+    day: "2-digit",
+  });
   const date = (i: number) =>
-    new Intl.DateTimeFormat(getLocale(), {
-      timeZone: "Asia/Shanghai",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(Date.UTC(2026, 11, 15 - days + i));
+    format.format(new Date(dayAfter(first, i) + "T12:00:00"));
+  const ticks = new Set(
+    [0, 1 / 3, 2 / 3, 1].map((i) => Math.round((days - 1) * i)),
+  );
   return (
     <div
       className="mn-trend"
@@ -141,7 +153,7 @@ function BalanceChart({ days }: { days: number }) {
       aria-label={msg("钱包余额趋势，{0} 至 {1}", date(0), date(days - 1))}
     >
       <div className="mn-axis">
-        {[max, (min + max) / 2, min].map((n) => (
+        {[middle + span / 2, middle, middle - span / 2].map((n) => (
           <span key={n}>{n.toFixed(2)}B</span>
         ))}
       </div>
@@ -161,19 +173,25 @@ function BalanceChart({ days }: { days: number }) {
             vectorEffect="non-scaling-stroke"
           />
         ))}
-        <path d={path + "L600 150H0Z"} fill="url(#balance-fill)" />
-        <path
-          d={path}
-          stroke="currentColor"
-          fill="none"
-          vectorEffect="non-scaling-stroke"
-          strokeWidth="2.3"
-          strokeLinejoin="round"
-        />
+        {days === 1 ? (
+          <circle cx="300" cy="75" r="4" fill="currentColor" />
+        ) : (
+          <>
+            <path d={path + "L600 150H0Z"} fill="url(#balance-fill)" />
+            <path
+              d={path}
+              stroke="currentColor"
+              fill="none"
+              vectorEffect="non-scaling-stroke"
+              strokeWidth="2.3"
+              strokeLinejoin="round"
+            />
+          </>
+        )}
       </svg>
       <div className="mn-dates">
-        {[0, 0.33, 0.66, 1].map((i) => (
-          <span key={i}>{date(Math.round((days - 1) * i))}</span>
+        {[...ticks].map((i) => (
+          <span key={i}>{date(i)}</span>
         ))}
       </div>
     </div>
@@ -186,11 +204,25 @@ export function WalletPanel({
   hidden: boolean;
   toggle: () => void;
 }) {
-  const [period, set] = useState("14");
-  const days = Number(period),
-    income = days === 7 ? 1.13 : days === 14 ? 2.34 : 4.79;
-  const net = history.at(-1)! - history.at(-days)!;
-  const money = (n: number) => (hidden ? "••••••" : n.toFixed(2) + "B ISK");
+  const period = usePeriod();
+  const { from, until } = period.value;
+  // The preview contains 30 daily closings in billions. Use just the dated
+  // samples in the interval, including the previous closing for a one-day net.
+  const today = localDay(new Date());
+  const rows = history
+    .map((balance, i) => ({
+      date: dayAfter(today, i + 1 - history.length),
+      balance,
+      net: balance - (history[i - 1] ?? history[0]),
+    }))
+    .filter((row) => row.date >= from && row.date <= until);
+  const net = rows.reduce((sum, row) => sum + row.net, 0);
+  const income = rows.reduce(
+    (sum, row) => sum + Math.max(row.net, 0) + 0.06,
+    0,
+  );
+  const money = (n: number) =>
+    hidden ? "••••••" : !rows.length ? "—" : n.toFixed(2) + "B ISK";
   return (
     <Panel
       className="mn-wallet"
@@ -206,28 +238,29 @@ export function WalletPanel({
           </button>
         </>
       }
-      actions={
-        <Select
-          label={msg("统计周期")}
-          options={[7, 14, 30].map((n) => ({
-            label: msg("近 {0} 天", n),
-            value: String(n),
-          }))}
-          value={period}
-          onValueChange={set}
-        />
-      }
+      actions={<PeriodControl {...period} />}
     >
       <strong>
         {hidden ? "••••••" : number(8362540000)} <small>ISK</small>
       </strong>
       <div className="mn-net">
-        {msg("净收入")} <b>{hidden ? "••••••" : "+" + money(net)}</b>
+        {msg("净收入")}
+        <b data-negative={(!hidden && net < 0) || undefined}>
+          {!hidden && net > 0 && "+"}
+          {money(net)}
+        </b>
       </div>
       {hidden ? (
         <div className="mn-concealed">••••••</div>
+      ) : rows.length ? (
+        <BalanceChart
+          first={rows[0].date}
+          samples={rows.map((row) => row.balance)}
+        />
       ) : (
-        <BalanceChart days={days} />
+        <div className="mn-concealed" role="status">
+          {msg("暂无记录")}
+        </div>
       )}
       <div className="mn-sums">
         <div>

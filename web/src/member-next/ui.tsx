@@ -1,4 +1,8 @@
-import { useId, useRef, type ReactNode, type InputHTMLAttributes } from "react";
+import { useId, useRef, type ReactNode } from "react";
+import Input from "antd/es/input";
+import { FormInput } from "@/components/ui/form-fields";
+import type { FormInputProps } from "@/components/ui/form-context";
+import MobileInput from "antd-mobile/es/components/input";
 import {
   CircleAlert,
   FileSearch,
@@ -9,7 +13,8 @@ import {
 } from "lucide-react";
 import { msg } from "@/lib/i18n";
 import { Modal } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Action, Button, StatusTag } from "./basic-controls";
+import { usePhoneControls } from "./use-phone-controls";
 export { Button, Modal };
 export { ConfirmDialog } from "@/components/ui/dialog";
 export { ToastProvider } from "@/components/ui/toast";
@@ -46,19 +51,27 @@ export function SearchBox({
   value: string;
   onChange: (s: string) => void;
 }) {
-  const field = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const common = {
+    type: "text",
+    inputMode: "search" as const,
+    placeholder: label,
+    "aria-label": label,
+    value,
+  };
+  const phone = usePhoneControls();
   return (
-    <div className="mn-search">
-      <Search size={17} />
-      <input
-        type="text"
-        inputMode="search"
-        placeholder={label}
-        aria-label={label}
-        value={value}
-        ref={field}
-        onChange={(e) => onChange(e.target.value)}
-      />
+    <div className="mn-search" ref={root}>
+      <Search size={17} aria-hidden />
+      {phone ? (
+        <MobileInput {...common} onChange={onChange} />
+      ) : (
+        <Input
+          {...common}
+          variant="borderless"
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
       {value && (
         <button
           type="button"
@@ -66,7 +79,7 @@ export function SearchBox({
           aria-label={msg("清空搜索")}
           onClick={() => {
             onChange("");
-            field.current?.focus();
+            root.current?.querySelector("input")?.focus();
           }}
         >
           <X />
@@ -81,17 +94,21 @@ export function TextField({
   error,
   id,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {
+}: FormInputProps & { label: string; error?: string }) {
   const auto = useId();
   const key = id ?? auto;
   return (
     <div className="mn-field">
       <label htmlFor={key}>{label}</label>
-      <input
+      <FormInput
         {...props}
         id={key}
-        aria-invalid={!!error}
-        aria-describedby={error ? key + "-error" : props["aria-describedby"]}
+        aria-invalid={error ? true : (props["aria-invalid"] ?? false)}
+        aria-describedby={
+          [props["aria-describedby"], error && key + "-error"]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
       />
       {error && (
         <small id={key + "-error"} role="alert">
@@ -116,15 +133,16 @@ export function Segments<T extends string>({
   return (
     <div className="mn-segments" role="group" aria-label={label}>
       {items.map((i) => (
-        <button
+        <Action
           type="button"
+          className="mn-choice"
           aria-pressed={i.id === value}
           key={i.id}
           onClick={() => onChange(i.id)}
         >
           {i.label}
-          {i.count != null && <span>{i.count}</span>}
-        </button>
+          {i.count != null && <span className="mn-count">{i.count}</span>}
+        </Action>
       ))}
     </div>
   );
@@ -138,11 +156,7 @@ export function Status({
   tone: Tone;
   children: ReactNode;
 }) {
-  return (
-    <span className="mn-status" data-tone={tone}>
-      {children}
-    </span>
-  );
+  return <StatusTag tone={tone}>{children}</StatusTag>;
 }
 const icons = {
   loading: LoaderCircle,
@@ -180,10 +194,20 @@ export function StateBlock({
   );
 }
 
-export function DetailDrawer(
-  props: Omit<React.ComponentProps<typeof Modal>, "className" | "size">,
-) {
-  return <Modal {...props} className="mn-detail" />;
+export function DetailDrawer({
+  wide,
+  ...props
+}: Omit<
+  React.ComponentProps<typeof Modal>,
+  "className" | "size" | "presentation"
+> & { wide?: boolean }) {
+  return (
+    <Modal
+      {...props}
+      presentation={wide ? "wide-drawer" : "drawer"}
+      className="mn-detail"
+    />
+  );
 }
 export function Facts({ items }: { items: readonly [string, ReactNode][] }) {
   return (

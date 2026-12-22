@@ -11,9 +11,9 @@
 | SQL | pgx v5 + sqlc | 无 ORM；每模块私有 SQL/store，跨模块经宿主服务注入 |
 | 迁移 | Goose + River 独立迁移线 | `npm run db:migrate` 处理两条线；当前生产 Goose 64 |
 | 后台任务 | River 0.47.0 + PostgreSQL | 角色同步、业务核验等共用宿主持久队列；幂等、租约与发布 fence |
-| 前端 | React 19.2.8、TypeScript 6.0.2、Vite 8.3.0 | CSR 静态产物；Node >=24.15.0 用于开发/构建 |
+| 前端 | React / React DOM 19.3.1、TypeScript 6.0.2、Vite 8.3.0 | CSR 静态产物；Node >=24.15.0 用于开发/构建 |
 | 路由与请求 | React Router 7.18.3、TanStack Query 5.102.8 | 页面懒加载、查询缓存与失效；URL 保存主要筛选 |
-| UI | Tailwind CSS 4.3.3、Radix、项目内 shadcn 风格组件、Lucide | Darwin UI 卡片与共享控件使用 [macOS 设计规范](ui-design-rules.md) |
+| UI | Ant Design 6.7.4、Ant Design Mobile 5.43.0、Radix、Tailwind CSS 4.3.3、Lucide | [成员区组件迁移](ui/member-ant.md)分批替换现有业务控件。设计要求见[界面规范](ui-design-rules.md)。 |
 | 图表 | Apache ECharts 6.1.0、共享主题 | 已用于 PAP、钱包、在线、限流等页面，按需加载 |
 | 首页动效 | GSAP 3.15.0 + @gsap/react 2.1.2 / ScrollTrigger | 仅公开首页，减少动态效果与移动端降级；不扩展为后台全站动效 |
 | 身份 | EVE SSO、本站数据库会话、HttpOnly Cookie | EVE token 后端加密保存；会话续期、CSRF 与对象权限独立 |

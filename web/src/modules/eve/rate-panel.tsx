@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { msg, getLocale } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useMemo, useState } from "react";
@@ -60,7 +61,7 @@ export function RatePanel({ user }: { user: string }) {
             <label className="sr-only" htmlFor="bucket-search">
               {msg("搜索令牌桶或角色")}{" "}
             </label>
-            <input
+            <FormInput
               id="bucket-search"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}

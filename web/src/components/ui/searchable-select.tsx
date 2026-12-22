@@ -1,17 +1,27 @@
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { createElement, useContext, useEffect, useId, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Popover } from "radix-ui";
 import { SearchInput } from "@/components/search-input";
 import { msg } from "@/lib/i18n";
 import { normalizeSearch } from "@/lib/use-search-draft";
+import { SelectControl } from "./select-context";
 import "./select.css";
 
-export function SearchableSelect({ label, value, options, onValueChange }: {
+type SearchableSelectProps = {
   label: string;
   value: string;
   options: { value: string; label: string }[];
   onValueChange: (value: string) => void;
-}) {
+};
+
+export function SearchableSelect(props: SearchableSelectProps) {
+  const Control = useContext(SelectControl);
+  return Control
+    ? createElement(Control, { ...props, searchable: true, placeholder: props.label })
+    : <SearchPopover {...props} />;
+}
+
+function SearchPopover({ label, value, options, onValueChange }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [active, setActive] = useState(-1);

@@ -210,6 +210,7 @@ export default function Feedback({ session }: { session: Session }) {
                   return (
                     <button
                       className="ms-subject"
+                      data-split-row={t.id}
                       type="button"
                       key={t.id}
                       aria-current={ticket === t.id ? "true" : undefined}

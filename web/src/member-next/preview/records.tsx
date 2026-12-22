@@ -3,7 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 import { msg } from "@/lib/i18n";
 import { useToast } from "@/components/ui/toast-context";
-import { Button, SearchBox, Segments, Select, type ViewState } from "../ui";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Button, SearchBox, Segments, type ViewState } from "../ui";
 import { DataTable, type Column, type SortOrder } from "../table";
 import { Badge, Item, RecordDetail, RecordRow } from "./workbench";
 import { labels, type Sample } from "./examples";
@@ -86,13 +87,15 @@ export function RecordList({ rows }: { rows: Sample[] }) {
       width: "90px",
       align: "right",
       cell: (r) => (
-        <button
+        <Button
+          variant="link"
           className="mn-link"
+          data-grid-action="open"
           onClick={() => show(r)}
           aria-label={msg("查看记录 {0}", r.id)}
         >
           {msg("查看")}
-        </button>
+        </Button>
       ),
     },
   ];
@@ -123,7 +126,7 @@ export function RecordList({ rows }: { rows: Sample[] }) {
               go(1);
             }}
           />
-          <Select
+          <SearchableSelect
             label={msg("业务类型")}
             value={kind}
             onValueChange={(v) => {

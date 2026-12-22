@@ -12,6 +12,8 @@ for (const language of ["zh-CN", "en"]) {
     const pending: any[] = [], collateral: any[] = [];
     const security = () => ({ credit_ready: true, available_credit_minor: loan.principal_minor - 200000, required_minor: 200000, effective_minor: 0, pending_minor: pending.length ? 200000 : 0, unallocated_minor: pending.length ? 0 : 200000, legacy_pending: false });
     let contractReads = 0, writes = 0;
+    let releaseQuote!: () => void;
+    const pendingQuote = new Promise<void>((resolve) => { releaseQuote = resolve; });
     await page.addInitScript(l => localStorage.setItem("glorynavy.locale", l), language);
     await page.route("https://images.evetech.net/**", r => r.abort());
     await page.route("**/api/v1/**", async r => {
@@ -30,6 +32,7 @@ for (const language of ["zh-CN", "en"]) {
         const body = r.request().postDataJSON();
         const amount = body.items.reduce((sum: number, i: { quantity: string }) => sum + Number(i.quantity) * 125000, 0);
         const target = body.allocation_minor || 200000;
+        if (target === 90000) await pendingQuote;
         data = { security: security(), valuation_minor: amount, covered_minor: Math.floor(amount * 0.8), required_minor: 200000, target_minor: target, shortfall_minor: Math.max(0, target - Math.floor(amount * 0.8)), can_submit: amount * 0.8 >= target };
       }
       else if (path.endsWith("/collateral-requests")) {
@@ -70,7 +73,24 @@ for (const language of ["zh-CN", "en"]) {
     await expect(dialog.getByLabel(tr("抵押额度（ISK）"))).toBeEditable();
     await expect(dialog.getByRole("button", { name: tr("保存并查看交付信息"), exact: true })).toBeDisabled();
     await expect(dialog).toContainText(tr("还差 {0} 可抵额度，请增加物品或数量。").replace("{0}", "1,000 ISK"));
-    await dialog.getByLabel(tr("抵押额度（ISK）")).fill("1000");
+    const allocation = dialog.getByLabel(tr("抵押额度（ISK）"));
+    const save = dialog.getByRole("button", { name: tr("保存并查看交付信息"), exact: true });
+    await allocation.fill("0");
+    await expect(allocation).toHaveAttribute("aria-invalid", "true");
+    await expect(dialog).not.toContainText("1,250 ISK");
+    await expect(save).toBeDisabled();
+    await dialog.getByRole("button", { name: tr("恢复自动计算") }).click();
+    await expect(allocation).toHaveValue("2000");
+    const started = page.waitForRequest((r) => r.url().endsWith("/collateral-quote") && r.postDataJSON().allocation_minor === 90000);
+    await allocation.fill("900");
+    const pendingRequest = await started;
+    await allocation.fill("");
+    releaseQuote();
+    await pendingRequest.response();
+    await expect(allocation).toHaveAttribute("aria-invalid", "true");
+    await expect(save).toBeDisabled();
+    await expect(dialog).not.toContainText(tr("已达到抵押额度，可保存并交付物品。"));
+    await allocation.fill("1000");
     await expect(dialog.getByRole("button", { name: tr("保存并查看交付信息"), exact: true })).toBeEnabled();
     await dialog.getByLabel(tr("抵押额度（ISK）")).fill("2000");
     await dialog.getByRole("spinbutton").fill("2");

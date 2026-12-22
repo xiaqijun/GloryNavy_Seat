@@ -1,3 +1,4 @@
+import { FormTextArea } from "@/components/ui/form-fields";
 import { ReviewDialog } from "@/components/review-dialog";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -126,7 +127,7 @@ function RevertCancellation({order, csrf, close, done}: {order: Order; csrf: str
     <Button variant="outline" onClick={close}>{msg("取消")}</Button>
     <Button disabled={!note.trim() || mutation.isPending} onClick={() => mutation.mutate()}>{msg("确认回退")}</Button>
   </>}>
-    <label>{msg("回退原因")}<textarea value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
+    <label>{msg("回退原因")}<FormTextArea value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
     {mutation.isError && <p role="alert">{msg("操作失败，请刷新后重试")}</p>}
   </Modal>;
 }

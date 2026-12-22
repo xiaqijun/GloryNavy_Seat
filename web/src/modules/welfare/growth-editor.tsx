@@ -1,3 +1,5 @@
+import { FormChoice } from "@/components/ui/form-choice";
+import { FormInput, FormTextArea } from "@/components/ui/form-fields";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -234,17 +236,17 @@ export function GrowthEditor({
           {fits.data?.length === 0 && (
             <p className="wide">{msg("请先在舰船配置中导入军团方案。")}</p>
           )}
-          <label className="welfare-check">
-            <input
-              type="checkbox"
-              checked={enabled}
-              onChange={(e) => setEnabled(e.target.checked)}
-            />
+          <FormChoice
+            className="welfare-check"
+            type="switch"
+            checked={enabled}
+            onChange={(isChecked) => setEnabled(isChecked)}
+          >
             {msg("开放申请")}
-          </label>
+          </FormChoice>
           <label className="welfare-field wide">
             {msg("生效时间（本地）")}
-            <input
+            <FormInput
               type="datetime-local"
               required={enabled}
               value={effective}
@@ -294,7 +296,7 @@ export function GrowthEditor({
           </Link>
           <label className="welfare-field wide">
             {msg("果壳币奖励")}
-            <input
+            <FormInput
               type="number"
               min={0}
               max={10000000000}
@@ -307,7 +309,7 @@ export function GrowthEditor({
           <small className="wide">{msg("确认交付后，果壳币自动入账。")}</small>
           <label className="welfare-field wide">
             {msg("适用条件")}
-            <textarea
+            <FormTextArea
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={1000}

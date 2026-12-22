@@ -1,4 +1,5 @@
 import { msg } from "@/lib/i18n";
+import { FormSelect } from "./ui/form-select";
 
 export type AccountCharacterOption = {
   id: string;
@@ -40,25 +41,26 @@ export function AccountCharacterSelect({
     ).entries(),
   );
   const selectedKey = selected ? groupKey(selected) : groups[0]?.[0] || "";
-  const visible = characters.filter((character) => groupKey(character) === selectedKey);
+  const visible = characters.filter(
+    (character) => groupKey(character) === selectedKey,
+  );
   const first = visible[0]?.id || "";
   const showAccount = groups.length > 1;
   const roleSelect = (
-    <select
+    <FormSelect
+      required
       autoFocus={autoFocus}
       value={selected && selectedKey === groupKey(selected) ? value : first}
-      onChange={(event) => onChange(event.target.value)}
-      required
+      onValueChange={onChange}
       disabled={disabled}
-      aria-label={showAccount ? `${label} · ${msg("角色")}` : label}
-    >
-      <option value="" disabled>{msg("请选择角色")}</option>
-      {visible.map((character) => (
-        <option key={character.id} value={character.id}>
-          {character.name}{character.is_main ? `（${msg("主角色")}）` : ""}
-        </option>
-      ))}
-    </select>
+      label={showAccount ? `${label} · ${msg("角色")}` : label}
+      placeholder={msg("请选择角色")}
+      options={visible.map((character) => ({
+        value: character.id,
+        label:
+          character.name + (character.is_main ? `（${msg("主角色")}）` : ""),
+      }))}
+    />
   );
   if (!showAccount) {
     return (
@@ -74,30 +76,30 @@ export function AccountCharacterSelect({
     <div className="account-character-select" role="group" aria-label={label}>
       <span className="account-character-select-title">{label}</span>
       <div className="account-character-select-fields">
-      <label>
-        {msg("昵称")}
-        <select
-          value={selectedKey}
-          onChange={(event) => {
-            const next = characters.find(
-              (character) => groupKey(character) === event.target.value,
-            );
-            if (next) onChange(next.id);
-          }}
-          required
-          disabled={disabled}
-          aria-label={`${label} · ${msg("昵称")}`}
-        >
-          <option value="" disabled>{msg("请选择昵称")}</option>
-          {groups.map(([key, character]) => (
-            <option key={key} value={key}>{groupLabel(character)}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {msg("角色")}
-        {roleSelect}
-      </label>
+        <label>
+          {msg("昵称")}
+          <FormSelect
+            required
+            value={selectedKey}
+            onValueChange={(key) => {
+              const next = characters.find(
+                (character) => groupKey(character) === key,
+              );
+              if (next) onChange(next.id);
+            }}
+            disabled={disabled}
+            label={`${label} · ${msg("昵称")}`}
+            placeholder={msg("请选择昵称")}
+            options={groups.map(([key, character]) => ({
+              value: key,
+              label: groupLabel(character),
+            }))}
+          />
+        </label>
+        <label>
+          {msg("角色")}
+          {roleSelect}
+        </label>
       </div>
     </div>
   );

@@ -1,8 +1,18 @@
 import { Distribution } from "../distribution";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { usePhoneControls } from "../../use-phone-controls";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  ChevronRight,
+  Ellipsis,
+  Landmark,
+  Plus,
+  Wallet,
+} from "lucide-react";
+import { Dropdown } from "antd";
 import {
   AccountCharacterSelect,
   type AccountCharacterOption,
@@ -22,9 +32,9 @@ import {
 import {
   parseSecurityAmount,
   parseWholeISK,
+  securityMoney,
 } from "@/modules/loan/security-format";
 import {
-  CaseRow,
   ContributionRow,
   GuaranteeInvite,
   PolicySettings,
@@ -33,7 +43,6 @@ import {
 import {
   Button,
   Panel,
-  Status,
   StateBlock,
   TextField,
   Select,
@@ -42,14 +51,25 @@ import {
 import { useBusinessParams } from "../operations/params";
 import { Refresh, Failure, Loading } from "../shared";
 import { loanView, ownLoans } from "./rules";
+import { moveFocus } from "../../keyboard";
+import { LoanRecord } from "./loan-record";
 import "./lending.css";
 
+function loanTerm(item: api.Case) {
+  return item.requested_due_at
+    ? msg("指定日期")
+    : item.installment_count > 1
+      ? msg("分期还款")
+      : msg("{0} 天", item.interval_days);
+}
+
 function dueDate(item: api.Case) {
-  const date = item.first_due_at || item.requested_due_at;
+  const date = item.requested_due_at || item.first_due_at;
   if (!date) return msg("放款核验后 {0} 天首次还款", item.interval_days);
-  const day = new Date(date).toLocaleDateString(getLocale(), {
-    timeZone: "Asia/Shanghai",
-  });
+  const day = new Date(date).toLocaleDateString(
+    getLocale(),
+    item.requested_due_at ? { timeZone: "Asia/Shanghai" } : undefined,
+  );
   return item.installment_count > 1 ? msg("首期还款时间") + " · " + day : day;
 }
 type Request = "borrow" | "lend";
@@ -193,7 +213,18 @@ export default function Lending({
   const view = loanView(path, params.get("view"));
   const business = view === "business",
     summary = view === "dashboard";
+  const phone = usePhoneControls();
   const [ledger, selectLedger] = useState("cases");
+  const [showChart, setShowChart] = useState(false);
+  useEffect(() => {
+    const tall = window.matchMedia(
+      "(min-width: 1111px) and (min-height: 901px)",
+    );
+    const update = () => setShowChart(tall.matches);
+    update();
+    tall.addEventListener("change", update);
+    return () => tall.removeEventListener("change", update);
+  }, []);
   const [form, setForm] = useState<Request>(),
     [scope, setScope] = useState("mine");
   const history = useQuery({
@@ -275,6 +306,19 @@ export default function Lending({
       ? [{ id: "risk", label: msg("风控设置") }]
       : []),
   ];
+  const ledgers = [
+    { id: "cases", label: msg("我的贷款") },
+    { id: "guarantees", label: msg("我的担保邀请") },
+    { id: "lending", label: msg("出借记录") },
+  ];
+  const pending = [
+    ctx,
+    cases,
+    identity,
+    contributions,
+    guarantees,
+    candidates,
+  ].some((q) => q.isFetching);
   const failed = [cases, identity].find((q) => q.isError);
   const total = (title: string, minor?: number) => (
     <div key={title}>
@@ -284,26 +328,32 @@ export default function Lending({
   );
   const loanRows = (
     <section className="mn-card ms-records">
-      <header className="mn-tools">
-        {(!business || !others) && <h2>{msg("我的贷款")}</h2>}
-        {summary ? (
-          <button className="mn-link" onClick={() => choose("business")}>
-            {msg("贷款办理")} <ArrowRight size={16} />
-          </button>
-        ) : (
-          others && (
-            <Segments
-              label={msg("贷款范围")}
-              items={[
-                { id: "mine", label: msg("我的贷款") },
-                { id: "all", label: msg("全部贷款") },
-              ]}
-              value={scope}
-              onChange={setScope}
-            />
-          )
-        )}
-      </header>
+      {(summary || others) && (
+        <header className="mn-tools">
+          {summary && <h2>{msg("我的贷款")}</h2>}
+          {summary ? (
+            <Button
+              variant="link"
+              className="mn-link"
+              onClick={() => choose("business")}
+            >
+              {msg("贷款办理")} <ArrowRight size={16} />
+            </Button>
+          ) : (
+            others && (
+              <Segments
+                label={msg("贷款范围")}
+                items={[
+                  { id: "mine", label: msg("我的贷款") },
+                  { id: "all", label: msg("全部贷款") },
+                ]}
+                value={scope}
+                onChange={setScope}
+              />
+            )
+          )}
+        </header>
+      )}
       {failed ? (
         <Failure error={failed.error} retry={refresh} />
       ) : cases.isPending || identity.isPending ? (
@@ -315,33 +365,44 @@ export default function Lending({
           {candidates.isError && (
             <div role="alert">
               {candidates.error.message}{" "}
-              <button
+              <Button
+                variant="link"
                 className="mn-link"
                 onClick={() => void candidates.refetch()}
               >
                 {msg("重试")}
-              </button>
+              </Button>
             </div>
           )}
           <div className="loan-table-wrap">
-            <table className="loan-cases-table">
+            <table
+              className="loan-cases-table"
+              aria-label={
+                business && scope === "all" && others
+                  ? msg("全部贷款")
+                  : msg("我的贷款")
+              }
+            >
               <thead>
                 <tr>
                   {[
-                    msg("编号"),
+                    msg("借款记录"),
+                    msg("借款本金"),
                     msg("状态"),
-                    msg("本金"),
-                    msg("总应还"),
-                    msg("还款日期"),
-                    msg("操作"),
+                    msg("详情"),
                   ].map((c) => (
-                    <th key={c}>{c}</th>
+                    <th key={c} scope="col">
+                      {c}
+                    </th>
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody
+                key={JSON.stringify([user, view, ledger, scope])}
+                onKeyDown={(event) => moveFocus(event, ".ms-loan-toggle")}
+              >
                 {(summary ? rows.slice(0, 6) : rows).map((item) => (
-                  <CaseRow
+                  <LoanRecord
                     key={item.id}
                     csrf={csrf}
                     userId={user}
@@ -353,7 +414,8 @@ export default function Lending({
                     pool={context.pools.find((p) => p.id === item.pool_id)}
                     characters={chars}
                     officers={officers}
-                    due={dueDate(item)}
+                    dueDate={dueDate}
+                    term={loanTerm(item)}
                     defaultHaircutBPS={
                       Number(pools[0]?.config?.collateral_haircut_bps) || 7000
                     }
@@ -369,36 +431,157 @@ export default function Lending({
   );
   return (
     <div className="ms-loan" data-ledger={business ? ledger : undefined}>
-      <div className="mn-tools">
-        <Segments
-          label={msg("贷款页面")}
-          value={view}
-          items={tabs}
-          onChange={choose}
-        />
-        {business && (
+      {(business || summary) && (
+        <section className="mn-card ms-credit">
+          <dl className="ms-metrics">
+            <div>
+              <dt>
+                <Wallet aria-hidden size={20} />
+                {msg("个人额度")}
+              </dt>
+              <dd>
+                {account.state === "provisional" ||
+                account.total_limit_minor == null
+                  ? "—"
+                  : securityMoney(account.total_limit_minor)}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <BadgeCheck aria-hidden size={20} />
+                {msg("信用评分")}
+              </dt>
+              <dd>
+                {account.state === "provisional"
+                  ? msg("待评估")
+                  : account.score == null
+                    ? "—"
+                    : account.score + "/100"}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <Landmark aria-hidden size={20} />
+                {msg("统一贷款池")}
+              </dt>
+              <dd>{open ? msg("贷款池开放") : msg("统一贷款池暂不可用")}</dd>
+            </div>
+          </dl>
+        </section>
+      )}
+      <div className="mn-tools ms-loan-tools">
+        {business ? (
+          <Button
+            variant="link"
+            className="ms-dashboard"
+            onClick={() => choose("dashboard")}
+          >
+            <Landmark size={16} aria-hidden />
+            {msg("贷款看板")}
+            <ChevronRight size={14} aria-hidden />
+          </Button>
+        ) : (
+          <Segments
+            label={msg("贷款页面")}
+            value={view}
+            items={tabs}
+            onChange={choose}
+          />
+        )}
+        {business && !phone && (
           <Segments
             label={msg("贷款办理")}
             value={ledger}
             onChange={selectLedger}
-            items={[
-              { id: "cases", label: msg("我的贷款") },
-              { id: "guarantees", label: msg("我的担保邀请") },
-              { id: "lending", label: msg("出借记录") },
-            ]}
+            items={ledgers}
           />
         )}
-        <Refresh
-          pending={[
-            ctx,
-            cases,
-            identity,
-            contributions,
-            guarantees,
-            candidates,
-          ].some((q) => q.isFetching)}
-          onClick={refresh}
-        />
+        <div className="mn-options">
+          {(!phone || !business) && (
+            <Refresh pending={pending} onClick={refresh} />
+          )}
+          {business && (
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                selectedKeys: [ledger],
+                items: [
+                  ...(phone
+                    ? [
+                        ...ledgers.map(({ id, label }) => ({
+                          key: id,
+                          label,
+                          onClick: () => selectLedger(id),
+                        })),
+                        {
+                          key: "lend",
+                          label: msg("出借资金"),
+                          disabled: !open || !chars.length,
+                          onClick: () => setForm("lend"),
+                        },
+                        {
+                          key: "refresh",
+                          label: msg("刷新"),
+                          disabled: pending,
+                          onClick: refresh,
+                        },
+                      ]
+                    : []),
+                  ...(ledger === "cases" && cases.isSuccess
+                    ? [
+                        {
+                          key: "chart",
+                          label: showChart
+                            ? msg("收起本金图表")
+                            : msg("显示本金图表"),
+                          onClick: () => setShowChart(!showChart),
+                        },
+                      ]
+                    : []),
+                  ...tabs
+                    .filter(
+                      (tab) => tab.id === "evaluations" || tab.id === "risk",
+                    )
+                    .map(({ id, label }) => ({
+                      key: id,
+                      label,
+                      onClick: () => choose(id),
+                    })),
+                ],
+              }}
+            >
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={msg("更多贷款操作")}
+              >
+                <Ellipsis size={18} />
+              </Button>
+            </Dropdown>
+          )}
+          {(business || summary) && (
+            <>
+              {!!identity.isSuccess && !chars.length && (
+                <span>{msg("当前账号没有可用的绑定角色")}</span>
+              )}
+              {(!phone || !business) && (
+                <Button
+                  variant="outline"
+                  disabled={!open || !chars.length}
+                  onClick={() => setForm("lend")}
+                >
+                  {msg("出借资金")}
+                </Button>
+              )}
+              <Button
+                disabled={!open || !chars.length}
+                onClick={() => setForm("borrow")}
+              >
+                <Plus size={17} aria-hidden /> {msg("申请借款")}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
       {view === "risk" ? (
         context.can_manage_pool ? (
@@ -420,52 +603,6 @@ export default function Lending({
         <EvaluationHistory />
       ) : (
         <>
-          <section className="mn-card ms-credit">
-            <dl className="ms-metrics">
-              {total(
-                msg("个人额度"),
-                account.state === "provisional"
-                  ? undefined
-                  : account.total_limit_minor,
-              )}
-              <div>
-                <dt>{msg("信用评分")}</dt>
-                <dd>
-                  {account.state === "provisional"
-                    ? msg("待评估")
-                    : account.score == null
-                      ? "—"
-                      : account.score + "/100"}
-                </dd>
-              </div>
-              <div>
-                <dt>{msg("统一贷款池")}</dt>
-                <dd>
-                  <Status tone={open ? "mint" : "plain"}>
-                    {open ? msg("贷款池开放") : msg("统一贷款池暂不可用")}
-                  </Status>
-                </dd>
-              </div>
-            </dl>
-            <div className="mn-options">
-              {!!identity.isSuccess && !chars.length && (
-                <span>{msg("当前账号没有可用的绑定角色")}</span>
-              )}
-              <Button
-                variant="outline"
-                disabled={!open || !chars.length}
-                onClick={() => setForm("lend")}
-              >
-                {msg("出借资金")}
-              </Button>
-              <Button
-                disabled={!open || !chars.length}
-                onClick={() => setForm("borrow")}
-              >
-                {msg("申请借款")}
-              </Button>
-            </div>
-          </section>
           {form && open && (
             <RequestForm
               kind={form}
@@ -522,16 +659,16 @@ export default function Lending({
               className="mt-loan-cases"
             >
               {loanRows}
-              {business && cases.isSuccess && (
+              {business && cases.isSuccess && showChart && (
                 <Distribution
                   title={msg("本页借款本金")}
+                  headingUnit="ISK"
                   points={rows
                     .slice()
                     .reverse()
                     .map((x) => ({
-                      label: "#" + x.id,
+                      label: "#" + x.id + " · " + loanTerm(x),
                       value: x.principal_minor / 100,
-                      unit: "ISK",
                     }))}
                 />
               )}

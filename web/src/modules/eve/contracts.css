@@ -87,7 +87,7 @@
   align-items: center;
   gap: 8px;
 }
-.contract-owner .account-character-select-single select {
+.contract-owner .account-character-select-single :is(select, .mn-select) {
   flex: 1;
   min-width: 0;
   min-height: 44px;
@@ -725,7 +725,8 @@
     grid-column: auto;
     grid-row: 2;
   }
-  .contract-toolbar > .ui-select-trigger {
+  /* Keep room for both filter labels beside the two icon buttons. */
+  .contracts-page .contract-toolbar > .ui-select-trigger {
     padding-inline: 6px;
     gap: 3px;
   }

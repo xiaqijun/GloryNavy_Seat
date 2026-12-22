@@ -1,3 +1,4 @@
+import { FormInput, FormTextArea } from "@/components/ui/form-fields";
 import { msg, getLocale } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -208,7 +209,7 @@ export function PAPEvent({
           {!editing.revoke && (
             <label>
               {msg("每角色分值")}{" "}
-              <input
+              <FormInput
                 aria-label={msg("每角色分值")}
                 type="number"
                 min={1}
@@ -235,7 +236,7 @@ export function PAPEvent({
           </p>
           <label>
             {editing.revoke ? msg("撤销原因") : msg("发分说明")}
-            <textarea
+            <FormTextArea
               rows={3}
               autoFocus={!editing.revoke}
               required

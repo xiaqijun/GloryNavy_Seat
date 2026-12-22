@@ -40,7 +40,12 @@ export async function readPeriod(
               )
             ).items[0])
           : (await api.records(owner, 0, "balance", {}, signal)).items[0];
-        return { owner, rows: entries.items, closing: latest?.balance };
+        return {
+          owner,
+          rows: entries.items,
+          names: entries.names,
+          closing: latest?.balance,
+        };
       }),
     );
     ledgers.push(...batch);

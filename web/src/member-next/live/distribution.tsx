@@ -6,9 +6,11 @@ type Point = { label: string; value: number; unit?: string };
 export function Distribution({
   title,
   points,
+  headingUnit,
 }: {
   title: string;
   points: Point[];
+  headingUnit?: string;
 }) {
   const data = points.filter((p) => Number.isFinite(p.value));
   const high = Math.max(0, ...data.map((p) => p.value));
@@ -19,15 +21,26 @@ export function Distribution({
   });
   return (
     <section className="mn-card mt-distribution" aria-label={title}>
-      <h2>{title}</h2>
+      <h2>
+        {headingUnit ? (
+          <>
+            <span>{title}</span>
+            <small>{headingUnit}</small>
+          </>
+        ) : (
+          title
+        )}
+      </h2>
       {!data.length ? (
         <p>{msg("暂无数据")}</p>
       ) : (
         <ol>
           {data.map(({ label, value, unit }, i) => {
             const amount = format.format(value) + (unit ? " " + unit : "");
+            const caption =
+              headingUnit && !unit ? amount + " " + headingUnit : amount;
             return (
-              <li key={i} title={label + " · " + amount}>
+              <li key={i} title={label + " · " + caption}>
                 <b>{amount}</b>
                 <div aria-hidden="true">
                   <i style={{ bottom: (-low / span) * 100 + "%" }} />

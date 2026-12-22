@@ -1,3 +1,4 @@
+import { FormInput, FormTextArea } from "@/components/ui/form-fields";
 import { PageTitle } from "@/app/page-title";
 import { assetSlotLabel } from "@/lib/eve-terminology";
 import { msg, getLocale } from "@/lib/i18n";
@@ -239,7 +240,7 @@ export function Library({ member, csrf, userId, Browser = DefaultBrowser, Slots 
           <div className="library-search-tools">
             <div className="library-search">
               <Search size={18} />
-              <input
+              <FormInput
                 aria-label={msg("搜索方案或船型")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -304,6 +305,7 @@ export function Library({ member, csrf, userId, Browser = DefaultBrowser, Slots 
               {visible.map((f) => (
                 <button
                   className={chosen.id === f.id ? "selected" : ""}
+                  data-split-row={f.id}
                   key={f.id}
                   aria-pressed={chosen.id === f.id}
                   onClick={() => {
@@ -704,7 +706,7 @@ function ImportDialog({
       >
         <label>
           {msg("装配方案")}{" "}
-          <textarea
+          <FormTextArea
             autoFocus
             required
             rows={11}
@@ -716,7 +718,7 @@ function ImportDialog({
         </label>
         <label>
           {msg("说明")}{" "}
-          <input
+          <FormInput
             maxLength={500}
             value={description}
             disabled={busy}

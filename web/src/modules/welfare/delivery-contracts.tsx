@@ -1,3 +1,5 @@
+import { FormChoice } from "@/components/ui/form-choice";
+import { FormInput, FormTextArea } from "@/components/ui/form-fields";
 import { msg } from "@/lib/i18n";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -194,21 +196,21 @@ export function DeliveryContracts({
             recipient={item.detail.character_name}
             isk={["supercarrier", "titan"].includes(item.kind)}
           />
-          <label className="welfare-check welfare-delivery-confirm">
-            <input
-              type="checkbox"
-              checked={checked}
-              disabled={busy}
-              onChange={(e) => {
-                setChecked(e.target.checked);
-                reset();
-              }}
-            />
+          <FormChoice
+            className="welfare-check welfare-delivery-confirm"
+            type="checkbox"
+            checked={checked}
+            disabled={busy}
+            onChange={(isChecked) => {
+              setChecked(isChecked);
+              reset();
+            }}
+          >
             {msg("已核对收发双方、金额及全部交付物品")}{" "}
-          </label>
+          </FormChoice>
           <label className="welfare-field">
             <span>{msg("备注（选填）")}</span>
-            <textarea
+            <FormTextArea
               maxLength={1000}
               disabled={busy}
               value={note}
@@ -231,7 +233,7 @@ export function DeliveryContracts({
               setSearch(text.trim());
             }}
           >
-            <input
+            <FormInput
               aria-label={msg("合同 ID")}
               placeholder={msg("输入合同 ID")}
               value={text}

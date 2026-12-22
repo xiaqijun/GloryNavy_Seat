@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { useRef, type InputHTMLAttributes } from "react";
 import { Search, X } from "lucide-react";
 import { msg } from "@/lib/i18n";
@@ -21,7 +22,7 @@ export function SearchInput({
   return (
     <div className="search-field">
       <Search className="search-field-icon" size={16} aria-hidden="true" />
-      <input
+      <FormInput
         {...props}
         ref={input}
         type="text"
@@ -44,6 +45,7 @@ export function SearchInput({
           type="button"
           className="search-field-clear"
           aria-label={msg("清除搜索")}
+          disabled={props.disabled || props.readOnly}
           onClick={() => {
             onClear();
             input.current?.focus();

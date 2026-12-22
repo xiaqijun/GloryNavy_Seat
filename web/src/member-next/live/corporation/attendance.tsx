@@ -181,6 +181,7 @@ function EventBrowser({
               <button
                 key={e.id}
                 className="co-activity"
+                data-split-row={e.id}
                 aria-pressed={current === e.id}
                 onClick={() => select(e.id)}
               >

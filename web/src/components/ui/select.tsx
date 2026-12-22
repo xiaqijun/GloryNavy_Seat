@@ -1,8 +1,9 @@
 import { msg } from "@/lib/i18n";
 import { Select as Primitive } from "radix-ui";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { createElement, useContext, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { SelectControl } from "./select-context";
 import "./select.css";
 
 export type SelectOption = {
@@ -12,16 +13,7 @@ export type SelectOption = {
   group?: string;
 };
 
-export function Select({
-  label,
-  value,
-  onValueChange,
-  onCloseAutoFocus,
-  options,
-  placeholder = msg("请选择"),
-  className,
-  disabled,
-}: {
+export type SelectProps = {
   label: string;
   value: string;
   onValueChange: (value: string) => void;
@@ -30,7 +22,21 @@ export function Select({
   placeholder?: string;
   className?: string;
   disabled?: boolean;
-}) {
+};
+
+export function Select(props: SelectProps) {
+  const Control = useContext(SelectControl);
+  if (Control) return createElement(Control, props);
+  const {
+    label,
+    value,
+    onValueChange,
+    onCloseAutoFocus,
+    options,
+    placeholder = msg("请选择"),
+    className,
+    disabled,
+  } = props;
   const selected = options.find((option) => option.value === value);
   // Radix reserves the empty value for placeholders; business filters use it for "all".
   const encode = (raw: string) => `option:${raw}`;

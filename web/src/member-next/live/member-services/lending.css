@@ -29,12 +29,6 @@
 .ms-loan .loan-contribution .loan-form-actions {
   margin-top: 10px;
 }
-.ms-credit {
-  display: flex;
-  gap: var(--space);
-  align-items: center;
-  flex-wrap: wrap;
-}
 .ms-metrics {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -55,11 +49,45 @@
 }
 .ms-credit .ms-metrics {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  flex: 1 1 490px;
+  gap: 0;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }
-.ms-credit .mn-options {
+.ms-credit .ms-metrics > div {
+  position: relative;
+  display: grid;
+  align-content: center;
+  padding: 4px 10px 4px calc(var(--inset) + 58px);
+  min-height: clamp(64px, 6.2vh, 86px);
+}
+.ms-credit .ms-metrics svg {
+  position: absolute;
+  left: var(--inset);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  padding: 12px;
+  color: var(--option-ink);
+  border-radius: 12px;
+  background: var(--hover);
+}
+.ms-credit .ms-metrics dt { font-size: .94em; }
+.ms-credit .ms-metrics dd {
+  margin: 4px 0 0;
+  font-weight: var(--weight-selected);
+  font-size: clamp(18px, 1.28vw, 30px);
+  line-height: 1.35;
+}
+.ms-loan-tools .ms-dashboard.mn-button[data-variant="link"] {
+  padding-inline: 0;
+  color: var(--option-ink);
+  gap: 9px;
+}
+.ms-loan-tools .mn-options {
   margin-left: auto;
 }
+.ms-loan-tools .mn-options > span { color: var(--muted); }
 .ms-ledger[data-side="true"] {
   grid-template-columns: minmax(0, 1fr) minmax(320px, 26%);
 }
@@ -67,6 +95,7 @@
   container: loan-workspace / inline-size;
   padding: 0;
   min-height: min(47vh, 620px);
+  overflow: hidden;
 }
 .ms-records > header {
   padding: 16px var(--inset);
@@ -75,42 +104,239 @@
 .ms-records .loan-table-wrap {
   margin: 0;
   max-height: max(400px, 60vh);
-  border-radius: 0 0 var(--radius) var(--radius);
+  scroll-padding-block: 52px 4px;
+  overflow: auto;
+  border-radius: var(--radius);
   border: 0;
+  scrollbar-width: thin;
 }
 .ms-records .loan-cases-table {
   min-width: 0;
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
   text-align: left;
 }
 .ms-records .loan-cases-table :is(th, td) {
   white-space: normal;
   overflow-wrap: anywhere;
-  padding: 10px 12px;
+  padding: 4px 12px;
   text-align: left;
   border-bottom: 1px solid var(--border);
 }
 .ms-records .loan-cases-table th {
-  font-size: 13px;
+  font-size: .94em;
+  height: clamp(46px, 4.45vh, 64px);
+  font-weight: 400;
   color: var(--muted);
   background: var(--surface);
   position: sticky;
   top: 0;
   z-index: 1;
 }
-.ms-records .loan-cases-table td {
-  height: 68px;
+.ms-records .loan-cases-table .ms-record > td {
+  height: clamp(56px, 6vh, 92px);
 }
+.ms-records .loan-cases-table .ms-record:last-child > td {
+  border-bottom: 0;
+}
+.ms-records .loan-cases-table :is(th:nth-child(2), .ms-principal) { text-align: end; }
+.ms-records .loan-cases-table :is(th:nth-child(3), .ms-status, th:last-child) { text-align: center; }
+.ms-records .ms-principal { font-weight: var(--weight-selected); }
+.ms-records .ms-status span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: max(12px, .88em);
+  color: var(--muted);
+  background: color-mix(in srgb, currentColor 9%, var(--card));
+}
+.ms-status span[data-state="settled"] { color: var(--success); }
+.ms-status span[data-state="submitted"] { color: var(--option-ink); }
+.ms-status span:is([data-state="active"], [data-state="approved"]) { color: var(--iris); }
+.ms-status span:is([data-state="defaulted"], [data-state="rejected"]) { color: var(--destructive); }
+.ms-status span:not([data-state="cancelled"])::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ms-actions > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.ms-records .ms-actions button {
+  min-height: var(--hit);
+  min-width: var(--hit);
+  color: var(--option-ink);
+  font-size: .95em;
+}
+.ms-records .ms-actions .ms-view {
+  display: inline-grid;
+  place-content: center;
+  color: var(--muted);
+  border-radius: var(--button-radius);
+}
+.ms-records .ms-actions .ms-view:hover { color: var(--foreground); background: var(--selected); }
+.ms-records .ms-record:is(:hover, :has([aria-expanded="true"])) { background: var(--hover); }
 .ms-records .loan-cases-table td:first-child,
 .ms-records .loan-cases-table th:first-child {
   padding-left: var(--inset);
 }
-.ms-records .loan-cases-table td:last-child {
-  width: 224px;
+#member-main .mt-loan-cases .mt-distribution {
+  padding-block: clamp(20px, 3.1vh, 40px);
+  gap: clamp(14px, 2.5vh, 35px);
 }
-.ms-loan .loan-case-actions button {
-  margin-block: 3px;
+#member-main .mt-loan-cases .mt-distribution h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#member-main .mt-loan-cases .mt-distribution h2 small {
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 400;
+}
+#member-main .mt-loan-cases .mt-distribution li {
+  flex: 1 0 max-content;
+  min-width: 116px;
+}
+#member-main .mt-loan-cases .mt-distribution li div {
+  background-size: 100% 25%;
+}
+#member-main .mt-loan-cases .mt-distribution li span {
+  width: min(42%, 66px);
+  border-radius: 7px 7px 0 0;
+  background: color-mix(in srgb, var(--option-ink) 75%, var(--card));
+}
+#member-main .mt-loan-cases .mt-distribution li > :is(b, small) {
+  color: var(--foreground);
+  padding-inline: 8px;
+  font-size: max(13px, .92em);
+}
+@media (min-width: 2350px) and (min-height: 1250px) {
+  #member-main .mt-loan-cases .mt-distribution li > :is(b, small) {
+    font-size: clamp(13px, .82vh, 18px);
+  }
+  #member-main .mt-loan-cases .mt-distribution li span {
+    width: min(42%, 3.5vw, 115px);
+  }
+}
+@media (max-height: 800px), (max-width: 760px) {
+  #member-main .mt-loan-cases .mt-distribution { padding-block: 15px; gap: 12px; }
+}
+.ms-records tr:has(.ms-loan-toggle[aria-expanded="true"]) {
+  scroll-margin-block-end: min(225px, 26vh);
+}
+.ms-loan-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 15px;
+  min-width: var(--hit);
+  min-height: var(--hit);
+  max-width: 100%;
+  text-align: start;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ms-loan-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: clamp(34px, 3.45vh, 46px);
+  aspect-ratio: 1;
+  background: var(--hover);
+  border-radius: 10px;
+  color: var(--option-ink);
+}
+.ms-loan-name { display: grid; gap: 2px; min-width: 0; }
+.ms-loan-name b { font-weight: var(--weight-selected); }
+.ms-loan-name small { font-size: max(12px, .88em); color: var(--muted); }
+.ms-loan-toggle[aria-expanded="true"],
+.ms-loan-toggle:hover {
+  color: var(--option-ink);
+}
+.ms-records .loan-cases-table .ms-loan-detail > td,
+.ms-records .loan-cases-table .ms-loan-detail:hover > td {
+  background: var(--surface);
+  height: auto;
+  padding: 12px var(--inset);
+  font-variant-numeric: tabular-nums;
+}
+.ms-loan-terms,
+.ms-loan-detail .loan-installment {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  align-items: center;
+}
+.ms-loan-terms {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  margin: 0;
+}
+.ms-loan-terms dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ms-loan-terms dd {
+  margin: 4px 0 0;
+}
+.ms-loan-detail .loan-installment > div {
+  justify-content: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ms-loan-detail .loan-installment :is(time, dl) {
+  margin: 0;
+}
+.ms-loan-detail .loan-installment:last-child {
+  padding-bottom: 0;
+}
+@container loan-workspace (min-width:761px) {
+  .ms-records .loan-cases-table {
+    table-layout: fixed;
+  }
+  .ms-records .loan-cases-table th:first-child { width: 24%; }
+  .ms-records .loan-cases-table th:nth-child(2), .ms-records .loan-cases-table .ms-principal { padding-right: min(2.4cqi, 38px); }
+  .ms-records .loan-cases-table th:nth-child(2) { width: 18%; }
+  .ms-records .loan-cases-table th:last-child { width: calc(4.5em + 76px); }
+  .ms-records .loan-cases-table:lang(en):has(.ms-actions button + button) th:last-child {
+    width: calc(12em + 76px);
+  }
+  .ms-records .ms-actions > div { flex-wrap: nowrap; }
+  .ms-loan-detail .loan-installment dl {
+    text-align: end;
+  }
+}
+@container loan-workspace (min-width: 960px) {
+  .ms-loan-terms { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ms-loan-terms > div:last-child { grid-column: span 2; }
+}
+@media (min-width: 1111px) {
+  .ms-loan[data-ledger="cases"] .ms-records {
+    display: flex;
+    flex-direction: column;
+  }
+  .ms-loan[data-ledger="cases"] .ms-records > header {
+    flex: none;
+  }
+  .ms-loan[data-ledger="cases"] .loan-table-wrap {
+    flex: 1;
+    min-height: 0;
+  }
 }
 .ms-records .mn-link {
   display: inline-flex;
@@ -125,89 +351,119 @@
 .ms-loan .mn-tools > .mn-segments {
   flex: 0 1 auto;
 }
-@container lending (max-width:1220px) {
-  .ms-ledger[data-side="true"] {
-    grid-template-columns: 100%;
-  }
-  .ms-ledger > aside {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+@container lending (max-width: 1220px) {
+  .ms-ledger[data-side="true"] { grid-template-columns: 100%; }
+  .ms-ledger > aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ms-credit .ms-metrics dd { font-size: 18px; }
 }
-@container lending (max-width:760px) {
-  .ms-metrics,
-  .ms-credit .ms-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-  }
-  .ms-metrics > div + div {
-    border-left: 0;
+@container lending (max-width: 860px) {
+  .ms-credit .ms-metrics svg { display: none; }
+  .ms-credit .ms-metrics > div { padding-left: var(--inset); }
+  .ms-ledger > aside { grid-template-columns: 100%; }
+  .ms-loan-tools .mn-options { gap: 6px; }
+  .ms-loan > .mn-tools .mn-segments { max-width: 100%; overflow-x: auto; }
+  .ms-loan > .mn-tools .mn-segments button { padding-inline: 8px; flex: auto; }
+}
+@container lending (max-width: 640px) {
+  .ms-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .ms-metrics > div + div { padding: 0; border-left: 0; }
+  .ms-credit .ms-metrics { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ms-credit .ms-metrics > div {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 22px;
+    border: none;
     padding: 0;
   }
-  .ms-ledger > aside {
-    grid-template-columns: 100%;
+  .ms-credit .ms-metrics dt { flex-shrink: 0; }
+  .ms-credit .ms-metrics dd { text-align: end; font-size: 15px; margin: 0; }
+  .ms-loan > .mn-tools .mn-segments { order: 1; width: 100%; flex: 1 1 100%; }
+  .ms-loan > .mn-tools .mn-segments button { min-width: 0; padding-inline: 5px; }
+  .ms-loan-tools { gap: 6px; }
+  .ms-loan-tools .ms-dashboard { gap: 4px; font-size: 13px; }
+  .ms-loan > .mn-tools .mn-options {
+    flex: 1 1 auto;
+    width: auto;
+    justify-content: flex-end;
   }
-  .ms-loan > .mn-tools .mn-segments {
-    flex: 1;
-  }
-  .ms-loan > .mn-tools .mn-segments button {
-    padding-inline: 8px;
-    flex: auto;
-  }
-  .ms-credit .mn-options {
-    width: 100%;
-  }
-  .ms-credit .mn-options button {
-    flex: auto;
-  }
-  .ms-credit .ms-metrics > div:last-child {
-    grid-column: 1/-1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .ms-credit .ms-metrics > div:last-child dd {
-    margin: 0;
-  }
+  .ms-loan-tools .mn-options > button:not([data-size="icon"]) { padding-inline: 10px; }
+  .ms-loan[data-ledger] .ms-loan-tools .mn-options { flex: 0 1 auto; max-width: 100%; }
+  .ms-loan .ms-records { min-height: auto; box-shadow: none; }
+  .ms-loan .ms-credit { box-shadow: none; }
 }
-@container lending (max-width:500px) {
-  .ms-loan > .mn-tools .mn-segments {
+@container lending (max-width: 340px) {
+  .ms-loan-tools .ms-dashboard svg:first-child { display: none; }
+}
+@media (min-width: 2350px) and (min-height: 1250px) {
+  .ms-records .loan-cases-table { font-size: clamp(16px, .96vh, 22px); }
+  .ms-records .loan-cases-table th { height: clamp(60px, 4.45vh, 68px); font-size: clamp(13px, .82vh, 18px); }
+  .ms-records .ms-loan-icon { width: clamp(40px, 2.42vh, 52px); }
+  .ms-records .ms-loan-icon svg { width: 50%; height: 50%; }
+  .ms-records .ms-loan-name small { font-size: clamp(13px, .82vh, 18px); }
+  .ms-credit .ms-metrics dt { font-size: clamp(14px, .82vh, 18px); }
+  .ms-credit .ms-metrics > div { min-height: clamp(77px, 4.4vh, 95px); }
+  #member-main .ms-loan .ms-credit { min-height: clamp(123px, 7.92vh, 171px); }
+  #member-main .ms-loan .mt-loan-cases .mt-distribution { height: clamp(300px, 21.75vh, 470px); }
+}
+@container loan-workspace (max-width: 760px) {
+  .ms-records .loan-table-wrap { max-height: none; }
+  .ms-records .loan-cases-table :is(tbody, tr) { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .ms-records .loan-cases-table tr.ms-record {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .ms-loan > .mn-tools .mn-segments button:last-child:nth-child(odd) {
-    grid-column: 1/-1;
-  }
-}
-@container loan-workspace (max-width:760px) {
-  .ms-records .loan-table-wrap {
-    max-height: none;
-  }
-  .ms-records .loan-cases-table tr {
-    padding: var(--inset);
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+    grid-template-areas: "name status" "amount action";
+    gap: 5px 8px;
+    min-height: 95px;
+    padding: 12px 13px;
     border-top: 1px solid var(--border);
     border-bottom: 0;
+    align-items: start;
   }
-  .ms-records .loan-cases-table td,
-  .ms-records .loan-cases-table td:first-child,
-  .ms-records .loan-cases-table td:last-child {
+  .ms-records .loan-cases-table tr.ms-record:first-child { border-top: none; }
+  .ms-records .loan-cases-table tr.ms-record > td {
+    display: block;
+    grid-column: auto;
     padding: 0;
+    min-width: 0;
     width: auto;
+    max-width: none;
     height: auto;
     border: none;
     white-space: normal;
   }
-  .ms-records .ms-due {
-    grid-column: 1/-1;
-    display: flex;
-    justify-content: space-between;
-  }
-  .ms-records .ms-due:before {
-    content: attr(data-label);
-    color: var(--muted);
+  .ms-records .loan-cases-table tr.ms-record > td:before { display: none; }
+  .ms-records .loan-cases-table tr.ms-record > td:first-child { grid-area: name; }
+  .ms-records .ms-loan-toggle { gap: 9px; }
+  .ms-records .ms-loan-icon { width: 38px; }
+  .ms-records .loan-cases-table tr.ms-record > td.ms-principal {
+    grid-area: amount;
+    text-align: start;
+    padding-left: 47px;
     font-size: 13px;
   }
-  .ms-records .loan-case-actions button {
-    flex: auto;
+  .ms-records .loan-cases-table tr.ms-record > td.ms-status { grid-area: status; justify-self: end; }
+  .ms-records .ms-status span:before { display: none; }
+  .ms-records .loan-cases-table tr.ms-record > td.ms-actions {
+    grid-area: action;
+    align-self: end;
+    max-width: 35cqi;
   }
+  .ms-records .ms-actions > div { justify-content: flex-end; margin-block: -10px; }
+  .ms-records .ms-actions button { font-size: 12px; }
+  .ms-records .ms-actions:lang(en) > div:has(button + button) { gap: 0; margin-top: 0; }
+  .ms-records .loan-cases-table tr.ms-loan-detail { display: block; padding: 0; min-width: 0; }
+  .ms-records .loan-cases-table .ms-loan-detail > td:only-child {
+    display: block;
+    width: 100%;
+    padding: 12px var(--inset);
+  }
+  .ms-records tr:has(.ms-loan-toggle[aria-expanded="true"]) {
+    scroll-margin-block-end: min(260px, 43vh);
+  }
+  .ms-loan-terms,
+  .ms-loan-detail .loan-installment { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ms-loan-detail .loan-installment dl { grid-column: 1/-1; }
+  .ms-loan-detail .loan-installment time { text-align: end; }
 }

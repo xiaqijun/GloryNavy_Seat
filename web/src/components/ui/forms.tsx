@@ -3,6 +3,7 @@ import { Popover, Switch as SwitchPrimitive } from "radix-ui";
 import { cloneElement, createContext, useContext, useId, useState } from "react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { msg } from "@/lib/i18n";
+import { ActionControl } from "./action-context";
 import { cn } from "@/lib/utils";
 import { SearchInput as SeatSearchInput } from "@/components/search-input";
 import "./controls.css";
@@ -48,6 +49,23 @@ export function Field({ label, children }: { label: string; children: ReactEleme
 export function Switch({ checked, onChange, className, ...props }: Omit<ComponentProps<typeof SwitchPrimitive.Root>, "onChange" | "onCheckedChange"> & {
   onChange?: (checked: boolean) => void;
 }) {
+  const member = useContext(ActionControl);
+  // Keep the Radix contract for uncontrolled or custom switches.
+  if (
+    member && checked !== undefined && onChange && !className &&
+    Object.keys(props).every((key) => key === "id" || key === "disabled" || key === "aria-label")
+  ) {
+    return (
+      <member.Choice
+        type="switch"
+        id={props.id}
+        checked={checked}
+        onChange={onChange}
+        disabled={props.disabled}
+        aria-label={props["aria-label"]}
+      />
+    );
+  }
   return <SwitchPrimitive.Root {...props} type="button" checked={checked} onCheckedChange={onChange} className={cn("ui-switch", className)}>
     <SwitchPrimitive.Thumb className="ui-switch-thumb" />
   </SwitchPrimitive.Root>;

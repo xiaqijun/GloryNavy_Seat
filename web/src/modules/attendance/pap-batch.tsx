@@ -1,3 +1,4 @@
+import { FormInput, FormTextArea } from "@/components/ui/form-fields";
 import { useMemo, useState } from "react";
 import { CalendarCheck2, Check, CircleAlert } from "lucide-react";
 import { msg, getLocale } from "@/lib/i18n";
@@ -125,7 +126,7 @@ export function PAPBatchIssue({
                 </span>
                 <label>
                   {msg("每角色分值")}
-                  <input
+                  <FormInput
                     aria-label={msg("{0} 每角色分值", event.title)}
                     type="number"
                     min={1}
@@ -149,7 +150,7 @@ export function PAPBatchIssue({
           </p>
           <label>
             {msg("发分说明")}
-            <textarea
+            <FormTextArea
               rows={3}
               autoFocus
               maxLength={200}

@@ -1,3 +1,4 @@
+import { RecordGrid } from "@/components/ui/record-grid";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, Search } from "lucide-react";
 import { IconAction } from "@/components/ui/icon-action";
@@ -43,58 +44,92 @@ export default function Members({ actor }: { actor: string }) {
   const pick = (m: Member) => patch({ member: m.user_id, character: "" });
   const close = () => patch({ member: "", character: "" }, true);
   const next = q.isSuccess ? q.data.next : "";
+  const identity = (m: Member) => (
+    <>
+      <EveImage kind="character" id={m.character_id} />
+      <span>
+        <b>{m.name || "#" + m.character_id}</b>
+        {m.name && <small>#{m.character_id}</small>}
+      </span>
+    </>
+  );
+  const roles = (m: Member) =>
+    [
+      ...(m.administrator ? [msg("管理员")] : []),
+      ...m.roles.map((r) => r.name),
+    ].join(" · ");
   const people = (
     <div className="mn-table co-directory">
       <div className="co-list-scroll">
-        <table aria-label={msg("成员")}>
-          <thead>
-            <tr>
-              <th>{msg("成员")}</th>
-              <th>{msg("角色 ID")}</th>
-              <th>{msg("绑定角色")}</th>
-              <th>{msg("平台角色")}</th>
-              <th aria-label={msg("查看")} />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((m) => (
-              <tr key={m.user_id} data-active={member === m.user_id}>
-                <td>
-                  <button
-                    type="button"
-                    aria-pressed={m.user_id === member}
-                    onClick={() => pick(m)}
-                  >
-                    <EveImage kind="character" id={m.character_id} />
-                    <span>
-                      <b>{m.name || "#" + m.character_id}</b>
-                      <small>#{m.character_id}</small>
-                    </span>
-                  </button>
-                </td>
-                <td>#{m.character_id}</td>
-                <td>
-                  {m.character_count}
-                  <span> {msg("个角色")}</span>
-                </td>
-                <td>
-                  {[
-                    ...(m.administrator ? [msg("管理员")] : []),
-                    ...m.roles.map((r) => r.name),
-                  ].join(" · ") || "—"}
-                </td>
-                <td>
-                  <IconAction
-                    label={msg("查看 {0}", m.name || m.character_id)}
-                    onClick={() => pick(m)}
-                  >
-                    <ChevronRight />
-                  </IconAction>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <RecordGrid
+          label={msg("成员")}
+          rows={rows}
+          rowKey={(m) => m.user_id}
+          rowClassName={(m) => (m.user_id === member ? "co-selected" : "")}
+          minWidth={540}
+          columns={[
+            {
+              id: "name",
+              label: msg("成员"),
+              cell: (m) => (
+                <button
+                  type="button"
+                  data-grid-action="open"
+                  data-split-row={m.user_id}
+                  aria-pressed={m.user_id === member}
+                  onClick={() => pick(m)}
+                >
+                  {identity(m)}
+                </button>
+              ),
+            },
+            {
+              id: "character",
+              label: msg("角色 ID"),
+              cell: (m) => "#" + m.character_id,
+            },
+            {
+              id: "count",
+              label: msg("绑定角色"),
+              cell: (m) => m.character_count,
+            },
+            {
+              id: "roles",
+              label: msg("平台角色"),
+              cell: (m) => roles(m) || "—",
+            },
+            {
+              id: "open",
+              label: <span className="sr-only">{msg("查看")}</span>,
+              cell: (m) => (
+                <IconAction
+                  data-grid-action="more"
+                  label={msg("查看 {0}", m.name || m.character_id)}
+                  onClick={() => pick(m)}
+                >
+                  <ChevronRight />
+                </IconAction>
+              ),
+            },
+          ]}
+          mobileRow={(m) => (
+            <button
+              type="button"
+              className="co-person"
+              data-grid-action="open"
+              data-split-row={m.user_id}
+              aria-pressed={m.user_id === member}
+              onClick={() => pick(m)}
+            >
+              {identity(m)}
+              <span>
+                {msg("{0} 个角色", m.character_count)}
+                {roles(m) && <small>{roles(m)}</small>}
+              </span>
+              <ChevronRight size={16} aria-hidden />
+            </button>
+          )}
+        />
         {q.isError ? (
           <Failure error={q.error} retry={q.refetch} />
         ) : q.isPending ? (

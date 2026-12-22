@@ -1,3 +1,5 @@
+import { FormChoice } from "@/components/ui/form-choice";
+import { FormInput, FormTextArea } from "@/components/ui/form-fields";
 import { ReviewDialog } from "@/components/review-dialog";
 import { LossApproval } from "./loss-approval";
 import { PageTitle } from "@/app/page-title";
@@ -736,14 +738,14 @@ function Field({
     <label className={wide ? "welfare-field wide" : "welfare-field"}>
       <span>{label}</span>
       {type === "textarea" ? (
-        <textarea
+        <FormTextArea
           required={required}
           maxLength={3000}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />
       ) : (
-        <input
+        <FormInput
           type={type}
           required={required}
           value={value}
@@ -765,6 +767,7 @@ function ShipPicker({
 }) {
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
+  const ready = search.length >= 2 && search === text.trim();
   const q = useQuery({
     queryKey: ["welfare", "ships", corp, search],
     queryFn: ({ signal }) =>
@@ -785,13 +788,23 @@ function ShipPicker({
   return (
     <div className="welfare-field wide">
       <div className="welfare-ship-search">
-        <Field label={msg("舰船名称")} value={text} onChange={setText} />
+        <Field
+          label={msg("舰船名称")}
+          value={text}
+          onChange={(next) => {
+            setText(next);
+            if (next.trim() !== search) setValue("");
+          }}
+        />
         <Button
           type="button"
           variant="outline"
           disabled={text.trim().length < 2}
           onClick={() => {
-            if (search !== text.trim()) setValue("");
+            if (search === text.trim()) {
+              setValue("");
+              void q.refetch();
+            }
             setSearch(text.trim());
           }}
         >
@@ -802,14 +815,16 @@ function ShipPicker({
         label={msg("损失或购入舰船")}
         value={value}
         onValueChange={setValue}
-        options={(q.data?.items || []).map((v) => ({
+        disabled={!ready || !q.isSuccess || q.isFetching || !q.data.items.length}
+        options={(ready && q.isSuccess ? q.data.items : []).map((v) => ({
           value: v.id,
           label: v.name,
           leading: <EveImage kind="type" id={v.id} />,
         }))}
       />
-      {q.isError && <p role="alert">{q.error.message}</p>}
-      {q.data && !q.data.items.length && <small>{msg("没有找到舰船")}</small>}
+      {ready && q.isFetching && <span role="status">{msg("正在读取")}</span>}
+      {ready && q.isError && <p role="alert">{q.error.message}</p>}
+      {ready && q.isSuccess && !q.data.items.length && <small role="status">{msg("没有找到舰船")}</small>}
     </div>
   );
 }
@@ -1232,18 +1247,18 @@ export function Configure({
           options={opts(allowedKinds)}
         />
       </label>
-      <label className="welfare-check">
-        <input
-          type="checkbox"
-          checked={config.enabled}
-          onChange={(e) => set("enabled", e.target.checked)}
-        />
+      <FormChoice
+        className="welfare-check"
+        type="switch"
+        checked={config.enabled}
+        onChange={(isChecked) => set("enabled", isChecked)}
+      >
         {msg("开放申请")}{" "}
-      </label>
+      </FormChoice>
       {capital && (
         <label className="welfare-field">
           <span>{msg("补贴比例（%）")}</span>
-          <input
+          <FormInput
             type="number"
             min="0.01"
             max="100"
@@ -1445,14 +1460,14 @@ function ProfileEdit({
     >
       <div className="wide">{selector}</div>
       {scope === "loss" && (
-        <label className="welfare-check wide">
-          <input
-            type="checkbox"
-            checked={verified}
-            onChange={(e) => setVerified(e.target.checked)}
-          />
+        <FormChoice
+          className="welfare-check wide"
+          type="checkbox"
+          checked={verified}
+          onChange={(isChecked) => setVerified(isChecked)}
+        >
           {msg("成员身份已核实")}{" "}
-        </label>
+        </FormChoice>
       )}
       {(scope === "growth"
         ? [
@@ -2174,34 +2189,34 @@ export function CaseView({
         )}
       </div>
       {(action === "approve_cancel" || action === "revert_approval" && v.state !== "rejected" || action === "revert_cancel_review" && v.state === "cancelled") && (
-        <label className="wide welfare-pricing-toggle">
-          <input
-            type="checkbox"
-            checked={confirmedNotDelivered}
-            onChange={(e) => setConfirmedNotDelivered(e.target.checked)}
-          />
+        <FormChoice
+          className="wide welfare-pricing-toggle"
+          type="checkbox"
+          checked={confirmedNotDelivered}
+          onChange={(isChecked) => setConfirmedNotDelivered(isChecked)}
+        >
           {msg("已在游戏中核对：未发放，且相关发放合同已撤销")}
-        </label>
+        </FormChoice>
       )}
       {action === "revert_approval" && <p className="wide welfare-warning">{msg("回退后将重新审批，已完成发放或退款的记录不能回退。")}</p>}
       {action === "approve" && v.kind === "solo" && (
-        <label className="wide welfare-pricing-toggle">
-          <input
-            type="checkbox"
-            checked={manualPricing}
-            onChange={(e) => {
-              quotaReview.clear();
-              setManualPricing(e.target.checked);
-              setBase(
-                String(
-                  (v.detail.valuation?.amount_minor || v.detail.base_minor) /
-                    100,
-                ),
-              );
-            }}
-          />
+        <FormChoice
+          className="wide welfare-pricing-toggle"
+          type="checkbox"
+          checked={manualPricing}
+          onChange={(isChecked) => {
+            quotaReview.clear();
+            setManualPricing(isChecked);
+            setBase(
+              String(
+                (v.detail.valuation?.amount_minor || v.detail.base_minor) /
+                  100,
+              ),
+            );
+          }}
+        >
           {msg("人工核价")}{" "}
-        </label>
+        </FormChoice>
       )}
       {action === "approve" &&
         !v.kind.startsWith("growth_") &&

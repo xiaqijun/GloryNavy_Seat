@@ -1,3 +1,4 @@
+import { FormTextArea } from "@/components/ui/form-fields";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Copy, ChevronDown } from "lucide-react";
@@ -77,7 +78,7 @@ const Slots: SlotView = ({ groups, eft }) => {
       {error && (
         <label>
           {msg("复制失败，请手动复制")}
-          <textarea value={eft} readOnly onFocus={(e) => e.target.select()} />
+          <FormTextArea value={eft} readOnly onFocus={(e) => e.target.select()} />
         </label>
       )}
       <div className="library-fitting-groups">

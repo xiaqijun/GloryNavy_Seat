@@ -252,7 +252,11 @@ function MyCases({
       label: msg("项目 / 角色"),
       width: "29%",
       cell: (v) => (
-        <button className="op-name" onClick={() => open(v)}>
+        <button
+          className="op-name"
+          data-grid-action="open"
+          onClick={() => open(v)}
+        >
           {project(v)}
         </button>
       ),
@@ -331,10 +335,7 @@ function MyCases({
           columns={columns}
           rows={rows}
           rowKey={(v) => v.id}
-          total={rows.length}
-          size={Math.max(1, rows.length)}
-          page={1}
-          onPage={() => {}}
+          minWidth={720}
           status={
             rows.length
               ? undefined
@@ -355,7 +356,11 @@ function MyCases({
                   }
           }
           mobileRow={(v) => (
-            <button className="op-mobile" onClick={() => open(v)}>
+            <button
+              className="op-mobile"
+              data-grid-action="open"
+              onClick={() => open(v)}
+            >
               {project(v)}
               {status(v)}
               <ChevronRight />

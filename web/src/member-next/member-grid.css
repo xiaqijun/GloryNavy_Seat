@@ -1,0 +1,133 @@
+/* The panel owns scrolling. Ant draws a single table, with no nested
+   scroll area or shadow around it. Page-specific density stays on the panel. */
+.mn-grid {
+  flex: none;
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.mn-grid-loading {
+  padding: var(--inset);
+  text-align: center;
+  color: var(--muted);
+}
+.mn-grid .mn-desktop-table :is(table, .ant-table) {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  color: inherit;
+  border-radius: 0;
+}
+.mn-grid .mn-desktop-table .ant-table-cell {
+  padding: var(--grid-pad-y, 6px) var(--grid-pad-x, clamp(10px, 1.2vw, 24px));
+  overflow-wrap: anywhere;
+  border-color: var(--border);
+  vertical-align: middle;
+}
+.mn-grid .mn-desktop-table th.ant-table-cell {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 48px;
+  padding-block: 0;
+  font-weight: var(--weight-medium, 520);
+  font-size: var(--text-small);
+  background: var(--surface);
+  color: var(--muted);
+}
+.mn-grid .mn-desktop-table thead > tr > th.ant-table-cell::before {
+  display: none;
+}
+.mn-desktop-table .ant-table-placeholder {
+  display: none;
+}
+.mn-grid .mn-desktop-table tbody > tr:hover {
+  background: var(--hover);
+}
+.mn-grid .mn-desktop-table :is(a, button, input) {
+  scroll-margin-block: 54px 12px;
+}
+.mn-grid .mn-desktop-table th .mn-sort,
+.mn-grid-sorts .mn-sort {
+  display: inline-flex;
+  gap: var(--field-gap);
+  align-items: center;
+  justify-content: center;
+  min-height: var(--hit);
+  min-width: var(--hit);
+  max-width: 100%;
+}
+.mn-sort[aria-pressed="true"],
+.mn-grid th[aria-sort="ascending"] .mn-sort,
+.mn-grid th[aria-sort="descending"] .mn-sort {
+  color: var(--option-ink);
+}
+.mn-grid-sorts {
+  display: flex;
+  gap: var(--space);
+  flex-wrap: wrap;
+  align-items: center;
+  padding-inline: var(--inset);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.mn-grid .mn-phone-list {
+  --border-top: none;
+  --border-bottom: none;
+  --border-inner: none;
+  --padding-left: 0px;
+  --padding-right: 0px;
+  --font-size: var(--text-body);
+}
+.mn-phone-list :is(.adm-list-body, .adm-list-item) {
+  background: transparent;
+  overflow: visible;
+}
+.mn-phone-list .adm-list-body-inner {
+  margin: 0;
+}
+.mn-phone-list .adm-list-item-content-main {
+  min-width: 0;
+  padding: 0;
+}
+.mn-mobile-rows {
+  list-style: none;
+}
+.mn-mobile-rows > li + li {
+  border-top: 1px solid var(--border);
+}
+.mn-phone-list .mn-mobile-rows button:focus-visible {
+  outline-offset: -3px;
+}
+.mn-page-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--field-gap);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+.mn-page-controls b {
+  text-align: center;
+  white-space: nowrap;
+  font-weight: var(--weight-selected);
+}
+.mn-pagination > .mn-page-controls {
+  margin-left: auto;
+}
+.mn-page-controls button > svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 374px) {
+  .mn-pagination {
+    gap: 4px;
+    padding-inline: 10px;
+    flex-wrap: wrap;
+  }
+  .mn-pagination .mn-page-controls {
+    gap: 2px;
+  }
+}

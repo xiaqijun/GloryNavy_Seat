@@ -1,3 +1,4 @@
+import { FormInput } from "@/components/ui/form-fields";
 import { msg } from "@/lib/i18n";
 import { type RefObject, useId, useRef, useState } from "react";
 import { Modal } from "@/components/ui/dialog";
@@ -104,7 +105,7 @@ export function PlanEditor({
       >
         <label className="skill-field">
           {msg("方案名称")}{" "}
-          <input
+          <FormInput
             autoFocus
             required
             maxLength={80}
@@ -116,7 +117,7 @@ export function PlanEditor({
         </label>
         <label className="skill-field">
           {msg("添加技能")}{" "}
-          <input
+          <FormInput
             value={search}
             disabled={busy}
             onChange={(e) => setSearch(e.target.value)}

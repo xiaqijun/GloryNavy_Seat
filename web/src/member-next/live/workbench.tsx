@@ -1,3 +1,4 @@
+import { Button } from "../ui";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -79,9 +80,9 @@ function Metric({
         {!retry && <ChevronRight size={16} />}
       </Link>
       {retry && (
-        <button className="mn-link" onClick={retry}>
+        <Button variant="link" className="mn-link" onClick={retry}>
           {msg("重试")}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -268,9 +269,9 @@ function Review({ user, hidden }: { user: string; hidden: boolean }) {
         {partial && (
           <div role="alert" className="lm-notice">
             {msg("部分审批来源暂不可用")}{" "}
-            <button className="mn-link" onClick={() => void q.refetch()}>
+            <Button variant="link" className="mn-link" onClick={() => void q.refetch()}>
               {msg("重试")}
-            </button>
+            </Button>
           </div>
         )}
         {q.isError ? (
@@ -539,10 +540,16 @@ function Pocket({ user, money }: { user: string; money: MoneyControls }) {
                 <span className="lm-mark" data-tone="rose"><ArrowUpRight aria-hidden="true" /></span>
                 <Pair label={msg("本月支出")}>{flowAmount(totals.expense)}</Pair>
               </div>
-              <button type="button" className="mn-link" aria-label={msg("本月收支")}
-                aria-haspopup="dialog" onClick={() => setOpen(true)}>
+              <Button
+                variant="link"
+                type="button"
+                className="mn-link"
+                aria-label={msg("本月收支")}
+                aria-haspopup="dialog"
+                onClick={() => setOpen(true)}
+              >
                 {msg("明细")} <ChevronRight size={15} aria-hidden="true" />
-              </button>
+              </Button>
               {open && (
                 <DetailDrawer title={msg("本月收支")} close={() => setOpen(false)}>
                   <h3>ISK</h3>

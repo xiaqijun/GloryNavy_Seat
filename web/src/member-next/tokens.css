@@ -1,0 +1,168 @@
+/* Both member documents, including overlays mounted outside #root.
+   Keep Ant seed colors and scalar sizes literal. Ant derives palettes and
+   metrics from their computed values. Fluid layout values stay in CSS. */
+:root[data-member-ui] {
+  --background: #f3f4f6;
+  --card: #fff;
+  --surface: #fcfcfd;
+  --foreground: #1e2025;
+  --muted: #565c65;
+  --border: #e3e5e9;
+  --hover: #f5f6f7;
+  --primary: #353639;
+  --primary-hover: #53565a;
+  --primary-ink: #fff;
+  --selected: #e9eaed;
+  --option-ink: #835512;
+  --success: #106b52;
+  --destructive: #a93639;
+  --iris: #674c9d;
+  --info: #355f86;
+  --member-field: var(--card);
+  --member-edge: #d9dce1;
+  --member-open-edge: var(--primary);
+  --member-open-shadow: 0 0 0 2px rgb(1 7 14 / 56%);
+  --overlay: rgb(12 14 19 / 45%);
+  --shadow: 0 2px 6px #151a2610;
+  --pop-shadow: 0 12px 40px #141a292b;
+  --menu-shadow: 0 12px 36px rgb(0 0 0 / 16%);
+  --sheet-shadow: 0 18px 72px #0003;
+
+  /* Shared controls that also render in the public app use these aliases. */
+  --primary-foreground: var(--primary-ink);
+  --muted-foreground: var(--muted);
+  --text-secondary: var(--muted);
+  --text-subtle: var(--muted);
+  --text-heading: var(--foreground);
+  --text-strong: var(--foreground);
+  --input-border: var(--member-edge);
+  --surface-muted: var(--hover);
+  --surface-strong: var(--selected);
+  --surface-subtle: var(--surface);
+  --danger-solid: #b43738;
+  --danger-ink: #fff;
+  --danger-text: var(--destructive);
+  --success-strong: var(--success);
+  --warning-text: var(--option-ink);
+  --info-surface: color-mix(in srgb, var(--info) 10%, var(--card));
+  --success-surface: color-mix(in srgb, var(--success) 10%, var(--card));
+  --danger-surface: color-mix(in srgb, var(--destructive) 10%, var(--card));
+  --option-bg: color-mix(in srgb, var(--option-ink) 9%, var(--card));
+  --option-frame: inset 0 0 0 1px var(--option-ink);
+
+  --seat-font-sans:
+    Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --text-caption: 12px;
+  --text-small: 13px;
+  --text-body: 14px;
+  --text-field: var(--text-body);
+  --text-touch: 16px;
+  --text-dialog: 18px;
+  --weight-selected: 600;
+  --leading-body: 1.5;
+  --page-title: clamp(18px, 1.13vw, 22px);
+  --title: clamp(16px, 0.95vw, 19px);
+
+  --hit: 44px;
+  --radius: 14px;
+  --member-control: 10px;
+  --button-radius: 9px;
+  --menu-radius: 12px;
+  --menu-padding: 5px;
+  --option-radius: 7px;
+  --option-padding: 8px 11px;
+  --sheet-radius: 14px;
+  --member-gutter: 24px;
+  --field-gap: 6px;
+  --action-gap: 10px;
+  --group-gap: 12px;
+  --focus-ring: 2px solid var(--info);
+  --focus-offset: 2px;
+  --disabled-opacity: 0.48;
+  --motion-quick: 150ms;
+  --motion-standard: 220ms;
+  --motion-exit: 120ms;
+  --motion-arrive: cubic-bezier(0.22, 0.82, 0.24, 1);
+  --motion-leave: cubic-bezier(0.42, 0, 0.72, 0.44);
+
+  --space: clamp(12px, 1.05vw, 20px);
+  --inset: clamp(16px, 1.36vw, 28px);
+  --bar: clamp(60px, 6.3vh, 72px);
+  --rail: clamp(184px, 12vw, 232px);
+  --edge: clamp(18px, 1.9vw, 32px);
+  --pad: clamp(16px, 2.3vh, 24px);
+}
+:root[data-member-ui][data-theme="dark"] {
+  --background: #101113;
+  --card: #1d1e21;
+  --surface: #17181b;
+  --foreground: #f2f1ef;
+  --muted: #aaaeb8;
+  --border: #303136;
+  --hover: #26272b;
+  --primary: #e4c184;
+  --primary-hover: #eac98b;
+  --primary-ink: #291d0d;
+  --selected: #302c25;
+  --option-ink: #ebc37e;
+  --success: #6dd0b1;
+  --destructive: #f78f8b;
+  --iris: #b2a6ef;
+  --info: #93badc;
+  --member-field: color-mix(in srgb, var(--card) 70%, var(--background));
+  --member-edge: color-mix(in srgb, var(--muted) 19%, var(--card));
+  --member-open-edge: #bb9e66;
+  --member-open-shadow: 0 0 0 2px rgb(246 200 103 / 23%);
+  --shadow: 0 2px 6px #0001;
+  --pop-shadow: 0 16px 48px #0007;
+  --overlay: rgb(2 3 6 / 64%);
+}
+@media (min-width: 1200px) {
+  :root[data-member-ui] {
+    --rail: clamp(188px, 11.45vw, 232px);
+    --space: clamp(12px, min(1vw, 1.65vh), 22px);
+    --inset: clamp(16px, 1.25vw, 24px);
+    --title: clamp(16px, 0.85vw, 18px);
+  }
+}
+@media (min-width: 2760px) and (min-height: 1560px) {
+  :root[data-member-ui] {
+    --title: clamp(20px, 1.12vh, 24px);
+    --space: 24px;
+    --inset: clamp(26px, 1.65vh, 36px);
+  }
+}
+@media (max-width: 760px) {
+  :root[data-member-ui] {
+    --member-gutter: 16px;
+  }
+}
+/* Same breakpoint as phoneQuery. Keep the phone canvas and selection
+   separate from desktop without switching the saved theme preference. */
+@media (max-width: 709px),
+  (max-width: 1024px) and (max-height: 520px) and (pointer: coarse) {
+  :root[data-member-ui] {
+    --background: #f4f5f7;
+    --muted: #636874;
+    --selected: #f8edd8;
+    --text-field: var(--text-touch);
+    --edge: 16px;
+    --pad: 14px;
+    --space: 14px;
+    --bar: 60px;
+    --radius: 16px;
+    --inset: 16px;
+  }
+  :root[data-member-ui][data-theme="dark"] {
+    --background: #101114;
+    --card: #1b1d21;
+    --muted: #a6a8b1;
+    --selected: #322d25;
+  }
+}
+@media (max-width: 359px) {
+  :root[data-member-ui] {
+    --edge: 12px;
+    --inset: 12px;
+  }
+}

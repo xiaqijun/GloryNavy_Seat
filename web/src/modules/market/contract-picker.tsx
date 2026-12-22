@@ -1,3 +1,7 @@
+import { FormChoice } from "@/components/ui/form-choice";
+import { SearchInput } from "@/components/search-input";
+import { normalizeSearch } from "@/lib/use-search-draft";
+import { canEstimate } from "./contract-eligibility";
 import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
@@ -52,7 +56,7 @@ export function ContractPicker({
         {owners.data && !owners.data.owners.length && (
           <p role="status">{msg("暂无可查看的合同来源")}</p>
         )}
-        {owner && (
+        {owners.isSuccess && owner && (
           <>
             <Select
               disabled={busy}
@@ -96,7 +100,9 @@ function ContractList({
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
-  const [selected, setSelected] = useState<Contract | null>(null);
+  const [selectedID, setSelectedID] = useState("");
+  const [expired, setExpired] = useState(false);
+  const dirty = normalizeSearch(search) !== filter;
   const [side, setSide] = useState<ContractSide>("included");
   const list = useInfiniteQuery({
     queryKey: ["market", "contracts", user, owner.kind, owner.id, filter],
@@ -114,19 +120,14 @@ function ContractList({
       const now = Date.now();
       return {
         ...page,
-        items: page.items.filter(
-          (c) =>
-            c.status === "outstanding" &&
-            ["item_exchange", "auction"].includes(c.type) &&
-            c.acceptor.id === "0" &&
-            !c.date_accepted &&
-            Date.parse(c.date_expired) > now,
-        ),
+        items: page.items.filter((c) => canEstimate(c, now)),
       };
     },
     getNextPageParam: (page) => page.next_cursor || undefined,
   });
-  const candidates = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const ready = list.isSuccess && !dirty;
+  const candidates = ready ? list.data.pages.flatMap((page) => page.items) : [];
+  const selected = candidates.find((item) => item.id === selectedID);
   const estimate = useMutation({
     onMutate: () => setBusy(true),
     onSettled: () => setBusy(false),
@@ -144,16 +145,32 @@ function ContractList({
         className="market-contract-search"
         onSubmit={(e) => {
           e.preventDefault();
-          setFilter(search.trim());
-          setSelected(null);
+          if (estimate.isPending) return;
+          setExpired(false);
+          setFilter(normalizeSearch(search));
+          setSelectedID("");
+          if (!dirty && !list.isFetching) void list.refetch();
           estimate.reset();
         }}
       >
-        <input
+        <SearchInput
+          inputMode="search"
           aria-label={msg("搜索合同")}
           placeholder={msg("搜索合同")}
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setExpired(false);
+            setSearch(e.target.value);
+            setSelectedID("");
+            estimate.reset();
+          }}
+          onClear={() => {
+            setExpired(false);
+            setSearch("");
+            setFilter("");
+            setSelectedID("");
+            estimate.reset();
+          }}
           disabled={estimate.isPending}
           maxLength={100}
         />
@@ -169,8 +186,9 @@ function ContractList({
       <p className="market-footnote">
         {msg("仅显示未接取且未过期的物品合同；按已同步内容估价。")}
       </p>
-      {list.isPending && <p role="status">{msg("正在读取")}</p>}
-      {list.isError && (
+      {dirty && <p role="status">{msg("搜索后选择合同")}</p>}
+      {!dirty && list.isPending && <p role="status">{msg("正在读取")}</p>}
+      {!dirty && list.isError && (
         <p role="alert">
           {list.error.message}{" "}
           <Button variant="outline" onClick={() => void list.refetch()}>
@@ -178,31 +196,34 @@ function ContractList({
           </Button>
         </p>
       )}
-      {list.isSuccess && !candidates.length && (
+      {ready && !candidates.length && (
         <p role="status">{msg("当前没有可选合同")}</p>
       )}
-      <fieldset className="market-contract-list" disabled={estimate.isPending}>
+      <fieldset
+        className="market-contract-list"
+        aria-busy={list.isFetching}
+        disabled={!ready || list.isFetching || estimate.isPending}
+      >
         <legend className="sr-only">{msg("选择合同")}</legend>
         {candidates.map((c) => (
-          <label
+          <FormChoice
             className={
               selected?.id === c.id
                 ? "market-contract-row is-selected"
                 : "market-contract-row"
             }
             key={c.id}
+            type="radio"
+            name="appraisal-contract"
+            value={c.id}
+            checked={selected?.id === c.id}
+            onChange={() => {
+              setExpired(false);
+              setSelectedID(c.id);
+              setSide("included");
+              estimate.reset();
+            }}
           >
-            <input
-              type="radio"
-              name="appraisal-contract"
-              value={c.id}
-              checked={selected?.id === c.id}
-              onChange={() => {
-                setSelected(c);
-                setSide("included");
-                estimate.reset();
-              }}
-            />
             <span>
               <strong>{title(c)}</strong>
               <small>
@@ -211,13 +232,13 @@ function ContractList({
               </small>
             </span>
             <span className="market-contract-price">{amount(c.price)} ISK</span>
-          </label>
+          </FormChoice>
         ))}
       </fieldset>
-      {list.hasNextPage && (
+      {ready && list.hasNextPage && (
         <Button
           variant="outline"
-          disabled={list.isFetchingNextPage || estimate.isPending}
+          disabled={list.isFetching || estimate.isPending}
           onClick={() => void list.fetchNextPage()}
         >
           {list.isFetchingNextPage ? msg("正在读取") : msg("加载更多")}
@@ -238,14 +259,26 @@ function ContractList({
           ]}
         />
         <Button
-          disabled={!selected || estimate.isPending}
-          onClick={() =>
-            selected && estimate.mutate({ contract: selected, side })
-          }
+          disabled={!selected || list.isFetching || estimate.isPending}
+          onClick={() => {
+            if (!selected || list.isFetching || estimate.isPending) return;
+            if (!canEstimate(selected, Date.now())) {
+              setExpired(true);
+              setSelectedID("");
+              void list.refetch();
+              return;
+            }
+            estimate.mutate({ contract: selected, side });
+          }}
         >
           {estimate.isPending ? msg("正在估价…") : msg("估价")}
         </Button>
       </div>
+      {expired && (
+        <p role="alert">
+          {msg("合同已接取、过期或不支持物品估价，请重新选择")}
+        </p>
+      )}
       {estimate.isError && <p role="alert">{estimate.error.message}</p>}
     </>
   );

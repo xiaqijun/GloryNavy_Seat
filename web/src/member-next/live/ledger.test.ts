@@ -3,7 +3,7 @@ import type { QueueItem } from "@/modules/approval/api";
 import type { Owner, Row } from "@/modules/wallet/api";
 import { mayOpen } from "./access";
 import { personal, readPeriod } from "./funds";
-import { groupRecords, summarize, whole } from "./ledger";
+import { groupRecords, summarize, whole, summaryISK } from "./ledger";
 import { apiRange, daysBack, localDay, validRange } from "./period";
 import { award } from "./queue";
 
@@ -74,7 +74,11 @@ describe("member navigation", () => {
     );
   });
   it("keeps exact ISK for the accessible name and shortens only the visible review amount", () => {
-    const item = { source: "loan", unit: "ISK", amount_minor: 127548000000 } as QueueItem;
+    const item = {
+      source: "loan",
+      unit: "ISK",
+      amount_minor: 127548000000,
+    } as QueueItem;
     expect(award(item)).toBe("1,275,480,000 ISK");
     expect(award(item, "compact")).toBe("1.28B ISK");
   });
@@ -118,11 +122,15 @@ describe("member navigation", () => {
       ...item,
       source: "exchange",
       unit: "reward",
-      payload: { content: { items: [{ name: "Fuel", quantity: 4 }], isk_minor: 12550 } },
+      payload: {
+        content: { items: [{ name: "Fuel", quantity: 4 }], isk_minor: 12550 },
+      },
     } as QueueItem;
     expect(award(mixed)).toBe("Fuel × 4 · 125.5 ISK");
     expect(award(mixed, "compact")).toBe("Fuel × 4 · 125.5 ISK");
-    expect(award({ ...mixed, unit: "ISK", amount_minor: 12550 })).toBe("Fuel × 4 · 125.5 ISK");
+    expect(award({ ...mixed, unit: "ISK", amount_minor: 12550 })).toBe(
+      "Fuel × 4 · 125.5 ISK",
+    );
   });
 });
 describe("personal wallet", () => {
@@ -171,7 +179,32 @@ describe("personal wallet", () => {
       spent: "63.00",
     });
     expect(report.points.map((p) => p.balance)).toEqual([23, 300]);
+    expect(report.points.map((p) => p.exact.balance)).toEqual([
+      "23.00",
+      "300.00",
+    ]);
     expect(report.entries).toHaveLength(7);
+    expect(report.composition.income.map((p) => p.amount)).toEqual([
+      "200.00",
+      "100.00",
+      "50.00",
+    ]);
+    expect(report.composition.expense.map((p) => p.amount)).toEqual([
+      "60.00",
+      "10.00",
+      "2.00",
+      "1.00",
+    ]);
+  });
+  it("shortens only the requested summary and leaves missing values unknown", () => {
+    expect(summaryISK(null, true)).toBe("—");
+    expect(summaryISK("968900.12", true)).toBe("968,900");
+    expect(summaryISK("10320000.00", true)).toBe("10.32M");
+    expect(summaryISK("-6543000000", true)).toBe("-6.54B");
+    expect(summaryISK("3250000000000", true)).toBe("3.25T");
+    expect(summaryISK("9007199254740993.00", false)).toBe(
+      "9,007,199,254,740,993",
+    );
   });
   it("de-duplicates only the same owner and variant, preserving exact decimal amounts", () => {
     const a = row("9", "9007199254740993.007", undefined, { entry_key: "a" });
@@ -194,7 +227,21 @@ describe("personal wallet", () => {
     );
     expect(report.entries).toHaveLength(3);
     expect(report.net).toBe("9007199254740993.005");
+    expect(report.composition.income[0].amount).toBe("9007199254740993.007");
+    expect(report.composition.expense[0].amount).toBe("0.002");
     expect(whole(report.net)).toBe("9,007,199,254,740,993");
+    expect(report.points[0].exact).toEqual({
+      income: "0.000",
+      expense: "0.000",
+      net: "0.000",
+      balance: null,
+    });
+    expect(report.points[1].exact).toEqual({
+      income: "9007199254740993.007",
+      expense: "0.002",
+      net: "9007199254740993.005",
+      balance: null,
+    });
     expect(report.balance).toBeNull();
     expect(report.points.every((p) => p.balance === null)).toBe(true);
   });
@@ -211,6 +258,38 @@ describe("personal wallet", () => {
     expect(groupRecords(entries, 2).map((p) => p.map((e) => e.row.id))).toEqual(
       [["1"], ["2", "2"]],
     );
+  });
+  it("merges counterparty names from every page within each wallet", async () => {
+    const data = (id: string, party: string, name: string, next = "") =>
+      Response.json({
+        data: {
+          items: [row(id, "2", undefined, { first_party_id: party })],
+          names: { [party]: name },
+          next_cursor: next,
+        },
+      });
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(data("3", "7", "First", "2"))
+      .mockResolvedValueOnce(data("2", "8", "Second"));
+    vi.stubGlobal("fetch", get);
+    const { entries } = await readPeriod(
+      [owner],
+      range,
+      new AbortController().signal,
+    );
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(entries).toHaveLength(2);
+    for (const e of entries)
+      expect(e.names).toEqual({ "7": "First", "8": "Second" });
+    const separate = summarize(
+      [
+        { owner, rows: [row("1", "1")], names: { "7": "First" } },
+        { owner: { ...owner, id: "2" }, rows: [row("2", "1")], names: {} },
+      ],
+      range,
+    );
+    expect(separate.entries.find((e) => e.owner.id === "2")?.names).toEqual({});
   });
   it("rejects an incomplete ledger instead of showing the first page as totals", async () => {
     const get = vi

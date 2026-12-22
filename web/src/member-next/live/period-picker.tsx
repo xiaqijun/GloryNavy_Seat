@@ -1,32 +1,27 @@
+import { Button } from "@/components/ui/button";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { IconAction } from "@/components/ui/icon-action";
 import { getLocale, msg } from "@/lib/i18n";
-import {
-  dayAfter,
-  daysBack,
-  earliestDay,
-  validRange,
-  type Interval,
-} from "./period";
+import { dayAfter, earliestDay, validRange, type Interval } from "./period";
+import { calendarTarget, mondayIndex, shiftMonth } from "./calendar";
+import { focusItem } from "../keyboard";
 
 const asDate = (day: string) => new Date(day + "T12:00:00");
 const monthOf = (day: string) => day.slice(0, 7);
 const order = (a: string, b: string) =>
   a < b ? { from: a, until: b } : { from: b, until: a };
 
-// The popover unmounts on dismissal, so unfinished edits never change the report.
+// Leaving the calendar discards its draft, including when going back to presets.
 export function PeriodPicker({
   value,
   today,
-  presets,
-  selected,
+  back,
   apply,
 }: {
   value: Interval;
   today: string;
-  presets: number[];
-  selected?: number;
+  back: () => void;
   apply: (range: Interval) => void;
 }) {
   const [draft, setDraft] = useState(value);
@@ -36,13 +31,13 @@ export function PeriodPicker({
   const focusDay = useRef(false);
   const activeDay = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (focusDay.current) activeDay.current?.focus({ preventScroll: true });
+    if (focusDay.current) focusItem(activeDay.current);
     focusDay.current = false;
   }, [cursor]);
 
   const month = monthOf(cursor);
   const first = month + "-01";
-  const monday = dayAfter(first, -((asDate(first).getDay() + 6) % 7));
+  const monday = dayAfter(first, -mondayIndex(first));
   const nextMonth = dayAfter(first, 31).slice(0, 7) + "-01";
   const heading = asDate(first).toLocaleDateString(getLocale(), {
     year: "numeric",
@@ -52,8 +47,14 @@ export function PeriodPicker({
     weekday: getLocale() === "en" ? "short" : "narrow",
   });
   const choosingEnd = !editing && !draft.until;
-  const preview = choosingEnd ? order(draft.from, hover || cursor) : draft;
   const valid = validRange(draft, today);
+  // An incomplete date input is the empty string, which sorts before every day.
+  // Only preview a partial range while picking the second date on the calendar.
+  const preview = choosingEnd
+    ? order(draft.from, hover || cursor)
+    : valid
+      ? draft
+      : null;
   const choose = (day: string) => {
     setEditing(false);
     setHover("");
@@ -61,31 +62,37 @@ export function PeriodPicker({
     setDraft(choosingEnd ? order(draft.from, day) : { from: day, until: "" });
   };
   const move = (day: string, keyboard = false) => {
-    if (day < earliestDay || day > today || day === cursor) return;
     setHover("");
+    if (day < earliestDay || day > today || day === cursor) return;
     focusDay.current = keyboard;
     setCursor(day);
   };
+  const page = (by: number) => {
+    const day = shiftMonth(cursor, by, today);
+    // A disabled month control cannot keep focus at either boundary.
+    move(day, monthOf(day) === monthOf(by < 0 ? earliestDay : today));
+  };
   return (
     <>
-      <div className="lm-period-presets">
-        {presets.map((n) => (
-          <button
-            key={n}
-            type="button"
-            aria-pressed={n === selected}
-            onClick={() => apply(daysBack(n, today))}
-          >
-            {msg("近 {0} 天", n)}
-          </button>
-        ))}
+      <div className="lm-period-heading">
+        <Button
+          variant="ghost"
+          size="icon"
+          type="button"
+          aria-label={msg("返回")}
+          onClick={back}
+          autoFocus
+        >
+          <ArrowLeft size={16} aria-hidden />
+        </Button>
+        <strong>{msg("自定义时间")}</strong>
       </div>
       <div className="lm-period-month">
         <IconAction
           label={msg("上个月")}
           variant="ghost"
           disabled={first <= earliestDay}
-          onClick={() => move(dayAfter(first, -1))}
+          onClick={() => page(-1)}
         >
           <ChevronLeft />
         </IconAction>
@@ -94,7 +101,7 @@ export function PeriodPicker({
           label={msg("下个月")}
           variant="ghost"
           disabled={nextMonth > today}
-          onClick={() => move(nextMonth)}
+          onClick={() => page(1)}
         >
           <ChevronRight />
         </IconAction>
@@ -112,8 +119,8 @@ export function PeriodPicker({
         ))}
         {Array.from({ length: 42 }, (_, i) => {
           const day = dayAfter(monday, i);
-          const edge = day === preview.from || day === preview.until;
-          const inside = day > preview.from && day < preview.until;
+          const edge = day === preview?.from || day === preview?.until;
+          const inside = preview && day > preview.from && day < preview.until;
           return (
             <button
               type="button"
@@ -124,7 +131,9 @@ export function PeriodPicker({
               disabled={day < earliestDay || day > today}
               aria-current={day === today ? "date" : undefined}
               aria-pressed={
-                day === draft.from || (day > draft.from && day <= draft.until)
+                choosingEnd
+                  ? day === draft.from
+                  : valid && day >= draft.from && day <= draft.until
               }
               data-outside={monthOf(day) !== month || undefined}
               data-range={edge ? "edge" : inside ? "inside" : undefined}
@@ -133,15 +142,23 @@ export function PeriodPicker({
                   setHover(day);
               }}
               onKeyDown={(event) => {
-                const delta = {
-                  ArrowLeft: -1,
-                  ArrowRight: 1,
-                  ArrowUp: -7,
-                  ArrowDown: 7,
-                }[event.key];
-                if (!delta) return;
+                if (
+                  event.defaultPrevented ||
+                  event.altKey ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.nativeEvent.isComposing
+                )
+                  return;
+                const next = calendarTarget(
+                  day,
+                  event.key,
+                  event.shiftKey,
+                  today,
+                );
+                if (!next) return;
                 event.preventDefault();
-                move(dayAfter(day, delta), true);
+                move(next, true);
               }}
               onClick={() => choose(day)}
             >
@@ -169,16 +186,18 @@ export function PeriodPicker({
                 value={draft[key]}
                 aria-invalid={editing && !valid}
                 onChange={(event) => {
+                  const day = event.currentTarget.value;
                   setEditing(true);
-                  setDraft({ ...draft, [key]: event.target.value });
+                  setDraft({ ...draft, [key]: day });
+                  if (validRange({ from: day, until: day }, today)) move(day);
                 }}
               />
             </label>
           ))}
         </div>
-        <button type="submit" disabled={!valid}>
+        <Button type="submit" disabled={!valid}>
           {msg("应用")}
-        </button>
+        </Button>
         {editing && !valid && (
           <span role="alert">{msg("请选择有效日期范围")}</span>
         )}

@@ -1,3 +1,5 @@
+import { FormChoice } from "@/components/ui/form-choice";
+import { FormInput } from "@/components/ui/form-fields";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, RefreshCw, Save } from "lucide-react";
@@ -34,8 +36,8 @@ export function QQStructureEditor({ initial, user, csrf, settingsOnly = false, o
     <div className="reminder-title"><h2><Bot size={18} aria-hidden="true" />{msg("QQ群建筑提醒")}</h2><span className="muted">{initial.enabled ? msg("已启用") : msg("已停用")}</span></div>
     <div className="qq-structure-fields">
       <div className="reminder-sender"><label>{msg("军团")}</label><Select label={msg("军团")} value={corp} options={options} disabled={save.isPending || corporations.isPending} placeholder={msg("选择军团")} onValueChange={value => { setCorp(value); }} /></div>
-      <div className="reminder-sender"><label htmlFor="qq-structure-group">{msg("群 OpenID")}</label><input id="qq-structure-group" value={group} maxLength={256} disabled={save.isPending} aria-invalid={invalidGroup} aria-describedby={invalidGroup ? "qq-structure-group-error" : undefined} onChange={event => { setGroup(event.target.value); }} autoComplete="off" />{invalidGroup && <span id="qq-structure-group-error" role="alert">{msg("请填写官方群 OpenID，不能使用数字群号")}</span>}</div>
-      <label className="reminder-toggle"><input type="checkbox" checked={enabled} disabled={save.isPending} onChange={event => { setEnabled(event.target.checked); }} />{msg("启用推送")}</label>
+      <div className="reminder-sender"><label htmlFor="qq-structure-group">{msg("群 OpenID")}</label><FormInput id="qq-structure-group" value={group} maxLength={256} disabled={save.isPending} aria-invalid={invalidGroup} aria-describedby={invalidGroup ? "qq-structure-group-error" : undefined} onChange={event => { setGroup(event.target.value); }} autoComplete="off" />{invalidGroup && <span id="qq-structure-group-error" role="alert">{msg("请填写官方群 OpenID，不能使用数字群号")}</span>}</div>
+      <FormChoice className="reminder-toggle" type="switch" checked={enabled} disabled={save.isPending} onChange={(isChecked) => { setEnabled(isChecked); }}>{msg("启用推送")}</FormChoice>
       <Button disabled={save.isPending || !dirty || invalidGroup || (enabled && (!corp || !group.trim()))} onClick={() => save.mutate()}><Save aria-hidden="true" />{save.isPending ? msg("正在保存") : msg("保存")}</Button>
     </div>
     {!initial.bot_ready && <p role="status">{msg("请先启用官方 QQ 机器人")}</p>}

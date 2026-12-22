@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fittingDNA } from "./fleet-notice-choices";
+import { fittingDNA } from "./fitting-dna";
 import type { Fit } from "@/modules/fittings/model";
 
 describe("fleet fitting link", () => {

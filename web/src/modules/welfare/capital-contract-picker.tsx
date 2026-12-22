@@ -1,3 +1,4 @@
+import { FormChoice } from "@/components/ui/form-choice";
 import { useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { RefreshCw, Search } from "lucide-react";
@@ -134,7 +135,9 @@ export function CapitalContractPicker({
           {list.isSuccess && !candidates.length && (
             <p role="status">{msg("当前没有可选合同")}</p>
           )}
-          {candidates.length > 0 && <p role="status">{msg("已加载 {0} 份合同", candidates.length)}</p>}
+          {candidates.length > 0 && (
+            <p role="status">{msg("已加载 {0} 份合同", candidates.length)}</p>
+          )}
           {candidates.length > 0 && (
             <div
               className="welfare-capital-contracts"
@@ -142,24 +145,22 @@ export function CapitalContractPicker({
               aria-label={msg("选择购舰合同")}
             >
               {candidates.map((c) => (
-                <label
+                <FormChoice
                   className={`welfare-capital-contract${value === c.id ? " is-selected" : ""}`}
                   key={c.id}
+                  type="radio"
+                  name="capital-contract"
+                  value={c.id}
+                  checked={value === c.id}
+                  disabled={
+                    list.isFetching ||
+                    list.isError ||
+                    normalizeSearch(draft) !== search
+                  }
+                  onChange={() => onChange(c.id)}
+                  aria-label={`${title(c)} #${c.id}`}
                 >
-                  <input
-                    type="radio"
-                    name="capital-contract"
-                    value={c.id}
-                    checked={value === c.id}
-                    disabled={
-                      list.isFetching ||
-                      list.isError ||
-                      normalizeSearch(draft) !== search
-                    }
-                    onChange={() => onChange(c.id)}
-                    aria-label={`${title(c)} #${c.id}`}
-                  />
-                  <span>
+                  <span className="welfare-capital-description">
                     <strong>{title(c)}</strong>
                     {c.title.trim() &&
                       c.summary?.trim() &&
@@ -174,7 +175,7 @@ export function CapitalContractPicker({
                   <b title={`${amount(c.price)} ISK`}>
                     {capitalMoney(Number(c.price) * 100)} ISK
                   </b>
-                </label>
+                </FormChoice>
               ))}
             </div>
           )}

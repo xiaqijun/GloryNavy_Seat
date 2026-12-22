@@ -1,3 +1,4 @@
+import { FormTextArea } from "@/components/ui/form-fields";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, APIError, getData } from "@/lib/http";
@@ -90,12 +91,12 @@ export function FleetNoticeEditor({eventID, corporationID, eventTitle, eventStar
     <form id={formId} className="attendance-form fleet-notice-form" onSubmit={submit}>
     <fieldset className="fleet-notice-fields" disabled={busy}>
     <FleetChoice label={msg("星系")} kind="system" corporationID={corporationID} user={user} value={draft.solar_system} maxLength={120} required onChange={value=>update("solar_system", value)} />
-    <FleetChoice label={msg("建制")} kind="doctrine" corporationID={corporationID} user={user} value={draft.doctrine} maxLength={500} required onChange={(value,meta)=>updateLinked("doctrine", value, meta)} />
+    <FleetChoice label={msg("建制")} kind="doctrine" corporationID={corporationID} user={user} value={draft.doctrine} linked={draft.links.fitting_dna} maxLength={500} required onChange={(value,meta)=>updateLinked("doctrine", value, meta)} />
     <FleetChoice label={msg("集结地点")} kind="system" corporationID={corporationID} user={user} value={draft.meeting_point} maxLength={300} onChange={value=>update("meeting_point", value)} />
-    <FleetChoice label={msg("指挥")} kind="character" corporationID={corporationID} user={user} value={draft.commander} maxLength={120} characters={query.data?.characters} onChange={(value,meta)=>updateLinked("commander", value, meta)} />
-    <FleetChoice label={msg("火力走位")} kind="character" corporationID={corporationID} user={user} value={draft.links.fire_anchor} maxLength={120} characters={query.data?.characters} onChange={(value,meta)=>updateLinked("fire_anchor", value, meta)} />
-    <FleetChoice label={msg("后勤走位")} kind="character" corporationID={corporationID} user={user} value={draft.links.logistics_anchor} maxLength={120} characters={query.data?.characters} onChange={(value,meta)=>updateLinked("logistics_anchor", value, meta)} />
-    <label>{msg("补充信息")}<textarea value={draft.details} maxLength={3000} onChange={e=>update("details", e.target.value)} /></label>
+    <FleetChoice label={msg("指挥")} kind="character" corporationID={corporationID} user={user} value={draft.commander} linked={draft.links.commander_id} maxLength={120} characters={query.data?.characters} onChange={(value,meta)=>updateLinked("commander", value, meta)} />
+    <FleetChoice label={msg("火力走位")} kind="character" corporationID={corporationID} user={user} value={draft.links.fire_anchor} linked={draft.links.fire_anchor_id} maxLength={120} characters={query.data?.characters} onChange={(value,meta)=>updateLinked("fire_anchor", value, meta)} />
+    <FleetChoice label={msg("后勤走位")} kind="character" corporationID={corporationID} user={user} value={draft.links.logistics_anchor} linked={draft.links.logistics_anchor_id} maxLength={120} characters={query.data?.characters} onChange={(value,meta)=>updateLinked("logistics_anchor", value, meta)} />
+    <label>{msg("补充信息")}<FormTextArea value={draft.details} maxLength={3000} onChange={e=>update("details", e.target.value)} /></label>
     </fieldset>
     <section className="fleet-notice-preview" aria-label={msg("公告预览")}>
       <strong>{msg("公告预览")}</strong>

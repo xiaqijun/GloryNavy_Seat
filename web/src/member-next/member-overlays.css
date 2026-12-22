@@ -1,0 +1,349 @@
+/* Radix owns the layer stack. Put a new mask directly above the previous
+   panel, below menus, phone pickers and notifications. */
+[data-member-ui] .ui-dialog-overlay,
+[data-member-ui] .mn-overlay-host {
+  z-index: 81;
+}
+.mn-overlay-host {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  isolation: isolate;
+  --overlay-inset: 20px;
+  --overlay-padding: var(--member-gutter);
+}
+.mn-overlay-host .mn-overlay-loading {
+  --dialog-width: 360px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 18px 20px;
+}
+.mn-overlay-loading [role="status"] {
+  color: var(--muted);
+  margin: 0;
+}
+.mn-overlay-loading button {
+  grid-area: 1/2/3/3;
+}
+[data-member-ui] .ui-dialog-surface {
+  --ui-sheet-radius: var(--sheet-radius);
+  --ui-sheet-shadow: var(--sheet-shadow);
+  --ui-sheet-bar: var(--card);
+  overscroll-behavior: contain;
+  font-family: var(--seat-font-sans);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+[data-member-ui] .ui-dialog-surface h2 {
+  font-size: var(--text-dialog);
+  font-weight: var(--weight-selected);
+  line-height: 1.4;
+}
+[data-member-ui] .ui-modal-header {
+  padding: 10px var(--overlay-padding, var(--member-gutter));
+  min-height: 68px;
+}
+[data-member-ui] .ui-modal-header > button[data-slot] {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  box-shadow: none;
+  margin-inline-end: -10px;
+  border-radius: var(--member-control);
+}
+[data-member-ui] .ui-modal-header > button[data-slot]:enabled:hover {
+  background: var(--hover);
+  color: var(--foreground);
+  box-shadow: none;
+  transform: none;
+}
+[data-member-ui] .ui-modal-body {
+  flex: 1 1 auto;
+  padding: 22px var(--overlay-padding, var(--member-gutter)) 25px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--member-edge) transparent;
+}
+[data-member-ui] .ui-modal-body > form {
+  gap: 18px;
+}
+[data-member-ui] .ui-modal-body :is(fieldset, label, form > *) {
+  min-width: 0;
+}
+[data-member-ui]
+  .ui-modal-body
+  :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--primary);
+}
+[data-member-ui] .ui-modal-footer {
+  padding: 12px var(--overlay-padding, var(--member-gutter));
+  min-height: min(76px, 40dvh);
+  max-height: 40dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 11px;
+}
+[data-member-ui]
+  :is(.ui-modal-footer, .ui-dialog-actions, .account-dialog-actions)
+  > button[data-slot]:not([data-size^="icon"]) {
+  min-width: min(84px, 100%);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-member-ui]
+  .ui-dialog-surface
+  [data-variant="outline"]:not(:hover, [data-size^="icon"]) {
+  background: transparent;
+  border-color: var(--member-edge);
+}
+[data-member-ui] .ui-confirm {
+  --dialog-width: 424px;
+}
+[data-member-ui] .ui-dialog-actions {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+[data-member-ui] .ui-confirm {
+  padding: var(--member-gutter);
+  max-height: calc(100dvh - 32px);
+}
+[data-member-ui] .ui-confirm .ui-dialog-description {
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+[data-member-ui] .ui-confirm .ui-dialog-error {
+  margin-bottom: 0;
+}
+[data-member-ui] .ui-confirm .ui-dialog-actions {
+  margin-top: 20px;
+  gap: var(--action-gap);
+}
+[data-member-ui] .ui-modal-header h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+}
+[data-member-ui] .ui-modal-header h2:focus {
+  outline: none;
+}
+
+/* The interactive surface is the only pointer target above the shared mask. */
+.mn-overlay-host .ant-modal-wrap {
+  display: grid;
+  place-items: center;
+  overflow: clip;
+  pointer-events: none;
+}
+.mn-overlay-host .ant-modal {
+  top: auto;
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
+  pointer-events: none;
+}
+.mn-overlay-host .ant-drawer-content-wrapper {
+  max-width: 100vw;
+  box-shadow: none;
+}
+.mn-overlay-host .ant-drawer,
+.mn-overlay-host .ant-drawer-content-wrapper {
+  pointer-events: none;
+}
+.mn-overlay-host .adm-center-popup {
+  --min-width: 0;
+  --max-width: 100vw;
+  --background-color: transparent;
+}
+.mn-overlay-host .mn-phone-panel {
+  background: transparent;
+}
+.mn-overlay-host .adm-popup-body-position-right {
+  display: grid;
+  align-items: center;
+}
+.mn-overlay-host[data-presentation="modal"] .adm-popup-body-position-right {
+  width: 100%;
+  justify-content: center;
+}
+[data-member-ui] .mn-overlay-host .ui-modal {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: min(var(--dialog-width, 640px), 100vw - 2 * var(--overlay-inset));
+  max-height: calc(100dvh - 2 * var(--overlay-inset));
+  padding: 0;
+  overflow: hidden;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--sheet-radius);
+  box-shadow: var(--sheet-shadow);
+}
+.mn-overlay-host .ui-modal-header,
+.mn-overlay-host .ui-modal-footer {
+  margin: 0;
+  background: var(--card);
+  text-align: start;
+}
+.mn-overlay-host .ui-modal-header {
+  border-block-end: 1px solid var(--border);
+}
+.mn-overlay-host .ui-modal-footer {
+  border-block-start: 1px solid var(--border);
+}
+.mn-overlay-host .ui-modal-footer > .ant-btn + .ant-btn {
+  margin-inline-start: 0;
+}
+.mn-overlay-host .ui-modal-body {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mn-overlay-host
+  :is(.ant-modal-title, .ant-drawer-title, .ant-drawer-header-title) {
+  min-width: 0;
+  color: inherit;
+}
+.mn-overlay-host .ant-modal-header {
+  padding-inline-end: calc(var(--overlay-padding) + var(--hit));
+}
+.mn-overlay-host .mn-overlay-close {
+  display: inline-grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  background: none;
+  border-radius: var(--member-control);
+}
+.mn-overlay-host .mn-overlay-close:not(:disabled):hover {
+  color: var(--foreground);
+  background: var(--hover);
+}
+.mn-overlay-host .ant-modal-close {
+  top: 12px;
+  inset-inline-end: calc(var(--overlay-padding) - 10px);
+}
+.mn-overlay-host .ant-drawer-close {
+  /* Keep the heading before the close button in the keyboard order. */
+  order: -1;
+  margin: 0;
+}
+.mn-overlay-host .ant-modal-close-x {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mn-overlay-host .ant-drawer-header-title {
+  gap: 0;
+}
+.mn-overlay-host:not([data-presentation="modal"]) {
+  --drawer-width: 536px;
+  &[data-presentation="wide-drawer"] {
+    --drawer-width: 820px;
+  }
+  & .adm-center-popup-wrap {
+    inset: 0 0 auto auto;
+    transform: none;
+  }
+  & .ui-modal {
+    width: min(var(--drawer-width), 100vw);
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-inline-start: 1px solid var(--border);
+    border-radius: 0;
+  }
+  & .ui-modal-header {
+    justify-content: flex-start;
+    min-height: 64px;
+    gap: var(--field-gap);
+    padding-inline-start: 12px;
+  }
+  & .ui-modal-header > button[data-slot] {
+    order: -1;
+    margin: 0;
+  }
+  & .ui-modal-body {
+    padding-block: 22px;
+  }
+  & .ui-modal-footer {
+    min-height: 61px;
+    padding-block: 8px;
+  }
+}
+@media (max-height: 820px), (max-width: 760px) {
+  [data-member-ui] .mn-overlay-host :is(.ui-modal-header, .ui-modal-footer) {
+    min-height: min(60px, 40dvh);
+    padding-block: 8px;
+  }
+  .mn-overlay-host .ant-modal-close {
+    top: 8px;
+  }
+  [data-member-ui] .mn-overlay-host .ui-modal-body {
+    padding-block: 16px 19px;
+  }
+  [data-member-ui] .ui-modal-body > form {
+    row-gap: 13px;
+  }
+}
+@media (max-width: 709px),
+  (max-width: 1024px) and (max-height: 520px) and (pointer: coarse) {
+  .mn-overlay-host {
+    --overlay-inset: 16px;
+    --overlay-padding: 20px;
+  }
+  .mn-overlay-host .ant-drawer-content-wrapper {
+    min-width: 100%;
+    display: grid;
+    place-items: center;
+  }
+  .mn-overlay-host[data-size="compact"] .ant-drawer-section {
+    height: auto;
+  }
+  [data-member-ui] .ui-modal-header h2 {
+    font-size: 17px;
+  }
+  [data-member-ui]
+    .mn-overlay-host:is([data-size="form"], :not([data-presentation="modal"]))
+    .ui-modal {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border: 0;
+    border-radius: 0;
+  }
+  [data-member-ui] .ui-confirm {
+    padding: 18px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mn-overlay-host[data-presentation="modal"] .ui-modal,
+  [data-member-ui] .ui-confirm {
+    animation: mn-dialog-in var(--motion-quick) var(--motion-arrive) backwards;
+  }
+  .mn-overlay-host:not([data-presentation="modal"]) .ui-modal {
+    animation: mn-drawer-in var(--motion-standard) var(--motion-arrive)
+      backwards;
+  }
+}
+@keyframes mn-dialog-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes mn-drawer-in {
+  from {
+    translate: 100% 0;
+  }
+}
