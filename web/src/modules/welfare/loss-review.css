@@ -41,10 +41,6 @@
   & .welfare-approval-fields :is(textarea, input:not([type=checkbox])) { min-height: 36px; padding: 7px 10px; }
 }
 
-.rv-dialog .loss-notes {
-  overflow-wrap: anywhere; font-size: 13px; margin-block-start: 12px;
-  & p { margin: 5px 0 0; white-space: pre-wrap; }
-}
 .rv-dialog.rv-review .loss-battle .welfare-battle-report {
   padding: 0; border: 0;
   & .welfare-battle-facts { gap: 4px 12px; margin-block: 3px 14px; }

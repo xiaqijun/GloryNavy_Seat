@@ -709,6 +709,8 @@ export function DeliveryInfo({
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const reference = order.reference ?? `GNV-EX-${order.id}`;
+  // A queue summary can have a status before any contract has been matched.
+  const contracts = order.delivery?.contracts ?? [];
   const labels: Record<string, string> = {
     waiting_contract: msg("等待交付合同"),
     waiting_items: msg("等待合同明细"),
@@ -748,10 +750,10 @@ export function DeliveryInfo({
       {order.state !== "cancelled" && order.delivery && (
         <small>{labels[order.delivery.status] ?? msg("等待核对")}</small>
       )}
-      {!!order.delivery?.contracts.length && (
+      {contracts.length > 0 && (
         <small>
           {msg("合同")}{" "}
-          {order.delivery.contracts.map((c) => `#${c.id}`).join(" · ")}
+          {contracts.map((c) => `#${c.id}`).join(" · ")}
         </small>
       )}
     </div>

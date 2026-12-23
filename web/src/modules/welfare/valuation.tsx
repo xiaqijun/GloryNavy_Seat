@@ -25,6 +25,9 @@ export function ValuationView({
   const cache = useQueryClient();
   const [key, setKey] = useState(() => crypto.randomUUID());
   const v = item.detail.valuation;
+  // Historical snapshots kept the default failure message even after a full quote.
+  const staleWarning = v?.source === "market" && v.state === "ready" &&
+    v.amount_minor > 0 && v.reason === "市场估价服务暂不可用";
   const mutation = useMutation({
     mutationKey: ["welfare", "appraise", item.id],
     mutationFn: () =>
@@ -71,7 +74,7 @@ export function ValuationView({
           </Button>
         )}
       </div>}
-      {v?.reason && <p role="status">{msg(v.reason)}</p>}
+      {v?.reason && !staleWarning && <p role="status">{msg(v.reason)}</p>}
       {v && (
         <p className="welfare-valuation-meta">
           {api.date(v.at)}

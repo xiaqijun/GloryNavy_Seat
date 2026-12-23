@@ -654,6 +654,60 @@ test("回退后先同步来源再刷新待发放列表", async ({ page }) => {
   await expect.poll(() => refreshed).toBe(true);
   await expect(page.getByRole("row").filter({hasText: "#9"})).toHaveCount(0);
 });
+test("补损提交与补充说明分条倒排，旧单成功核价不误报故障", async ({ page }, info) => {
+  const { writes } = await setup(page, { loss: true });
+  if (info.project.name === "desktop") await page.setViewportSize({ width: 1920, height: 1080 });
+  const extra = "返航时在星门遭遇拦截，已上传击毁报告。\n" +
+    "撤离前负责掩护后勤舰离场，最后一轮交火中损失舰船。舰队出勤可按当晚的集结记录核对。";
+  const detail = {
+    ...lossItem.detail,
+    evidence: extra,
+    valuation: { ...lossItem.detail.valuation, reason: "市场估价服务暂不可用" },
+  };
+  await page.route("**/api/v1/welfare/cases/9", route =>
+    route.fulfill({ json: { data: { item: { ...lossItem, detail }, history: [
+      { action: "apply", note: detail.description, created_at: lossItem.created_at },
+    ] } } }),
+  );
+  await page.goto("/approvals?source=welfare&id=9");
+  const dialog = page.getByRole("dialog");
+  const steps = dialog.locator(".rv-steps li");
+  await expect(steps.locator(":scope > span")).toHaveText(["待审核", "补充说明", "提交申请"]);
+  const supplement = steps.nth(1);
+  const submission = steps.nth(2);
+  await expect(dialog.locator(".rv-summary .case-review-note, .rv-tabs .case-review-note")).toHaveCount(0);
+  await dialog.locator(".rv-steps").scrollIntoViewIfNeeded();
+  await expect(submission.getByText("主动 PVP 损失")).toBeInViewport();
+  await expect(submission).not.toContainText("补充说明");
+  await expect(submission.locator("time")).toHaveAttribute("datetime", lossItem.created_at);
+  await expect(supplement.locator("time")).toHaveAttribute("datetime", lossItem.created_at);
+  const more = supplement.getByRole("button", { name: "显示更多 · 补充说明" });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  const text = supplement.locator(".case-note-body");
+  const height = await text.evaluate(node => node.clientHeight);
+  const panel = dialog.getByRole("tabpanel");
+  const initialPanel = await panel.boundingBox();
+  await more.click();
+  await expect(text).toHaveText(extra);
+  await expect.poll(() => text.evaluate(node => node.clientHeight)).toBeGreaterThan(height);
+  await expect(dialog.getByRole("button", { name: "批准", exact: true })).toBeInViewport();
+  if (info.project.name === "desktop") expect(await panel.boundingBox()).toEqual(initialPanel);
+  await supplement.getByRole("button", { name: "收起 · 补充说明" }).click();
+  await dialog.getByRole("tab", { name: "核价明细" }).click();
+  await expect(dialog.getByRole("tabpanel")).toContainText("53,526,666.51 ISK");
+  await expect(dialog).not.toContainText("市场估价服务暂不可用");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(dialog.getByRole("button", { name: "批准", exact: true })).toBeInViewport();
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await dialog.getByRole("tab", { name: "击毁报告" }).click();
+  await expect(dialog.getByText("主动 PVP 损失")).toHaveCount(1);
+  await dialog.locator(".rv-steps").scrollIntoViewIfNeeded();
+  await expect(supplement).toBeInViewport();
+  await expect(submission).toBeInViewport();
+  await dialog.screenshot({ path: info.outputPath("history-notes.png"), scale: "css" });
+  expect(writes).toHaveLength(0);
+});
+
 test("补损审批保留核损金额，在战报、核价和击毁报告之间切换", async ({ page }, info) => {
   const { writes } = await setup(page, { loss: true });
   await page.goto("/approvals");

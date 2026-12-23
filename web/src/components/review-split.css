@@ -115,8 +115,8 @@
     inset: 22px auto -10px 8px;
     border-left: 1px solid var(--rv-rule);
   }
-  & .rv-steps li:last-child { color: var(--rv-accent); }
-  & .rv-steps li:last-child::before { background: currentColor; }
+  & .rv-steps li:first-child { color: var(--rv-accent); }
+  & .rv-steps li:first-child::before { background: currentColor; }
   & .rv-steps li time { flex: none; color: var(--muted); font-size: 12px; }
   & .rv-tabs { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   & .rv-tab-list {

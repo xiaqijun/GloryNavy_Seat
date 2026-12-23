@@ -1,0 +1,44 @@
+.ui-modal.rv-dialog.rv-review.rv-split .rv-steps li:has(> .case-review-note) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 3px;
+}
+
+.rv-steps .case-review-note {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 20px;
+  min-width: 0;
+  & .case-note-body {
+    grid-column: 1 / -1;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+  }
+  & .case-note-body[data-expanded="false"] {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  &:has(button) .case-note-body { grid-column: 1; }
+  & button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: -2px 0;
+    margin-inline-start: -8px;
+    color: var(--rv-accent, var(--primary));
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  & button:hover { background: var(--hover); }
+  & button:focus-visible { outline: 2px solid currentColor; }
+}

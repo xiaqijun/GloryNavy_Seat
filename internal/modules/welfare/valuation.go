@@ -143,7 +143,7 @@ func (s *Service) valuate(ctx context.Context, actor string, d Detail) *Valuatio
 		}
 		return v
 	}
-	v.State, v.AmountMinor = "ready", n
+	v.State, v.AmountMinor, v.Reason = "ready", n, ""
 	if !a.Complete {
 		v.Reason = "部分物品缺少价格，已跳过缺价物品"
 	}

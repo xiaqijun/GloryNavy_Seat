@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { EveImage } from "@/components/eve-image";
 import { getLocale, msg } from "@/lib/i18n";
 import { isFit, names } from "@/modules/fittings/api";
@@ -22,9 +22,49 @@ function isCheck(value: unknown): value is SkillCheck {
     level(row.required) && (row.trained === null || level(row.trained));
 }
 
+function snapshotName(skill: SkillCheck) {
+  const name = skill.name.trim();
+  return name === skill.skill_id || /^(?:技能|skill)?\s*#\s*\d*$/i.test(name) ? "" : name;
+}
+
+function SkillRows({ checks, types }: { checks: SkillCheck[]; types?: Map<string, string> }) {
+  return <>{checks.map((skill, i) => (
+    <tr key={skill.skill_id + ":" + i}>
+      <th scope="row">{snapshotName(skill) || types?.get(skill.skill_id) || "#" + skill.skill_id}</th>
+      <td data-short={skill.trained === null || skill.trained < skill.required}>
+        {skill.trained !== null && <span className="benefit-level" aria-hidden="true">
+          {[1, 2, 3, 4, 5].map(n => <i key={n} data-on={n <= (skill.trained ?? 0)} />)}
+        </span>}
+        {skill.trained ?? "—"}
+      </td>
+      <td>{skill.required}</td>
+    </tr>
+  ))}</>;
+}
+
+function SkillNameLookup({ checks, ids }: { checks: SkillCheck[]; ids: string[] }) {
+  // SDE supplies display labels only. Levels and eligibility remain the frozen observations.
+  const lookups = useQueries({
+    queries: Array.from({ length: Math.ceil(ids.length / 512) }, (_, i) => {
+      const batch = ids.slice(i * 512, (i + 1) * 512);
+      return {
+        queryKey: ["fittings", "names", getLocale(), batch],
+        queryFn: ({ signal }: { signal: AbortSignal }) => names(batch, signal),
+        staleTime: 3_600_000, retry: false,
+      };
+    }),
+  });
+  const types = new Map<string, string>();
+  for (const lookup of lookups) {
+    for (const type of lookup.data ?? []) types.set(type.id, type.name.trim());
+  }
+  return <SkillRows checks={checks} types={types} />;
+}
+
 export function BenefitSkills({ evidence }: { evidence: NonNullable<Detail["skill_evidence"]> }) {
   // Older applications retain the result but may not contain per-skill observations.
   const checks = "checks" in evidence && Array.isArray(evidence.checks) ? evidence.checks.filter(isCheck) : [];
+  const missing = [...new Set(checks.filter(s => !snapshotName(s) && /^[1-9]\d*$/.test(s.skill_id)).map(s => s.skill_id))];
   const passed = evidence.state === "met";
   return <div className="benefit-skills">
     <div>
@@ -37,18 +77,10 @@ export function BenefitSkills({ evidence }: { evidence: NonNullable<Detail["skil
     </div>
     {!!checks.length && <table className="benefit-table" aria-label={msg("技能要求")}>
       <thead><tr><th>{msg("技能")}</th><th>{msg("当前")}</th><th>{msg("要求等级")}</th></tr></thead>
-      <tbody>{checks.map((skill, i) => (
-        <tr key={skill.skill_id + ":" + i}>
-          <th scope="row">{skill.name || "#" + skill.skill_id}</th>
-          <td data-short={skill.trained === null || skill.trained < skill.required}>
-            {skill.trained !== null && <span className="benefit-level" aria-hidden="true">
-              {[1, 2, 3, 4, 5].map(n => <i key={n} data-on={n <= (skill.trained ?? 0)} />)}
-            </span>}
-            {skill.trained ?? "—"}
-          </td>
-          <td>{skill.required}</td>
-        </tr>
-      ))}</tbody>
+      <tbody>{missing.length
+        ? <SkillNameLookup checks={checks} ids={missing} />
+        : <SkillRows checks={checks} />}
+      </tbody>
     </table>}
   </div>;
 }

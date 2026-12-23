@@ -12,7 +12,7 @@ export type ReviewTab = {
   content: ReactNode;
 };
 
-type ReviewStep = { label: string; at?: string };
+type ReviewStep = { label: string; at?: string; detail?: ReactNode };
 
 export function ReviewSplit({ summary, history, tabs, activeTab, onTabChange }: {
   summary: ReactNode;
@@ -37,12 +37,13 @@ export function ReviewSplit({ summary, history, tabs, activeTab, onTabChange }: 
           <section className="rv-steps">
             <h3><FileClock size={16} aria-hidden="true" />{msg("处理记录")}</h3>
             <ol>
-              {history.map(({ label, at }, index) => (
-                <li key={index}>
+              {history.slice().reverse().map(({ label, at, detail }, index) => (
+                <li key={history.length - 1 - index}>
                   <span>{label}</span>
                   {at && Number.isFinite(Date.parse(at)) && (
                     <time dateTime={at}>{formatter.format(new Date(at))}</time>
                   )}
+                  {detail}
                 </li>
               ))}
             </ol>

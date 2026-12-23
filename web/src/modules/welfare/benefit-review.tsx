@@ -7,6 +7,7 @@ import { EveImage } from "@/components/eve-image";
 import { getLocale, msg } from "@/lib/i18n";
 import { ActivityScreenshot } from "./activity-case";
 import { ApprovalFields } from "./approval-fields";
+import { caseReviewSteps } from "./case-review-steps";
 import { capitalAmount } from "./capital-api";
 import { CapitalPurchaseEvidence } from "./capital-purchase-evidence";
 import { DeliverySummary } from "./delivery-contracts";
@@ -32,8 +33,6 @@ function Evidence({ item }: { item: api.Case }) {
   const images = d.image_count ?? 0;
   return (
     <div className="benefit-proof">
-      {d.description && <p>{d.description}</p>}
-      {d.evidence && d.evidence !== d.description && <p>{d.evidence}</p>}
       {contract && contract !== "0" && <p>{msg("合同 #")}{contract}</p>}
       {d.loss_evidence ? <LossEvidence loss={d.loss_evidence} /> :
         d.killmail_id && d.killmail_id !== "0" && <p>KM #{d.killmail_id}</p>}
@@ -62,7 +61,7 @@ export function BenefitReview({ item, user, manage, history, approval, error }: 
   );
   const amount = capital ? capitalAmount(item) : item.award_minor;
   const hull = capital && d.purchase?.items.find(i => i.type_id === d.ship_type_id)?.name;
-  const proof = d.description || d.evidence || d.receipt || d.review_note || d.image_count ||
+  const proof = d.receipt || d.review_note || d.image_count ||
     d.loss_evidence || (d.killmail_id && d.killmail_id !== "0") ||
     (d.supporting_contract_id && d.supporting_contract_id !== "0") ||
     (!capital && d.contract_id && d.contract_id !== "0");
@@ -121,15 +120,22 @@ export function BenefitReview({ item, user, manage, history, approval, error }: 
   if (proof) {
     tabs.push({ id: "proof", icon: Paperclip, label: msg("申请凭证"), content: <Evidence item={item} /> });
   }
+  let summaryRewards = d.rewards;
   if (!tabs.length || (delivery && d.rewards?.items?.length)) {
+    let manifest = d.rewards;
+    summaryRewards = undefined;
+    if (manifest && (manifest.items?.length || manifest.fittings?.length)) {
+      // Keep currency beside the decision controls and list physical rewards only once.
+      if (manifest.isk_minor || manifest.coins_minor) {
+        summaryRewards = { ...manifest, items: [], fittings: [] };
+      }
+      manifest = { ...manifest, coins_minor: 0, isk_minor: 0 };
+    }
     tabs.push({
       id: "manifest", icon: Package, label: d.rewards ? msg("发放清单") : msg("申请详情"),
-      content: d.rewards ? <RewardSummary rewards={d.rewards} /> : <p>{msg("暂无申请凭证")}</p>,
+      content: manifest ? <RewardSummary rewards={manifest} /> : <p>{msg("暂无申请凭证")}</p>,
     });
   }
-  const steps = history.filter(h => h.action !== "submit" || h.note).map(h => ({
-    label: h.note || api.states[h.action] || msg("处理记录"), at: h.created_at,
-  }));
   return (
     <ReviewSplit
       summary={<div className="benefit-summary">
@@ -139,7 +145,7 @@ export function BenefitReview({ item, user, manage, history, approval, error }: 
             : packaged ? <Package size={17} /> : <HandCoins size={17} />}
           {hull || api.caseLabel(item)}
         </h3>
-        {d.rewards && <RewardSummary rewards={d.rewards} compact />}
+        {summaryRewards && <RewardSummary rewards={summaryRewards} compact />}
         {(!packaged || !d.rewards) && (
           <div className="benefit-amount">
             <span>{capital && !item.award_minor ? msg("预计补贴") : msg("核准金额")}</span>
@@ -151,11 +157,7 @@ export function BenefitReview({ item, user, manage, history, approval, error }: 
         {approval && <ApprovalFields kind={kind} approval={approval} showEstimate />}
         {error && <p role="alert">{error}</p>}
       </div>}
-      history={[
-        { label: msg("提交申请"), at: item.created_at },
-        ...steps,
-        { label: api.states[state] },
-      ]}
+      history={caseReviewSteps(item, history)}
       tabs={tabs}
     />
   );

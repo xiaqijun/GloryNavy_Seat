@@ -5,6 +5,7 @@ import { ReviewContext } from "@/components/review-context";
 import { ToastProvider } from "@/components/ui/toast";
 import type { Case } from "./api";
 import { BenefitReview } from "./benefit-review";
+import { caseReviewSteps } from "./case-review-steps";
 import { BenefitFittings } from "./benefit-evidence";
 import { FulfillmentSummary } from "./fulfillment-summary";
 
@@ -29,6 +30,75 @@ function render(item: Case, user = "reviewer") {
 }
 
 describe("welfare review tabs", () => {
+  it("keeps currency in the summary and shows each item once when the list is the only tab", () => {
+    const html = render({ ...sample, detail: {
+      ...sample.detail, image_count: 0, evidence: "Fleet log",
+      rewards: { ...sample.detail.rewards!, coins_minor: 2750, isk_minor: 125000 },
+    } });
+    const summary = html.split('class="rv-steps"')[0];
+    expect(summary).not.toContain("Fleet log");
+    expect(html).toMatch(/rv-steps[^]*Fleet log[^]*rv-tabs/);
+    expect(summary).toContain("27.5");
+    expect(summary).toContain("1,250");
+    expect(summary).not.toContain("Tritanium");
+    expect(html.match(/Tritanium/g)).toHaveLength(1);
+    expect(html.match(/27\.5/g)).toHaveLength(1);
+  });
+
+  it("keeps the supplement separate from the original submission and the screenshot", () => {
+    const html = render({ ...sample, detail: { ...sample.detail, evidence: "Fleet log" } });
+    const [summary, rest] = html.split('class="rv-steps"');
+    const [history, evidence] = rest.split('class="rv-tabs"');
+    expect(summary).not.toContain("case-review-note");
+    expect(history).toMatch(/待审核[^]*补充说明[^]*Fleet log[^]*<\/li><li>[^]*提交申请[^]*Patrol/);
+    expect(evidence).not.toContain("case-review-note");
+    expect(html.match(/Patrol|Fleet log/g)).toEqual(["Fleet log", "Patrol"]);
+    expect(html).toContain("/api/v1/welfare/cases/91/images/1");
+  });
+
+  it("keeps the original application and each later supplement at their own times", () => {
+    const entries = caseReviewSteps({ ...sample, detail: { ...sample.detail, evidence: "Flight log" } }, [
+      { action: "apply", note: "", created_at: sample.created_at,
+        snapshot: { id: sample.id, detail: { description: "Initial flight" } } },
+      { action: "information", note: "Need log", created_at: sample.created_at },
+      { action: "resubmit", note: "Earlier note", created_at: "2026-11-02T00:00:00Z",
+        snapshot: { id: sample.id, detail: { description: "Earlier note", evidence: "First attachment" } } },
+      { action: "information", note: "Need time", created_at: sample.created_at },
+      { action: "resubmit", note: "Patrol", created_at: "2026-11-03T05:00:00Z" },
+    ]);
+    const html = renderToStaticMarkup(<>{entries.map((step, i) => (
+      <div key={i}>{step.label}{"detail" in step && step.detail}</div>
+    ))}</>);
+    expect(html).toMatch(/提交申请[^]*Initial flight[^]*Need log[^]*补充说明[^]*Earlier note[^]*First attachment[^]*Need time[^]*补充说明[^]*Patrol[^]*Flight log/);
+    expect(entries[2]).toMatchObject({ label: "补充说明", at: "2026-11-02T00:00:00Z" });
+    expect(entries[4]).toMatchObject({ label: "补充说明", at: "2026-11-03T05:00:00Z" });
+    expect(html.match(/Earlier note/g)).toHaveLength(1);
+    expect(html.match(/Patrol|Flight log/g)).toEqual(["Patrol", "Flight log"]);
+    expect(html.match(/提交申请/g)).toHaveLength(1);
+  });
+
+  it("does not backfill a missing or unrelated original snapshot with the current text", () => {
+    const entries = caseReviewSteps(sample, [
+      { action: "apply", note: "", created_at: sample.created_at,
+        snapshot: { id: "999", detail: { description: "Other case" } } },
+      { action: "resubmit", note: "Patrol", created_at: "2026-11-05T00:00:00Z" },
+    ]);
+    expect(entries[0]).toMatchObject({ label: "提交申请", detail: null });
+    expect(entries[1]).toMatchObject({ label: "补充说明", at: "2026-11-05T00:00:00Z" });
+  });
+
+  it("omits empty and duplicate notes, preserving long multiline content", () => {
+    const note = "Patrol\n" + "A".repeat(500);
+    const html = render({ ...sample, detail: {
+      ...sample.detail, description: note, evidence: "  " + note + "  ", image_count: 0,
+    } });
+    expect(html).toContain(note);
+    expect(html.match(/Patrol/g)).toHaveLength(1);
+    expect(html).not.toContain("补充说明");
+    expect(html).not.toContain(">申请凭证<");
+    expect(render({ ...sample, detail: { ...sample.detail, description: "  " } })).not.toContain("case-review-note");
+  });
+
   it("uses the original screenshot URL and the frozen rewards", () => {
     const html = render(sample);
     for (const value of ["rv-columns", "Flight", "Tritanium", "Patrol", "/api/v1/welfare/cases/91/images/1"]) {

@@ -614,6 +614,49 @@ test("activity review submits once in place, preserves details on failure and re
   expect(commands[1]).toEqual(commands[0]);
 });
 
+test("exchange fulfillment opens from a queue summary with null contracts before detail arrives", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const reference = "EX-20261223-000007";
+  const order = {
+    id: "7", version: "1", name: "舰队补给", type_id: "34", quantity: 2,
+    recipient_id: "105", recipient_name: "Pilot A", coins_minor: 2500, isk_per_coin: 1,
+    isk_value: 25, state: "pending", note: "", reference, created_at: time,
+    delivery: { status: "waiting_contract", checked_at: null, contracts: null },
+  };
+  const entry = {
+    ...row, source: "exchange", detail_kind: "exchange", kind: "exchange", id: order.id,
+    title: order.name, reference, status: order.delivery.status, state: order.state,
+    amount_minor: order.coins_minor, unit: "coins", actions: [], payload: order,
+  };
+  await page.route("**/api/v1/approval/items?**", route => route.fulfill({
+    json: { data: { items: [entry], counts: { fulfillment: 1 }, next_cursor: "", unavailable: [] } },
+  }));
+  await page.route("**/api/v1/exchange/rewards/orders/7/handoff", route => route.fulfill({
+    json: { data: { ...order, started: true } },
+  }));
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/approval/items/exchange/7", async route => {
+    await pending;
+    const delivery = { status: "awaiting_acceptance", checked_at: time, contracts: [{ id: "817", status: "outstanding" }] };
+    await route.fulfill({ json: { data: { ...entry, status: delivery.status, payload: { ...order, delivery } } } });
+  });
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment");
+  const delivery = page.getByRole("dialog").locator(".exchange-delivery-info");
+  try {
+    await page.locator('[data-row-key="exchange:7"] .op-record-title').click();
+    await expect(delivery).toContainText("等待交付合同");
+    await expect(delivery).toContainText(reference);
+  } finally {
+    release();
+  }
+  await expect(delivery).toContainText("#817");
+  expect(errors).toEqual([]);
+  expect(writes).toEqual([]);
+});
+
 test("settlement details reuse only the matching batch nickname and keep the contract recipient separate", async ({
   page,
 }) => {

@@ -47,6 +47,22 @@ function render(item: Case) {
 }
 
 describe("approval loss overview", () => {
+  it("puts the supplement before the submission in distinct chronological entries", () => {
+    const html = render({
+      ...record, kind: "srp",
+      detail: { ...record.detail, loss_evidence: wreck, description: "Fleet loss", evidence: "Extra note" },
+    });
+    const [summary, rest] = html.split('class="rv-steps"');
+    const [history, evidence] = rest.split('class="rv-tabs"');
+    expect(summary).toContain("补损核价");
+    expect(summary).not.toContain("case-review-note");
+    expect(history).toMatch(/待审核[^]*补充说明[^]*Extra note[^]*<\/li><li>[^]*提交申请[^]*Fleet loss/);
+    expect(history).not.toContain("申请说明");
+    expect(evidence).not.toContain("case-review-note");
+    expect(html.match(/Fleet loss|Extra note/g)).toEqual(["Extra note", "Fleet loss"]);
+    expect(html).toContain("击毁报告");
+  });
+
   it("shows the pending estimate using the current rate and per-claim limit", () => {
     const html = render(record);
     expect(html).toContain("80%");

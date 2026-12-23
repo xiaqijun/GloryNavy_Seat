@@ -13,6 +13,7 @@ import { LossMarket, LossReport } from "./loss-review-evidence";
 import { ValuationView } from "./valuation";
 import { FulfillmentSummary } from "./fulfillment-summary";
 import { ApprovalFields } from "./approval-fields";
+import { caseReviewSteps } from "./case-review-steps";
 import type { CaseApproval } from "./use-case-approval";
 import "./loss-review.css";
 
@@ -52,13 +53,6 @@ export function LossApproval({
   const km = loss?.id || d.killmail_id;
   const occurred = loss?.occurred_at || d.occurred_at;
   const rate = ((config?.loss_rate_bps ?? 10000) / 100).toLocaleString(getLocale());
-  const note = [d.description, d.evidence].filter((s, i, a) => s && a.indexOf(s) === i);
-  const notes = note.length > 0 && (
-    <section className="loss-notes">
-      <strong>{msg("申请说明")}</strong>
-      {note.map(text => <p key={text}>{text}</p>)}
-    </section>
-  );
 
   const tabs: ReviewTab[] = [];
   if (d.delivery || ["approved", "executing", "cancel_requested"].includes(item.state)) {
@@ -96,12 +90,12 @@ export function LossApproval({
   if (loss) {
     tabs.push({
       id: "km", label: msg("击毁报告"), icon: Swords,
-      content: <LossReport loss={loss}>{notes}</LossReport>,
+      content: <LossReport loss={loss} />,
     });
-  } else if (notes || !tabs.length || (km && km !== "0")) {
+  } else if (!tabs.length || (km && km !== "0")) {
     tabs.push({
-      id: "proof", label: msg("申请说明"), icon: FileText,
-      content: <>{km && km !== "0" && <strong>KM #{km}</strong>}{notes || (!km || km === "0" ? "—" : null)}</>,
+      id: "proof", label: msg("申请凭证"), icon: FileText,
+      content: km && km !== "0" ? <strong>KM #{km}</strong> : <p>{msg("暂无申请凭证")}</p>,
     });
   }
 
@@ -164,13 +158,7 @@ export function LossApproval({
   return (
     <ReviewSplit
       summary={summary}
-      history={[
-        { label: msg("提交申请"), at: item.created_at },
-        ...history.filter(h => h.action !== "submit" || h.note).map(h => ({
-          label: h.note || api.states[h.action] || msg("处理记录"), at: h.created_at,
-        })),
-        { label: api.states[item.state] || msg("处理记录") },
-      ]}
+      history={caseReviewSteps(item, history)}
       activeTab={tab || (pending && pvp && quote?.state !== "ready" ? "price" : undefined)}
       onTabChange={setTab}
       tabs={tabs}

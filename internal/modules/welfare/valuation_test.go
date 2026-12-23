@@ -172,6 +172,37 @@ func TestValuationApplyRefreshApproveAuditAndReplay(t *testing.T) {
 	}
 }
 
+func TestMarketValuationReasonMatchesOutcome(t *testing.T) {
+	loss := valuationLoss()
+	d := Detail{CharacterID: loss.CharacterID, ShipTypeID: loss.ShipTypeID, KillmailID: loss.ID, SyncedLoss: true, LossEvidence: &loss}
+	service := &Service{}
+	const unavailable = "市场估价服务暂不可用"
+	if v := service.valuate(context.Background(), userID, d); v.State != "unavailable" || v.Reason != unavailable {
+		t.Fatalf("missing estimator: %+v", v)
+	}
+	for _, tc := range []struct {
+		name, price, state, reason string
+		complete                   bool
+		err                        error
+		amount                     int64
+	}{
+		{"complete", "1234.56", "ready", "", true, nil, 123456},
+		{"timeout", "", "unavailable", unavailable, false, context.DeadlineExceeded, 0},
+		{"no prices", "", "incomplete", "没有可用价格的物品，需人工核价", false, nil, 0},
+		{"zero", "0", "unavailable", "折算金额为零或超出核价范围", true, nil, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service.EstimateLoss = func(context.Context, []market.Item) (market.Appraisal, int64, error) {
+				return market.Appraisal{Complete: tc.complete, Adjusted: market.Amounts{Mid: tc.price}}, 3, tc.err
+			}
+			v := service.valuate(context.Background(), userID, d)
+			if v.State != tc.state || v.AmountMinor != tc.amount || v.Reason != tc.reason {
+				t.Fatalf("quote: %+v", v)
+			}
+		})
+	}
+}
+
 func TestValuationSkipsUnpricedMarketItems(t *testing.T) {
 	loss := valuationLoss()
 	s := &Service{EstimateLoss: func(context.Context, []market.Item) (market.Appraisal, int64, error) {
