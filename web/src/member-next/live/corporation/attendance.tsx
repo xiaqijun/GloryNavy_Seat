@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Pencil, UsersRound, ChevronRight, Ship } from "lucide-react";
 import { IconAction } from "@/components/ui/icon-action";
 import { EveImage } from "@/components/eve-image";
-import { msg } from "@/lib/i18n";
+import { getLocale, msg } from "@/lib/i18n";
 import type { Session } from "@/modules/identity/api";
 import {
   getEvents,
@@ -24,11 +24,24 @@ import { useMinute, useCompact } from "./hooks";
 import { Split } from "./split";
 import { eventPage, eventStage, fleetMix } from "./data";
 import "./corporation.css";
+import "./attendance.css";
 const labels = {
   active: msg("进行中"),
   upcoming: msg("待集结"),
   closed: msg("已结束"),
 };
+
+const clock = new Intl.DateTimeFormat(getLocale(), {
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Shanghai",
+});
+const day = new Intl.DateTimeFormat(getLocale(), {
+  month: "2-digit", day: "2-digit", timeZone: "Asia/Shanghai",
+});
+
+function ActivityStage({ event, now }: { event: Event; now: number }) {
+  const stage = eventStage(event, now);
+  return <span className="co-stage" data-stage={stage}>{labels[stage]}</span>;
+}
 
 export default function Attendance({
   session,
@@ -115,7 +128,7 @@ function EventBrowser({
           label={msg("活动状态")}
           value={stage}
           options={[
-            { value: "", label: msg("全部状态") },
+            { value: "", label: msg("全部活动") },
             ...Object.entries(labels).map(([value, label]) => ({
               value,
               label,
@@ -176,7 +189,7 @@ function EventBrowser({
           />
         ) : (
           rows.map((e) => {
-            const status = eventStage(e, now);
+            const started = new Date(e.starts_at);
             return (
               <button
                 key={e.id}
@@ -185,27 +198,20 @@ function EventBrowser({
                 aria-pressed={current === e.id}
                 onClick={() => select(e.id)}
               >
-                <b>{e.title}</b>
-                <Status
-                  tone={
-                    status === "active"
-                      ? "mint"
-                      : status === "upcoming"
-                        ? "gold"
-                        : "plain"
-                  }
-                >
-                  {labels[status]}
-                </Status>
-                <small>
-                  <time dateTime={e.starts_at}>{formatDate(e.starts_at)}</time>{" "}
-                  · #{e.id}
-                </small>
-                <small>
-                  <UsersRound size={14} />
-                  {e.participants}
-                  <ChevronRight size={14} />
-                </small>
+                <time dateTime={e.starts_at} title={formatDate(e.starts_at)}>
+                  <b>{clock.format(started)}</b>
+                  <small>{day.format(started)}</small>
+                </time>
+                <span className="co-agenda-name">
+                  <b>{e.title}</b>
+                  <small>
+                    #{e.id}
+                    <UsersRound size={13} aria-label={msg("出勤人数")} />
+                    {e.participants}
+                  </small>
+                </span>
+                <ActivityStage event={e} now={now} />
+                {compact && <ChevronRight size={14} aria-hidden="true" />}
               </button>
             );
           })
@@ -255,6 +261,7 @@ function EventBrowser({
               context={sourceContext}
               back={close}
               focusHeading={compact}
+              renderStage={(event) => <ActivityStage event={event} now={now} />}
               renderRoster={(event, entries, edit) => (
                 <Roster
                   event={event}
@@ -289,6 +296,44 @@ function EventBrowser({
   );
 }
 
+const mixColors = ["var(--primary)", "var(--success)", "var(--info)", "var(--muted)"];
+
+function ShipBreakdown({ ships }: { ships: ReturnType<typeof fleetMix> }) {
+  const total = ships.reduce((sum, ship) => sum + ship.count, 0);
+  const slices = [];
+  let offset = 0;
+  for (const ship of ships) {
+    const length = ship.count / total * 100;
+    slices.push({ id: ship.id, length, start: offset });
+    offset += length;
+  }
+  return (
+    <aside className="mn-card co-mix" aria-label={msg("舰队构成")}>
+      <h2><Ship size={17} />{msg("舰船构成")}</h2>
+      <div className="co-mix-ring" aria-hidden="true">
+        <svg viewBox="0 0 128 128">
+          {slices.map(({id, length, start}, i) => (
+              <circle key={id} cx="64" cy="64" r="54" fill="none"
+                stroke={mixColors[i % mixColors.length]} strokeWidth="10" pathLength="100"
+                strokeDasharray={`${length - (ships.length === 1 ? 0 : Math.min(length * .1, .8))} 100`}
+                strokeDashoffset={-start}
+              />
+          ))}
+        </svg>
+        <strong>{msg("{0} 艘", total)}</strong>
+      </div>
+      {ships.map((s, i) => (
+        <div key={s.id} className="co-unit">
+          <i style={{backgroundColor:mixColors[i % mixColors.length]}} aria-hidden="true" />
+          <EveImage kind="type" id={s.id} />
+          <span>{s.name}</span>
+          <b>× {s.count}</b>
+        </div>
+      ))}
+    </aside>
+  );
+}
+
 function Roster({
   user,
   csrf,
@@ -307,13 +352,16 @@ function Roster({
     contains(search, r.name, r.ship_name, r.solar_system_name, r.character_id),
   );
   const ships = fleetMix(entries);
+  const present = entries.filter((row) => row.present);
+  const awarded = present.filter((row) => (row.pap_points ?? 0) > 0);
   return (
     <div className="co-roster" data-mix={!!ships.length}>
       <section className="mn-card co-crew">
         <header>
-          <h2>
-            {msg("出勤名单")} · {rows.length}
-          </h2>
+          <div className="co-crew-title">
+            <h2>{msg("出勤名单")} · {rows.length}</h2>
+            {!!present.length && <small>{msg("PAP 已发 {0}/{1}", awarded.length, present.length)}</small>}
+          </div>
           <SearchBox
             label={msg("搜索角色、舰船或星系")}
             value={search}
@@ -409,21 +457,7 @@ function Roster({
           </div>
         )}
       </section>
-      {!!ships.length && (
-        <aside className="mn-card co-mix">
-          <h2>
-            <Ship size={17} />
-            {msg("舰船构成")}
-          </h2>
-          {ships.map((s) => (
-            <div key={s.id} className="co-unit">
-              <EveImage kind="type" id={s.id} />
-              <span>{s.name}</span>
-              <b>× {s.count}</b>
-            </div>
-          ))}
-        </aside>
-      )}
+      {!!ships.length && <ShipBreakdown ships={ships} />}
     </div>
   );
 }

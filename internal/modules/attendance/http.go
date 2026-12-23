@@ -24,7 +24,8 @@ func (h Handler) Module() module.Definition {
 		method, path string
 		handler      http.HandlerFunc
 	}{
-		{"GET", "/context", h.context}, {"GET", "/events", h.list}, {"POST", "/events", h.create},
+		{"GET", "/context", h.context}, {"GET", "/directory-stats", h.directoryStats},
+		{"GET", "/events", h.list}, {"POST", "/events", h.create},
 		{"GET", "/events/{id}", h.detail}, {"POST", "/events/{id}/capture", h.change("capture")},
 		{"GET", "/events/{id}/source", h.eventSource}, {"POST", "/events/{id}/source", h.eventSource},
 		{"POST", "/events/{id}/capture-pap", h.change("capture_pap")},
@@ -162,9 +163,20 @@ func (h Handler) context(w http.ResponseWriter, r *http.Request) {
 	respond(w, r, map[string]any{"corporations": corps, "characters": chars}, err)
 }
 func (h Handler) list(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	if ids, recent := query["recent_corporation_id"]; recent {
+		corp, err := number(query.Get("recent_corporation_id"))
+		if err != nil || len(ids) != 1 || query.Has("before") {
+			respond(w, r, nil, ErrInvalid)
+			return
+		}
+		data, err := h.Service.recentEvents(r.Context(), h.User(r), corp)
+		respond(w, r, data, err)
+		return
+	}
 	var before int64
 	var err error
-	if raw := r.URL.Query().Get("before"); raw != "" {
+	if raw := query.Get("before"); raw != "" {
 		before, err = number(raw)
 	}
 	if err != nil {

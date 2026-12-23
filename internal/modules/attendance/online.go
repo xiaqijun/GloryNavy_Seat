@@ -11,9 +11,14 @@ import (
 )
 
 type Day struct {
-	Samples int64   `json:"samples"`
-	Date    string  `json:"date"`
-	Seconds float64 `json:"seconds"`
+	Samples       int64   `json:"samples"`
+	Date          string  `json:"date"`
+	Seconds       float64 `json:"seconds"`
+	OnlineMembers *int    `json:"online_members"`
+}
+type OnlineWeek struct {
+	Date          string `json:"date"`
+	OnlineMembers *int   `json:"online_members"`
 }
 type OnlineMember struct {
 	Samples    int64                 `json:"samples"`
@@ -26,6 +31,8 @@ type OnlineReport struct {
 	Since              time.Time      `json:"since"`
 	Until              time.Time      `json:"until"`
 	Days               []Day          `json:"days"`
+	Weeks              []OnlineWeek   `json:"weeks,omitempty"`
+	OnlineMembers      *int           `json:"online_members"`
 	Members            []OnlineMember `json:"members"`
 	Seconds            float64        `json:"seconds"`
 	ObservedCharacters int            `json:"observed_characters"`
@@ -58,7 +65,7 @@ func (s *Service) Report(ctx context.Context, user, member string, corp int64, d
 	local := now.In(zone)
 	since := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, zone).AddDate(0, 0, -days+1)
 	result := OnlineReport{Since: since, Until: now, Days: []Day{}, Members: []OnlineMember{}, Estimated: true}
-	if days != 7 && days != 30 {
+	if days != 7 && days != 28 && days != 30 {
 		return result, ErrInvalid
 	}
 	bindings, err := s.ReportBindings(ctx, user, member, corp)
@@ -138,37 +145,17 @@ func (s *Service) Report(ctx context.Context, user, member string, corp int64, d
 			accountSpans[b.UserID] = append(accountSpans[b.UserID], span{p.Start, p.End})
 		}
 	}
-	daily := map[string]float64{}
 	sampleCounts := map[string]int64{}
 	sampled := map[int64]bool{}
 	for _, c := range data.Counts {
-		sampleCounts[c.Day] += c.Count
-		sampled[c.CharacterID] = true
-		if b, ok := owners[c.CharacterID]; ok {
+		if b, ok := owners[c.CharacterID]; ok && c.Count > 0 {
+			sampleCounts[c.Day] += c.Count
+			sampled[c.CharacterID] = true
 			accounts[b.UserID].Samples += c.Count
 		}
 	}
 	result.ObservedCharacters = len(sampled)
-	for account, spans := range accountSpans {
-		for _, p := range union(spans) {
-			seconds := p.end.Sub(p.start).Seconds()
-			accounts[account].Seconds += seconds
-			result.Seconds += seconds
-			for cursor := p.start.In(zone); cursor.Before(p.end); {
-				boundary := time.Date(cursor.Year(), cursor.Month(), cursor.Day()+1, 0, 0, 0, 0, zone)
-				end := p.end
-				if boundary.Before(end) {
-					end = boundary
-				}
-				daily[cursor.Format("2006-01-02")] += end.Sub(cursor).Seconds()
-				cursor = end
-			}
-		}
-	}
-	for i := 0; i < days; i++ {
-		date := since.AddDate(0, 0, i).Format("2006-01-02")
-		result.Days = append(result.Days, Day{Samples: sampleCounts[date], Date: date, Seconds: daily[date]})
-	}
+	result.aggregateOnline(days, sampleCounts, accounts, accountSpans)
 	for _, m := range accounts {
 		slices.SortFunc(m.Characters, func(a, b eve.OnlineCharacter) int {
 			if a.ID < b.ID {
@@ -189,4 +176,61 @@ func (s *Service) Report(ctx context.Context, user, member string, corp int64, d
 		return a.UserID < b.UserID
 	})
 	return result, nil
+}
+
+// aggregateOnline counts the same scoped intervals as the duration report.
+// Since is midnight in fixed UTC+8. Each week is seven consecutive calendar
+// days starting from Since, including today's partial day in the last week.
+func (r *OnlineReport) aggregateOnline(days int, samples map[string]int64, accounts map[string]*OnlineMember, accountSpans map[string][]span) {
+	r.Days = make([]Day, days)
+	for i := range r.Days {
+		date := r.Since.AddDate(0, 0, i).Format(time.DateOnly)
+		r.Days[i] = Day{Date: date, Samples: samples[date]}
+		if days == 28 && i%7 == 0 {
+			r.Weeks = append(r.Weeks, OnlineWeek{Date: date})
+		}
+		// No successful observations leave the count null, including for
+		// a whole week or report with no coverage.
+		if samples[date] > 0 {
+			r.Days[i].OnlineMembers = new(int)
+			if r.OnlineMembers == nil {
+				r.OnlineMembers = new(int)
+			}
+			if days == 28 && r.Weeks[i/7].OnlineMembers == nil {
+				r.Weeks[i/7].OnlineMembers = new(int)
+			}
+		}
+	}
+	for account, spans := range accountSpans {
+		// union visits this account's intervals in time order. Remembering
+		// the last day avoids separate sets of account IDs per day and week.
+		last := -1
+		for _, p := range union(spans) {
+			for cursor := p.start; cursor.Before(p.end); {
+				i := int(cursor.Sub(r.Since) / (24 * time.Hour))
+				if i < 0 || i >= days {
+					break
+				}
+				end := r.Since.AddDate(0, 0, i+1)
+				if p.end.Before(end) {
+					end = p.end
+				}
+				seconds := end.Sub(cursor).Seconds()
+				r.Days[i].Seconds += seconds
+				accounts[account].Seconds += seconds
+				r.Seconds += seconds
+				if last != i && r.Days[i].OnlineMembers != nil {
+					*r.Days[i].OnlineMembers++
+					if last < 0 {
+						*r.OnlineMembers++
+					}
+					if days == 28 && (last < 0 || last/7 != i/7) {
+						*r.Weeks[i/7].OnlineMembers++
+					}
+					last = i
+				}
+				cursor = end
+			}
+		}
+	}
 }

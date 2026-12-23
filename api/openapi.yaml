@@ -3426,6 +3426,53 @@ paths:
     {"get":{"operationId":"listAlliancePAPConversions","summary":"Current site administrator: list retained alliance PAP months with unconverted points","description":"Returns complete retained monthly snapshots with pending conversion balances. The list is administrator-only and excludes months with no pending points.","security":[{"SessionCookie":[]}],"responses":{"200":{"description":"Alliance PAP conversion months","content":{"application/json":{"schema":{"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["months"],"properties":{"months":{"type":"array","items":{"$ref":"#/components/schemas/AlliancePAPConversionMonth"}}}}}}}}},"401":{"description":"Session required"},"404":{"description":"Site administrator required"},"503":{"description":"Unavailable"}}}}
   /api/v1/attendance/alliance-pap/conversion:
     {"get":{"operationId":"previewAlliancePAPConversion","summary":"Current site administrator: preview manual conversion of a selected retained alliance PAP month","security":[{"SessionCookie":[]}],"parameters":[{"name":"month","in":"query","required":false,"schema":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}$"}}],"responses":{"200":{"description":"Alliance PAP conversion quote","content":{"application/json":{"schema":{"type":"object","required":["data","request_id"],"properties":{"data":{"$ref":"#/components/schemas/PAPConversionQuote"},"request_id":{"type":"string"}}}}}},"401":{"description":"Session required"},"403":{"description":"Administrator or profile gate denied"},"409":{"description":"Snapshot changed or conversion rate is missing"},"503":{"description":"Unavailable"}}},"post":{"operationId":"convertAlliancePAPCoins","summary":"Current site administrator: convert pending PAP for the selected retained alliance month using the independent alliance rate","security":[{"SessionCookie":[]}],"parameters":[{"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PAPConversionRequest"}}}},"responses":{"200":{"description":"Converted","content":{"application/json":{"schema":{"type":"object","required":["data","request_id"],"properties":{"data":{"type":"object","required":["saved"],"properties":{"saved":{"type":"boolean"}}},"request_id":{"type":"string"}}}}}},"401":{"description":"Session required"},"403":{"description":"CSRF/profile gate denied"},"409":{"description":"Snapshot changed, no pending PAP, or conversion rate is missing"},"503":{"description":"Unavailable"}}}}
+  /api/v1/attendance/directory-stats:
+    get:
+      operationId: attendanceDirectoryStats
+      summary: Current site administrators can read attendance for one directory page of actively bound users.
+      security: [{ SessionCookie: [] }]
+      parameters:
+        - name: user_id
+          in: query
+          style: form
+          explode: true
+          required: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 25
+            uniqueItems: true
+            items: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Only active, owner-verified accounts are returned. Online is unknown for incomplete samples unless a character is online. PAP uses events this month through today in UTC+8 and is null without a visible corporation.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  request_id: { type: string }
+                  data:
+                    type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 25
+                        items:
+                          type: object
+                          required: [user_id, name, online, pap]
+                          properties:
+                            user_id: { type: string, format: uuid }
+                            name: { type: string }
+                            online: { type: boolean, nullable: true }
+                            pap: { type: integer, nullable: true, minimum: 0 }
+        "400": { description: Invalid or repeated account ID or page size }
+        "401": { description: Session required }
+        "403": { description: Host permission or profile gate denied }
+        "404": { description: Site administrator required or access changed }
+        "503": { description: Attendance unavailable }
   /api/v1/attendance/pap:
     {
       "get":
@@ -4243,7 +4290,8 @@ paths:
       "get":
         {
           "operationId": "attendanceEvents",
-          "summary": "Own historical attendance or corporation.attendance managed events; 30 per page",
+          "summary": "Historical attendance or recent events in one managed corporation",
+          "description": "Default lists own attendance and managed events, 30 per page. With recent_corporation_id, requires corporation.attendance on that corporation and returns its 11 most recent started events, ordered by starts_at and id descending, across months. Only this projection includes saved notice summaries. next_cursor is empty in this mode.",
           "security": [{ "SessionCookie": [] }],
           "responses":
             {
@@ -4322,6 +4370,12 @@ paths:
                 "in": "query",
                 "name": "before",
                 "schema": { "type": "string" },
+              },
+              {
+                "in": "query",
+                "name": "recent_corporation_id",
+                "description": "One managed corporation ID. Mutually exclusive with before.",
+                "schema": { "type": "string", "pattern": "^[1-9][0-9]*$" },
               },
             ],
         },
@@ -4630,7 +4684,7 @@ paths:
       "get":
         {
           "operationId": "attendanceOnline",
-          "summary": "Estimated online seconds: own account, site-admin member, or managed corporation. Bound IDs and sample-time corporation are checked. UTC+08 calendar; no CCP request on read.",
+          "summary": "Estimated online time and distinct active accounts for self, a site-admin member lookup or a managed corporation. Bound IDs and sample-time corporation are checked. UTC+08 calendar. No CCP request on read.",
           "security": [{ "SessionCookie": [] }],
           "responses":
             {
@@ -4708,7 +4762,7 @@ paths:
               {
                 "in": "query",
                 "name": "days",
-                "schema": { "type": "integer", "enum": [7, 30], "default": 7 },
+                "schema": { "type": "integer", "enum": [7, 28, 30], "default": 7 },
               },
               {
                 "in": "query",
@@ -9539,6 +9593,9 @@ components:
             "title": { "type": "string", "maxLength": 80 },
             "starts_at": { "type": "string", "format": "date-time" },
             "state": { "type": "string", "enum": ["open", "closed"] },
+            "solar_system": { "type": "string", "maxLength": 120, "description": "Recent managed events only. Omitted if unavailable." },
+            "doctrine": { "type": "string", "maxLength": 500, "description": "Recent managed events only. Omitted if unavailable." },
+            "commander": { "type": "string", "maxLength": 120, "description": "Recent managed events only. Omitted if unavailable." },
             "version": { "type": "string", "pattern": "^[1-9][0-9]*$" },
             "participants":
               {
@@ -9753,14 +9810,20 @@ components:
               },
           },
       }
+    AttendanceOnlineCount:
+      type: integer
+      nullable: true
+      minimum: 0
+      description: Distinct site accounts with positive estimated online time in this period. Null when there are no successful observations.
     AttendanceOnlineDay:
       {
         "type": "object",
-        "required": ["date", "seconds", "samples"],
+        "required": ["date", "seconds", "samples", "online_members"],
         "properties":
           {
             "date": { "type": "string", "format": "date" },
             "seconds": { "type": "number", "minimum": 0 },
+            "online_members": { "$ref": "#/components/schemas/AttendanceOnlineCount" },
             "samples":
               {
                 "type": "integer",
@@ -9769,6 +9832,12 @@ components:
               },
           },
       }
+    AttendanceOnlineWeek:
+      type: object
+      required: [date, online_members]
+      properties:
+        date: { type: string, format: date, description: "First calendar day in this seven-day period (UTC+08)." }
+        online_members: { $ref: '#/components/schemas/AttendanceOnlineCount' }
     AttendanceOnlineReport:
       {
         "type": "object",
@@ -9778,6 +9847,7 @@ components:
             "until",
             "days",
             "members",
+            "online_members",
             "seconds",
             "observed_characters",
             "estimated",
@@ -9790,6 +9860,15 @@ components:
               {
                 "type": "array",
                 "items": { "$ref": "#/components/schemas/AttendanceOnlineDay" },
+              },
+            "online_members": { "$ref": "#/components/schemas/AttendanceOnlineCount" },
+            "weeks":
+              {
+                "type": "array",
+                "description": "Included for days=28 only. Four consecutive seven-day periods ordered by start date. The last period includes today.",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": { "$ref": "#/components/schemas/AttendanceOnlineWeek" },
               },
             "members":
               {

@@ -1,0 +1,457 @@
+/* Keep the production view switch and search above the preview's agenda. */
+.co-root.co-events {
+  --agenda-padding: clamp(14px, 1.3vw, 28px);
+  --agenda-line: 1px solid var(--border);
+}
+.co-events .attendance-page > .attendance-tabs {
+  background: var(--card);
+  border: var(--agenda-line);
+}
+.co-events .attendance-tabs > button[data-state="active"] {
+  box-shadow: none;
+  color: var(--option-ink);
+}
+.co-events .co-master .co-activities {
+  background: var(--surface);
+}
+.co-events .co-filter {
+  padding: 8px 10px 0;
+}
+.co-events .co-filter + .co-filter {
+  padding: 6px 10px 8px;
+}
+.co-events .co-filter:first-child > button:last-child:not(:only-child) {
+  background: var(--card);
+  border: var(--agenda-line);
+  color: var(--option-ink);
+}
+.co-events .co-list-scroll {
+  padding: 5px 6px;
+}
+.co-events .co-activity {
+  position: relative;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 8px;
+  min-height: clamp(58px, 5.85vh, 78px);
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 0;
+  line-height: 1.4;
+}
+.co-events .co-activity:focus-visible {
+  outline-offset: -3px;
+}
+.co-events .co-activity:not(:last-child, [aria-pressed="true"])::after {
+  position: absolute;
+  inset: auto 12px 0;
+  content: "";
+  border-bottom: var(--agenda-line);
+}
+.co-events .co-activity[aria-pressed="true"] {
+  background: var(--option-bg, var(--selected));
+  box-shadow: none;
+}
+.co-events .co-activity[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 20% auto 20% 0;
+  width: 3px;
+  background: var(--option-ink);
+  border-radius: 3px;
+}
+.co-events .co-activity :is(time, .co-agenda-name) {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.co-events .co-activity :is(time, .co-agenda-name) small:last-child {
+  justify-content: flex-start;
+  font-size: 12px;
+}
+.co-agenda-name small svg {
+  flex: none;
+  margin-left: 4px;
+}
+.co-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.co-stage::before {
+  content: "";
+  background: currentColor;
+  border-radius: 50%;
+  flex: none;
+  width: 6px;
+  height: 6px;
+}
+.co-stage[data-stage="active"] {
+  color: var(--success);
+}
+.co-stage[data-stage="upcoming"] {
+  color: var(--option-ink);
+}
+
+/* The summary, PAP controls and roster belong to one selected activity. */
+#member-main .co-root.co-events .co-details {
+  padding: 0;
+  background: var(--card);
+}
+.co-events .co-details > .attendance-detail {
+  gap: 0;
+}
+.co-events .attendance-detail > .attendance-detail-heading {
+  gap: 12px;
+  padding: 16px var(--agenda-padding);
+}
+.co-events .attendance-detail-heading > .attendance-event-copy {
+  flex: 1 1 180px;
+}
+.co-events .attendance-detail-heading > .co-brief {
+  width: 100%;
+  flex: 1 0 100%;
+  order: 1;
+  display: grid;
+  gap: 16px;
+}
+.co-brief dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  gap: 16px;
+}
+.co-brief dt,
+.co-brief-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.co-brief dt svg {
+  flex: none;
+}
+.co-brief dd {
+  margin: 5px 0 0;
+  font-weight: 580;
+}
+.co-brief-note {
+  padding-top: 14px;
+  border-top: var(--agenda-line);
+  align-items: baseline;
+  color: var(--foreground);
+  gap: 14px;
+}
+.co-brief-note strong {
+  color: var(--option-ink);
+  flex: none;
+  font-weight: 550;
+}
+.co-brief-note p {
+  margin: 0;
+}
+.co-events .attendance-detail > .attendance-detail-dashboard {
+  border: 0;
+  border-block: var(--agenda-line);
+  border-radius: 0;
+  background: var(--surface);
+}
+.co-events .attendance-detail-overview > .attendance-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+}
+.co-events .attendance-detail .attendance-metric {
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+  padding: 4px 8px;
+  gap: 8px;
+}
+.co-events .attendance-detail .attendance-metric > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.co-events .attendance-detail .attendance-metric strong {
+  font-size: 16px;
+}
+.co-events .attendance-detail :is(.attendance-metric-icon, .attendance-mark) {
+  display: none;
+}
+.co-events .attendance-detail .attendance-detail-overview > .attendance-pap,
+.co-events .attendance-detail-dashboard .attendance-operations {
+  padding: 10px var(--agenda-padding);
+}
+.co-events .attendance-operation-main .attendance-capture {
+  align-items: center;
+}
+.co-events .attendance-operation-main .account-character-select {
+  flex: 1 1 200px;
+  max-width: 340px;
+}
+.co-events .attendance-capture .account-character-select .ui-select-trigger {
+  width: 100%;
+  min-width: 0;
+}
+.co-events .co-roster {
+  gap: 0;
+}
+.co-events .co-roster :is(.co-crew, .co-mix) {
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.co-events .co-crew > header,
+.co-events .co-crew-line {
+  padding-inline: var(--agenda-padding);
+}
+.co-crew-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.co-crew-title small {
+  padding-left: 12px;
+  border-left: var(--agenda-line);
+}
+.co-events .co-crew-line:not(.co-crew-head) {
+  min-height: clamp(56px, 5.8vh, 76px);
+  padding-block: 6px;
+}
+.co-events .co-roster .co-mix {
+  padding-inline: var(--agenda-padding);
+  border-top: var(--agenda-line);
+}
+.co-events .co-mix h2 {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.co-events .co-mix b {
+  white-space: nowrap;
+}
+.co-mix-ring,
+.co-mix .co-unit i {
+  display: none;
+}
+@container details (min-width: 1420px) {
+  .co-events .co-roster .co-mix {
+    border-top: 0;
+    border-left: var(--agenda-line);
+    padding: 22px;
+    gap: 16px;
+  }
+  .co-mix-ring {
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    width: min(160px, 80%);
+    margin-inline: auto;
+    font-variant-numeric: tabular-nums;
+  }
+  .co-mix-ring > * {
+    grid-area: 1 / 1;
+  }
+  .co-mix-ring svg {
+    width: 100%;
+    transform: rotate(-90deg);
+  }
+  .co-mix .co-unit i {
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+  }
+}
+@container details (min-width: 900px) {
+  .co-events .attendance-capture :is(label.account-character-select, .account-character-select-single > label) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    width: 100%;
+    font-weight: 500;
+    font-size: 13px;
+  }
+  .co-events .attendance-operation-main .attendance-capture {
+    justify-content: flex-end;
+  }
+  .co-events .attendance-operation-main .account-character-select-single {
+    max-width: 236px;
+  }
+  .co-events .attendance-capture label > :is(.ui-select, .ui-select-trigger) {
+    min-width: 0;
+    flex: 1;
+  }
+}
+@container details (min-width: 1200px) {
+  .co-events .attendance-detail-dashboard:has(.attendance-detail-overview.is-open):has(.attendance-operations):not(:has(.attendance-pap-history)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(552px, 43%);
+  }
+  .co-events .attendance-detail-overview.is-open:not(:has(.attendance-pap-history)) {
+    grid-template-columns: minmax(0, 1fr) minmax(230px, 39%);
+  }
+  .co-events .attendance-detail-overview.is-open:not(:has(.attendance-pap-history)) + .attendance-operations {
+    justify-content: center;
+    padding-inline: 14px;
+    border-top: 0;
+    border-left: var(--agenda-line);
+  }
+  .co-events .attendance-detail-overview.is-open .attendance-pap {
+    padding-inline: 14px;
+  }
+}
+@container details (max-width: 899px) {
+  .co-events .attendance-detail-overview > .attendance-metrics {
+    padding-block: 12px;
+  }
+  .co-events .attendance-detail .attendance-metric > div {
+    display: grid;
+    gap: 3px;
+  }
+}
+@container details (max-width: 650px) {
+  .co-events .co-brief dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .co-events .co-brief-note {
+    display: grid;
+    gap: 6px;
+  }
+  .co-events .attendance-detail > .attendance-detail-heading {
+    gap: 8px;
+  }
+  .co-events .attendance-detail-heading > .attendance-event-copy {
+    flex-basis: calc(100% - 108px);
+  }
+  .co-events .attendance-operation-main .account-character-select {
+    max-width: none;
+  }
+  .co-events .attendance-detail-heading > .attendance-toolbar {
+    margin-left: auto;
+  }
+}
+@media (max-width: 1099px) {
+  .co-events .co-activity {
+    grid-template-columns: 48px minmax(0, 1fr) auto auto;
+  }
+  #member-main .co-root.co-events .co-details:has(.attendance-detail) {
+    border-radius: var(--radius);
+    border: var(--agenda-line);
+  }
+}
+@media (max-width: 709px) {
+  .co-events .attendance-page > .attendance-tabs {
+    width: 100%;
+    gap: 0;
+  }
+  .co-events .attendance-page .attendance-tabs > button {
+    padding-inline: 4px;
+  }
+  .co-events .co-activity {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .co-events .attendance-detail .attendance-metric {
+    padding-inline: 4px;
+    text-align: center;
+  }
+  .co-events .attendance-detail .attendance-metric small {
+    font-size: 12px;
+  }
+  .co-events .co-crew-line .co-points {
+    justify-content: flex-start;
+  }
+}
+
+/* Reports and the notice editor keep their own pagination and form controls. */
+.co-events .attendance-page [role="tabpanel"] > .attendance-section > .attendance-card,
+.co-events .pap-corporation-content > .attendance-card,
+.co-events .pap-page > .pap-requirement {
+  border-radius: var(--radius);
+  box-shadow: none;
+  padding: var(--inset);
+}
+.co-events .pap-alliance-details-heading {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.co-events .pap-alliance-details-heading small {
+  white-space: normal;
+}
+.co-events .pap-alliance-members {
+  padding-top: 14px;
+}
+.co-events .pap-alliance-character-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+}
+.co-events .pap-alliance-member-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 392px), 1fr));
+  column-gap: var(--inset);
+}
+.co-events .pap-status-pill.is-complete {
+  background: var(--success-surface);
+}
+.co-events .attendance-method summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+}
+.co-events .attendance-method summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(-45deg);
+}
+.co-events .attendance-method[open] summary::before {
+  transform: rotate(45deg);
+}
+.co-events .attendance-page [role="tabpanel"] > .attendance-section > .attendance-metrics,
+.co-events .pap-page .attendance-metrics {
+  overflow: hidden;
+  border-radius: var(--radius);
+  border: var(--agenda-line);
+  background: var(--card);
+  gap: 0;
+}
+.co-events .attendance-section > .attendance-metrics .attendance-metric {
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+.co-events .attendance-section > .attendance-metrics .attendance-metric + .attendance-metric {
+  border-left: var(--agenda-line);
+}
+[data-live-member] .ui-modal.co-notice-dialog .fleet-notice-preview {
+  padding: 16px;
+  background: var(--surface);
+  border-radius: var(--member-control);
+}
+[data-live-member] .co-notice-dialog .fleet-notice-preview-title {
+  font-size: var(--title);
+}
+[data-live-member] .co-notice-dialog .fleet-notice-actions {
+  padding-top: 14px;
+  margin-top: 16px;
+}
+@media (max-width: 760px) {
+  .co-events .attendance-section > .attendance-metrics .attendance-metric + .attendance-metric {
+    border-left: none;
+    border-top: var(--agenda-line);
+  }
+  [data-live-member] .co-notice-dialog .fleet-notice-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

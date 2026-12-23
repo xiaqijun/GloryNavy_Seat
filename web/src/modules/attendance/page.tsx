@@ -444,6 +444,7 @@ export function EventDetail({
   id,
   context,
   back,
+  renderStage,
   renderRoster,
   focusHeading = true,
 }: {
@@ -452,6 +453,7 @@ export function EventDetail({
   id: string;
   context: Context;
   back: () => void;
+  renderStage?: (event: Event) => ReactNode;
   renderRoster?: (event: Event, entries: Entry[], edit: (row: Entry) => void) => ReactNode;
   focusHeading?: boolean;
 }) {
@@ -541,6 +543,11 @@ export function EventDetail({
   const e = q.data.event;
   const present = q.data.entries.filter((r) => r.present);
   const corp = context.corporations.find((c) => c.id === e.corporation_id);
+  const noticeEditor = e.can_manage && (
+    <FleetNoticeEditor eventID={id} corporationID={e.corporation_id} eventTitle={e.title}
+      eventStartsAt={e.starts_at} eventVersion={e.version} open={e.state === "open"}
+      source={source} csrf={csrf} user={user} showSummary={!!renderRoster} />
+  );
   return (
     <div className="attendance-section attendance-detail">
       <div className="attendance-toolbar attendance-detail-heading">
@@ -552,12 +559,14 @@ export function EventDetail({
             <h2 ref={heading} tabIndex={-1}>
               {e.title}
             </h2>
-            <span className={`attendance-badge ${e.state === "open" ? "is-open" : ""}`}>
-              {e.state === "open" ? msg("进行中") : msg("已结束")}
-            </span>
+            {renderStage ? renderStage(e) : (
+              <span className={`attendance-badge ${e.state === "open" ? "is-open" : ""}`}>
+                {e.state === "open" ? msg("进行中") : msg("已结束")}
+              </span>
+            )}
           </div>
           <small>
-            {formatDate(e.starts_at)} ·{" "}
+            {(!renderRoster || !e.can_manage) && <>{formatDate(e.starts_at)} ·{" "}</>}
             {corp?.name ?? msg("军团 #{0}", e.corporation_id)}
           </small>
         </div>
@@ -569,6 +578,7 @@ export function EventDetail({
             >
               <History />
             </IconAction>
+            {renderRoster && noticeEditor}
             <Button
               variant="outline"
               onClick={() =>
@@ -655,9 +665,7 @@ export function EventDetail({
           </Button>
         </div>
       )}
-      <div className="attendance-operation-notice">
-        <FleetNoticeEditor eventID={id} corporationID={e.corporation_id} eventTitle={e.title} eventStartsAt={e.starts_at} eventVersion={e.version} open={e.state === "open"} source={source} csrf={csrf} user={user} showSummary={!!renderRoster} />
-      </div>
+      {!renderRoster && <div className="attendance-operation-notice">{noticeEditor}</div>}
       </div>
       <FleetMOTDStatus eventID={id} source={source} csrf={csrf} user={user} notify />
       {changeSource.isError && <p role="alert">{changeSource.error.message}</p>}

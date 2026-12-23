@@ -6,7 +6,8 @@ import { getLocale, msg } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast-context";
 import { Modal } from "@/components/ui/dialog";
-import { ClipboardList } from "lucide-react";
+import { CalendarDays, ClipboardList, Flag, HeartPulse, MapPin, Navigation, Ship, Waypoints } from "lucide-react";
+import { formatDate } from "./api";
 import { FleetDispatch } from "./fleet-dispatch";
 import { FleetMOTDStatus } from "./fleet-motd-status";
 import { FleetChoice } from "./fleet-notice-choices";
@@ -26,6 +27,31 @@ const isEnvelope = (v: unknown): v is {notice: Notice | null; characters: Charac
   const data = v as { notice?: unknown; characters?: unknown };
   return (data.notice === null || isNotice(data.notice)) && Array.isArray(data.characters) && data.characters.every(c => c && typeof c === "object" && typeof c.id === "string" && /^[1-9]\d*$/.test(c.id) && typeof c.name === "string");
 };
+
+function NoticeBrief({ startsAt, notice }: { startsAt: string; notice?: Notice | null }) {
+  const facts = [
+    [CalendarDays, msg("集结时间（北京）"), formatDate(startsAt)],
+    [MapPin, msg("集结星系"), notice?.solar_system],
+    [Ship, msg("舰队建制"), notice?.doctrine],
+    [Flag, msg("指挥"), notice?.commander],
+    [Navigation, msg("火力走位"), notice?.links.fire_anchor],
+    [HeartPulse, msg("后勤走位"), notice?.links.logistics_anchor],
+    [Waypoints, msg("集结地点"), notice?.meeting_point],
+  ] as const;
+  return (
+    <div className="co-brief">
+      <dl>
+        {facts.map(([Icon, label, text]) => text && (
+          <div key={label}>
+            <dt><Icon size={15} aria-hidden="true" />{label}</dt>
+            <dd>{text}</dd>
+          </div>
+        ))}
+      </dl>
+      {notice?.details && <div className="co-brief-note"><strong>{msg("公告内容")}</strong><p>{notice.details}</p></div>}
+    </div>
+  );
+}
 
 export function FleetNoticeEditor({eventID, corporationID, eventTitle, eventStartsAt, eventVersion, open, source, csrf, user, showSummary}: {eventID: string; corporationID:string; eventTitle:string; eventStartsAt:string; eventVersion:string; open:boolean; source:string; csrf: string; user: string; showSummary?: boolean}) {
   const client = useQueryClient();
@@ -67,20 +93,8 @@ export function FleetNoticeEditor({eventID, corporationID, eventTitle, eventStar
   const busy = save.isPending || sync.isPending || dispatchBusy;
   return <>
     <div className="attendance-toolbar"><Button variant="outline" onClick={() => setVisible(true)}><ClipboardList />{msg("舰队公告")}</Button></div>
-    {showSummary && query.isSuccess && query.data.notice && (
-      <div className="co-brief">
-        {[
-          [msg("星系"), query.data.notice.solar_system],
-          [msg("集结地点"), query.data.notice.meeting_point],
-          [msg("建制"), query.data.notice.doctrine],
-          [msg("指挥"), query.data.notice.commander],
-          [msg("火力走位"), query.data.notice.links.fire_anchor],
-          [msg("后勤走位"), query.data.notice.links.logistics_anchor],
-        ].map(([label, text]) => text && <span key={label}><small>{label}</small>{text}</span>)}
-        {query.data.notice.details && <details><summary>{msg("公告内容")}</summary><p>{query.data.notice.details}</p></details>}
-      </div>
-    )}
-    {visible && <Modal title={msg("舰队公告")} className="fleet-notice-modal" close={() => setVisible(false)} busy={busy} onEscapeKeyDown={event => {
+    {showSummary && <NoticeBrief startsAt={eventStartsAt} notice={query.isSuccess ? query.data.notice : null} />}
+    {visible && <Modal title={msg("舰队公告")} className={showSummary ? "fleet-notice-modal co-notice-dialog" : "fleet-notice-modal"} close={() => setVisible(false)} busy={busy} onEscapeKeyDown={event => {
       const focused = document.activeElement;
       if (focused instanceof HTMLElement && focused.closest(".fleet-notice-modal") && focused.getAttribute("role") === "combobox" && focused.getAttribute("aria-expanded") === "true") event.preventDefault();
     }} footer={<>

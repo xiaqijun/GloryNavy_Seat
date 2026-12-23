@@ -1,12 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  ChevronDown,
-  Fuel,
-  MapPin,
-  ShieldCheck,
-} from "lucide-react";
+import { Check, ChevronDown, Fuel, ShieldCheck } from "lucide-react";
 import { msg, getLocale } from "@/lib/i18n";
 import { structures, type Structure } from "@/modules/structures/api";
 import { EveImage } from "@/components/eve-image";
@@ -20,39 +14,20 @@ import {
 } from "../../ui";
 import { Failure, Loading, Refresh } from "../shared";
 import { useBusinessParams } from "../operations/params";
+import { contains } from "../operations/records";
 import { buildingList, buildingType, fuelLevel, fuelAlert } from "./data";
 import { useMinute } from "./hooks";
+import { beijingTime, fuelRemaining } from "./overview-data";
+import { stateNames } from "./structure-states";
 import "./corporation.css";
+import "./structures.css";
 
-const stateNames: Record<string, string> = {
-  shield_vulnerable: msg("可攻击（护盾）"),
-  armor_vulnerable: msg("可攻击（装甲）"),
-  hull_vulnerable: msg("可攻击（结构）"),
-  shield_reinforce: msg("护盾增强"),
-  armor_reinforce: msg("装甲增强"),
-  anchored: msg("已锚定"),
-  anchoring: msg("锚定中"),
-  unanchored: msg("未锚定"),
-  unanchoring: msg("拆除中"),
-  online: msg("在线"),
-  offline: msg("离线"),
-  onlining: msg("上线中"),
-  reinforced: msg("增强中"),
-  vulnerable: msg("可攻击"),
-};
 const tones: Record<ReturnType<typeof fuelLevel>, Tone> = {
   normal: "mint",
   unknown: "plain",
   critical: "rose",
   expired: "rose",
   warning: "gold",
-};
-const warnings = {
-  normal: msg("正常"),
-  unknown: msg("未知"),
-  expired: msg("已过期"),
-  critical: msg("24 小时内"),
-  warning: msg("72 小时内"),
 };
 function chinaDate(at?: string) {
   return at && Number.isFinite(Date.parse(at))
@@ -72,64 +47,83 @@ function typeName(s: Structure) {
     s.type_name?.trim() || (s.kind === "pos" ? msg("POS") : msg("Upwell 建筑"))
   );
 }
+function stateLabel(state: string) {
+  return Object.hasOwn(stateNames, state)
+    ? stateNames[state]
+    : state || msg("未知");
+}
+function structureSystem(item: Structure) {
+  return (
+    item.solar_system_name ||
+    (item.solar_system_id === "0" ? msg("未知星系") : item.solar_system_id)
+  );
+}
+function StructureTime({ at }: { at?: string }) {
+  const full = chinaDate(at);
+  return full === "—" ? (
+    <span>—</span>
+  ) : (
+    <time dateTime={at} title={full} aria-label={full}>
+      {beijingTime(at)}
+    </time>
+  );
+}
 function Building({ item, now }: { item: Structure; now: number }) {
   const level = fuelLevel(item.fuel_expires, now);
+  const remaining = fuelRemaining(item.fuel_expires, now);
+  const warning =
+    level === "critical"
+      ? msg("24 小时内")
+      : level === "warning"
+        ? msg("72 小时内")
+        : "";
+  const reinforced = [
+    "shield_reinforce",
+    "armor_reinforce",
+    "reinforced",
+  ].includes(item.state);
   return (
     <article className="mn-card co-building">
       <header>
         <EveImage kind="type" id={item.type_id} variation="render" />
         <div>
           <h3>{item.name || msg("未命名建筑")}</h3>
-          <small>{typeName(item)}</small>
-        </div>
-      </header>
-      <div className="co-horizon">
-        <span>
-          <MapPin size={16} />{" "}
-          {item.solar_system_name ||
-            (item.solar_system_id === "0"
-              ? msg("未知星系")
-              : item.solar_system_id)}
-        </span>
-        <span>
-          {Object.hasOwn(stateNames, item.state)
-            ? stateNames[item.state]
-            : item.state || msg("未知")}
-        </span>
-      </div>
-      <div className="co-fuel">
-        <div>
           <small>
-            <Fuel size={15} />
-            {msg("燃料到期")}
+            {structureSystem(item)} · {typeName(item)}
           </small>
-          <time dateTime={level === "unknown" ? undefined : item.fuel_expires}>
-            {chinaDate(item.fuel_expires)}
-          </time>
         </div>
-        <Status tone={tones[level]}>{warnings[level]}</Status>
+        <Status tone={reinforced ? "gold" : "plain"}>
+          {stateLabel(item.state)}
+        </Status>
+      </header>
+      <div className="co-fuel">
+        <small>{msg("燃料到期")}</small>
+        <StructureTime at={item.fuel_expires} />
       </div>
-      {level !== "unknown" && item.fuel_expires && (
+      {remaining && (
         <div aria-hidden="true" className="mt-fuel" data-level={level}>
-          <i
-            style={{
-              width:
-                Math.max(
-                  0,
-                  Math.min(
-                    100,
-                    ((Date.parse(item.fuel_expires) - now) / (30 * 86400000)) *
-                      100,
-                  ),
-                ) + "%",
-            }}
-          />
+          <i style={{ width: remaining.percent + "%" }} />
         </div>
       )}
+      <div className="co-horizon co-remaining">
+        <Status tone={tones[level]}>
+          {!remaining
+            ? msg("余量未知")
+            : level === "expired"
+              ? remaining.label
+              : msg("剩余 {0}", remaining.label)}
+        </Status>
+        {warning && (
+          <small>
+            {msg("燃料告警")} · {warning}
+          </small>
+        )}
+        {level === "expired" && <small>{msg("燃料告警")}</small>}
+      </div>
       {item.unanchors_at && (
         <div className="co-horizon">
           <span>{msg("拆除时间")}</span>
-          <time>{chinaDate(item.unanchors_at)}</time>
+          <StructureTime at={item.unanchors_at} />
         </div>
       )}
       {item.kind === "pos" && (
@@ -152,16 +146,12 @@ function Building({ item, now }: { item: Structure; now: number }) {
         <details>
           <summary>
             <ShieldCheck size={16} />
-            {msg("服务")} · {item.services.length} <ChevronDown size={16} />
+            {msg("建筑服务")} · {item.services.length} <ChevronDown size={16} />
           </summary>
           {item.services.map((s) => (
             <div className="co-horizon" key={s.name}>
               <span>{s.name}</span>
-              <span>
-                {Object.hasOwn(stateNames, s.state)
-                  ? stateNames[s.state]
-                  : s.state || msg("未知")}
-              </span>
+              <span>{stateLabel(s.state)}</span>
             </div>
           ))}
         </details>
@@ -199,7 +189,20 @@ export default function Structures({ user }: { user: string }) {
     bucket.count++;
     types.set(value, bucket);
   }
-  const rows = buildingList(items, corp, type, keyword, alerts, now);
+  const candidates = buildingList(items, corp, type, "", alerts, now);
+  const rows = keyword
+    ? candidates.filter((s) =>
+        contains(
+          keyword,
+          s.name,
+          structureSystem(s),
+          typeName(s),
+          s.corporation_name,
+          stateLabel(s.state),
+          s.state,
+        ),
+      )
+    : candidates;
   const alertCount = scoped.filter(
     (s) => fuelAlert(s, now) && (!type || buildingType(s) === type),
   ).length;
@@ -216,28 +219,25 @@ export default function Structures({ user }: { user: string }) {
   }
   return (
     <div className="co-structures">
-      <div className="co-bar">
-        <SearchBox
-          label={msg("搜索建筑、星系或类型")}
-          value={keyword}
-          onChange={search}
-        />
+      <div className="co-structure-tools">
         {!invalid && (
-          <>
-            <Select
-              label={msg("军团")}
-              value={corp}
-              onValueChange={(id) =>
-                patch({ corporation_id: id, corp: "", type: "" })
-              }
-              options={[
-                { value: "", label: msg("全部军团") },
-                ...Array.from(corps, ([value, label]) => ({
-                  value,
-                  label: label || "#" + value,
-                })),
-              ]}
-            />
+          <div className="co-structure-filters">
+            {corps.size > 1 && (
+              <Select
+                label={msg("军团")}
+                value={corp}
+                onValueChange={(id) =>
+                  patch({ corporation_id: id, corp: "", type: "" })
+                }
+                options={[
+                  { value: "", label: msg("全部军团") },
+                  ...Array.from(corps, ([value, label]) => ({
+                    value,
+                    label: label || "#" + value,
+                  })),
+                ]}
+              />
+            )}
             <Select
               label={msg("建筑类型")}
               value={type}
@@ -251,17 +251,26 @@ export default function Structures({ user }: { user: string }) {
               ]}
             />
             <Button
-              variant={alerts ? "default" : "outline"}
+              variant="ghost"
+              className="co-alert-toggle"
               aria-pressed={alerts}
               onClick={() => patch({ alerts: alerts ? "" : "1" })}
             >
-              <AlertTriangle size={16} />
+              <span className="co-alert-check" aria-hidden="true">
+                {alerts && <Check size={14} strokeWidth={3} />}
+              </span>
               {msg("只看告警")} · {alertCount}
             </Button>
-          </>
+          </div>
         )}
-        <Refresh pending={q.isFetching} onClick={() => void q.refetch()} />
-        <small>{msg("北京时间")}</small>
+        <div className="co-structure-search">
+          <SearchBox
+            label={msg("搜索建筑、星系或类型")}
+            value={keyword}
+            onChange={search}
+          />
+          <Refresh pending={q.isFetching} onClick={() => void q.refetch()} />
+        </div>
       </div>
       {!items.length ? (
         <StateBlock state="empty" title={msg("暂无可查看的建筑")} />
@@ -276,18 +285,20 @@ export default function Structures({ user }: { user: string }) {
         Array.from(groups, ([id, group]) => (
           <section key={id}>
             <header className="co-group">
-              <EveImage kind="corporation" id={id} />
-              <h2>{corps.get(id) || "#" + id}</h2>
-              <small>{msg("共 {0} 个建筑", group.length)}</small>
+              <h2>
+                {corps.get(id) || "#" + id} · {group.length}
+              </h2>
               <small>
-                {msg("最近同步")}{" "}
-                {chinaDate(
-                  group.reduce((a, b) =>
-                    Date.parse(a.observed_at) > Date.parse(b.observed_at)
-                      ? a
-                      : b,
-                  ).observed_at,
-                )}
+                <StructureTime
+                  at={
+                    group.reduce((a, b) =>
+                      Date.parse(a.observed_at) > Date.parse(b.observed_at)
+                        ? a
+                        : b,
+                    ).observed_at
+                  }
+                />{" "}
+                {msg("北京时间")}
               </small>
             </header>
             <div className="co-buildings">

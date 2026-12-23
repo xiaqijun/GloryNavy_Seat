@@ -1,0 +1,193 @@
+.co-structure-tools,
+.co-structure-filters,
+.co-structure-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 8px;
+}
+.co-structure-tools {
+  margin-bottom: var(--space);
+  justify-content: space-between;
+}
+.co-structure-search {
+  flex: 0 1 clamp(290px, 24vw, 424px);
+  margin-left: auto;
+  flex-wrap: nowrap;
+}
+.co-structure-search .mn-search {
+  flex: 1;
+}
+.co-structure-filters .ui-select-trigger {
+  width: clamp(154px, 11vw, 220px);
+}
+#member-main .co-alert-toggle {
+  min-height: var(--hit);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-inline: 6px;
+  font-size: var(--text-body);
+  font-weight: 500;
+}
+.co-alert-check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  background: var(--card);
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+}
+.co-alert-toggle[aria-pressed="true"] .co-alert-check {
+  border-color: var(--option-ink);
+  background: var(--option-ink);
+  color: var(--card);
+}
+.co-structures .co-group {
+  gap: 6px var(--space);
+  margin-bottom: 8px;
+}
+.co-structures .co-group small:last-child {
+  margin-left: 0;
+}
+.co-structures .co-group time,
+.co-structures .co-building time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep a filtered building the same width as a full row, even at 4K. */
+#member-main .co-structures .co-buildings {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 335px), 1fr));
+}
+@container co (min-width: 1500px) {
+  #member-main .co-structures .co-buildings {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container co (min-width: 2050px) {
+  #member-main .co-structures .co-buildings {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  }
+}
+#member-main .co-structures .co-building {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: clamp(6px, 0.65vh, 12px);
+  padding: clamp(16px, 1.25vw, 30px);
+  font-size: var(--text-body);
+}
+.co-structures .co-building > header {
+  gap: 9px;
+}
+.co-structures .co-building > header .eve-image {
+  width: clamp(40px, 2.3vw, 52px);
+  height: clamp(40px, 2.3vw, 52px);
+  background: var(--surface);
+}
+.co-structures .co-building > header > div {
+  flex: 1;
+}
+.co-structures .co-building h3 {
+  font-size: clamp(15px, 0.8vw, 18px);
+  margin: 0 0 2px;
+}
+.co-structures .co-building .mn-status {
+  min-width: 0;
+  font-size: var(--text-small);
+  font-weight: 500;
+  padding: 3px 8px;
+  min-height: 24px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.co-structures .co-building header .mn-status {
+  max-width: 39%;
+  text-align: center;
+}
+.co-structures .co-building .mn-status::before {
+  content: none;
+}
+.co-structures .co-building .co-fuel {
+  min-height: 34px;
+  padding: 0;
+  background: none;
+}
+.co-structures .co-building .co-fuel time {
+  margin: 0;
+}
+#member-main .co-structures .co-building .mt-fuel {
+  height: clamp(6px, 0.38vh, 8px);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--border);
+}
+#member-main .co-structures .mt-fuel > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--success);
+}
+#member-main .co-structures .mt-fuel[data-level="warning"] > i {
+  background: var(--option-ink);
+}
+#member-main
+  .co-structures
+  .mt-fuel:is([data-level="critical"], [data-level="expired"])
+  > i {
+  background: var(--destructive);
+}
+.co-building .co-remaining {
+  min-height: 38px;
+  gap: 4px;
+}
+.co-building .co-horizon > * {
+  min-width: 0;
+}
+.co-structures .co-building summary {
+  padding-block: 4px;
+  gap: 7px;
+  font-size: var(--text-body);
+}
+.co-structures .co-building summary::-webkit-details-marker {
+  display: none;
+}
+.co-structures .co-building summary:focus-visible {
+  outline: var(--focus-ring);
+  border-radius: 6px;
+}
+@media (hover: hover) {
+  .co-structures .co-building summary:hover {
+    background: var(--hover);
+    border-radius: 6px;
+  }
+}
+@container co (max-width: 780px) {
+  .co-structure-filters,
+  .co-structure-search {
+    flex: 1 1 100%;
+  }
+  .co-structure-filters .ui-select-trigger {
+    flex: 1 1 130px;
+    width: 0;
+  }
+}
+@container co (max-width: 540px) {
+  .co-structures .co-group {
+    justify-content: space-between;
+    gap: 4px 8px;
+    margin-bottom: 12px;
+  }
+  .co-structures .co-group small,
+  .co-structures .co-building small,
+  .co-structures .co-building .mn-status {
+    font-size: var(--text-caption);
+  }
+  .co-structures .co-building > header .eve-image {
+    width: 38px;
+    height: 38px;
+  }
+}

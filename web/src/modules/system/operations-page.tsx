@@ -1,6 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { PageTitle } from "@/app/page-title";
 import { Distribution } from "@/member-next/live/distribution";
+import { OperationsOverview } from "@/member-next/live/corporation/overview";
+import { getOnlineStats, getRecentEvents } from "@/member-next/live/corporation/overview-data";
 import { structures } from "@/modules/structures/api";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
@@ -24,7 +26,7 @@ import { IconAction } from "@/components/ui/icon-action";
 import { Select } from "@/components/ui/select";
 import { msg, getLocale } from "@/lib/i18n";
 import { useManagementAccess } from "@/modules/access";
-import { getContext, getEvents, getOnline, type Event } from "@/modules/attendance/api";
+import { getContext, getEvents, type Event } from "@/modules/attendance/api";
 import { getPAP } from "@/modules/attendance/pap-api";
 import { getAlliancePAPFulfillment } from "@/modules/attendance/alliance-pap-api";
 import { getQueue, type Queue } from "@/modules/approval/api";
@@ -268,7 +270,7 @@ export default function OperationsPage() {
   return <OperationsWorkspace user={session.data.session.user_id} />;
 }
 
-export function OperationsWorkspace({ user, member }: { user: string; member?: { approval: boolean; structures: boolean } }) {
+export function OperationsWorkspace({ user, member }: { user: string; member?: { approval: boolean; structures: boolean; members: boolean } }) {
   const [params] = useSearchParams();
   const [selectedCorp, setSelectedCorp] = useState("");
   const [taxRangePreset, setTaxRangePreset] = useState<TaxRangePreset>("7d");
@@ -301,9 +303,11 @@ export function OperationsWorkspace({ user, member }: { user: string; member?: {
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
+  const [period, setPeriod] = useState<"7" | "28">("7");
+  const [showReports, setShowReports] = useState(false);
   const online = useQuery({
     queryKey: ["operations", "online", user, corpId],
-    queryFn: ({ signal }) => getOnline(corpId, "7", "", signal),
+    queryFn: ({ signal }) => getOnlineStats(corpId, "7", signal),
     enabled: !!corpId && modules.has("attendance"),
     staleTime: 30_000,
     refetchInterval: 60_000,
@@ -316,8 +320,21 @@ export function OperationsWorkspace({ user, member }: { user: string; member?: {
     refetchInterval: 60_000,
     retry: false,
   });
-  const buildings = sites.data?.items.filter(s => s.corporation_id === corpId) ?? [];
-  const [showReports, setShowReports] = useState(false);
+  const overviewEnabled = !!member && !!corpId && context.isSuccess && modules.has("attendance") && !showReports;
+  const weekly = useQuery({
+    queryKey: ["operations", "online", user, corpId, "28"],
+    queryFn: ({ signal }) => getOnlineStats(corpId, "28", signal),
+    enabled: overviewEnabled && period === "28",
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+  const recent = useQuery({
+    queryKey: ["operations", "recent-events", user, corpId],
+    queryFn: ({ signal }) => getRecentEvents(corpId, signal),
+    enabled: overviewEnabled,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
   const allianceFulfillment = useQuery({
     queryKey: ["operations", "alliance-pap-fulfillment", user],
     queryFn: ({ signal }) => getAlliancePAPFulfillment(signal),
@@ -427,7 +444,7 @@ export function OperationsWorkspace({ user, member }: { user: string; member?: {
   ].filter(({ available }) => available);
   const activeView = views.find(({ id }) => id === params.get("view"))?.id ?? "overview";
   const queries = [
-    catalog, context, pap, allianceFulfillment, online, events, approval, finance, financeTrend,
+    catalog, context, pap, allianceFulfillment, online, weekly, recent, events, approval, finance, financeTrend,
     incomeTrend, taxRanking, welfareContext, welfareCases, publicCorp, publicActivity, sites,
   ].filter((query) => query.isEnabled);
   const refreshing = queries.some((query) => query.isFetching);
@@ -442,58 +459,46 @@ export function OperationsWorkspace({ user, member }: { user: string; member?: {
     if (context.isPending) return <Feedback />;
     if (!corpId) return <p role="status">{msg("暂无可管理的军团")}</p>;
     return (
-      <div className="operations-page">
-        <header className="operations-heading">
-          <div className="operations-title">
-            <div>
-              <p>{corp?.name ?? msg("军团数据")}</p>
-            </div>
-          </div>
-          <div className="operations-actions">
-            {corpOptions.length > 1 && (
-              <Select label={msg("选择军团")} value={selectedCorpId} onValueChange={setSelectedCorp} options={corpOptions} />
-            )}
-            {member?.structures && <Link className="operations-link" to={"/structures?corporation_id=" + encodeURIComponent(corpId)}>{msg("建筑管理")} <ArrowUpRight size={15} aria-hidden="true" /></Link>}
-            <Button variant="link" type="button" className="operations-link" aria-pressed={showReports} onClick={() => setShowReports(!showReports)}>
-              {showReports ? msg("运营概览") : msg("运营报表")}
-            </Button>
-            <IconAction label={msg("刷新运营数据")} disabled={refreshing} onClick={refresh}>
-              <RefreshCw className={context.isFetching ? "is-spinning" : ""} />
-            </IconAction>
-          </div>
+      <div className={showReports ? "operations-page ops-reports" : "ops-home"}>
+        <header className="ops-tools">
+          {corpOptions.length > 1 ? (
+            <Select label={msg("选择军团")} value={selectedCorpId} onValueChange={setSelectedCorp} options={corpOptions} />
+          ) : <strong>{corp?.name}</strong>}
+          {member.members && <Link className="ops-jump" to="/members">{msg("成员名册")} <ArrowUpRight size={15} aria-hidden="true" /></Link>}
+          <Button variant="link" type="button" className="ops-jump ops-reports-toggle" aria-pressed={showReports} onClick={() => setShowReports(!showReports)}>
+            {showReports ? msg("运营概览") : msg("运营报表")}
+          </Button>
+          <IconAction label={msg("刷新运营数据")} disabled={refreshing} onClick={refresh}>
+            <RefreshCw className={refreshing ? "is-spinning" : ""} />
+          </IconAction>
         </header>
-        <section className="operations-metrics" aria-label={msg("运营指标")}>
+        {!showReports && (
+          <OperationsOverview
+            corpId={corpId}
+            population={isPublicCorp ? publicCorp.data?.member_count : undefined}
+            pap={pap.data}
+            online={online}
+            weekly={weekly}
+            period={period}
+            onPeriod={setPeriod}
+            recent={recent}
+            sites={member.structures ? sites : undefined}
+          />
+        )}
+        {showReports && <section className="operations-metrics" aria-label={msg("运营指标")}>
           <Metric icon={UsersRound} label={msg("军团成员")} value={isPublicCorp && publicCorp.data ? number(publicCorp.data.member_count) : "—"} hint={isPublicCorp ? msg("公开快照") : msg("暂无公开快照")} />
           <Metric icon={Award} label={msg("本月军团 PAP")} value={papValue == null ? "—" : number(papValue)} hint={pap.data ? msg("{0} 场活动 · {1} 条记录", pap.data.events, pap.data.participations) : msg("等待同步")} to="/attendance?view=pap" />
-          <Metric icon={Activity} label={msg("近 7 日在线成员")} value={onlineValue == null ? "—" : number(onlineValue)} hint={online.data ? msg("在线时长 {0}", hours(online.data.seconds)) : msg("等待采样")} to="/attendance?view=online" />
+          <Metric icon={Activity} label={msg("近 7 日在线成员")} value={online.data?.online_members == null ? "—" : number(online.data.online_members)} hint={online.data ? msg("在线时长 {0}", hours(online.data.seconds)) : msg("等待采样")} to="/attendance?view=online" />
           {review && <Metric icon={ClipboardCheck} label={msg("待审批")} value={queueCount(queue, "pending")} hint={queue?.unavailable.length ? msg("部分来源不可用") : msg("管理员待办")} to="/approvals?view=pending" />}
-        </section>
-        {!showReports && <div className="operations-grid mt-overview">
+        </section>}
+        <div hidden={!showReports}>
+        <div className="operations-grid">
           <Card className="operations-panel">
-            <header><h2>{msg("近 7 日在线时长趋势")}</h2><Link className="operations-link" to="/attendance?view=online">{msg("查看考勤")} ↗</Link></header>
+            <header><h2>{msg("近 7 日在线时长趋势")}</h2><Link className="operations-link" to="/attendance?view=online">{msg("查看考勤")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
             {!online.isSuccess ? <Feedback error={online.error ?? undefined} retry={() => void online.refetch()} /> :
               !online.data.days.length ? <p className="operations-empty">{msg("暂无数据")}</p> :
               <Distribution title={msg("在线时长")} points={online.data.days.map(d => ({ label: d.date.slice(5), value: d.seconds / 3600, unit: msg("小时") }))} />}
           </Card>
-          <Card className="operations-panel">
-            <header><h2>{msg("近期活动")}</h2><Link to="/attendance" className="operations-link">{msg("查看考勤")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
-            {!events.isSuccess ? <Feedback error={events.error ?? undefined} retry={() => void events.refetch()} /> : recentEvents.length === 0 ? <p className="operations-empty">{msg("暂无活动记录")}</p> : <div className="operations-event-list">{recentEvents.map((event) => <Link to={`/attendance?view=events&event=${event.id}`} key={event.id}><span className="operations-event-copy"><strong>{event.title}</strong><small>{date(event.starts_at)}</small></span><span className="operations-event-meta"><StateBadge state={event.state} upcoming={Date.parse(event.starts_at) > events.dataUpdatedAt} /><span>{event.participants} {msg("人")}</span></span><ArrowUpRight size={16} aria-hidden="true" /></Link>)}</div>}
-          </Card>
-          {member.structures && <Card className="operations-panel mt-watch">
-            <header><h2>{msg("建筑管理")}</h2><Link className="operations-link" to={"/structures?corporation_id=" + encodeURIComponent(corpId)}>{msg("建筑管理")} ↗</Link></header>
-            {!sites.isSuccess ? <Feedback error={sites.error ?? undefined} retry={() => void sites.refetch()} /> :
-              !buildings.length ? <p className="operations-empty">{msg("暂无数据")}</p> :
-              <div className="mt-watch-list"><table>
-                <thead><tr><th>{msg("建筑")}</th><th>{msg("星系")}</th><th>{msg("类型")}</th><th>{msg("燃料到期")}</th></tr></thead>
-                <tbody>{buildings.map(s => <tr key={s.kind + s.id}>
-                  <td>{s.name || msg("未命名建筑")}</td><td>{s.solar_system_name || "—"}</td>
-                  <td>{s.type_name || s.kind}</td><td>{s.fuel_expires ? date(s.fuel_expires) : "—"}</td>
-                </tr>)}</tbody>
-              </table></div>}
-          </Card>}
-        </div>}
-        <div hidden={!showReports}>
-        <div className="operations-grid">
           {review && <Card className="operations-panel operations-queue">
             <header><h2>{member ? msg("全部可见待办") : msg("待办分布")}</h2><Link to="/approvals" className="operations-link">{msg("查看审批中心")} <ArrowUpRight size={15} aria-hidden="true" /></Link></header>
             {approval.isError ? <Feedback error={approval.error} retry={() => void approval.refetch()} /> : <QueueSummary queue={queue} />}

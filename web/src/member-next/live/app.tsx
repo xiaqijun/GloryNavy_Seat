@@ -276,6 +276,7 @@ function Site({ session }: { session: Session }) {
               member={{
                 approval: allowed,
                 structures: nav.byPath.has("/structures"),
+                members: nav.byPath.has("/members"),
               }}
             />
           </div>

@@ -1,5 +1,17 @@
 # Corporation attendance and estimated online time
 
+## Directory attendance
+
+`GET /api/v1/attendance/directory-stats?user_id=<UUID>&user_id=<UUID>` accepts 1–25 distinct accounts per request from a current site administrator. It rechecks administrator status, active character bindings and ownership. Each account with verified bindings has a display name (nickname or main character), online status and monthly corporation PAP.
+
+Any valid online observation counts as online. Every eligible character must be confirmed offline for an offline result. Incomplete observations otherwise return `null`. Points follow the award account and event start dates from the first of the month through today in UTC+8. Only corporations with attendance access count. PAP is `null` without an eligible corporation. This read does not use alliance PAP or issue awards.
+
+## Recent events for corporation operations
+
+`GET /api/v1/attendance/events?recent_corporation_id=<id>` accepts one corporation ID and rejects requests that also supply `before`. The server checks `corporation.attendance` for that corporation and returns 404 if access is denied. It returns up to 11 events that have started, including ongoing and closed events across months, ordered by start time and then event ID, newest first. Participant counts use distinct site accounts marked present. The response has an empty `next_cursor`.
+
+Only this query includes `solar_system`, `doctrine` and `commander` from saved notices. Empty fields are omitted. Events without a notice still appear. Meeting points, notice bodies and game links stay private. The regular event list retains its original pagination and participant access rules. Monthly reports are calculated separately. See [OpenAPI](../../api/openapi.yaml).
+
 ## Fleet notice links (released; Goose 117)
 
 The notice editor can select the commander, fire anchor and logistics anchor from bound characters in the event corporation. Selected characters and a snapshot of a selected corporation fitting become in-game MOTD links; manually entered and historical text remains plain. QQ, EVE mail and email continue to use plain text. Link identifiers are validated and user text is escaped. Revision and request-key checks remain in force; older clients retain other new fields, and changing their legacy name clears its corresponding link. Goose 117 refuses Down when structured link data exists. Actual game-client link and fitting behavior remains to be verified.
@@ -114,7 +126,9 @@ ESI provides a current observation, **not a complete session history**. Collecti
 - Successful network validation, including 304, produces an observation. Local cache hits do not fabricate new samples. `ValidatedAt` is separate from `ContentUpdatedAt`; unchanged content can be freshly validated. Cached responses expose the existing validation time with `Cached=true`.
 - Estimate an interval only when adjacent samples both say online, share a grant generation, and are at most 300 seconds apart. Failed requests insert a null break. Offline, missing samples, long gaps, and grant changes break continuity. Never extrapolate the last online sample to now. Existing observations are recalculated on read; their stored evidence is unchanged.
 - Union overlapping character intervals within each site account. Split by UTC+08:00 calendar days; corporation totals sum account hours, explicitly labelled person-hours. The first scoped active character by ID labels an account, and is not represented as its main character.
-- UI supports 7 or 30 days. Raw observations retain 31 days for calendar/boundary handling, with up to 10,000 expired rows removed per maintenance pass. There are no long-term rollups, monthly archives, or retention settings yet.
+- `GET /api/v1/attendance/online` accepts `days=7` (default), `28`, or `30`. Raw observations retain 31 days for calendar/boundary handling, with up to 10,000 expired rows removed per maintenance pass. There are no long-term rollups, monthly archives, or retention settings yet.
+
+Corporation operations reads `online_members` at the report level and in `days[]`. Only `days=28` also returns `weeks[]`, four consecutive seven-day periods in UTC+08, ordered by their first calendar date (`date`). The last period includes today. Each period counts distinct site accounts with positive estimated online time, counting multiple characters, sessions and days in a week once per account. Counts are `null` without successful observations and `0` if there are observations but no qualifying online interval.
 
 Days with no successful samples display `—`; sampled days with no estimable online interval can display zero. A failed, expired (>300 seconds), superseded, or unauthorized latest observation is unknown/needs authorization, never silently offline. Sample counts are available in the daily table and do not promise full-day coverage. Each bounded dispatch scan prioritizes online targets and allows a larger batch so background resource backlog does not repeatedly postpone online sampling; official cache headers and shared rate limits still apply.
 
