@@ -1,0 +1,711 @@
+import { expect, test, type Page, type Locator } from "@playwright/test";
+
+const time = "2026-12-16T04:00:00Z";
+const row = {
+  source: "welfare",
+  id: "152",
+  version: "1",
+  account_id: "tenant",
+  corporation_id: "10",
+  kind: "activity_supply",
+  state: "submitted",
+  status: "submitted",
+  applicant: "北辰",
+  recipient: "Pilot A",
+  title: "后勤补给",
+  reference: "WF-152",
+  amount_minor: 18500000000,
+  unit: "isk",
+  time,
+  action: "",
+  actions: ["approve", "reject"],
+  payload: {
+    detail: {
+      rewards: {
+        coins_minor: 300,
+        items: [{ type_id: "34", name: "三钛合金", quantity: 100 }],
+      },
+    },
+  },
+};
+const batch = {
+  id: "7",
+  request_key: "qa-batch",
+  actor_id: "admin",
+  note: "",
+  state: "processing",
+  total_count: 4,
+  completed_count: 3,
+  failed_count: 0,
+  delivery_status: "waiting_contract",
+  created_at: time,
+  next_run_at: time,
+  version: "1",
+  isk_minor: 2000000000,
+  items: [{ type_id: "34", quantity: "100", name: "三钛合金" }],
+  recipient_ids: ["105"],
+  recipient_names: ["秋叶"],
+  applicant: "清风",
+  entries: [],
+};
+
+async function mockQueue(page: Page) {
+  const pilot = { id: "10", name: "QA" };
+  const writes: string[] = [];
+  await page.route("https://images.evetech.net/**", (route) => route.abort());
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const { pathname, searchParams } = new URL(request.url());
+    if (request.method() !== "GET") {
+      writes.push(pathname);
+      return route.abort();
+    }
+    let data: unknown = {};
+    if (pathname.endsWith("/modules")) {
+      data = ["system", "identity", "access", "eve", "approval", "welfare"].map(
+        (id) => ({ id, version: "0.1.0", api_version: 1 }),
+      );
+    } else if (pathname.endsWith("/identity/session")) {
+      data = {
+        authenticated: true,
+        member_preview: true,
+        session: {
+          user_id: "admin",
+          character: pilot,
+          csrf_token: "test",
+          expires_at: "2099-01-01T00:00:00Z",
+        },
+      };
+    } else if (pathname.endsWith("/identity/characters")) {
+      data = { characters: [{ ...pilot, status: "active", is_main: true }] };
+    } else if (pathname.endsWith("/access/me")) {
+      data = {
+        administrator: true,
+        can_manage: true,
+        can_manage_sync: true,
+        site_roles: [],
+        characters: [],
+      };
+    } else if (pathname.endsWith("/approval/context")) {
+      data = {
+        allowed: true,
+        sources: ["welfare"],
+        corporations: [{ id: "10", name: "Glory Navy" }],
+        people: searchParams.has("include_people") ? [{ id: "tenant", name: "北辰" }] : [],
+        unavailable: [],
+      };
+    } else if (pathname.endsWith("/approval/items")) {
+      const view = searchParams.get("view") || "pending";
+      const first =
+        view === "pending"
+          ? row
+          : {
+              ...row,
+              actions: [],
+              state: view === "history" ? "fulfilled" : "approved",
+              status: view === "exceptions" ? "mismatch" : "waiting_contract",
+              action: view === "history" ? "delivery" : "",
+            };
+      const long = {
+        ...first,
+        id: "153",
+        applicant: "Long Pilot Name ".repeat(8),
+        title: "物资申请".repeat(32),
+        account_id: "other",
+      };
+      const items = searchParams.get("cursor") ? [long] : [first, long];
+      data = {
+        items,
+        counts: { pending: 3, fulfillment: 2, exceptions: 2, history: 2 },
+        next_cursor: items.length === 1 ? "" : "next",
+        unavailable: [],
+      };
+    } else if (pathname.endsWith("/welfare/settlements")) {
+      data = { items: [batch] };
+    } else if (pathname.endsWith("/welfare/settlements/7")) {
+      data = { batch, items: [] };
+    } else if (pathname.endsWith("/approval/items/welfare/152")) {
+      data = { ...row, applicant: "", detail_kind: "preview" };
+    }
+    return route.fulfill({ json: { data } });
+  });
+  return writes;
+}
+
+// Count text positions. A fixed-height row can conceal two lines, and comparing
+// only the row height would then mask a regression.
+async function expectSingleLine(fields: Locator) {
+  expect(await fields.count()).toBeGreaterThan(0);
+  const wrapped = await fields.evaluateAll((nodes) =>
+    nodes.flatMap((cell) => {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      const centers: number[] = [];
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          if (rect.width && rect.height > 1)
+            centers.push(rect.top + rect.height / 2);
+        }
+      }
+      return centers.length && Math.max(...centers) - Math.min(...centers) > 5
+        ? [cell.textContent?.slice(0, 55)]
+        : [];
+    }),
+  );
+  expect(wrapped).toEqual([]);
+}
+test("approval cells keep a single line across views and layouts without losing row actions", async ({
+  page,
+  hasTouch,
+}) => {
+  const writes = await mockQueue(page);
+  const wide = { width: 1920, height: 1080 },
+    phone = { width: 390, height: 844 };
+  await page.setViewportSize(hasTouch ? phone : wide);
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=pending");
+  const list = page.locator(".approval-table-wrap");
+  const first = list.locator('[data-row-key="welfare:152"]');
+  const second = list.locator('[data-row-key="welfare:153"]');
+  const cells = list.locator(
+    "tbody tr[data-row-key] td, .op-approval-row > div",
+  );
+  const applicant = first.locator(".approval-applicant, .op-applicant");
+  await expect(applicant).toHaveText("北辰");
+  await expect(applicant.locator("strong")).toHaveAttribute("title", "北辰");
+  await expect(first).not.toContainText("Pilot A");
+  await first.locator(".op-record-title").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".rv-applicant")).toContainText("北辰");
+  await expect(dialog.getByText("接收角色", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Pilot A", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(first.locator(".approval-value")).toHaveAttribute(
+    "title",
+    /185,000,000 ISK.*3 果壳币.*三钛合金/,
+  );
+  await expect(second.locator(".op-record-title")).toHaveAttribute(
+    "title",
+    /#153.*物资申请/,
+  );
+  await expectSingleLine(cells);
+  if (!hasTouch) {
+    await expect(list.getByRole("columnheader")).toHaveText([
+      "申请内容",
+      "申请人",
+      "金额 / 物品",
+      "提交时间",
+      "状态",
+      "操作",
+    ]);
+    expect((await first.boundingBox())!.height).toBe(60);
+    await expect(
+      page.getByRole("combobox", { name: "业务类型" }),
+    ).toBeVisible();
+    await expect(first.locator(".op-request-action")).toHaveText("审批");
+    await page.setViewportSize({ width: 1536, height: 720 });
+    await expectSingleLine(cells);
+    await list.locator('[data-grid-sort="time"]').click();
+    await expect(page).toHaveURL(/sort=time_desc/);
+    await expect(list.locator('th[aria-sort="descending"]')).toHaveText(
+      "提交时间",
+    );
+  }
+  await page.getByRole("button", { name: "下一页", exact: true }).click();
+  await expect(first).toHaveCount(0);
+  await page.getByRole("button", { name: "返回首页", exact: true }).click();
+  await expect(first).toBeVisible();
+  for (const [view, label] of [
+    ["exceptions", "合同内容不符"],
+    ["history", "系统核验"],
+    ["fulfillment", "等待合同同步"],
+  ]) {
+    await page
+      .locator(".approval-tabs button")
+      .nth(["pending", "fulfillment", "exceptions", "history"].indexOf(view))
+      .click();
+    await expect(first.locator(".op-request-status")).toContainText(label);
+    await expect(applicant).toHaveText("北辰");
+    await expect(first).not.toContainText("Pilot A");
+    await expectSingleLine(cells);
+  }
+  const combined = list.locator('[data-row-key="batch:7"]');
+  await expect(combined).toContainText("3/4");
+  await expect(combined.locator(".approval-applicant, .op-applicant")).toHaveText("清风");
+  await expect(combined).not.toContainText("秋叶");
+  await expect(combined.locator(".approval-value")).toContainText("物品 1 类");
+  await expect(combined.getByRole("checkbox")).toHaveCount(0);
+  await first.getByRole("checkbox").check();
+  await expect(second.getByRole("checkbox")).toBeDisabled();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.setViewportSize(hasTouch ? { width: 320, height: 710 } : phone);
+  await expect(list.getByRole("list")).toBeVisible();
+  await expect(first.getByRole("checkbox")).toBeChecked();
+  await expectSingleLine(cells);
+  await first.getByRole("checkbox").uncheck();
+  await expect(second.getByRole("checkbox")).toBeEnabled();
+  await combined.locator(".op-record-title").click();
+  await expect(page).toHaveURL(/batch=7/);
+  await expect(dialog.getByLabel("合同接收角色", { exact: true })).toHaveValue("秋叶");
+  expect(writes).toEqual([]);
+});
+
+test("approval filters stay anchored and keep server filtering in sync", async ({
+  page,
+  hasTouch,
+}) => {
+  const writes = await mockQueue(page);
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/approval/")) requests.push(request.url());
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize(
+    hasTouch ? { width: 390, height: 844 } : { width: 1920, height: 1080 },
+  );
+  await page.goto(
+    "/member.html?lang=zh-CN#/approvals?view=pending&q=152&cursor=next",
+  );
+  const list = page.locator(".approval-table-wrap");
+  await expect(list.locator('[data-row-key="welfare:153"]')).toBeVisible();
+  expect(requests.some((url) => url.includes("include_people=true"))).toBe(
+    false,
+  );
+  const before = await list.boundingBox();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const trigger = button("筛选");
+  const panel = page.getByRole("dialog", {
+    name: hasTouch ? "筛选与排序" : "更多筛选",
+  });
+  const choose = async (label: string, value: string) => {
+    if (hasTouch) {
+      await panel
+        .getByRole("group", { name: label, exact: true })
+        .getByRole("button", { name: value, exact: true })
+        .click();
+    } else {
+      await panel.getByRole("combobox", { name: label, exact: true }).click();
+      await page.getByRole("option", { name: value, exact: true }).click();
+    }
+  };
+  await trigger.click();
+  await expect(panel).toBeVisible();
+  await expect
+    .poll(() => requests.some((url) => url.includes("include_people=true")))
+    .toBe(true);
+  if (hasTouch) {
+    await expect(button("列表密度")).toHaveCount(0);
+    await expect(
+      panel.getByRole("button", { name: /查看结果/ }),
+    ).toBeInViewport();
+    await choose("业务类型", "活动福利");
+    await expect(page).toHaveURL(/kind=activity/);
+    await choose("排序方式", "编号降序");
+    await expect(page).toHaveURL(/sort=id_desc/);
+  } else {
+    const pop = page.locator(".op-filter-popover");
+    const anchor = (await trigger.boundingBox())!;
+    const box = (await pop.boundingBox())!;
+    expect(anchor.width).toBe(44);
+    expect(box.width).toBe(276);
+    expect(box.x + box.width).toBeCloseTo(anchor.x + anchor.width, 0);
+    expect(box.y - anchor.y - anchor.height).toBeCloseTo(4, 0);
+    expect((await list.boundingBox())!.y).toEqual(before!.y);
+    await panel.getByRole("combobox", { name: "申请人" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(panel).toBeVisible();
+  }
+  await choose("申请人", "北辰");
+  await expect(page).toHaveURL(/account=tenant/);
+  await expect(page).not.toHaveURL(/cursor=/);
+  await choose("待办类型", "待补充");
+  await expect(page).toHaveURL(/view=information/);
+  await choose("军团", "Glory Navy");
+  await expect(page).toHaveURL(/corporation=10/);
+  await choose("日期", "近 3 天");
+  await expect(page).toHaveURL(/until=/);
+  const query = new URLSearchParams(new URL(page.url()).hash.split("?")[1]);
+  expect(Date.parse(query.get("until")!) - Date.parse(query.get("from")!)).toBe(
+    3 * 86400000,
+  );
+  expect(query.get("from")).toMatch(/T00:00:00Z$/);
+  await choose("日期", "自定义");
+  await panel.getByLabel("起始日期（UTC）").fill("2026-01-01");
+  await expect(page).toHaveURL(/from=2026-01-01/);
+  await panel.getByLabel("截止日期（UTC，不含）").fill("2026-01-10");
+  await expect(page).toHaveURL(/until=2026-01-10/);
+  await panel
+    .getByRole("button", { name: hasTouch ? /查看结果/ : "完成" })
+    .click();
+  await expect(panel).not.toBeVisible();
+  await expect(trigger).toHaveAttribute("data-filtered", "true");
+  await expect(trigger).toHaveCSS("width", "44px");
+  await trigger.click();
+  await panel
+    .getByRole("button", { name: hasTouch ? "重置" : "重置筛选", exact: true })
+    .click();
+  await expect(page).toHaveURL(/view=pending&q=152$/);
+  await page.keyboard.press("Escape");
+  await expect(panel).not.toBeVisible();
+  await expect(trigger).not.toHaveAttribute("data-filtered");
+  await button("全部重置").click();
+  await expect(page).toHaveURL(/view=pending$/);
+  await expect(button("全部重置")).toHaveCount(0);
+  await page.locator(".approval-tabs button").last().click();
+  await expect(page).toHaveURL(/view=history/);
+  if (!hasTouch) await page.setViewportSize({ width: 1180, height: 660 });
+  await trigger.click();
+  await choose("日期", "自定义");
+  const box = (await panel.boundingBox())!;
+  const mine = panel.getByRole("checkbox", { name: "我处理的" });
+  await mine.click();
+  await expect(mine).toBeChecked();
+  await expect(page).toHaveURL(/mine=true/);
+  expect((await panel.boundingBox())!.x).toEqual(box.x);
+  await expect(panel).toBeInViewport({ ratio: 0.99 });
+  expect(writes).toEqual([]);
+});
+
+test("approval density changes only desktop rows and leaves selections and paging intact", async ({
+  page,
+  hasTouch,
+}) => {
+  const writes = await mockQueue(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.emulateMedia({
+    reducedMotion: hasTouch ? "no-preference" : "reduce",
+  });
+  await page.goto(
+    "/member.html?lang=zh-CN#/approvals?view=fulfillment&cursor=next",
+  );
+  const list = page.locator(".approval-table-wrap");
+  const item = list.locator('[data-row-key="welfare:153"]');
+  const checkbox = item.getByRole("checkbox");
+  await checkbox.check();
+  const initial = page.url();
+  const density = page.getByRole("button", { name: "列表密度" });
+  const menu = page.locator(".op-density-menu");
+  const top = (await list.boundingBox())!.y;
+  for (const [name, height] of [
+    ["紧凑", 56],
+    ["舒展", 64],
+    ["标准", 60],
+  ] as const) {
+    if (height === 56 && !hasTouch) {
+      await density.press("Enter");
+      await expect(menu.getByRole("menuitem", { name })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(density).toBeFocused();
+    } else {
+      await density.click();
+      await menu.getByText(name, { exact: true }).click();
+    }
+    await expect(menu).not.toBeVisible();
+    await expect(density).toHaveAttribute("title", "列表密度 · " + name);
+    await expect
+      .poll(async () => (await item.boundingBox())!.height)
+      .toEqual(height);
+    await expect(item.locator(".op-request-mark")).toHaveCSS(
+      "width",
+      height / 2 + 4 + "px",
+    );
+    expect((await list.boundingBox())!.y).toEqual(top);
+    await expect(checkbox).toBeChecked();
+    await expect(page).toHaveURL(initial);
+    await expectSingleLine(item.locator("td"));
+  }
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await expect.poll(async () => (await item.boundingBox())!.height).toEqual(72);
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await expect.poll(async () => (await item.boundingBox())!.height).toEqual(91);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(density).not.toBeVisible();
+  await expect(checkbox).toBeChecked();
+  expect(writes).toEqual([]);
+});
+
+test("loan details resolve the receiving character without filling missing nicknames", async ({
+  page,
+}) => {
+  const writes = await mockQueue(page);
+  const loan = {
+    ...row,
+    source: "loan",
+    kind: "loan",
+    title: "军团资金池",
+    reference: "LN-152",
+    applicant: "",
+    recipient: "7845123",
+    payload: {
+      id: row.id,
+      public_id: "LN-152",
+      pool_name: "军团资金池",
+      borrower_character_id: "7845123",
+      principal_minor: row.amount_minor,
+      total_due_minor: row.amount_minor,
+      installment_count: 1,
+      interval_days: 30,
+      state: "submitted",
+    },
+  };
+  await page.route("**/api/v1/approval/items?**", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          items: [loan],
+          counts: { pending: 1 },
+          next_cursor: "",
+          unavailable: [],
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v1/approval/items/loan/152", (route) =>
+    route.fulfill({ json: { data: loan } }),
+  );
+  await page.route("**/api/v1/loan/cases/152", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          case: loan.payload,
+          borrower_character_name: "Loan Pilot",
+          guarantees: [],
+          collateral: [],
+          installments: [],
+          repayment_risk: { status: "adequate" },
+        },
+      },
+    }),
+  );
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=pending");
+  const line = page.locator('[data-row-key="loan:152"]');
+  await expect(line.locator(".approval-applicant, .op-applicant")).toHaveText("—");
+  await expect(line).not.toContainText(loan.recipient);
+  await line.locator(".op-record-title").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("接收角色", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Loan Pilot", { exact: true })).toBeVisible();
+  await expect(dialog.locator(".rv-applicant")).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test("activity review submits once in place, preserves details on failure and retries with the same key", async ({
+  page,
+  hasTouch,
+}) => {
+  const writes = await mockQueue(page);
+  const recipient = "LongRecipientNameWithoutSpaces".repeat(2);
+  const items = Array.from({ length: 24 }, (_, index) => ({
+    type_id: String(34 + index),
+    name: "后勤补给物品" + (index + 1),
+    quantity: index + 100,
+  }));
+  const item = {
+    ...row,
+    kind: "activity_1",
+    award_minor: 0,
+    created_at: time,
+    updated_at: time,
+    detail: {
+      character_name: recipient,
+      character_id: "113",
+      ship_type_id: "0",
+      description: "集结物资",
+      evidence: "",
+      rule: { project_name: row.title },
+      rewards: { items, fittings: [], isk_minor: 0, coins_minor: 100 },
+    },
+  };
+  const entry = { ...row, kind: item.kind, payload: item };
+  await page.route("**/api/v1/approval/items?**", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          items: [entry, { ...entry, id: "153" }],
+          counts: { pending: 2 },
+          next_cursor: "",
+          unavailable: [],
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v1/approval/items/welfare/152", (route) =>
+    route.fulfill({ json: { data: entry } }),
+  );
+  await page.route("**/api/v1/welfare/context?**", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          administrator: true,
+          corporations: [
+            { id: "10", name: "Glory Navy", can_manage: true, can_compensate: true },
+          ],
+          characters: [],
+          policies: [],
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v1/welfare/cases/152", (route) =>
+    route.fulfill({ json: { data: { item, history: [] } } }),
+  );
+  await page.setViewportSize(
+    hasTouch ? { width: 360, height: 760 } : { width: 1536, height: 730 },
+  );
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=pending&source=welfare&id=152");
+  const dialog = page.getByRole("dialog");
+  const body = dialog.locator(".ui-modal-body");
+  const approve = dialog.getByRole("button", { name: "批准", exact: true });
+  const pager = dialog.getByRole("button", { name: "下一份申请" });
+  await expect(dialog.locator(".rv-applicant dd")).toHaveText(row.applicant);
+  await expect(dialog.locator(".rv-recipient dd")).toHaveText(recipient);
+  await expect(dialog.locator(".rv-identity time")).toHaveAttribute("datetime", time);
+  await expect(pager).toBeEnabled();
+  await expect(approve).toBeInViewport({ ratio: 1 });
+  await expect(body.getByText("后勤补给物品24", { exact: true })).toBeAttached();
+  expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await body.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await expect(approve).toBeInViewport({ ratio: 1 });
+  const commands: { request_key: string; note: string }[] = [];
+  let refreshed = 0;
+  await page.route("**/api/v1/approval/sources/welfare/refresh", (route) => {
+    refreshed++;
+    return route.fulfill({ json: { data: {} } });
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/v1/welfare/commands", async (route) => {
+    commands.push(route.request().postDataJSON());
+    if (commands.length === 1) {
+      await gate;
+      return route.fulfill({ status: 503, json: { error: { message: "提交暂时失败" } } });
+    }
+    return route.fulfill({ json: { data: { saved: true } } });
+  });
+  const note = dialog.getByRole("textbox", { name: "处理说明" });
+  await note.fill("核对材料");
+  await body.evaluate((el) => { el.scrollTop = 0; });
+  await expect(approve).toBeEnabled();
+  await approve.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+  await expect.poll(() => commands.length).toBe(1);
+  await expect(pager).toBeDisabled();
+  await expect(dialog.locator('[data-action="approve"]')).toBeDisabled();
+  await expect(note).toBeDisabled();
+  release();
+  await expect(dialog.getByText("提交暂时失败")).toBeInViewport({ ratio: 1 });
+  await expect(dialog).toHaveCount(1);
+  await expect(dialog.getByRole("button", { name: "确认", exact: true })).toHaveCount(0);
+  await expect(dialog.locator(".rv-recipient dd")).toHaveText(recipient);
+  await expect(note).toHaveValue("核对材料");
+  await expect(pager).toBeEnabled();
+  expect(writes).toEqual([]);
+  expect(refreshed).toBe(0);
+  await approve.click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => refreshed).toBe(1);
+  expect(commands).toHaveLength(2);
+  expect(commands[0]).toMatchObject({ action: "approve", id: "152", note: "核对材料" });
+  expect(commands[0].request_key).toBeTruthy();
+  expect(commands[1]).toEqual(commands[0]);
+});
+
+test("settlement details reuse only the matching batch nickname and keep the contract recipient separate", async ({
+  page,
+}) => {
+  const writes = await mockQueue(page);
+  await page.route("**/api/v1/welfare/settlements/7", (route) =>
+    route.fulfill({
+      json: { data: { batch: { ...batch, applicant: "" }, items: [] } },
+    }),
+  );
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment&batch=7");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".rv-applicant dd")).toHaveText(batch.applicant);
+  await expect(dialog.getByLabel("合同接收角色", { exact: true })).toHaveValue("秋叶");
+  await expect(dialog.getByRole("progressbar")).toHaveAttribute("value", "3");
+  await expect(dialog.getByRole("button", { name: "下一份申请" })).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test("duplicate contracts keep the discrepancy and the related requests without a redundant prompt", async ({ page, hasTouch }, info) => {
+  const writes = await mockQueue(page);
+  const duplicate = { ...batch, delivery_status: "multiple_contracts", settlement_reference: "BATCH-20261223-000007" };
+  const source = { id: "1", batch_id: "7", source: "welfare", source_id: "152", state: "pending", attempts: 0, created_at: time, updated_at: time };
+  await page.route("**/api/v1/welfare/settlements/7", route =>
+    route.fulfill({ json: { data: { batch: duplicate, items: [source] } } }),
+  );
+  await page.setViewportSize(hasTouch ? { width: 390, height: 844 } : { width: 1920, height: 1080 });
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment&batch=7");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".approval-status")).toHaveText("合同重复");
+  await expect(dialog).not.toContainText("请在游戏内核对使用同一结算编号的合同");
+  await expect(dialog.getByLabel("合同结算 ID", { exact: true })).toHaveValue(duplicate.settlement_reference);
+  await page.screenshot({ path: info.outputPath("duplicate-detail.png") });
+  await dialog.getByRole("tab", { name: "发放清单" }).click();
+  await expect(dialog.getByRole("tabpanel")).toContainText("三钛合金");
+  await dialog.getByRole("tab", { name: "关联单据" }).click();
+  await expect(dialog.getByRole("tabpanel")).toContainText("#152");
+  await dialog.getByRole("tab", { name: "发放合同" }).click();
+  await expect(dialog.locator(".approval-status")).toHaveText("合同重复");
+  expect(writes).toEqual([]);
+});
+
+test("leaving loan reversal clears the reason and the undisbursed confirmation", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const payload = {
+    id: "156",
+    public_id: "LN-156",
+    state: "approved",
+    pool_name: "军团资金池",
+    principal_minor: 80000000000,
+    interest_minor: 800000000,
+    total_due_minor: 80800000000,
+    installment_count: 1,
+    interval_days: 30,
+  };
+  await page.route("**/api/v1/approval/items/loan/156", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          ...row,
+          source: "loan",
+          kind: "loan",
+          id: payload.id,
+          title: payload.pool_name,
+          reference: payload.public_id,
+          state: payload.state,
+          actions: ["revert_review"],
+          payload,
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v1/loan/cases/156", (route) =>
+    route.fulfill({
+      json: { data: { case: payload, collateral: [], guarantees: [], installments: [] } },
+    }),
+  );
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment&source=loan&id=156");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".rv-loan-amounts")).toContainText("808,000,000");
+  const revert = dialog.getByRole("button", { name: "回退审批", exact: true });
+  const submit = dialog.getByRole("button", { name: "确认回退", exact: true });
+  const note = dialog.getByRole("textbox", { name: "回退原因" });
+  const check = dialog.getByRole("checkbox", { name: /未放款/ });
+  await revert.click();
+  await note.fill("录入错误");
+  await expect(submit).toBeDisabled();
+  await check.check();
+  await expect(submit).toBeEnabled();
+  await dialog.getByRole("button", { name: "取消", exact: true }).click();
+  await revert.click();
+  await expect(note).toHaveValue("");
+  await expect(check).not.toBeChecked();
+  await expect(submit).toBeDisabled();
+  expect(writes).toEqual([]);
+});

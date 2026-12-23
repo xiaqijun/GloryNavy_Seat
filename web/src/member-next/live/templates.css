@@ -31,22 +31,6 @@
   font-weight: 600;
   color: var(--foreground);
 }
-#member-main .mt-request {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-}
-#member-main .mt-request > div {
-  min-width: 0;
-}
-#member-main .mt-request > svg {
-  box-sizing: content-box;
-  padding: 10px;
-  flex: none;
-  color: var(--primary);
-  border-radius: 10px;
-  background: var(--selected);
-}
 #member-main .mt-distribution {
   display: flex;
   flex-direction: column;
@@ -253,9 +237,6 @@
   #member-main {
     & .lm-board .mn-row {
       min-height: 32px;
-    }
-    & .approval-table td {
-      height: clamp(56px, 6.2vh, 74px);
     }
     & .operations-metrics,
     & .sentry-usage-summary {
@@ -1242,9 +1223,6 @@
     white-space: normal;
   }
   #member-main .co-members[data-selected="true"] .mt-strip {
-    display: none;
-  }
-  #member-main .mt-request > svg {
     display: none;
   }
   #member-main .lm-roster > header {

@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Gift, Coins, Package, Copy, Check, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/dialog";
+import { ReviewDialog } from "@/components/review-dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast-context";
 import { Select } from "@/components/ui/select";
@@ -595,7 +596,7 @@ export function DecisionForm({
     onSuccess: done,
   });
   return (
-    <Modal
+    <ReviewDialog decision section="exchange" recipient={decision.order.recipient_name}
       title={action.title}
       size="compact"
       busy={m.isPending}
@@ -693,7 +694,7 @@ export function DecisionForm({
         )}
         {m.isError && <p role="alert">{m.error.message}</p>}
       </form>
-    </Modal>
+    </ReviewDialog>
   );
 }
 

@@ -25,8 +25,8 @@ func TestGuaranteeDetailsNamesAndFallbacks(t *testing.T) {
 		}
 		return map[int64]string{222: "  Guarantor One  ", 0: "Not a character"}, nil
 	}}
-	got := s.guaranteeDetails(context.Background(), rows)
-	if calls != 1 || len(got) != len(rows) {
+	got, borrower := s.guaranteeDetails(context.Background(), rows, 222)
+	if calls != 1 || borrower != "Guarantor One" || len(got) != len(rows) {
 		t.Fatalf("calls=%d, rows=%d", calls, len(got))
 	}
 	for i, name := range []string{"Guarantor One", "", "Guarantor One", ""} {
@@ -39,13 +39,18 @@ func TestGuaranteeDetailsNamesAndFallbacks(t *testing.T) {
 		func(context.Context, []int64) (map[int64]string, error) { return nil, errors.New("unavailable") },
 	} {
 		s.CharacterNames = unavailable
-		for i, row := range s.guaranteeDetails(context.Background(), rows) {
+		got, borrower := s.guaranteeDetails(context.Background(), rows, 111)
+		if borrower != "" {
+			t.Fatalf("unexpected borrower name: %q", borrower)
+		}
+		for i, row := range got {
 			if row.GuarantorCharacterName != "" || !reflect.DeepEqual(row.Guarantee, rows[i]) {
 				t.Fatalf("unavailable resolver changed guarantee: %+v", row)
 			}
 		}
 	}
-	empty, err := json.Marshal(s.guaranteeDetails(context.Background(), nil))
+	withoutGuarantees, _ := s.guaranteeDetails(context.Background(), nil, 0)
+	empty, err := json.Marshal(withoutGuarantees)
 	if err != nil || string(empty) != "[]" {
 		t.Fatalf("empty guarantee JSON: %s, %v", empty, err)
 	}
@@ -80,13 +85,13 @@ func TestLoanDetailGuarantorNamesAfterAuthorization(t *testing.T) {
 	lookupFails := false
 	s := &Service{Pool: db, IsAdministrator: func(_ context.Context, actor string) (bool, error) { return actor == manager, nil }, CharacterNames: func(_ context.Context, ids []int64) (map[int64]string, error) {
 		calls++
-		if !reflect.DeepEqual(ids, []int64{222}) {
+		if !reflect.DeepEqual(ids, []int64{111, 222}) {
 			t.Fatalf("unexpected IDs: %v", ids)
 		}
 		if lookupFails {
 			return nil, errors.New("display lookup unavailable")
 		}
-		return map[int64]string{222: "Guarantor Pilot"}, nil
+		return map[int64]string{111: " Borrower Pilot ", 222: "Guarantor Pilot"}, nil
 	}}
 	for _, actor := range []string{outsider, guarantor} {
 		if _, err := s.Detail(ctx, actor, c.ID); !errors.Is(err, ErrForbidden) {
@@ -100,6 +105,9 @@ func TestLoanDetailGuarantorNamesAfterAuthorization(t *testing.T) {
 		detail, err := s.Detail(ctx, actor, c.ID)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if detail["borrower_character_name"] != "Borrower Pilot" {
+			t.Fatalf("borrower name: %v", detail["borrower_character_name"])
 		}
 		encoded, err := json.Marshal(detail)
 		if err != nil {
@@ -123,6 +131,9 @@ func TestLoanDetailGuarantorNamesAfterAuthorization(t *testing.T) {
 	detail, err := s.Detail(ctx, borrower, c.ID)
 	if err != nil {
 		t.Fatalf("name lookup failed loan read: %v", err)
+	}
+	if _, present := detail["borrower_character_name"]; present {
+		t.Fatal("unexpected borrower name when lookup fails")
 	}
 	encoded, err := json.Marshal(detail["guarantees"])
 	if err != nil {

@@ -2,8 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import type { Case, Config, Policy } from "./api";
+import { ToastProvider } from "@/components/ui/toast";
+import type { Appraisal, Line } from "@/modules/market/api";
+import type { Case, Config, Loss, Policy } from "./api";
 import { LossApproval } from "./loss-approval";
+import { LossMarket, LossReport } from "./loss-review-evidence";
 
 const policy = {
   config: { loss_rate_bps: 8000, loss_cap_minor: 18000000000 },
@@ -28,14 +31,16 @@ function render(item: Case) {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <LossApproval
-          item={item}
-          user="reviewer"
-          manage
-          csrf=""
-          policy={policy}
-          history={[]}
-        />
+        <ToastProvider>
+          <LossApproval
+            item={item}
+            user="reviewer"
+            manage
+            csrf=""
+            policy={policy}
+            history={[]}
+          />
+        </ToastProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -47,7 +52,9 @@ describe("approval loss overview", () => {
     expect(html).toContain("80%");
     expect(html).toContain("231,250,000");
     expect(html).toMatch(/rv-amount[^]*180,000,000/);
-    expect(html).toContain('data-split="true"');
+    expect(html).toContain('class="rv-columns"');
+    expect(html).toContain("战报摘要");
+    expect(html).toContain("核价明细");
   });
 
   it("does not recalculate an approved claim with a later rate", () => {
@@ -68,17 +75,63 @@ describe("approval loss overview", () => {
     });
     expect(html).not.toContain("231,250,000");
     expect(html).toContain("<dd>180,000,000 ISK</dd>");
-    expect(html).toMatch(/rv-amount"><dt>[^<]+<\/dt><dd>—<\/dd>/);
+    expect(html).toMatch(/rv-amount"[^>]*><dt>[^<]+<\/dt><dd>—<\/dd>/);
   });
 
-  it("keeps manually entered corporate claims in one column when evidence is absent", () => {
+  it("keeps a corporate claim's written proof without inventing KM or battle tabs", () => {
     const html = render({
       ...record,
       kind: "srp",
-      detail: { ...record.detail, valuation: undefined },
+      detail: { ...record.detail, valuation: undefined, killmail_id: "", description: "Manual proof" },
     });
-    expect(html).toContain('data-split="false"');
+    expect(html).toContain("Manual proof");
+    expect(html).not.toContain("击毁报告");
     expect(html).not.toContain("welfare-battle-report");
     expect(html).toContain("231,250,000");
+  });
+
+  it("opens delivery first for approved claims and keeps the original amount", () => {
+    const html = render({ ...record, state: "approved", award_minor: 200000000 });
+    expect(html).toContain("合同发放");
+    expect(html).toContain("等待合同同步");
+    expect(html).toContain("2,000,000");
+  });
+});
+
+const wreck: Loss = {
+  id: "17", ship_type_id: "626", ship_name: "Test hull", attackers: [],
+  character_id: "23", corporation_id: "42", solar_system_id: "30000142", solar_system_name: "Jita",
+  observed_at: record.created_at, occurred_at: record.created_at,
+  items: [
+    { type_id: "20", name: "Test module", slot: "27", quantity: 1, dropped: 1, destroyed: 0 },
+    { type_id: "20", name: "Test module", slot: "28", quantity: 1, dropped: 0, destroyed: 1 },
+    { type_id: "99", name: "Loaded charge", slot: "28/5", quantity: 10, dropped: 0, destroyed: 10 },
+    { type_id: "99", name: "Cargo charge", slot: "5", quantity: 30, dropped: 30, destroyed: 0 },
+  ],
+};
+
+describe("loss report and market tables", () => {
+  it("groups by actual mount, keeps nested charges on the mount and excludes cargo from the rack", () => {
+    const html = renderToStaticMarkup(<LossReport loss={wreck} />);
+    expect(html.match(/aria-pressed=/g)).toHaveLength(2);
+    expect(html).toMatch(/aria-label="[^"]*Test module × 1 · Loaded charge × 10"/);
+    expect(html).toContain("Cargo charge");
+    expect(html).toContain("KM #17");
+  });
+
+  it("adds line totals only once and rounds half cents only after grouping", () => {
+    const line: Line = { type_id: "20", name: "Test module", quantity: "5", status: "ready",
+      input: "", buy: "10.00", sell: "10.01", mid: "10.01", observed_at: null };
+    const market = { lines: [
+      { ...line, type_id: "626", name: "Test hull" }, line, line,
+      { ...line, type_id: "99", status: "missing_orders", name: "Missing", mid: null, buy: null },
+    ] } as Appraisal;
+    const props = { loss: wreck, market, choose: () => {}, gaps: 1 };
+    const html = renderToStaticMarkup(<LossMarket {...props} missing={false} />);
+    expect(html).toContain("20.01");
+    expect(html).not.toContain("20.02");
+    const missing = renderToStaticMarkup(<LossMarket {...props} missing />);
+    expect(missing).toContain("缺买单");
+    expect(missing).not.toContain("Test module");
   });
 });

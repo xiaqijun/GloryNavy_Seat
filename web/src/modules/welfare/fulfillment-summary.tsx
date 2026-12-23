@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { ReviewContext } from "@/components/review-context";
 import { msg } from "@/lib/i18n";
 import { ContractHandoff } from "./contract-handoff";
 import { DeliverySummary } from "./delivery-contracts";
@@ -28,6 +30,8 @@ export function FulfillmentSummary({
   manage: boolean;
 }) {
   const d = v.detail;
+  const review = useContext(ReviewContext);
+  const duplicate = !!review && d.payment_status === "multiple_contracts";
   const paying = ["approved", "executing", "cancel_requested"].includes(
     v.state,
   );
@@ -67,14 +71,14 @@ export function FulfillmentSummary({
             <ContractHandoff item={v} />
           ) : null}
           <p role="status" aria-atomic="true">
-            {msg(
+            {duplicate ? msg("合同重复") : msg(
               labels[
                 d.payment_status ||
                   (coinsOnly ? "coins_review_required" : "waiting_contract")
               ] || "等待核对",
             )}
           </p>
-          {canCreate && manage && user !== v.account_id && (
+          {canCreate && !duplicate && manage && user !== v.account_id && (
             <p>{msg("将结算 ID 原样填入游戏合同描述。")}</p>
           )}
         </section>

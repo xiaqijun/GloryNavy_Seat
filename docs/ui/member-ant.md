@@ -180,7 +180,7 @@ npm --prefix web run test:e2e -- member-ant.spec.ts member-theme.spec.ts member-
 | [物品估价](market.md)、舰船损失、个人申请 | 720px | 数量与三档价格，损失地点，申请状态与金额等各自的业务字段 |
 | [钱包](wallet.md)、[游戏邮件和普通邮箱记录](reminder.md) | 780px | 钱包金额和余额，或收件人、提醒类型、数量与处理状态 |
 | [同步任务](sync.md) | 790px | 角色、同步内容、原因、上次成功与下次执行时间 |
-| [审批中心](approval.md) | 821px | 申请人、接收角色、物品或金额、状态、时间与批量选择 |
+| [审批中心](approval.md) | 821px | 每格单行，申请人只显示昵称，接收角色放在详情。待发放增加同组选择。桌面用浮层筛选并可切换三档行高，手机从底部筛选和排序。 |
 | [LP 兑换查询](lp.md) | 830px | 兑换物、点数、收益和材料明细入口 |
 
 [DataTable](../../web/src/member-next/table.tsx) 负责读取、空结果、异常和无权访问的展示。刷新时可保留原行并暂时禁用排序与翻页。错误或拒绝访问时隐藏原记录。桌面表头标明排序方向，窄屏排序放在列表上方。桌面主列表在末页和少量数据时保留高度，手机根据内容自然增加高度。
@@ -189,7 +189,7 @@ npm --prefix web run test:e2e -- member-ant.spec.ts member-theme.spec.ts member-
 
 ### 10.8 本地验收
 
-[表格用例](../../web/e2e/member-table.spec.ts)覆盖桌面与手机切换、按需加载、键盘排序、分页、筛选、空数据和刷新。[审批用例](../../web/e2e/approval.spec.ts)分别核对补损只读详情和确认表单。[成员区联调](../../web/tooling/member-browser.mjs)检查页面与实际接口的配合。
+[表格用例](../../web/e2e/member-table.spec.ts)覆盖桌面与手机切换、按需加载、键盘排序、分页、筛选、空数据和刷新。[审批用例](../../web/e2e/approval.spec.ts)分别核对补损只读详情和确认表单。[成员区联调](../../web/tooling/member-browser.mjs)检查页面与实际接口的配合。[成员审批测试](../../web/e2e/member-approval.spec.ts)检查浮层定位、筛选与重置、三档行高、勾选及分页保留。
 
 ```sh
 npm --prefix web run test:e2e -- member-ant.spec.ts member-theme.spec.ts member-controls.spec.ts member-select.spec.ts member-overlay.spec.ts member-table.spec.ts

@@ -544,24 +544,7 @@ func (s *Service) listIndexed(ctx context.Context, user string, f reviewqueue.Fi
 	}
 	out.Items, out.Counts = page.Items, page.Counts
 	if len(out.Items) > 0 {
-		ids := make([]string, 0, len(out.Items))
-		seen := map[string]bool{}
-		for _, item := range out.Items {
-			if item.Account != "" && !seen[item.Account] {
-				seen[item.Account] = true
-				ids = append(ids, item.Account)
-			}
-		}
-		names := map[string]string{}
-		if s.Names != nil && len(ids) > 0 {
-			namesStarted := time.Now()
-			if resolved, err := s.Names(ctx, ids); err == nil {
-				names = resolved
-				logSourceTiming("identity", "names", namesStarted, nil, "indexed", true, "count", len(ids))
-			} else {
-				logSourceTiming("identity", "names", namesStarted, err, "indexed", true, "count", len(ids))
-			}
-		}
+		s.applyApplicantNicknames(ctx, out.Items, true)
 		for i := range out.Items {
 			out.Items[i].SummaryVersion = out.Items[i].Version
 			out.Items[i].SourceStatus = out.SourceStatus[out.Items[i].Source]
@@ -571,12 +554,6 @@ func (s *Service) listIndexed(ctx context.Context, user string, f reviewqueue.Fi
 					out.Items[i].DetailKind = source.Capabilities.DetailKind
 					break
 				}
-			}
-			if name := names[out.Items[i].Account]; name != "" {
-				out.Items[i].Applicant = name
-			}
-			if out.Items[i].Applicant == "" {
-				out.Items[i].Applicant = out.Items[i].Recipient
 			}
 			for _, source := range s.Sources {
 				if source.ID == out.Items[i].Source && source.Decorate != nil {
@@ -724,28 +701,34 @@ func (s *Service) listLegacy(ctx context.Context, user string, f reviewqueue.Fil
 			}
 		}
 	}
-	if s.Names != nil && len(out.Items) > 0 {
-		ids := []string{}
-		seen := map[string]bool{}
-		for _, i := range out.Items {
-			if i.Account != "" && !seen[i.Account] {
-				seen[i.Account] = true
-				ids = append(ids, i.Account)
-			}
-		}
-		namesStarted := time.Now()
-		names, e := s.Names(ctx, ids)
-		logSourceTiming("identity", "names", namesStarted, e, "indexed", false, "count", len(ids))
-		for i := range out.Items {
-			if e == nil {
-				out.Items[i].Applicant = names[out.Items[i].Account]
-			}
-			if out.Items[i].Applicant == "" {
-				out.Items[i].Applicant = out.Items[i].Recipient
-			}
+	s.applyApplicantNicknames(ctx, out.Items, false)
+	return out, nil
+}
+
+// Applicant is the account nickname. Recipient may be a different character
+// or a numeric ID, and remains available separately for search and delivery.
+func (s *Service) applyApplicantNicknames(ctx context.Context, items []reviewqueue.Item, indexed bool) {
+	ids := make([]string, 0, len(items))
+	seen := make(map[string]bool, len(items))
+	for i := range items {
+		items[i].Applicant = ""
+		if id := items[i].Account; id != "" && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
 		}
 	}
-	return out, nil
+	if s.Names == nil || len(ids) == 0 {
+		return
+	}
+	started := time.Now()
+	names, err := s.Names(ctx, ids)
+	logSourceTiming("identity", "names", started, err, "indexed", indexed, "count", len(ids))
+	if err != nil {
+		return
+	}
+	for i := range items {
+		items[i].Applicant = strings.TrimSpace(names[items[i].Account])
+	}
 }
 
 func invalidCursorPosition(sort string, p reviewqueue.Position) bool {

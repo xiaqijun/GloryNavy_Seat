@@ -289,11 +289,46 @@ func (s *Service) CreateSettlementBatch(ctx context.Context, actor string, input
 	return SettlementBatchView{Batch: b, Items: items}, e
 }
 
-func (s *Service) SettlementBatches(ctx context.Context, actor string) ([]store.SettlementBatch, error) {
+// SettlementBatchSummary adds the account nickname to the authorized list
+// without changing the stored batch or the names used for contract delivery.
+type SettlementBatchSummary struct {
+	store.SettlementBatch
+	Applicant string `json:"applicant"`
+}
+
+func (s *Service) SettlementBatches(ctx context.Context, actor string) ([]SettlementBatchSummary, error) {
 	if e := s.admin(ctx, actor); e != nil {
 		return nil, e
 	}
-	return store.ListSettlementBatches(ctx, s.Pool, 100)
+	batches, err := store.ListSettlementBatches(ctx, s.Pool, 100)
+	if err != nil {
+		return nil, err
+	}
+	return s.settlementSummaries(ctx, batches), nil
+}
+
+func (s *Service) settlementSummaries(ctx context.Context, batches []store.SettlementBatch) []SettlementBatchSummary {
+	out := make([]SettlementBatchSummary, len(batches))
+	ids := make([]string, 0, len(batches))
+	seen := make(map[string]bool, len(batches))
+	for i, batch := range batches {
+		out[i].SettlementBatch = batch
+		if id := batch.AccountID; id != "" && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if s.AccountNicknames == nil || len(ids) == 0 {
+		return out
+	}
+	names, err := s.AccountNicknames(ctx, ids)
+	if err != nil {
+		return out
+	}
+	for i := range out {
+		out[i].Applicant = strings.TrimSpace(names[out[i].AccountID])
+	}
+	return out
 }
 
 func (s *Service) SettlementBatch(ctx context.Context, actor string, id int64) (SettlementBatchView, error) {

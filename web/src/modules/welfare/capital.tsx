@@ -232,12 +232,14 @@ export function CapitalCaseContent({
   manage,
   history,
   error,
+  review,
 }: {
   item: api.Case;
   user: string;
   manage: boolean;
   history: { created_at: string; note: string }[];
   error?: string;
+  review?: "detail" | "decision";
 }) {
   const d = v.detail;
   const name =
@@ -252,8 +254,8 @@ export function CapitalCaseContent({
         : ["approved", "executing", "cancel_requested"].includes(v.state)
           ? 2
           : 1;
-  return (
-    <div className="welfare-capital-detail">
+  const overview = (
+    <>
       <div className="welfare-capital-heading">
         <EveImage kind="type" id={d.ship_type_id} />
         <div>
@@ -267,10 +269,12 @@ export function CapitalCaseContent({
         </span>
       </div>
       <dl className="welfare-capital-facts">
-        <div>
-          <dt>{msg("接收角色")}</dt>
-          <dd>{d.character_name}</dd>
-        </div>
+        {!review && (
+          <div>
+            <dt>{msg("接收角色")}</dt>
+            <dd>{d.character_name}</dd>
+          </div>
+        )}
         <div className="is-award">
           <dt>{msg(v.award_minor ? "核准金额" : "预计补贴")}</dt>
           <dd>{amount ? <Amount value={amount} /> : "—"}</dd>
@@ -316,15 +320,20 @@ export function CapitalCaseContent({
         </p>
       )}
       <FulfillmentSummary item={v} user={user} manage={manage} />
-      <details open={manage}>
+    </>
+  );
+  const purchase = (
+      <details className="rv-purchase" open={manage && review !== "decision"}>
         <summary>{msg("购舰凭证")}</summary>
         <CapitalPurchaseEvidence item={v} />
-        <dl className="welfare-capital-facts">
-          <div>
-            <dt>{msg("提交时间")}</dt>
-            <dd>{api.date(v.created_at)}</dd>
-          </div>
-        </dl>
+        {!review && (
+          <dl className="welfare-capital-facts">
+            <div>
+              <dt>{msg("提交时间")}</dt>
+              <dd>{api.date(v.created_at)}</dd>
+            </div>
+          </dl>
+        )}
         {d.description && <p className="welfare-proof">{d.description}</p>}
         {d.evidence && <p className="welfare-proof">{d.evidence}</p>}
         {d.receipt && (
@@ -345,6 +354,8 @@ export function CapitalCaseContent({
           </p>
         )}
       </details>
+  );
+  const log = (!review || (review === "detail" && history.length > 0)) && (
       <details>
         <summary>{msg("处理记录")}</summary>
         {history.map((h, i) => (
@@ -354,6 +365,17 @@ export function CapitalCaseContent({
           </div>
         ))}
       </details>
+  );
+  return (
+    <div className="welfare-capital-detail">
+      {review === "detail" ? (
+        <div className="rv-capital-layout">
+          <section className="rv-capital-overview">{overview}{log}</section>
+          <section className="rv-capital-evidence">{purchase}</section>
+        </div>
+      ) : (
+        <>{overview}{purchase}{log}</>
+      )}
       {error && <p role="alert">{error}</p>}
     </div>
   );

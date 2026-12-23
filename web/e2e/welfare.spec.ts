@@ -217,13 +217,12 @@ test("旗舰 ISK 审批金额只读并通过发放合同结算", async ({ page }
   });
   await page.getByRole("button", { name: "旗舰补贴", exact: true }).click();
   await page.getByRole("button", { name: /测试成员 · #1/ }).click();
-  await page.getByRole("button", { name: "批准", exact: true }).click();
   await expect(page.getByLabel("核准计价基数 / ISK")).toHaveCount(0);
   await page
     .getByRole("dialog")
     .getByRole("textbox")
     .fill("已核对购舰与历史资格");
-  await page.getByRole("button", { name: "确认", exact: true }).click();
+  await page.getByRole("button", { name: "批准", exact: true }).click();
   await page.getByRole("button", { name: /测试成员 · #1/ }).click();
   await expect(
     page.getByRole("button", { name: "确认已交付", exact: true }),
@@ -327,14 +326,13 @@ test("PVP 核价缺失禁止按小计批准，可刷新核价或明确人工核�
   await expect(
     page.getByText("部分物品缺少双边报价，不能按小计核准"),
   ).toBeVisible();
-  await page.getByRole("button", { name: "批准", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "确认", exact: true }),
+    page.getByRole("button", { name: "批准", exact: true }),
   ).toBeDisabled();
   await page.getByRole("checkbox", { name: "人工核价", exact: true }).check();
   await page.getByLabel("核价金额 / ISK").fill("900");
   await expect(page.getByLabel("人工核价原因")).toBeVisible();
-  await page.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(page.getByRole("button", { name: "批准", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "重新核价", exact: true }).click();
   await expect(page.getByText("800 ISK", { exact: true }).first()).toBeVisible();
   await page.getByText("船体及全部物品 · 1 项", { exact: true }).click();
@@ -348,12 +346,11 @@ test("PVP 核价缺失禁止按小计批准，可刷新核价或明确人工核�
       path: `../docs/ui/reviews/welfare/valuation-${width}.png`,
     });
   }
-  await page.getByRole("button", { name: "批准", exact: true }).click();
-  // The earlier explicit manual choice remains; switch back to the stored automatic quote.
-  await page.getByRole("checkbox", { name: "人工核价", exact: true }).uncheck();
+  // The new valuation version invalidates the manual override.
+  await expect(page.getByRole("checkbox", { name: "人工核价", exact: true })).not.toBeChecked();
   await expect(page.getByLabel("核价金额 / ISK")).toHaveCount(0);
   await page.getByLabel("处理说明").fill("已核对船体及全部物品");
-  await page.getByRole("button", { name: "确认", exact: true }).click();
+  await page.getByRole("button", { name: "批准", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(bodies.at(-1)).toMatchObject({
     action: "approve",
@@ -631,17 +628,16 @@ test("补损上限与比例可分别配置，批准显示折算金额", async ({
   await page.getByRole("combobox", { name: "福利类型", exact: true }).click();
   await page.getByRole("option", { name: "军团补损", exact: true }).click();
   await page.getByRole("button", { name: /测试成员 · #1/ }).click();
-  await page.getByRole("button", { name: "批准", exact: true }).click();
   await page.getByLabel("核价金额 / ISK").fill("");
   await expect(
-    page.getByRole("button", { name: "确认", exact: true }),
-  ).toBeVisible();
+    page.getByRole("button", { name: "批准", exact: true }),
+  ).toBeDisabled();
   await page.getByLabel("核价金额 / ISK").fill("1000");
   await expect(
     page.getByText("核准金额 1,000 ISK", { exact: true }),
   ).toBeVisible();
   await page.getByLabel("处理说明").fill("核价通过");
-  await page.getByRole("button", { name: "确认", exact: true }).click();
+  await page.getByRole("button", { name: "批准", exact: true }).click();
   expect(requests.at(-1)).toMatchObject({
     action: "approve",
     loss_policy_version: "1",
@@ -1000,10 +996,9 @@ test("管理员可核价，业务操作不使用原生确认框", async ({ page 
     .getByRole("button", { name: "关闭", exact: true })
     .click();
   await page.getByRole("button", { name: /测试成员 · #1/ }).click();
-  await page.getByRole("button", { name: "批准", exact: true }).click();
   await page.getByLabel("核价金额 / ISK").fill("500000000");
   await page.getByLabel("处理说明").fill("已核对购舰合同及集结记录");
-  await page.getByRole("button", { name: "确认", exact: true }).click();
+  await page.getByRole("button", { name: "批准", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 test("同步损失可查看星系物品并带入补损，手机不溢出", async ({ page }, info) => {

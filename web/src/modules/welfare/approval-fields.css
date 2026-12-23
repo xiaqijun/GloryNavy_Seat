@@ -1,0 +1,66 @@
+/* Keep pricing and quota consent next to the amount being approved. */
+.ui-modal .welfare-approval-fields {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0;
+  margin: 14px 0 0;
+  border: 0;
+  font-size: 14px;
+
+  & .welfare-approval-price {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  & .welfare-approval-price input {
+    min-width: 0;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  & :is(input:not([type="checkbox"]), textarea) { width: 100%; min-height: 44px; }
+  & textarea { resize: vertical; line-height: 1.5; padding: 10px 12px; }
+  & :is(p, [role="alert"]) { margin: 0; overflow-wrap: anywhere; }
+  & .welfare-quota-confirm {
+    background: var(--rv-tint, var(--background));
+    padding: 12px;
+  }
+  & .welfare-quota-confirm-values {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  }
+  & .welfare-quota-confirm-values b { overflow-wrap: anywhere; }
+  & [role="alert"] { color: var(--destructive); scroll-margin-block: 10px; }
+  @media (max-width: 374px) {
+    & .welfare-approval-price { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    & .welfare-approval-price input { text-align: start; }
+  }
+}
+
+[data-live-member] .ui-modal.rv-review > .ui-modal-body > .welfare-approval-fields {
+  margin: 12px var(--rv-inset) 18px;
+}
+
+[data-live-member] .ui-modal.rv-review:not(.rv-type-capital) > .ui-modal-body > .welfare-approval-fields {
+  margin: 0 0 18px;
+}
+
+/* Keep automatic pricing and the optional note on one line when they fit. */
+@media (min-width: 375px) {
+  [data-live-member] .rv-overview .welfare-approval-fields:has(> .mn-check:first-child + textarea) {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+  }
+  [data-live-member] .rv-overview .welfare-approval-fields > [role="alert"] { grid-column: 1 / -1; }
+}
+
+@media (min-width: 900px) and (max-height: 780px) {
+  [data-live-member] .ui-modal.rv-review.rv-loss:has(.welfare-approval-fields) {
+    & .rv-identity { padding-block: 12px; }
+    & .rv-ship { padding-block: 12px; }
+    & .rv-picture { width: 64px; height: 64px; }
+    & .rv-section { padding-block: 10px; }
+    & .welfare-battle-report { padding-block: 14px 10px; }
+  }
+}

@@ -1,5 +1,7 @@
 # Corporation welfare
 
+The administrator list `GET /api/v1/welfare/settlements` resolves distinct batch account IDs in one lookup. Each row's `applicant` contains the account nickname or an empty string when unavailable. The batch detail retains `recipient_names` for contract verification.
+
 ## Purchase evidence display (2026-10-19)
 
 Capital personal and approval details render the saved `detail.purchase` contract and item snapshot: status, title, parties, price, issued/completed/checked times and all item quantities. Reviews expand it by default. `checked_at` is labeled as the evidence check time, never live synchronization. Existing server localization supplies item names with ID fallbacks. Missing historical snapshots are explicit; no current member contracts are fetched or substituted. Frozen evidence and review permissions remain unchanged. Frontend only; no new API, permission or migration.

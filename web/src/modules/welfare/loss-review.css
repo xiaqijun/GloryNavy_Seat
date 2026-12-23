@@ -1,0 +1,149 @@
+/* The claim, its appraisal and the killmail all use the approval dialog's own scroll areas. */
+.rv-dialog.rv-review .loss-summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  & .loss-ship {
+    display: flex; align-items: center; gap: 12px;
+    padding-block-end: 14px; border-bottom: 1px solid var(--rv-rule);
+  }
+  & .loss-ship > .eve-image {
+    width: 68px; height: 68px; border-radius: 10px; flex: none;
+    background: radial-gradient(at 60% 50%, #82979c, #29363b 75%, #131b22);
+  }
+  & .loss-ship > div { min-width: 0; display: grid; gap: 3px; }
+  & .loss-ship strong { font-size: 16px; line-height: 1.35; }
+  & .loss-meta {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px;
+    font-size: 12px; color: var(--muted);
+  }
+  & .loss-meta :is(time, span), & h3 { display: flex; align-items: center; gap: 5px; }
+  & h3 { font-size: 14px; font-weight: 600; margin: 0; padding: 14px 0 8px; }
+  & :is(h3, .loss-meta, .loss-gaps) svg { flex: none; }
+  & dl { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+  & dl > div { display: flex; flex-wrap: wrap; gap: 3px 10px; justify-content: space-between; align-items: baseline; padding: 4px 0; }
+  & dt { color: var(--muted); }
+  & dd { font-weight: 550; margin: 0; }
+  & .rv-amount {
+    padding: 11px 0 0; margin-block-start: 6px; border-top: 1px solid var(--rv-rule);
+  }
+  & .rv-amount dd { font-size: 19px; color: var(--primary); line-height: 1.4; }
+  & .rv-amount small { font-size: 12px; font-weight: 500; }
+  & .loss-gaps {
+    display: inline-flex; align-items: center; gap: 5px; margin: 0;
+    padding: 4px 0; color: var(--primary); font-size: 13px;
+    background: none; border: 0; cursor: pointer;
+  }
+  & .welfare-approval-fields { margin-block-start: 12px; gap: 8px; font-size: 13px; }
+  & .welfare-approval-fields:has(> .mn-check:first-child + textarea) {
+    grid-template-columns: max-content minmax(0, 1fr); align-items: center;
+  }
+  & .welfare-approval-fields > [role=alert] { grid-column: 1 / -1; }
+  & .welfare-approval-fields :is(textarea, input:not([type=checkbox])) { min-height: 36px; padding: 7px 10px; }
+}
+
+.rv-dialog .loss-notes {
+  overflow-wrap: anywhere; font-size: 13px; margin-block-start: 12px;
+  & p { margin: 5px 0 0; white-space: pre-wrap; }
+}
+.rv-dialog.rv-review .loss-battle .welfare-battle-report {
+  padding: 0; border: 0;
+  & .welfare-battle-facts { gap: 4px 12px; margin-block: 3px 14px; }
+  & .welfare-battle-comparisons :is(td, th) { padding-block: 11px; }
+}
+.rv-dialog.rv-review .loss-prices {
+  & .welfare-valuation { padding: 0; margin: 0; border: none; }
+  & .welfare-valuation-head { display: flex; justify-content: space-between; }
+  & .welfare-valuation-meta { margin-block: 4px 10px; color: var(--muted); font-size: 12px; }
+  & .loss-price-switch { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-block-end: 10px; }
+  & .loss-price-switch button {
+    border-radius: 6px; padding: 6px 10px; font-size: 13px; color: var(--muted);
+    border: 1px solid transparent; background: none; cursor: pointer;
+  }
+  & .loss-price-switch button[aria-pressed=true] { color: var(--primary); border-color: var(--primary); }
+}
+.rv-dialog.rv-review .loss-inventory {
+  min-width: 0; width: 100%; margin: 0; border-collapse: collapse; table-layout: fixed;
+  font-variant-numeric: tabular-nums; font-size: 13px;
+  & :is(th, td) {
+    white-space: normal; overflow-wrap: anywhere; padding: 5px 4px;
+    font-size: inherit; line-height: 1.4; font-weight: 450; text-align: right;
+    border: 0; border-bottom: 1px solid var(--rv-rule); color: inherit;
+  }
+  & th:first-child { text-align: left; }
+  & thead th { color: var(--muted); font-size: 12px; padding-block: 8px; }
+  & thead th:nth-child(2) { width: 16%; }
+  & thead th:last-child { width: 31%; }
+  & th[scope=rowgroup] { padding: 6px 7px; background: var(--rv-tint); color: var(--muted); font-size: 12px; }
+  & th[scope=row] > span { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  & .eve-image { flex: none; width: 26px; height: 26px; border-radius: 4px; }
+  & td[data-gap=true] { color: var(--primary); }
+  &[data-market=false] {
+    font-size: 12px;
+    & thead th:not(:first-child) { width: 19%; }
+    & tr > :nth-child(2) { color: var(--destructive); }
+    & tr > :nth-child(3) { color: var(--success, #298567); }
+    & .eve-image { width: 22px; height: 22px; }
+  }
+}
+.ui-modal.rv-dialog.rv-review.rv-split .rv-tabs .rv-tab-panel:has(> .loss-report) { padding: 0; }
+.rv-dialog .loss-report {
+  display: flex; flex-direction: column; height: 100%; min-height: 0; container-type: inline-size;
+  & .loss-report-id {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px;
+    padding: 12px 18px; border-bottom: 1px solid var(--rv-rule); font-size: 13px;
+  }
+  & .loss-report-grid { min-height: 0; display: grid; grid-template-columns: 52% 48%; flex: 1; }
+  & .loss-report-grid > section {
+    min-width: 0; overflow: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent; padding: 0 10px 12px;
+  }
+  & .loss-report-grid > section::-webkit-scrollbar { width: 4px; }
+  & .loss-report-grid > section:first-child { background: var(--rv-tint); }
+  & .loss-report-grid section:focus-visible { outline-offset: -2px; }
+  & .welfare-km-attackers { border-left: 1px solid var(--rv-rule); }
+  & .welfare-km-attackers-head { font-size: 13px; padding-block: 10px; }
+  & .welfare-km-attackers-head span { display: none; }
+  & .welfare-km-attacker {
+    display: grid; grid-template-columns: 40px minmax(0, 1fr); font-size: 13px;
+    gap: 4px 10px; padding-block: 12px;
+  }
+  & .welfare-km-attacker-portraits { display: grid; gap: 4px; }
+  & .welfare-km-attacker-damage { grid-column: 2; display: flex; gap: 6px; flex-wrap: wrap; }
+  & .welfare-km-attackers-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+}
+.rv-dialog .loss-rack {
+  width: min(228px, 98%); aspect-ratio: 1; isolation: isolate; position: relative; margin: 8px auto;
+  & > svg { width: 100%; height: 100%; fill: none; stroke: color-mix(in srgb, var(--muted) 24%, transparent); }
+  & > .eve-image {
+    position: absolute; inset: 21%; width: 58%; height: 58%; border-radius: 50%; overflow: hidden;
+    background: radial-gradient(at 60% 50%, #82979c, #29363b 75%, #131b22);
+  }
+  & button {
+    display: grid; aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; cursor: pointer;
+    position: absolute; transform: translate(-50%, -50%); border-radius: 50%;
+    border: 1px solid var(--rv-rule); background: #181c20;
+  }
+  & button .eve-image { position: absolute; inset: 0; border-radius: 50%; width: 100%; height: 100%; overflow: hidden; }
+  & button[data-saved=true]::after {
+    content: ""; position: absolute; width: 22%; aspect-ratio: 1; right: 0; bottom: 0;
+    border-radius: 50%; background: #82deb7; border: 1px solid var(--rv-rule);
+  }
+  & button:is(:hover, :focus-visible, [aria-pressed=true]) { outline: 2px solid var(--primary); z-index: 1; }
+  & .loss-slot-info {
+    position: absolute; inset: 19%; display: flex; pointer-events: none; flex-direction: column;
+    align-items: center; text-align: center; justify-content: center; gap: 4px; padding-inline: 12px;
+    font-size: 12px; line-height: 1.35; background: #11161af2; color: #fff; border-radius: 50%;
+    overflow-wrap: anywhere;
+  }
+  & .loss-slot-info span { color: #c0c6ce; }
+}
+@container (width < 450px) {
+  .rv-dialog .loss-report .loss-report-grid { display: flex; flex-direction: column; }
+  .rv-dialog .loss-report .loss-report-grid > section { overflow: visible; }
+  .rv-dialog .loss-report .welfare-km-attackers { border-left: 0; }
+}
+@media (width < 710px) {
+  .rv-dialog .loss-report { height: auto; }
+  .rv-dialog .loss-report .loss-report-grid { display: flex; flex-direction: column; }
+  .rv-dialog .loss-report .loss-report-grid > section { overflow: visible; }
+}

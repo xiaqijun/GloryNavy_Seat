@@ -2,11 +2,40 @@ package welfare
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"glorynavy.local/seat/internal/modules/eve"
 	"glorynavy.local/seat/internal/modules/welfare/internal/store"
 )
+
+func TestSettlementSummariesUseOnlyAccountNicknames(t *testing.T) {
+	batches := []store.SettlementBatch{
+		{ID: 3, AccountID: "a", RecipientNames: []byte(`["Other Pilot"]`)},
+		{ID: 2, AccountID: "a"},
+		{ID: 1, AccountID: "b", RecipientNames: []byte(`["Main Pilot"]`)},
+		{ID: 4, ActorID: "a"},
+	}
+	calls := 0
+	s := &Service{AccountNicknames: func(_ context.Context, ids []string) (map[string]string, error) {
+		calls++
+		if len(ids) != 2 || ids[0] != "a" || ids[1] != "b" {
+			t.Fatalf("unexpected accounts: %v", ids)
+		}
+		return map[string]string{"a": " 北辰 "}, nil
+	}}
+	got := s.settlementSummaries(t.Context(), batches)
+	if calls != 1 || len(got) != 4 || got[0].Applicant != "北辰" || got[1].Applicant != "北辰" || got[2].Applicant != "" || got[3].Applicant != "" {
+		t.Fatalf("settlement nicknames: %+v", got)
+	}
+	s.AccountNicknames = func(context.Context, []string) (map[string]string, error) {
+		return nil, errors.New("unavailable")
+	}
+	got = s.settlementSummaries(t.Context(), batches)
+	if len(got) != 4 || got[0].Applicant != "" || string(got[0].RecipientNames) != `["Other Pilot"]` {
+		t.Fatalf("nickname failure changed batch: %+v", got)
+	}
+}
 
 func TestSettlementRecipientsUsesCurrentMainCharacter(t *testing.T) {
 	s := &Service{MainCharacterID: func(context.Context, string) (int64, error) {

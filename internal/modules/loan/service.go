@@ -1182,7 +1182,11 @@ func (s *Service) Detail(ctx context.Context, actor string, id int64) (map[strin
 	if e != nil {
 		return nil, e
 	}
-	out := map[string]any{"case": c, "installments": ins, "guarantees": s.guaranteeDetails(ctx, gs), "collateral": cs, "collateral_requests": requests}
+	guarantees, borrowerName := s.guaranteeDetails(ctx, gs, c.BorrowerCharacterID)
+	out := map[string]any{"case": c, "installments": ins, "guarantees": guarantees, "collateral": cs, "collateral_requests": requests}
+	if borrowerName != "" {
+		out["borrower_character_name"] = borrowerName
+	}
 	if c.State == "submitted" || c.State == "awaiting_acceptance" {
 		security, err := s.caseSecurity(ctx, s.db(), c, 0)
 		if err != nil {

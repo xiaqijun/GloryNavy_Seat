@@ -26,6 +26,7 @@ export function ValuationView({
   const [key, setKey] = useState(() => crypto.randomUUID());
   const v = item.detail.valuation;
   const mutation = useMutation({
+    mutationKey: ["welfare", "appraise", item.id],
     mutationFn: () =>
       api.post("commands", csrf, {
         action: "appraise",

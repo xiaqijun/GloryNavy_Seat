@@ -394,7 +394,7 @@ async function setup(
   return { writes, reads };
 }
 for (const view of ["history", "fulfillment"]) {
-  test(`合并发放 ${view} 显示接收角色和物品图标`, async ({ page }) => {
+  test(`合并发放 ${view} 缺少昵称时仅在详情显示接收角色`, async ({ page }) => {
     await setup(page);
     await page.route("https://images.evetech.net/**", (route) => route.fulfill({
       contentType: "image/png",
@@ -414,9 +414,12 @@ for (const view of ["history", "fulfillment"]) {
     await page.route("**/api/v1/welfare/settlements**", (route) => route.fulfill({ json: { data: new URL(route.request().url()).pathname.endsWith("/14") ? { batch, items: [] } : { items: [batch] } } }));
     await page.goto(`/approvals?view=${view}`);
     const row = page.getByRole("row").filter({ hasText: "#14" });
-    await expect(row).toContainText("Main Pilot");
+    await expect(row.locator(".approval-applicant")).toHaveText("—");
+    await expect(row).not.toContainText("Main Pilot");
     await row.getByRole("button", { name: "查看批量结算" }).click();
     const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("合同接收角色", { exact: true })).toHaveValue("Main Pilot");
+    await dialog.getByRole("tab", { name: "发放清单" }).click();
     const list = dialog.locator(".approval-settlement-items");
     await expect(list).toBeVisible();
     await expect(list.locator("li")).toHaveCount(2);
@@ -488,10 +491,14 @@ test("审批列表、双语和响应式", async ({ page }, info) => {
     page.getByRole("button", { name: "查看 成长福利 #7" }),
   ).toBeVisible();
   const welfareRow = page.getByRole("row").filter({ hasText: "#7" });
+  await expect(welfareRow.locator(".approval-applicant")).toHaveText("Main Character");
+  await expect(welfareRow).not.toContainText("Recipient");
   await expect(welfareRow).toContainText("500,000 ISK");
   await expect(welfareRow).toContainText("三钛合金 ×100");
   await expect(welfareRow).toContainText("PLEX ×2");
   const exchangeRow = page.getByRole("row").filter({ hasText: "#8" });
+  await expect(exchangeRow.locator(".approval-applicant")).toHaveText("Main Character");
+  await expect(exchangeRow).not.toContainText("Recipient");
   await expect(exchangeRow).toContainText("1,500 ISK");
   await expect(exchangeRow).toContainText("123 果壳币");
   await expect(exchangeRow).toContainText("三钛合金 ×10");
@@ -572,21 +579,40 @@ test("审批列表预读下一页并复用相同筛选游标", async ({ page }) 
   await expect(page.getByText("暂无符合条件的记录")).toBeVisible();
   expect(reads.filter((path) => path.includes("cursor=page-2"))).toHaveLength(before);
 });
-test("中心复用审批表单并保留版本和CSRF", async ({ page }) => {
+test("中心复用福利详情直接批准并保留备注、版本和CSRF", async ({ page }) => {
   const { writes } = await setup(page);
   await page.goto("/approvals?source=welfare&id=7");
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("接收角色", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Recipient", { exact: true })).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "批准", exact: true }),
   ).toBeVisible();
-  await dialog.getByRole("button", { name: "批准", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(1);
   await dialog.getByRole("textbox", { name: "处理说明" }).fill("核验通过");
-  await dialog.getByRole("button", { name: "确认", exact: true }).click();
+  await dialog.getByRole("button", { name: "批准", exact: true }).click();
   await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0]).toMatchObject({ action: "approve", id: "7", version: "2" });
+  expect(writes[0]).toMatchObject({ action: "approve", id: "7", version: "2", note: "核验通过" });
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(new URL(page.url()).searchParams.has("source")).toBe(false);
+});
+test("补损详情读取完成前不可直接批准，本人单据不显示审批控件或读取额度", async ({ page }) => {
+  const { reads, writes } = await setup(page, { loss: true });
+  let release!: () => void;
+  const response = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/v1/welfare/cases/9", async (route) => {
+    await response;
+    await route.fulfill({ json: { data: { item: { ...lossItem, account_id: admin }, history: [] } } });
+  });
+  await page.goto("/approvals?source=welfare&id=9");
+  const dialog = page.getByRole("dialog");
+  const approve = dialog.getByRole("button", { name: "批准", exact: true });
+  await expect(approve).toBeDisabled();
+  release();
+  await expect(approve).toHaveCount(0);
+  await expect(dialog.getByText("厄里斯级", { exact: true }).first()).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: "处理说明" })).toHaveCount(0);
+  expect(reads.some((path) => path.endsWith("/loss-quota"))).toBe(false);
+  expect(writes).toHaveLength(0);
 });
 test("已批准补损回退需要确认并提交当前版本", async ({ page }) => {
   const { writes } = await setup(page, { loss: true });
@@ -628,65 +654,67 @@ test("回退后先同步来源再刷新待发放列表", async ({ page }) => {
   await expect.poll(() => refreshed).toBe(true);
   await expect(page.getByRole("row").filter({hasText: "#9"})).toHaveCount(0);
 });
-test("补损审批先显示损失与金额，证据按需展开", async ({ page }, info) => {
-  await setup(page, { loss: true });
+test("补损审批保留核损金额，在战报、核价和击毁报告之间切换", async ({ page }, info) => {
+  const { writes } = await setup(page, { loss: true });
   await page.goto("/approvals");
   await expect(page.getByRole("row").filter({ hasText: "#9" })).toContainText("核价金额 · 53,526,666.51 ISK");
   await page.goto("/approvals?source=welfare&id=9");
   const dialog = page.getByRole("dialog");
-  // The read-only summary and the approval form have distinct evidence panels.
   const overview = dialog.getByRole("region", { name: "补损审查要点" });
   await expect(overview).toContainText("厄里斯级");
+  await expect(dialog.locator(".rv-recipient dt")).toHaveText("接收角色");
+  await expect(dialog.locator(".rv-recipient dd")).toHaveText("Loss Pilot");
   await expect(overview).toContainText("J1-KJP");
   await expect(overview).toContainText("53,526,666.51 ISK");
   await expect(overview.locator(".rv-amount")).toContainText("42,821,333.2 ISK");
-  const equipment = dialog.locator("details.rv-equipment");
-  await expect(equipment).not.toHaveAttribute("open", "");
-  await dialog.getByRole("button", { name: /查看KM详情/ }).click();
-  await expect(equipment).toHaveAttribute("open", "");
+  const battle = dialog.getByRole("tab", { name: "战报摘要" });
+  const report = dialog.getByRole("tab", { name: "击毁报告" });
+  await expect(battle).toHaveAttribute("aria-selected", "true");
+  await dialog.getByRole("tab", { name: "核价明细" }).click();
+  await expect(dialog.getByRole("tabpanel")).toContainText("53,526,666.51 ISK");
+  await expect(dialog.getByRole("button", { name: "重新核价" })).toBeVisible();
+  await report.click();
+  const equipment = dialog.getByRole("tabpanel", { name: "击毁报告" });
+  await expect(equipment).toBeVisible();
+  await expect(equipment.getByRole("table", { name: "装备与货物" })).toContainText("三钛合金");
   await expect(equipment).toContainText("三钛合金");
   await expect(equipment).toContainText("参与者 (2)");
   await expect(equipment).toContainText("承受伤害 66,387");
   await expect(equipment).toContainText("Attacker One");
   await expect(equipment).toContainText("Test Corporation · Test Alliance");
   await expect(equipment).toContainText("最后一击");
-  await equipment.locator("summary").first().click();
-  await expect(equipment).not.toHaveAttribute("open", "");
-  await dialog.getByRole("button", { name: "批准", exact: true }).click();
-  const summary = dialog.getByRole("region", { name: "补损审查要点" });
-  await expect(summary).toContainText("厄里斯级");
-  await expect(summary).toContainText("J1-KJP");
-  await expect(summary).toContainText("53,526,666.51 ISK");
-  const support = dialog.locator(".welfare-review-support");
-  await expect(support).not.toHaveAttribute("open", "");
-  await expect(dialog.getByText("核准金额")).toBeVisible();
-  await expect(dialog.locator(".welfare-loss-preview")).toContainText("42,821,333.2 ISK");
-  const previewBox = await dialog.locator(".welfare-loss-preview").boundingBox();
-  const supportBox = await support.boundingBox();
-  expect(previewBox && supportBox && previewBox.y < supportBox.y).toBe(true);
+  await battle.click();
+  await expect(equipment).not.toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: "处理说明" })).toHaveValue("");
+  expect(writes).toHaveLength(0);
   mkdirSync("../docs/ui/reviews/approval", { recursive: true });
   await page.screenshot({
     path: `../docs/ui/reviews/approval/loss-review-${info.project.name}.png`,
     fullPage: true,
   });
-  await dialog.getByRole("button", { name: /查看KM详情/ }).click();
-  await expect(support).toHaveAttribute("open", "");
-  await expect(support).toContainText("三钛合金");
-  await expect(support).not.toContainText("厄里斯级");
-  await expect(support).not.toContainText("53,526,666.51 ISK");
+  await report.click();
+  await expect(equipment).toBeVisible();
+  await expect(equipment).toContainText("三钛合金");
   await page.screenshot({
     path: `../docs/ui/reviews/approval/loss-km-${info.project.name}.png`,
     fullPage: true,
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await dialog.getByRole("button", { name: "批准", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({
+    action: "approve", id: "9", version: "2", note: "已批准",
+    manual_pricing: false, loss_policy_version: "1", detail: { base_minor: 5352666651 },
+  });
 });
 test("大量 KM 参与者分批展开并保留最后一击", async ({ page }) => {
   await setup(page, { loss: true, manyAttackers: true });
   await page.goto("/approvals?source=welfare&id=9");
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: /查看KM详情/ }).click();
-  const support = dialog.locator("details.rv-equipment");
-  await expect(support).toHaveAttribute("open", "");
+  await dialog.getByRole("tab", { name: "击毁报告" }).click();
+  const support = dialog.getByRole("tabpanel", { name: "击毁报告" });
+  await expect(support).toBeVisible();
   await expect(support).toContainText("参与者 (51)");
   await expect(support.locator(".welfare-km-attacker")).toHaveCount(5);
   await expect(support).toContainText("Attacker 51");
@@ -704,6 +732,8 @@ test("兑换取消审核需要理由和未交付确认", async ({ page }) => {
   const { writes } = await setup(page);
   await page.goto("/approvals?source=exchange&id=8");
   const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".rv-recipient dt")).toHaveText("接收角色");
+  await expect(dialog.locator(".rv-recipient dd")).toHaveText("Recipient");
   await dialog.getByRole("button", { name: "同意取消", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(1);
   const submit = dialog.getByRole("button", { name: /确认取消/ });
@@ -769,6 +799,7 @@ test("分页和详情关闭保留筛选", async ({ page }) => {
   await page.getByRole("button", { name: "查看 成长福利 #7" }).click();
   await page
     .getByRole("dialog")
+    .locator(".ui-modal-header")
     .getByRole("button", { name: "关闭", exact: true })
     .click();
   expect(new URL(page.url()).searchParams.get("kind")).toBe("growth");
@@ -849,6 +880,9 @@ for (const language of ["zh-CN", "en"]) {
       await open.click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.locator(".approval-status")).toHaveText(language === "en" ? english : chinese);
+      if (deliveryStatus === "multiple_contracts") {
+        await expect(dialog).not.toContainText("请在游戏内核对使用同一结算编号的合同");
+      }
       await expect(dialog.getByLabel(language === "en" ? "Payment amount / ISK" : "支付金额 / ISK", { exact: true })).toHaveValue("195633154");
       const label = language === "en" ? "In-game contract ID" : "游戏合同 ID";
       await expect(dialog.getByLabel(label, { exact: true })).toHaveCount(0);

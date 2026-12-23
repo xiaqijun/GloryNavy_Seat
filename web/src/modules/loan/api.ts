@@ -16,7 +16,7 @@ export type CollateralRequest = { coverage_minor?: number; valuation_minor?: num
 export type SecuritySummary = { credit_ready: boolean; available_credit_minor: number; required_minor: number; effective_minor: number; pending_minor: number; unallocated_minor: number; legacy_pending: boolean };
 export type CollateralQuote = { security: SecuritySummary; valuation_minor: number; covered_minor: number; required_minor: number; target_minor: number; shortfall_minor: number; can_submit: boolean };
 export type RepaymentRisk = { status: "adequate" | "insufficient" | "unknown" | "unavailable"; days: number; estimated_capacity_minor: number; total_due_minor: number; token?: string };
-export type CaseDetail = { security?: SecuritySummary; repayment_risk?: RepaymentRisk; case: Case; installments: Installment[]; guarantees: Guarantee[]; collateral: Collateral[]; collateral_requests?: CollateralRequest[] };
+export type CaseDetail = { borrower_character_name?: string; security?: SecuritySummary; repayment_risk?: RepaymentRisk; case: Case; installments: Installment[]; guarantees: Guarantee[]; collateral: Collateral[]; collateral_requests?: CollateralRequest[] };
 export type Character = { id: string; name: string; account_id?: string; nickname?: string; is_main?: boolean };
 export type Context = { pools: Pool[]; pool_summary: PoolSummary; credit: Credit; administrator: boolean; can_manage_pool?: boolean; loan_officers?: Character[] };
 export type CreditPolicy = { income_window_days: number; annual_rate_bps: number; term_months: number; debt_ratio_bps: number; score_factor_bps: number; income_weight_bps: number; asset_credit_ltv_bps: number; guarantee_cap_bps: number; collateral_cap_bps: number; borrower_limit_bps: number; stale_after_hours: number; min_income_samples: number; insufficient_income_policy: "fallback_pool" | "zero"; version: number; updated_by?: string; updated_at: string };
@@ -26,7 +26,7 @@ const contextData = (v: unknown): v is Context => object(v) && Array.isArray(v.p
 const casesData = (v: unknown): v is { items: Case[] } => object(v) && Array.isArray(v.items);
 export const context = (signal?: AbortSignal) => getData("/api/v1/loan/context", contextData, signal);
 export const cases = (signal?: AbortSignal) => getData("/api/v1/loan/cases", casesData, signal);
-const detailData = (v: unknown): v is CaseDetail => object(v) && object(v.case) && Array.isArray(v.guarantees) && Array.isArray(v.collateral);
+const detailData = (v: unknown): v is CaseDetail => object(v) && object(v.case) && (v.borrower_character_name === undefined || typeof v.borrower_character_name === "string") && Array.isArray(v.guarantees) && Array.isArray(v.collateral);
 export const detail = (id: string, signal?: AbortSignal) => getData(`/api/v1/loan/cases/${encodeURIComponent(id)}`, detailData, signal);
 const contributionsData = (v: unknown): v is { items: Contribution[] } => object(v) && Array.isArray(v.items);
 export const contributions = (signal?: AbortSignal) => getData("/api/v1/loan/contributions", contributionsData, signal);

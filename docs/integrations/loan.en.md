@@ -1,5 +1,7 @@
 # Loan module
 
+After authorizing access to a case, `GET /api/v1/loan/cases/{id}` may return `borrower_character_name`. The service resolves borrower and guarantor names together. Approval details retain the borrower character ID if the lookup fails.
+
 Local change pending release, 2026-12-16. Goose migration 73 now treats the Down guard as a single PostgreSQL statement. Contributions or loans in a shared pool still prevent rollback. The Up migration, version and schema are unchanged. Existing installations need no rerun.
 
 ## Pool totals (unreleased)

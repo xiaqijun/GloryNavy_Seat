@@ -6,10 +6,11 @@ import { PageTitle } from "@/app/page-title";
 import { CapitalOverview, CapitalPreview, CapitalCaseContent, useCapitalCheck } from "./capital";
 import { CapitalContractPicker } from "./capital-contract-picker";
 import { capitalAmount, capitalMoney } from "./capital-api";
-import { LossQuotaConfirmation, useLossQuotaReview } from "./loss-quota-review";
+import { ApprovalFields } from "./approval-fields";
+import { useCaseApproval } from "./use-case-approval";
 import { applicationDays, lossApplicationExpired, useLossApplicationExpired } from "./loss-application-window";
 import { FulfillmentSummary } from "./fulfillment-summary";
-import { msg, getLocale } from "@/lib/i18n";
+import { msg } from "@/lib/i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, Link } from "react-router-dom";
@@ -49,6 +50,7 @@ import { GrowthStatus } from "./growth-status";
 import { useGrowthStatus } from "./growth-query";
 import { ActivityPanel } from "./activity-panel";
 import { ActivityCaseContent } from "./activity-case";
+import { BenefitReview } from "./benefit-review";
 const groups = [
   {
     id: "loss",
@@ -652,6 +654,7 @@ type EditorProps = {
   done: () => void;
   children: ReactNode;
   command: () => object;
+  recipient?: string;
   label?: string;
   disabled?: boolean;
 };
@@ -664,6 +667,7 @@ function Editor({
   done,
   children,
   command,
+  recipient,
   label = msg("保存"),
   disabled,
 }: EditorProps) {
@@ -671,7 +675,9 @@ function Editor({
   const [error, setError] = useState("");
   const [key, setKey] = useState(() => crypto.randomUUID());
   return (
-    <Modal
+    <ReviewDialog
+      decision
+      recipient={recipient}
       title={title}
       size={size}
       close={close}
@@ -716,7 +722,7 @@ function Editor({
         <fieldset disabled={busy}>{children}</fieldset>
         {error && <p role="alert">{error}</p>}
       </form>
-    </Modal>
+    </ReviewDialog>
   );
 }
 function Field({
@@ -1818,8 +1824,6 @@ export function CaseView({
   // Keep the reviewed version stable while the background detail query refreshes.
   const v = action && reviewCase ? reviewCase : q.data?.item || item;
   const [note, setNote] = useState("");
-  const [base, setBase] = useState(String(v.detail.base_minor / 100));
-  const [manualPricing, setManualPricing] = useState(false);
   const [confirmedNotDelivered, setConfirmedNotDelivered] = useState(false);
   const capitalSubsidy = ["supercarrier", "titan"].includes(v.kind);
   const loss = api.activeLossKinds.includes(v.kind);
@@ -1844,14 +1848,18 @@ export function CaseView({
     loss &&
     ["submitted", "information", "external"].includes(v.state);
   const lossReviewAction =
-    lossReview && ["approve", "reject", "information", "external"].includes(action);
+    lossReview && ["reject", "information", "external"].includes(action);
   const openReviewEvidence = () => {
     if (!reviewEvidenceRef.current) return;
     reviewEvidenceRef.current.open = true;
     reviewEvidenceRef.current.scrollIntoView({ block: "nearest" });
   };
-  const automaticPricing = v.kind === "solo" && !manualPricing;
-  const quotaReview = useLossQuotaReview(v.id, v.version, policy?.version || "0", api.lossPreview(automaticPricing ? v.detail.valuation?.amount_minor || 0 : base, policy?.config), action === "approve" && loss);
+  const canApprove = manage && user !== v.account_id && v.kind !== "grant" &&
+    ["submitted", "information", "external"].includes(v.state);
+  const approval = useCaseApproval({
+    item: v, policy, csrf, done,
+    enabled: canApprove && !action && !q.isPending && !q.isPlaceholderData && !q.isError,
+  });
   const [receipt, setReceipt] = useState("");
   const [evidence, setEvidence] = useState(v.detail.evidence);
   const actions: { value: string; label: string }[] = [];
@@ -1885,11 +1893,7 @@ export function CaseView({
     if (v.state === "information")
       actions.push({ value: "resubmit", label: msg("补充材料") });
   }
-  if (
-    manage &&
-    user !== v.account_id &&
-    ["submitted", "information", "external"].includes(v.state)
-  ) {
+  if (canApprove) {
     actions.push(
       { value: "approve", label: msg("批准") },
       { value: "information", label: msg("要求补充") },
@@ -1928,12 +1932,16 @@ export function CaseView({
       user={user}
       manage={manage}
       csrf={csrf}
-      refresh={!action && (user === v.account_id || manage)}
+      refresh={!action && !approval.busy && (user === v.account_id || manage)}
       history={q.data?.history || []}
       error={q.isError ? q.error.message : undefined}
     />
   ) : capitalSubsidy ? (
-    <CapitalCaseContent item={v} user={user} manage={manage} history={q.data?.history || []} error={q.isError ? q.error.message : undefined} />
+    <CapitalCaseContent
+      item={v} user={user} manage={manage} history={q.data?.history || []}
+      error={q.isError ? q.error.message : undefined}
+      review={approvalEntry === "center" ? (action ? "decision" : "detail") : undefined}
+    />
   ) : activity ? (
     <ActivityCaseContent
       item={v}
@@ -1951,21 +1959,24 @@ export function CaseView({
           {api.states[v.state]}
         </span>
       </div>
-      <dl className="review-detail-facts">
-        <div><dt>{msg("接收角色")}</dt><dd>{v.detail.character_name || "—"}</dd></div>
-        {!v.kind.startsWith("growth_") && (
-          <div className="is-award">
-            <dt>{msg("核准金额")}</dt>
-            <dd>
-              {v.award_minor ? api.money(v.award_minor) : "—"}{" "}
-              {v.kind === "grant" ? msg("币") : "ISK"}
-            </dd>
-          </div>
-        )}
-        <div><dt>{msg("提交时间")}</dt><dd>{api.date(v.created_at)}</dd></div>
-      </dl>
+      {(approvalEntry !== "center" || !v.kind.startsWith("growth_")) && (
+        <dl className="review-detail-facts">
+          {approvalEntry !== "center" && <div><dt>{msg("接收角色")}</dt><dd>{v.detail.character_name || "—"}</dd></div>}
+          {!v.kind.startsWith("growth_") && (
+            <div className="is-award">
+              <dt>{msg("核准金额")}</dt>
+              <dd>
+                {v.award_minor ? api.money(v.award_minor) : "—"}{" "}
+                {v.kind === "grant" ? msg("币") : "ISK"}
+              </dd>
+            </div>
+          )}
+          {approvalEntry !== "center" && <div><dt>{msg("提交时间")}</dt><dd>{api.date(v.created_at)}</dd></div>}
+        </dl>
+      )}
+      {approvalEntry === "center" && <RewardSummary rewards={v.detail.rewards} />}
       {v.detail.description && <p className="welfare-proof">{v.detail.description}</p>}
-      <RewardSummary rewards={v.detail.rewards} />
+      {approvalEntry !== "center" && <RewardSummary rewards={v.detail.rewards} />}
       {v.kind === "solo" && (
         <ValuationView
           key={v.id + ":" + v.version}
@@ -2017,7 +2028,7 @@ export function CaseView({
           isk={capitalSubsidy}
         />
       )}
-      <details>
+      {(approvalEntry !== "center" || (!action && !!q.data?.history.length)) && <details>
         <summary>{msg("处理记录")}</summary>
         {q.data?.history.map((h, i) => (
           <div className="welfare-audit" key={i}>
@@ -2025,7 +2036,7 @@ export function CaseView({
             <p>{h.note || msg("提交申请")}</p>
           </div>
         ))}
-      </details>
+      </details>}
       {q.isError && <p role="alert">{q.error.message}</p>}
     </div>
   );
@@ -2041,7 +2052,11 @@ export function CaseView({
   if (!action)
     return (
       <ReviewDialog
-        className={activity ? "act-record-modal" : undefined}
+        busy={approval.busy}
+        split={approvalEntry === "center"}
+        className={activity && approvalEntry !== "center" ? "act-record-modal" : undefined}
+        section={capitalSubsidy ? "capital" : "welfare"}
+        recipient={v.detail.character_name || undefined}
         record={activity && approvalEntry !== "center" ? {
           kind: msg("活动福利"), number: v.id, state: v.state, status: api.states[v.state],
         } : undefined}
@@ -2052,28 +2067,36 @@ export function CaseView({
           actions.length ? (
             <div className="welfare-actions">
               {(approvalEntry === "center" || activity
-                ? [...actions.filter(a => a.value !== "approve"), ...actions.filter(a => a.value === "approve")]
+                ? [...actions.filter(a => a.value !== "approve" && a.value !== "approve_cancel"),
+                   ...actions.filter(a => a.value === "approve" || a.value === "approve_cancel")]
                 : actions).map((a) => (
                 <Button
                   key={a.value}
                   data-action={a.value}
+                  type="button"
+                  disabled={a.value === "approve" ? approval.blocked : approval.busy}
                   variant={
                     a.value === "approve" ||
+                    (approvalEntry === "center" && a.value === "approve_cancel") ||
                     a.value === "complete" ||
                     a.value === "link_delivery"
                       ? "default"
                       : "outline"
                   }
                   onClick={() => {
-                    quotaReview.clear();
+                    if (a.value === "approve") {
+                      void approval.approve();
+                      return;
+                    }
+                    approval.quota.clear();
                     setConfirmedNotDelivered(false);
                     setNote("");
                     setReviewCase(v);
                     setAction(a.value);
                   }}
                 >
-                  {a.label}
-                  {approvalEntry !== "center" && !activity && <ArrowUpRight size={14} />}
+                  {a.value === "approve" && approval.busy ? msg("正在保存") : a.label}
+                  {a.value !== "approve" && approvalEntry !== "center" && !activity && <ArrowUpRight size={14} />}
                 </Button>
               ))}
             </div>
@@ -2085,12 +2108,22 @@ export function CaseView({
         )}
         {loss && approvalEntry === "center" ? (
           <LossApproval
+            approval={canApprove ? approval : undefined}
             item={v}
             user={user}
             manage={manage}
             policy={policy}
             corporation={corporationName}
             csrf={csrf}
+            history={q.data?.history || []}
+            error={q.isError ? q.error.message : undefined}
+          />
+        ) : approvalEntry === "center" ? (
+          <BenefitReview
+            item={v}
+            user={user}
+            manage={manage}
+            approval={canApprove ? approval : undefined}
             history={q.data?.history || []}
             error={q.isError ? q.error.message : undefined}
           />
@@ -2116,7 +2149,7 @@ export function CaseView({
               <LossCaseEvidence
                 item={v}
                 csrf={csrf}
-                refresh={manage && user !== v.account_id}
+                refresh={manage && user !== v.account_id && !approval.busy}
                 history={q.data?.history || []}
                 error={q.isError ? q.error.message : undefined}
                 review
@@ -2124,23 +2157,25 @@ export function CaseView({
             </details>
           </div>
         ) : content}
+        {canApprove && approvalEntry !== "center" && (
+          <ApprovalFields kind={v.kind} approval={approval} showEstimate />
+        )}
       </ReviewDialog>
     );
   return (
     <Editor
+      recipient={v.detail.character_name || undefined}
       title={actions.find((a) => a.value === action)?.label || msg("处理申请")}
       size={cancellationAction ? "compact" : "form"}
       csrf={csrf}
       close={() => setAction("")}
       done={done}
       label={msg("确认")}
-      onFailure={action === "approve" && loss ? quotaReview.retry : undefined}
       disabled={
-        quotaReview.blocked ||
-        ((action === "approve_cancel" || action === "revert_approval" && v.state !== "rejected" || action === "revert_cancel_review" && v.state === "cancelled") && !confirmedNotDelivered) ||
-        (action === "approve" &&
-          ((automaticPricing && v.detail.valuation?.state !== "ready") ||
-            (capitalSubsidy && !v.detail.purchase)))
+        (action === "approve_cancel" ||
+          (action === "revert_approval" && v.state !== "rejected") ||
+          (action === "revert_cancel_review" && v.state === "cancelled")) &&
+        !confirmedNotDelivered
       }
       command={() => ({
         action,
@@ -2150,17 +2185,8 @@ export function CaseView({
         note,
         confirmed_not_delivered:
           (action === "approve_cancel" || action === "revert_approval" || action === "revert_cancel_review") && confirmedNotDelivered,
-        manual_pricing: action === "approve" && manualPricing,
-        ...(action === "approve" && loss
-          ? { loss_policy_version: policy?.version || "0", loss_quota_consent: quotaReview.consent }
-          : {}),
         detail: {
-          base_minor:
-            action === "approve" && !v.kind.startsWith("growth_") && !v.kind.startsWith("activity_")
-              ? automaticPricing
-                ? v.detail.valuation?.amount_minor || 0
-                : api.minor(base)
-              : 0,
+          base_minor: 0,
           receipt,
           evidence,
           discipline: false,
@@ -2171,7 +2197,8 @@ export function CaseView({
         {cancellationAction && !activity ? (
           <div className="welfare-cancellation-summary">
             <strong>
-              {api.caseLabel(v)} #{v.id} · {v.detail.character_name}
+              {api.caseLabel(v)}
+              {approvalEntry !== "center" && <> #{v.id} · {v.detail.character_name}</>}
             </strong>
             <span>
               {msg("核准金额")} · {api.money(v.award_minor)} ISK
@@ -2199,81 +2226,6 @@ export function CaseView({
         </FormChoice>
       )}
       {action === "revert_approval" && <p className="wide welfare-warning">{msg("回退后将重新审批，已完成发放或退款的记录不能回退。")}</p>}
-      {action === "approve" && v.kind === "solo" && (
-        <FormChoice
-          className="wide welfare-pricing-toggle"
-          type="checkbox"
-          checked={manualPricing}
-          onChange={(isChecked) => {
-            quotaReview.clear();
-            setManualPricing(isChecked);
-            setBase(
-              String(
-                (v.detail.valuation?.amount_minor || v.detail.base_minor) /
-                  100,
-              ),
-            );
-          }}
-        >
-          {msg("人工核价")}{" "}
-        </FormChoice>
-      )}
-      {action === "approve" &&
-        !v.kind.startsWith("growth_") &&
-        !v.kind.startsWith("activity_") &&
-        !capitalSubsidy &&
-        !automaticPricing && (
-          <Field
-            label={
-              ["srp", "alliance", "solo"].includes(v.kind)
-                ? msg("核价金额 / ISK")
-                : msg("核准计价基数 / ISK")
-            }
-            value={base}
-            onChange={value => { quotaReview.clear(); setBase(value); }}
-            required
-            wide
-          />
-        )}
-      {action === "approve" && loss && (
-        <div className="wide welfare-loss-preview">
-          <span>
-            {msg("补损比例")}{" "}
-            {((policy?.config.loss_rate_bps ?? 10000) / 100).toLocaleString(
-              getLocale(),
-            )}
-            %
-          </span>
-          <span>
-            {msg("单笔上限")}{" "}
-            {policy?.config.loss_cap_minor
-              ? `${api.money(policy.config.loss_cap_minor)} ISK`
-              : msg("不限制")}
-          </span>
-          {([
-            ["日额度", api.lossPeriodCaps(policy?.config).daily],
-            ["周额度", api.lossPeriodCaps(policy?.config).weekly],
-            ["月额度", api.lossPeriodCaps(policy?.config).monthly],
-          ] as const).map(([label, cap]) =>
-            cap ? (
-              <span key={label}>
-                {msg(label)} {api.money(cap)} ISK
-              </span>
-            ) : null,
-          )}
-          <strong>
-            {msg("核准金额")}{" "}
-            {api.money(
-              api.lossPreview(
-                automaticPricing ? v.detail.valuation?.amount_minor || 0 : base,
-                policy?.config,
-              ),
-            )}{" "}
-            ISK
-          </strong>
-        </div>
-      )}
-      {action === "approve" && loss && <LossQuotaConfirmation review={quotaReview} />}
       {lossReviewAction && (
         <details className="wide welfare-review-support" ref={reviewEvidenceRef}>
           <summary>{msg("损失与核价明细")}</summary>
@@ -2289,12 +2241,6 @@ export function CaseView({
             review
           />
         </details>
-      )}
-      {action === "approve" && v.kind === "capital" && (
-        <p className="wide">
-          {msg("预计补贴：")}{" "}
-          <strong>{api.awardPreview(v.kind, base, false)}</strong> ISK
-        </p>
       )}
       {action === "complete" && (
         <Field
@@ -2335,9 +2281,7 @@ export function CaseView({
               ? msg("驳回原因")
               : action === "complete"
                 ? msg("核对说明")
-                : action === "approve" && manualPricing
-                  ? msg("人工核价原因")
-                  : msg("处理说明")
+                : msg("处理说明")
         }
         value={note}
         onChange={setNote}

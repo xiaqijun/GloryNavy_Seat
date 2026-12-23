@@ -125,6 +125,7 @@ const isContext = (v: unknown): v is ApprovalContext =>
 export const isItem = (v: unknown): v is QueueItem =>
   object(v) &&
   nonEmptyString(v.source) &&
+  (v.applicant === undefined || typeof v.applicant === "string") &&
   [
     "id",
     "version",

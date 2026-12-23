@@ -149,6 +149,10 @@ async function setup(page:Page, language:string, review:boolean, status="ready")
   else if(p==='/api/v1/approval/context') data={allowed:true,sources:['welfare'],corporations:[{id:'10',name:'Glory Navy'}],people:[{id:member,name:'Loss Pilot'}],unavailable:[]};
   else if(p==='/api/v1/approval/items') data={items:[lossRow],counts:{pending:1,fulfillment:0,exceptions:0,history:0},next_cursor:'',unavailable:[]};
   else if(p==='/api/v1/approval/items/welfare/9') data=lossRow;
+  else if(p.endsWith('/loss-quota')) {
+   const period={used_minor:0,reserved_minor:0};
+   data={policy_version:'1',case_version:'2',checked_at:'2026-10-19T00:00:00Z',quota:{kind:'solo',daily:period,weekly:period,monthly:period}};
+  }
   else if(p.endsWith('/battle-report')) data=reportStatus==='ready'?report:{status:reportStatus};
   else if(p==='/api/v1/welfare/cases/9') data={item:lossItem,history:[]};
   else if(p==='/api/v1/welfare/cases') data={items:[lossItem],next_cursor:''};

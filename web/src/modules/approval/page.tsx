@@ -1,4 +1,5 @@
 import { FormChoice } from "@/components/ui/form-choice";
+import { ReviewSplit } from "@/components/review-split";
 import { FormInput, FormTextArea } from "@/components/ui/form-fields";
 import { RecordGrid, type GridColumn } from "@/components/ui/record-grid";
 import { SortButton, type SortDirection } from "@/components/ui/sort-button";
@@ -21,7 +22,6 @@ import {
   Layers3,
   PackageCheck,
   RefreshCw,
-  SlidersHorizontal,
   Search,
   TriangleAlert,
 } from "lucide-react";
@@ -33,7 +33,9 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Modal } from "@/components/ui/dialog";
 import { msg, getLocale } from "@/lib/i18n";
 import * as welfare from "@/modules/welfare/api";
+import type { ApprovalDensity } from "@/member-next/live/operations/approval-tools";
 import { queueRewardSummary } from "./reward-summary";
+import { RequestAction, RequestStatus, RequestTime, RequestTitle, RequestValue } from "./list-cells";
 import * as loan from "@/modules/loan/api";
 import { getContext, getQueue, getItem, refreshSource, lossQueueAmount, type QueueItem } from "./api";
 import { capitalAmount } from "@/modules/welfare/capital-api";
@@ -42,6 +44,9 @@ import * as settlement from "@/modules/welfare/settlement-api";
 import { useToast } from "@/components/ui/toast-context";
 import "./approval.css";
 import "@/components/review-detail.css";
+
+// Keep the member-only Ant menus out of the fallback approval route.
+const ApprovalTools = lazy(() => import("@/member-next/live/operations/approval-tools"));
 
 // The queue is used far more often than its detail forms. Fetch the existing
 // business views only when an administrator opens an item.
@@ -114,6 +119,11 @@ const settlementStatusLabel = (batch: settlement.SettlementBatch) =>
   (batch.state === "completed" ? settlementStates.completed : settlementProgress[batch.delivery_status || ""]) || settlementStates[batch.state] || batch.state;
 const settlementIsProcessed = (batch: settlement.SettlementBatch) =>
   batch.state === "completed" || batch.delivery_status === "awaiting_acceptance";
+function settlementApplicant(batch: settlement.SettlementBatch, items: QueueItem[]) {
+  return batch.applicant?.trim() ||
+    (batch.account_id && items.find((item) => item.account_id === batch.account_id && item.applicant?.trim())?.applicant.trim());
+}
+
 const actionLabels: Record<string, string> = {
   approve: msg("已批准"),
   reject: msg("已驳回"),
@@ -174,20 +184,15 @@ export default function ApprovalPage() {
 }
 export function Workspace({ user, csrf, member = false }: { user: string; csrf: string; member?: boolean }) {
   const [params, setParams] = useSearchParams();
-  const [expandedFilters, setExpandedFilters] = useState(false);
-  const filterCount = ["kind", "corporation", "status", "mine", "from", "until", "account", "min", "max"]
-    .filter((key) => params.get(key)).length;
+  const [density, setDensity] = useState<ApprovalDensity>(60);
   const client = useQueryClient();
   const view = params.get("view") || "pending";
   const tab = view === "information" ? "pending" : view;
-  const sort =
-    ["time_desc", "time_asc", "id_desc", "id_asc"].includes(
-      params.get("sort") || "",
-    )
-      ? params.get("sort")!
-        : tab === "history"
-          ? "time_desc"
-          : "time_asc";
+  const defaultSort = tab === "history" ? "time_desc" : "time_asc";
+  const sortParam = params.get("sort") || "";
+  const sort = ["time_desc", "time_asc", "id_desc", "id_asc"].includes(sortParam)
+    ? sortParam
+    : defaultSort;
   const [search, setSearch] = useSearchDraft(params.get("q") || "");
   const [moreOpen, setMoreOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -271,20 +276,18 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
       staleTime: 30_000,
     });
   };
-  const change = (key: string, value: string) => {
+  const applyFilters = (changes: Record<string, string>) => {
     setSelected(new Set());
-    const p = new URLSearchParams(params);
-    p.delete("cursor");
-    p.delete("source");
-    p.delete("id");
-    if (value) p.set(key, value);
-    else p.delete(key);
-    if (key === "view") {
-      p.delete("status");
-      p.delete("mine");
+    const next = new URLSearchParams(params);
+    for (const key of ["cursor", "source", "id", "batch"]) next.delete(key);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
     }
-    setParams(p);
+    setParams(next);
   };
+  const change = (key: string, value: string) =>
+    applyFilters(key === "view" ? { view: value, status: "", mine: "" } : { [key]: value });
   const close = () => {
     const p = new URLSearchParams(params);
     p.delete("source");
@@ -380,35 +383,140 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
         <Button onClick={() => void context.refetch()}>{msg("重试")}</Button>
       </p>
     );
+  const kind = {
+    label: msg("业务类型"),
+    value: params.get("kind") || "",
+    options: kinds,
+    onValueChange: (value: string) => change("kind", value),
+  };
+  const corporation = {
+    label: msg("军团"),
+    value: params.get("corporation") || "",
+    options: [
+      { value: "", label: msg("全部军团") },
+      ...context.data.corporations.map((c) => ({ value: c.id, label: c.name })),
+    ],
+    onValueChange: (value: string) => change("corporation", value),
+  };
+  const status = tab === "pending" ? {
+    label: msg("待办类型"),
+    value: view === "information" ? view : params.get("status") || "",
+    options: [
+      { value: "", label: msg("全部待审批") },
+      { value: "submitted", label: msg("申请") },
+      { value: "cancel_requested", label: msg("申请取消") },
+      { value: "information", label: msg("待补充") },
+    ],
+    onValueChange: (value: string) => applyFilters({
+      view: value === "information" ? "information" : "pending",
+      status: value === "information" ? "" : value,
+    }),
+  } : {
+    label: msg("状态"),
+    value: params.get("status") || "",
+    options: [
+      { value: "", label: msg("全部状态") },
+      ...(tab === "history"
+        ? [
+            { value: "approved", label: msg("已批准") },
+            { value: "completed", label: msg("已完成") },
+            { value: "fulfilled", label: msg("已发放") },
+            { value: "rejected", label: msg("已驳回") },
+            { value: "cancelled", label: msg("已取消") },
+          ]
+        : Object.entries(progress)
+            .filter(([key]) =>
+              tab === "fulfillment"
+                ? [
+                    "waiting_contract",
+                    "waiting_items",
+                    "awaiting_acceptance",
+                    "coins_review_required",
+                  ].includes(key)
+                : [
+                    "mismatch",
+                    "multiple_contracts",
+                    "issuer_unverified",
+                    "contract_claimed",
+                    "contract_unavailable",
+                    "evidence_unavailable",
+                    "snapshot_required",
+                  ].includes(key),
+            )
+            .map(([value, label]) => ({ value, label }))),
+    ],
+    onValueChange: (value: string) => change("status", value),
+  };
+  const mine = tab === "history" && (
+    <FormChoice
+      className="approval-checkbox"
+      type="checkbox"
+      checked={params.get("mine") === "true"}
+      onChange={(isChecked) => change("mine", isChecked ? "true" : "")}
+    >
+      {msg("我处理的")}
+    </FormChoice>
+  );
+  const applicant = {
+    label: msg("申请人"),
+    value: params.get("account") || "",
+    options: [
+      { value: "", label: member ? msg("全部申请人") : msg("全部人员") },
+      ...(people.data?.people ?? []).map((person) => ({ value: person.id, label: person.name })),
+    ],
+    onValueChange: (value: string) => change("account", value),
+  };
+  const applicantHint = (
+    <>
+      {people.isFetching && <span className="approval-filter-hint" role="status">{msg("正在读取申请人")}</span>}
+      {people.isError && <span className="approval-filter-hint approval-filter-error" role="alert">{msg("申请人筛选暂不可用")}</span>}
+    </>
+  );
+  const refresh = (
+    <IconAction
+      className="approval-refresh"
+      disabled={q.isFetching || context.isFetching}
+      aria-busy={q.isFetching || context.isFetching}
+      label={msg("刷新")}
+      onClick={() => {
+        void client.invalidateQueries({ queryKey: ["approval", "queue", user] });
+        void context.refetch();
+      }}
+    >
+      <RefreshCw size={17} />
+    </IconAction>
+  );
+  const resetFilters = (clearSearch: boolean) => {
+    if (clearSearch) setSearch("");
+    setSelected(new Set());
+    const next = new URLSearchParams({ view: member ? tab : view });
+    const keyword = params.get("q");
+    if (!clearSearch && keyword) next.set("q", keyword);
+    setParams(next);
+  };
   return (
-    <div className="approval-page">
+    <div className="approval-page" data-density={member ? density : undefined}>
       {member ? (
-      <header className="approval-heading">
-        {member && (
-          <Button
-            variant="outline"
-            aria-expanded={expandedFilters}
-            aria-controls="member-review-filters"
-            onClick={() => setExpandedFilters((open) => !open)}
-          >
-            <SlidersHorizontal size={16} />
-            {msg("筛选")}{filterCount ? " · " + filterCount : ""}
-          </Button>
-        )}
-        <span className="approval-mark">
-          <ClipboardCheck size={22} />
-        </span>
-        <h1>{msg("审批中心")}</h1>
-        <IconAction
-          label={msg("刷新")}
-          onClick={() => {
-            void client.invalidateQueries({ queryKey: ["approval", "queue", user] });
-            void context.refetch();
-          }}
-        >
-          <RefreshCw size={17} />
-        </IconAction>
-      </header>
+        <ApprovalTools
+          open={moreOpen}
+          onOpenChange={setMoreOpen}
+          density={density}
+          onDensity={setDensity}
+          kind={kind}
+          corporation={corporation}
+          status={status}
+          applicant={applicant}
+          applicantHint={applicantHint}
+          mine={mine}
+          refresh={refresh}
+          params={params}
+          sort={sort}
+          defaultSort={defaultSort}
+          hasSearch={!!(search || params.get("q"))}
+          count={unavailable.length ? undefined : q.data?.counts[view]}
+          onChange={applyFilters}
+          onReset={resetFilters}
+        />
       ) : <PageTitle>{msg("审批中心")}</PageTitle>}
       <div className="approval-layout">
         <nav className="approval-tabs" aria-label={msg("审批视图")}>
@@ -433,8 +541,6 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
         <div className="approval-results">
           <form
             className="approval-filters"
-        id={member ? "member-review-filters" : undefined}
-        data-expanded={member ? expandedFilters : undefined}
             aria-label={msg("筛选")}
             onSubmit={(e) => {
               e.preventDefault();
@@ -444,7 +550,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
             }}
           >
             <div className="approval-search">
-              <Search size={16} aria-hidden="true" />
+              {!member && <Search size={16} aria-hidden="true" />}
               <SearchInput
                 aria-label={msg("搜索编号或角色")}
                 maxLength={200}
@@ -454,169 +560,55 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <Button variant="ghost" type="submit">
-            {member && <Search size={17} aria-hidden="true" />}
-            {member ? <span>{msg("搜索")}</span> : msg("搜索")}
+              <Button variant="ghost" type="submit" aria-label={msg("搜索")}>
+                {member ? <Search size={16} aria-hidden="true" /> : msg("搜索")}
               </Button>
             </div>
-            <SearchableSelect
-              label={msg("业务类型")}
-              value={params.get("kind") || ""}
-              onValueChange={(v) => change("kind", v)}
-              options={kinds}
-            />
-            <SearchableSelect
-              label={msg("军团")}
-              value={params.get("corporation") || ""}
-              onValueChange={(v) => change("corporation", v)}
-              options={[
-                { value: "", label: msg("全部军团") },
-                ...context.data.corporations.map((c) => ({
-                  value: c.id,
-                  label: c.name,
-                })),
-              ]}
-            />
-            {tab === "pending" && (
-              <SearchableSelect
-                label={msg("待办类型")}
-                value={
-                  view === "information"
-                    ? "information"
-                    : params.get("status") || ""
-                }
-                onValueChange={(v) => {
-                  const p = new URLSearchParams(params);
-                  p.delete("cursor");
-                  p.set("view", v === "information" ? "information" : "pending");
-                  if (v && v !== "information") p.set("status", v);
-                  else p.delete("status");
-                  setParams(p);
-                }}
-                options={[
-                  { value: "", label: msg("全部待审批") },
-                  { value: "submitted", label: msg("申请") },
-                  { value: "cancel_requested", label: msg("申请取消") },
-                  { value: "information", label: msg("待补充") },
-                ]}
-              />
+            <SearchableSelect {...kind} />
+            {!member && (
+              <>
+                <SearchableSelect {...corporation} />
+                {mine}
+                <SearchableSelect {...status} />
+                {refresh}
+                <details className="approval-more" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}>
+                  <summary>{msg("更多筛选")}</summary>
+                  <div>
+                    <label>
+                      {msg("起始日期（UTC）")}
+                      <FormInput
+                        type="date"
+                        value={params.get("from")?.slice(0, 10) || ""}
+                        onChange={(e) =>
+                          change(
+                            "from",
+                            e.target.value ? `${e.target.value}T00:00:00Z` : "",
+                          )
+                        }
+                      />
+                    </label>
+                    <label>
+                      {msg("截止日期（UTC，不含）")}
+                      <FormInput
+                        type="date"
+                        value={params.get("until")?.slice(0, 10) || ""}
+                        onChange={(e) =>
+                          change(
+                            "until",
+                            e.target.value ? `${e.target.value}T00:00:00Z` : "",
+                          )
+                        }
+                      />
+                    </label>
+                    <SearchableSelect {...applicant} />
+                    {applicantHint}
+                    <Button variant="outline" type="button" onClick={() => resetFilters(true)}>
+                      {msg("重置筛选")}
+                    </Button>
+                  </div>
+                </details>
+              </>
             )}
-            {tab === "history" && (
-              <FormChoice
-                className="approval-checkbox"
-                type="checkbox"
-                checked={params.get("mine") === "true"}
-                onChange={(isChecked) => change("mine", isChecked ? "true" : "")}
-              >
-                {msg("我处理的")}
-              </FormChoice>
-            )}
-            {tab !== "pending" && (
-              <SearchableSelect
-                label={msg("状态")}
-                value={params.get("status") || ""}
-                onValueChange={(v) => change("status", v)}
-                options={[
-                  { value: "", label: msg("全部状态") },
-                  ...(tab === "history"
-                    ? [
-                        { value: "approved", label: msg("已批准") },
-                        { value: "completed", label: msg("已完成") },
-                        { value: "fulfilled", label: msg("已发放") },
-                        { value: "rejected", label: msg("已驳回") },
-                        { value: "cancelled", label: msg("已取消") },
-                      ]
-                    : Object.entries(progress)
-                        .filter(([key]) =>
-                          tab === "fulfillment"
-                            ? [
-                                "waiting_contract",
-                                "waiting_items",
-                                "awaiting_acceptance",
-                                "coins_review_required",
-                              ].includes(key)
-                            : [
-                                "mismatch",
-                                "multiple_contracts",
-                                "issuer_unverified",
-                                "contract_claimed",
-                                "contract_unavailable",
-                                "evidence_unavailable",
-                                "snapshot_required",
-                              ].includes(key),
-                        )
-                        .map(([value, label]) => ({ value, label }))),
-                ]}
-              />
-            )}
-            <IconAction
-              className="approval-refresh"
-              disabled={q.isFetching || context.isFetching}
-              aria-busy={q.isFetching || context.isFetching}
-              label={msg("刷新")}
-              onClick={() => {
-                void client.invalidateQueries({ queryKey: ["approval", "queue", user] });
-                void context.refetch();
-              }}
-            >
-              <RefreshCw size={17} />
-            </IconAction>
-            <details className="approval-more" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}>
-              <summary>{msg("更多筛选")}</summary>
-              <div>
-                <label>
-                  {msg("起始日期（UTC）")}
-                  <FormInput
-                    type="date"
-                    value={params.get("from")?.slice(0, 10) || ""}
-                    onChange={(e) =>
-                      change(
-                        "from",
-                        e.target.value ? `${e.target.value}T00:00:00Z` : "",
-                      )
-                    }
-                  />
-                </label>
-                <label>
-                  {msg("截止日期（UTC，不含）")}
-                  <FormInput
-                    type="date"
-                    value={params.get("until")?.slice(0, 10) || ""}
-                    onChange={(e) =>
-                      change(
-                        "until",
-                        e.target.value ? `${e.target.value}T00:00:00Z` : "",
-                      )
-                    }
-                  />
-                </label>
-                <SearchableSelect
-                  label={msg("申请人")}
-                  value={params.get("account") || ""}
-                  onValueChange={(v) => change("account", v)}
-                  options={[
-                    { value: "", label: msg("全部人员") },
-                    ...((people.data?.people ?? []).map((p) => ({
-                      value: p.id,
-                      label: p.name,
-                    }))),
-                  ]}
-                />
-                {people.isFetching && <span className="approval-filter-hint" role="status">{msg("正在读取申请人")}</span>}
-                {people.isError && <span className="approval-filter-hint approval-filter-error" role="alert">{msg("申请人筛选暂不可用")}</span>}
-                <Button
-                  variant="outline"
-                  type="button"
-                  onClick={() => {
-                    setSearch("");
-                    setSelected(new Set());
-                    setParams({ view });
-                  }}
-                >
-                  {msg("重置筛选")}
-                </Button>
-              </div>
-            </details>
           </form>
           {unavailable.length > 0 && (
             <p role="alert">
@@ -783,6 +775,8 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
       {params.get("batch") && (
         <SettlementDetail
           id={params.get("batch")!}
+          listedBatch={visibleBatches.find((batch) => batch.id === params.get("batch"))}
+          items={q.data?.items ?? []}
           user={user}
           close={close}
           retry={async (batchID) => {
@@ -827,7 +821,7 @@ function Detail({
   });
   if (q.isError || !q.data)
     return (
-      <Modal title={msg("审批详情")} close={close}>
+      <Modal className="rv-loading" title={msg("审批详情")} close={close}>
         {q.isError ? (
           <p role="alert">
             {q.error.message}
@@ -842,7 +836,9 @@ function Detail({
   const item = q.data;
   const group = entries.filter(row => row.source === source && row.kind === item.kind && row.state === item.state);
   const position = group.findIndex(row => row.id === id);
-  const applicant = item.applicant || initialItem?.applicant || item.recipient;
+  const applicant = item.applicant?.trim() || initialItem?.applicant?.trim();
+  const submittedAt = item.payload && "created_at" in item.payload && typeof item.payload.created_at === "string"
+    ? item.payload.created_at : undefined;
   return (
     <ReviewContext.Provider value={{
       number: item.id,
@@ -850,6 +846,8 @@ function Detail({
       status: statusLabel(item),
       state: item.state,
       applicant,
+      recipient: item.recipient?.trim() || initialItem?.recipient?.trim() || undefined,
+      submittedAt,
       position,
       total: group.length,
       step: offset => {
@@ -894,10 +892,14 @@ const approvalDetailRegistry: Record<string, ApprovalDetailRenderer> = {
 
 function GenericDetail({ item, close }: ApprovalDetailProps) {
   return (
-    <ReviewDialog title={msg("审批详情")} close={close}>
+    <ReviewDialog title={msg("审批详情")} close={close} recipient={item.recipient?.trim() || "—"}>
       <div className="review-detail">
-        <div className="review-detail-heading"><div><strong>{item.title || item.detail_kind || item.source}</strong><span>{item.reference || item.id}</span></div><span className="approval-status">{item.status || item.state}</span></div>
-        <dl className="review-detail-facts"><div><dt>{msg("类型")}</dt><dd>{item.detail_kind || item.source}</dd></div></dl>
+        <div className="review-detail-heading">
+          <div><strong>{item.title || typeLabel(item)}</strong><span>{item.reference || item.id}</span></div>
+        </div>
+        <dl className="review-detail-facts">
+          <div><dt>{msg("类型")}</dt><dd>{typeLabel(item)}</dd></div>
+        </dl>
       </div>
     </ReviewDialog>
   );
@@ -949,20 +951,117 @@ function LoanDetail({
     }
   };
   return (
-    <ReviewDialog busy={busy} lockStep={revert} title={msg("贷款审批详情")} close={close} className="approval-loan-detail" footer={(canRevert || item.state === "submitted") && <div className="approval-modal-actions">
-        {canRevert ? <Button variant="outline" disabled={busy || revert && (!revertNote.trim() || item.state === "approved" && !confirmedNotDisbursed)} onClick={() => revert ? void revertDecision() : setRevert(true)}>{msg(revert ? "确认回退" : "回退审批")}</Button> : item.state === "submitted" && <><Button variant="outline" disabled={busy} onClick={() => void decide("rejected")}>{msg("驳回")}</Button><Button disabled={busy || detail.isPending || detail.isError || !risk || risk.status === "unavailable" || risk.status !== "adequate" && (!risk.token || riskAck !== risk.token)} onClick={() => void decide("approved")}>{msg("批准")}</Button></>}
-      </div>}>
-      <div className="review-detail">
-      <div className="review-detail-heading"><div><strong>{payload.pool_name || item.title}</strong><span>{payload.public_id || item.reference}</span></div><span className="approval-status">{statusLabel(item)}</span></div>
-      <dl className="review-detail-facts">
-        <div><dt>{msg("本金")}</dt><dd>{formatMinor(payload.principal_minor)}</dd></div>
-        <div className="is-award"><dt>{payload.requested_due_at && !payload.first_due_at ? msg("预计总应还") : msg("总应还")}</dt><dd>{formatMinor(payload.total_due_minor)}</dd></div>
-      </dl>
-      <section className="review-detail-section"><strong>{msg("还款安排")}</strong><RepaymentSummary item={payload} /></section>
-      {item.state === "submitted" && (detail.isPending ? <p role="status">{msg("正在读取还款风险")}</p> : detail.isError ? <div role="alert"><p>{msg("还款风险读取失败，请重试。")}</p><Button variant="outline" onClick={() => void detail.refetch()}>{msg("重试")}</Button></div> : risk?.status === "unavailable" || !risk ? <p role="alert">{msg("信用评估暂不可用，请等待更新后审批。")}</p> : risk.status !== "adequate" && <div className="approval-risk" role="status"><p>{risk.status === "insufficient" ? msg("预计还款能力不足，请核对风险后决定。") : msg("还款能力数据不足，请核对风险后决定。")}</p>{risk.status === "insufficient" && <><p>{msg("截至第 {0} 天预计应还：{1}", risk.days, formatMinor(risk.total_due_minor))}</p><p>{msg("预计还款能力：{0}", formatMinor(risk.estimated_capacity_minor))}</p></>}<FormChoice type="checkbox" checked={!!risk.token && riskAck === risk.token} onChange={(isChecked) => setRiskAck(isChecked ? risk.token ?? "" : "")}> {msg("已了解还款风险")}</FormChoice></div>)}
+    <ReviewDialog
+      busy={busy}
+      decision={revert}
+      section="loan"
+      split={!revert}
+      title={revert ? msg("回退审批") : msg("贷款审批详情")}
+      close={close}
+      recipient={detail.data?.borrower_character_name || item.recipient || payload.borrower_character_id || "—"}
+      className="approval-loan-detail"
+      footer={(canRevert || item.state === "submitted") && (
+        <div className="approval-modal-actions">
+          {canRevert ? (
+            <>
+              {revert && (
+                <Button variant="outline" disabled={busy} onClick={() => {
+                  setRevert(false);
+                  setConfirmedNotDisbursed(false);
+                  setRevertNote("");
+                  setMessage("");
+                }}>{msg("取消")}</Button>
+              )}
+              <Button
+                variant={revert ? "destructive" : "outline"}
+                disabled={busy || revert && (!revertNote.trim() || item.state === "approved" && !confirmedNotDisbursed)}
+                onClick={() => revert ? void revertDecision() : setRevert(true)}
+              >{msg(revert ? "确认回退" : "回退审批")}</Button>
+            </>
+          ) : item.state === "submitted" && (
+            <>
+              <Button variant="outline" data-action="reject" disabled={busy} onClick={() => void decide("rejected")}>{msg("驳回")}</Button>
+              <Button disabled={busy || detail.isPending || detail.isError || !risk || risk.status === "unavailable" || risk.status !== "adequate" && (!risk.token || riskAck !== risk.token)} onClick={() => void decide("approved")}>{msg("批准")}</Button>
+            </>
+          )}
+        </div>
+      )}
+    >
+      {revert ? (
+        <div className="review-detail">
+        <div className="review-detail-heading">
+          <div><strong>{payload.pool_name || item.title}</strong><span>{payload.public_id || item.reference}</span></div>
+        </div>
+        <dl className="review-detail-facts rv-loan-amounts">
+          <div><dt>{msg("本金")}</dt><dd>{formatMinor(payload.principal_minor)} <small>ISK</small></dd></div>
+          {Number.isSafeInteger(payload.interest_minor) && (
+            <div><dt>{msg("利息")}</dt><dd>{formatMinor(payload.interest_minor)} <small>ISK</small></dd></div>
+          )}
+          <div className="is-award">
+            <dt>{payload.requested_due_at && !payload.first_due_at ? msg("预计总应还") : msg("总应还")}</dt>
+            <dd>{formatMinor(payload.total_due_minor)} <small>ISK</small></dd>
+          </div>
+        </dl>
       {revert && <div className="approval-risk"><label>{msg("回退原因")}<FormTextArea value={revertNote} onChange={e => setRevertNote(e.target.value)} required /></label>{item.state === "approved" && <FormChoice type="checkbox" checked={confirmedNotDisbursed} onChange={(isChecked) => setConfirmedNotDisbursed(isChecked)}>{msg("已在游戏中核对：未放款，且相关合同已撤销")}</FormChoice>}</div>}
       {message && <p role="alert">{message}</p>}
-      </div>
+        </div>
+      ) : (
+        <ReviewSplit
+          summary={<>
+        <div className="review-detail-heading">
+          <div><strong>{payload.pool_name || item.title}</strong><span>{payload.public_id || item.reference}</span></div>
+        </div>
+        <dl className="review-detail-facts rv-loan-amounts">
+          <div><dt>{msg("本金")}</dt><dd>{formatMinor(payload.principal_minor)} <small>ISK</small></dd></div>
+          {Number.isSafeInteger(payload.interest_minor) && (
+            <div><dt>{msg("利息")}</dt><dd>{formatMinor(payload.interest_minor)} <small>ISK</small></dd></div>
+          )}
+          <div className="is-award">
+            <dt>{payload.requested_due_at && !payload.first_due_at ? msg("预计总应还") : msg("总应还")}</dt>
+            <dd>{formatMinor(payload.total_due_minor)} <small>ISK</small></dd>
+          </div>
+        </dl>
+      {item.state === "submitted" && (detail.isPending ? <p role="status">{msg("正在读取还款风险")}</p> : detail.isError ? <div role="alert"><p>{msg("还款风险读取失败，请重试。")}</p><Button variant="outline" onClick={() => void detail.refetch()}>{msg("重试")}</Button></div> : risk?.status === "unavailable" || !risk ? <p role="alert">{msg("信用评估暂不可用，请等待更新后审批。")}</p> : risk.status !== "adequate" && <div className="approval-risk" role="status"><p>{risk.status === "insufficient" ? msg("预计还款能力不足，请核对风险后决定。") : msg("还款能力数据不足，请核对风险后决定。")}</p>{risk.status === "insufficient" && <><p>{msg("截至第 {0} 天预计应还：{1}", risk.days, formatMinor(risk.total_due_minor))}</p><p>{msg("预计还款能力：{0}", formatMinor(risk.estimated_capacity_minor))}</p></>}<FormChoice type="checkbox" checked={!!risk.token && riskAck === risk.token} onChange={(isChecked) => setRiskAck(isChecked ? risk.token ?? "" : "")}> {msg("已了解还款风险")}</FormChoice></div>)}
+            {message && <p role="alert">{message}</p>}
+          </>}
+          history={[{ label: msg("提交申请"), at: payload.created_at }, { label: statusLabel(item) }]}
+          tabs={[
+            { id: "terms", icon: ClipboardCheck, label: msg("还款安排"), content: (
+              <div className="review-detail">
+                <RepaymentSummary item={payload} review />
+                {(detail.data?.installments ?? []).map(part => (
+                  <div key={part.id} className="rv-line">
+                    <time dateTime={part.due_at}>{date(part.due_at)}</time>
+                    <strong>{formatMinor(part.principal_minor + part.interest_minor)} ISK</strong>
+                  </div>
+                ))}
+              </div>
+            ) },
+            ...(detail.data?.security || detail.data?.guarantees?.length || detail.data?.collateral?.length ? [{
+              id: "security", icon: Layers3, label: msg("担保与抵押"), content: (
+                <>
+                  {detail.data.security && <>
+                    <div className="rv-line">{msg("所需担保")}<strong>{formatMinor(detail.data.security.required_minor)} ISK</strong></div>
+                    <div className="rv-line">{msg("已覆盖")}<strong>{formatMinor(detail.data.security.effective_minor)} ISK</strong></div>
+                  </>}
+                  {detail.data.guarantees?.map(g => (
+                    <div key={g.id} className="rv-line">
+                      <span>{msg("担保人")} · {g.guarantor_character_name || g.guarantor_character_id || "—"}</span>
+                      <strong>{formatMinor(g.amount_minor)} ISK</strong>
+                    </div>
+                  ))}
+                  {detail.data.collateral?.map(c => (
+                    <div key={c.id} className="rv-line">
+                      <span>{msg("抵押合同")} #{c.contract_id}</span>
+                      <strong>{formatMinor(c.covered_minor)} ISK</strong>
+                    </div>
+                  ))}
+                </>
+              ),
+            }] : []),
+          ]}
+        />
+      )}
     </ReviewDialog>
   );
 }
@@ -986,7 +1085,7 @@ function WelfareDetail({
   });
   if (!q.data || q.isError)
     return (
-      <Modal title={msg("审批详情")} close={close}>
+      <Modal className="rv-loading" title={msg("审批详情")} close={close}>
         {q.isError ? (
           <p role="alert">
             {q.error.message}
@@ -1021,6 +1120,7 @@ function WelfareDetail({
 type ApprovalCells = {
   key: string;
   batch?: boolean;
+  routine?: boolean;
   select?: ReactNode;
   title: ReactNode;
   applicant: ReactNode;
@@ -1075,7 +1175,7 @@ function ApprovalRows({
         compact={compact}
         label={
           key === "time"
-            ? tab === "history" ? msg("处理时间") : msg("申请时间")
+            ? tab === "history" ? msg("处理时间") : member ? msg("提交时间") : msg("申请时间")
             : member ? msg("申请内容") : msg("类型与编号")
         }
         hint={msg("切换排序")}
@@ -1101,7 +1201,7 @@ function ApprovalRows({
       className: member ? "approval-title" : undefined,
       cell: (r) => r.title,
     },
-    { id: "applicant", label: msg("申请人"), cell: (r) => r.applicant },
+    { id: "applicant", label: msg("申请人"), className: "approval-applicant", cell: (r) => r.applicant },
   );
   if (!member)
     columns.push({
@@ -1110,13 +1210,26 @@ function ApprovalRows({
       className: "approval-title",
       cell: (r) => r.project,
     });
+  const timeColumn: GridColumn<ApprovalCells> = {
+    id: "time", label: sortButton("time"), className: "approval-time", sort: order("time"), cell: (r) => r.time,
+  };
+  const statusColumn: GridColumn<ApprovalCells> = {
+    id: "status", label: msg("状态"), className: "approval-state", align: member ? "center" : undefined, cell: (r) => r.status,
+  };
   columns.push(
-    { id: "amount", label: msg("金额与物品"), cell: (r) => r.amount },
-    { id: "status", label: msg("状态"), cell: (r) => r.status },
-    { id: "time", label: sortButton("time"), sort: order("time"), cell: (r) => r.time },
+    {
+      id: "amount",
+      label: member ? msg("金额 / 物品") : msg("金额与物品"),
+      className: "approval-amount",
+      align: member ? "right" : undefined,
+      cell: (r) => r.amount,
+    },
+    ...(member ? [timeColumn, statusColumn] : [statusColumn, timeColumn]),
     {
       id: "open",
-      label: <span className="sr-only">{msg("查看")}</span>,
+      className: "approval-action",
+      label: member ? msg("操作") : <span className="sr-only">{msg("查看")}</span>,
+      align: member ? "right" : undefined,
       cell: (r) => r.open,
     },
   );
@@ -1128,22 +1241,7 @@ function ApprovalRows({
       member,
       batch,
       selectable: fulfillment,
-      mainAccount:
-        items
-          .filter((item) =>
-            (batch.entries ?? []).some(
-              (entry) =>
-                entry.source === item.source && entry.source_id === item.id,
-            ),
-          )
-          .map((item) => item.applicant || item.recipient)
-          .find(Boolean) ||
-        (batch.account_id &&
-          items.find(
-            (item) => item.account_id === batch.account_id && item.applicant,
-          )?.applicant) ||
-        batch.recipient_names?.find((name) => name.trim()) ||
-        "—",
+      mainAccount: settlementApplicant(batch, items) || "—",
       onOpen: () => openBatch(batch.id),
     }),
   );
@@ -1151,8 +1249,12 @@ function ApprovalRows({
     const key = `${item.source}:${item.id}`;
     const type = typeLabel(item);
     const show = () => open(item);
+    const applicant = item.applicant?.trim() || "—";
+    const historyAction = tab === "history" && item.action ? actionLabels[item.action] || msg("已处理") : "";
+    const canReview = tab === "pending" && item.actions.some((a) => ["approve", "reject", "approve_cancel", "reject_cancel"].includes(a));
     rows.push({
       key,
+      routine: tab === "pending" && item.state === "submitted",
       select: fulfillment && (
         <FormChoice
           className="approval-row-check mn-row-choice"
@@ -1167,45 +1269,50 @@ function ApprovalRows({
         />
       ),
       title: member ? (
-        <div className="mt-request">
-          <ClipboardCheck size={20} aria-hidden="true" />
-          <button type="button" className="op-record-title" data-grid-action="open" onClick={show}>
-            <strong>{item.title || type}</strong>
-            <small>
-              {type} · #{item.id}
-            </small>
-          </button>
-        </div>
+        <RequestTitle
+          item={item}
+          type={item.source === "loan" ? msg("贷款申请") : item.kind === "solo" ? msg("PVP 补损") : type}
+          id={item.id}
+          subject={item.title === type ? "" : item.title}
+          open={show}
+        />
       ) : (
         <>
           <strong>{type}</strong>
           <small>#{item.id}</small>
         </>
       ),
-      applicant: (
-        <>
-          <strong>{item.applicant || item.recipient || "—"}</strong>
-          {item.applicant && item.applicant !== item.recipient && (
-            <small>{item.recipient}</small>
-          )}
-        </>
-      ),
+      applicant: <strong title={applicant}>{applicant}</strong>,
       project: item.title || type,
-      amount: <ApprovalValue item={item} />,
-      status: (
+      amount: <ApprovalValue item={item} member={member} />,
+      status: member ? (
+        <RequestStatus
+          label={statusLabel(item)}
+          extra={historyAction}
+          tone={tab === "exceptions" || ["rejected", "defaulted"].includes(item.state) ? "rose"
+            : ["cancelled", "withdrawn"].includes(item.state) ? "plain"
+            : tab === "history" ? "mint" : tab === "fulfillment" ? "blue" : "gold"}
+        />
+      ) : (
         <>
           <span
             className={`approval-status ${tab === "exceptions" ? "exception" : ""}`}
           >
             {statusLabel(item)}
           </span>
-          {tab === "history" && item.action && (
-            <small>{actionLabels[item.action] || msg("已处理")}</small>
-          )}
+          {historyAction && <small>{historyAction}</small>}
         </>
       ),
-      time: <time dateTime={item.time}>{date(item.time)}</time>,
-      open: (
+      time: member ? <RequestTime value={item.time} /> : <time dateTime={item.time}>{date(item.time)}</time>,
+      open: member ? (
+        <RequestAction
+          label={canReview ? `${msg("审批")} ${type} #${item.id}` : msg("查看 {0} #{1}", type, item.id)}
+          open={show}
+          preload={() => preloadDetail(item.source)}
+        >
+          {canReview ? msg("审批") : msg("查看")}
+        </RequestAction>
+      ) : (
         <IconAction
           data-grid-action="more"
           label={msg("查看 {0} #{1}", type, item.id)}
@@ -1235,14 +1342,13 @@ function ApprovalRows({
         </div>
       }
       mobileRow={(r) => (
-        <div className="op-approval-row" data-select={fulfillment}>
+        <div className="op-approval-row" data-select={fulfillment} data-routine={!!r.routine}>
           {fulfillment && <div className="op-check">{r.select}</div>}
           <div className="op-subject">{r.title}</div>
           <div className="op-applicant">{r.applicant}</div>
           <div className="op-amount">{r.amount}</div>
           <div className="op-status">{r.status}</div>
           <div className="op-time">{r.time}</div>
-          <div className="op-open">{r.open}</div>
         </div>
       )}
     />
@@ -1269,20 +1375,15 @@ function SettlementTableRow({
     </span>
   );
   const count = msg("{0} 条审批记录", String(batch.total_count));
+  const items = batch.items.length ? msg("物品 {0} 类", String(batch.items.length)) : "";
+  const progressText = `${batch.completed_count}/${batch.total_count}` +
+    (batch.failed_count ? " · " + msg("失败 {0} 项", String(batch.failed_count)) : "");
   return {
     key: "batch:" + batch.id,
     batch: true,
-    select: selectable && glyph,
+    select: selectable && !member && glyph,
     title: member ? (
-      <div className="mt-request">
-        {!selectable && <Layers3 size={20} aria-hidden="true" />}
-        <button type="button" className="op-record-title" data-grid-action="open" onClick={onOpen}>
-          <strong>
-            {msg("批量结算")} #{batch.id}
-          </strong>
-          <small>{count}</small>
-        </button>
-      </div>
+      <RequestTitle type={msg("批量结算")} id={batch.id} subject={count} open={onOpen} />
     ) : (
       <>
         {!selectable && glyph}
@@ -1290,32 +1391,37 @@ function SettlementTableRow({
         <small>#{batch.id}</small>
       </>
     ),
-    applicant: <strong>{mainAccount}</strong>,
+    applicant: <strong title={mainAccount}>{mainAccount}</strong>,
     project: count,
-    amount: (
+    amount: member ? (
+      <RequestValue cash={batch.isk_minor} parts={[amount ? amount + " ISK" : "", items]} />
+    ) : (
       <div className="approval-value">
         {amount && <strong>{amount} ISK</strong>}
         {batch.items.length > 0 && (
           <small className={!amount ? "approval-physical-primary" : undefined}>
-            {msg("物品 {0} 类", String(batch.items.length))}
+            {items}
           </small>
         )}
         {!amount && batch.items.length === 0 && "—"}
       </div>
     ),
-    status: (
+    status: member ? (
+      <RequestStatus
+        label={settlementStatusLabel(batch)}
+        extra={progressText}
+        tone={batch.failed_count || batch.state === "failed" ? "rose" : batch.state === "completed" ? "mint" : "blue"}
+      />
+    ) : (
       <>
         <span className="approval-status">{settlementStatusLabel(batch)}</span>
-        <small>
-          {batch.completed_count}/{batch.total_count}
-          {batch.failed_count
-            ? ` · ${msg("失败 {0} 项", String(batch.failed_count))}`
-            : ""}
-        </small>
+        <small>{progressText}</small>
       </>
     ),
-    time: <time dateTime={batch.created_at}>{date(batch.created_at)}</time>,
-    open: (
+    time: member ? <RequestTime value={batch.created_at} /> : <time dateTime={batch.created_at}>{date(batch.created_at)}</time>,
+    open: member ? (
+      <RequestAction label={msg("查看批量结算")} open={onOpen}>{msg("查看")}</RequestAction>
+    ) : (
       <IconAction data-grid-action="more" label={msg("查看批量结算")} onClick={onOpen}>
         <ChevronRight size={18} />
       </IconAction>
@@ -1356,11 +1462,15 @@ function BatchCopyField({ label, value }: { label: string; value: string }) {
 
 function SettlementDetail({
   id,
+  listedBatch,
+  items,
   user,
   close,
   retry,
 }: {
   id: string;
+  listedBatch?: settlement.SettlementBatch;
+  items: QueueItem[];
   user: string;
   close: () => void;
   retry: (id: string) => Promise<void>;
@@ -1372,7 +1482,7 @@ function SettlementDetail({
   });
   if (q.isError || !q.data) {
     return (
-      <Modal title={msg("批量结算")} close={close} size="compact">
+      <Modal className="rv-loading" title={msg("批量结算")} close={close} size="compact">
         {q.isError ? (
           <p role="alert">
             {q.error.message}
@@ -1388,26 +1498,52 @@ function SettlementDetail({
   const amount = batch.isk_minor > 0 ? String(Math.floor(batch.isk_minor / 100)) : "";
   const recipients = batch.recipient_names?.join(", ") || "—";
   return (
-    <ReviewDialog title={msg("批量结算")} close={close} className="rv-settlement"
-      record={{ kind: msg("批量结算"), number: batch.id, state: batch.state, status: settlementStatusLabel(batch) }}>
-      <div className="approval-settlement-detail review-detail">
-        <div className="review-detail-heading">
-          <div><strong>{msg("批量结算")}</strong><span>{batch.settlement_reference || `#${batch.id}`}</span></div>
-          <span className="approval-status">{settlementStatusLabel(batch)}</span>
-        </div>
-        <div className="approval-settlement-copy-grid">
-          <BatchCopyField label={msg("合同接收角色")} value={recipients} />
-          <BatchCopyField label={msg("支付金额 / ISK")} value={amount} />
-          <BatchCopyField label={msg("合同结算 ID")} value={settlementContractTitle(batch.settlement_reference || "")} />
-        </div>
-        <div className="approval-settlement-summary">
-          {batch.contract_id && (batch.state === "completed" || batch.delivery_status === "awaiting_acceptance") && <span>{msg("游戏合同 ID")} <strong>{String(batch.contract_id)}</strong></span>}
-          <span>{msg("审批记录")} <strong>{batch.completed_count}/{batch.total_count}</strong></span>
-          {batch.items.length > 0 && <span>{msg("物品 {0} 类", String(batch.items.length))}</span>}
-        </div>
-        {batch.items.length > 0 && (
-          <details open>
-            <summary>{msg("物品明细")}</summary>
+    <ReviewDialog
+      title={msg("批量结算")}
+      section="settlement"
+      split
+      close={close}
+      className="rv-settlement"
+      record={{
+        kind: msg("批量结算"), number: batch.id, state: batch.state, status: settlementStatusLabel(batch),
+        applicant: settlementApplicant(batch, items) || (listedBatch && settlementApplicant(listedBatch, items)),
+        submittedAt: batch.created_at,
+      }}
+      footer={(batch.state === "partial" || batch.state === "failed") && (
+        <Button variant="outline" onClick={() => void retry(batch.id)}>{msg("重试")}</Button>
+      )}
+    >
+      <ReviewSplit
+        summary={<>
+          <strong>{batch.settlement_reference || `#${batch.id}`}</strong>
+          <dl className="review-detail-facts">
+            <div><dt>{msg("审批记录")}</dt><dd>{batch.completed_count}/{batch.total_count}</dd></div>
+            {batch.failed_count > 0 && <div className="rv-failed"><dt>{msg("失败")}</dt><dd>{batch.failed_count}</dd></div>}
+            {batch.items.length > 0 && <div><dt>{msg("物品明细")}</dt><dd>{msg("物品 {0} 类", String(batch.items.length))}</dd></div>}
+            {batch.isk_minor > 0 && <div className="is-award"><dt>{msg("支付金额")}</dt><dd>{formatMinor(batch.isk_minor)} <small>ISK</small></dd></div>}
+          </dl>
+          {batch.total_count > 0 && <progress className="rv-batch-progress" aria-label={msg("审批记录")} value={batch.completed_count} max={batch.total_count} />}
+          {batch.note && <p>{batch.note}</p>}
+        </>}
+        history={[
+          { label: msg("合并发放"), at: batch.created_at },
+          { label: settlementStatusLabel(batch), at: batch.finished_at },
+        ]}
+        tabs={[
+          { id: "contract", icon: ClipboardCheck, label: msg("发放合同"), content: (
+            <div className="approval-settlement-detail">
+              <div className="rv-line"><strong>{msg("合同状态")}</strong><span className="approval-status">{settlementStatusLabel(batch)}</span></div>
+              {batch.contract_id && (batch.state === "completed" || batch.delivery_status === "awaiting_acceptance") && (
+                <div className="rv-line">{msg("游戏合同 ID")}<strong>{String(batch.contract_id)}</strong></div>
+              )}
+              <div className="approval-settlement-copy-grid">
+                <BatchCopyField label={msg("合同接收角色")} value={recipients === "—" ? "" : recipients} />
+                {amount && <BatchCopyField label={msg("支付金额 / ISK")} value={amount} />}
+                <BatchCopyField label={msg("合同结算 ID")} value={settlementContractTitle(batch.settlement_reference || "")} />
+              </div>
+            </div>
+          ) },
+          ...(batch.items.length ? [{ id: "items", label: msg("发放清单"), icon: PackageCheck, content: (
             <ul className="approval-settlement-items">
               {batch.items.map((item) => (
                 <li key={`${item.type_id}:${item.quantity}`}>
@@ -1417,12 +1553,19 @@ function SettlementDetail({
                 </li>
               ))}
             </ul>
-          </details>
-        )}
-        {(batch.state === "partial" || batch.state === "failed") && (
-          <Button variant="outline" onClick={() => void retry(batch.id)}>{msg("重试")}</Button>
-        )}
-      </div>
+          ) }] : []),
+          ...(q.data.items.length ? [{ id: "sources", label: msg("关联单据"), icon: Layers3, content: (
+            <div>
+              {q.data.items.map(row => (
+                <div key={row.id} className="rv-line">
+                  <span>{row.source === "exchange" ? msg("兑换") : msg("福利")} #{row.source_id}</span>
+                  <strong>{msg(({ pending: "待处理", processing: "处理中", completed: "已完成", failed: "失败" })[row.state])}</strong>
+                </div>
+              ))}
+            </div>
+          ) }] : []),
+        ]}
+      />
     </ReviewDialog>
   );
 }
@@ -1430,7 +1573,7 @@ function SettlementDetail({
 const formatMinor = (value: number) =>
   (value / 100).toLocaleString(getLocale(), { maximumFractionDigits: 2 });
 
-function ApprovalValue({ item }: { item: QueueItem }) {
+function ApprovalValue({ item, member }: { item: QueueItem; member: boolean }) {
   const lossAmount = lossQueueAmount(item);
   const rewards = queueRewardSummary(item);
   const welfarePayload = item.source === "welfare"
@@ -1451,6 +1594,19 @@ function ApprovalValue({ item }: { item: QueueItem }) {
     item.unit === "coin"
       ? item.amount_minor
       : rewards.coinsMinor;
+  if (member && (cash > 0 || coins > 0 || rewards.physical)) {
+    return (
+      <RequestValue
+        cash={cash}
+        estimate={lossAmount?.label === "quote" ? msg("核价金额") : capitalEstimate !== null ? msg("预计补贴") : undefined}
+        parts={[
+          cash > 0 ? formatMinor(cash) + " ISK" : "",
+          coins > 0 ? formatMinor(coins) + " " + msg("果壳币") : "",
+          rewards.physical,
+        ]}
+      />
+    );
+  }
   return (
     <div className="approval-value">
       {cash > 0 && (

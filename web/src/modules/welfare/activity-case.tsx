@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { ReviewContext } from "@/components/review-context";
 import { FileClock, Gift, Paperclip } from "lucide-react";
 import { RewardSummary } from "@/components/reward-summary";
 import { msg } from "@/lib/i18n";
@@ -6,7 +7,7 @@ import * as api from "./api";
 import { FulfillmentSummary } from "./fulfillment-summary";
 import "./activity-dialog.css";
 
-function ActivityScreenshot({ id, number }: { id: string; number: number }) {
+export function ActivityScreenshot({ id, number }: { id: string; number: number }) {
   const [failed, setFailed] = useState(false);
   const src = `/api/v1/welfare/cases/${id}/images/${number}`;
   const label = msg("活动截图 {0}", number);
@@ -45,6 +46,7 @@ export function ActivityCaseContent({
   error,
   compact,
 }: Props) {
+  const review = useContext(ReviewContext);
   const d = item.detail;
   const count = d.image_count ?? 0;
   const contract =
@@ -93,19 +95,21 @@ export function ActivityCaseContent({
         <h3>
           <Gift size={18} aria-hidden="true" />
           {api.caseLabel(item)}
-          {compact && <small>#{item.id}</small>}
+          {compact && !review && <small>#{item.id}</small>}
         </h3>
-        <div className="act-kv">
-          <span>{msg("领取角色")}</span>
-          <b>{d.character_name || "—"}</b>
-        </div>
-        {!compact && (
+        {!review && (
+          <div className="act-kv">
+            <span>{msg("领取角色")}</span>
+            <b>{d.character_name || "—"}</b>
+          </div>
+        )}
+        {!compact && !review && (
           <div className="act-kv">
             <span>{msg("提交时间")}</span>
             <time dateTime={item.created_at}>{api.date(item.created_at)}</time>
           </div>
         )}
-        <RewardSummary rewards={d.rewards} compact />
+        <RewardSummary rewards={d.rewards} compact={!review} />
       </section>
       {materials &&
         (compact ? (
@@ -131,7 +135,17 @@ export function ActivityCaseContent({
         </p>
       )}
       <FulfillmentSummary item={item} user={user} manage={manage} />
-      {!compact && history.length > 0 && (
+      {!compact && history.length > 0 && (review ? (
+        <details>
+          <summary>{msg("处理记录")}</summary>
+          {history.map((entry, i) => (
+            <div className="welfare-audit" key={i}>
+              <time dateTime={entry.created_at}>{api.date(entry.created_at)}</time>
+              <p>{entry.note || msg("提交申请")}</p>
+            </div>
+          ))}
+        </details>
+      ) : (
         <section>
           <h3>
             <FileClock size={16} />
@@ -146,7 +160,7 @@ export function ActivityCaseContent({
             </div>
           ))}
         </section>
-      )}
+      ))}
       {error && <p role="alert">{error}</p>}
     </div>
   );

@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext, type ReactNode } from "react";
 
 export type ReviewInfo = {
   kind: string;
@@ -6,9 +6,12 @@ export type ReviewInfo = {
   state: string;
   status: string;
   applicant?: string;
+  recipient?: string;
+  submittedAt?: string;
   position?: number;
   total?: number;
   step?: (offset: -1 | 1) => void;
 };
 
 export const ReviewContext = createContext<ReviewInfo | null>(null);
+export const ReviewAside = createContext<ReactNode>(null);

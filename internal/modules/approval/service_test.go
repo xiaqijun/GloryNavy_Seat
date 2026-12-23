@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"glorynavy.local/seat/internal/modules/approval/internal/store"
 	"glorynavy.local/seat/internal/platform/reviewqueue"
+	"strings"
 	"testing"
 	"time"
 )
@@ -378,8 +379,43 @@ func TestNameProjectionFailureDoesNotHideQueue(t *testing.T) {
 		}},
 	}
 	result, err := s.List(context.Background(), "manager", reviewqueue.Filter{View: "pending"}, "")
-	if err != nil || len(result.Items) != 1 || result.Counts["pending"] != 1 || result.Items[0].Applicant != "recipient-1" {
+	if err != nil || len(result.Items) != 1 || result.Counts["pending"] != 1 || result.Items[0].Applicant != "" || result.Items[0].Recipient != "recipient-1" {
 		t.Fatalf("name projection failure hid queue: result=%+v err=%v", result, err)
+	}
+}
+
+func TestIndexedApplicantOnlyUsesAccountNickname(t *testing.T) {
+	for _, nickname := range []string{"  北辰  ", "", "  ", "Pilot A"} {
+		s := &Service{
+			UseIndex: true,
+			index: dualReadIndex{page: store.Result{
+				Items: []reviewqueue.Item{
+					{Source: "welfare", ID: 1, Account: "a", Applicant: "Old name", Recipient: "Pilot A"},
+					{Source: "welfare", ID: 2, Account: "a", Recipient: "Pilot B"},
+				},
+			}},
+			Sources: []reviewqueue.Source{{
+				ID: "welfare", IndexOnly: true,
+				Access: func(context.Context, string) (reviewqueue.Access, error) {
+					return reviewqueue.Access{Allowed: true}, nil
+				},
+			}},
+			Names: func(_ context.Context, ids []string) (map[string]string, error) {
+				if len(ids) != 1 || ids[0] != "a" {
+					t.Fatalf("unexpected account IDs: %v", ids)
+				}
+				return map[string]string{"a": nickname}, nil
+			},
+		}
+		result, err := s.List(t.Context(), "manager", reviewqueue.Filter{View: "pending"}, "")
+		if err != nil || len(result.Items) != 2 {
+			t.Fatalf("indexed list: %+v err=%v", result, err)
+		}
+		for i, pilot := range []string{"Pilot A", "Pilot B"} {
+			if result.Items[i].Applicant != strings.TrimSpace(nickname) || result.Items[i].Recipient != pilot {
+				t.Fatalf("nickname %q: %+v", nickname, result.Items[i])
+			}
+		}
 	}
 }
 

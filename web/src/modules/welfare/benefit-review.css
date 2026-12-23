@@ -1,0 +1,118 @@
+.rv-review.rv-split {
+  & :is(.benefit-summary, .benefit-proof, .benefit-delivery, .benefit-fit, .benefit-skills, .benefit-purchase) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  & .benefit-summary h3 :is(img, .eve-image) {
+    width: 54px;
+    height: 54px;
+    flex: none;
+    object-fit: contain;
+  }
+  & .benefit-summary .growth-reward-summary {
+    margin: 0;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    font-size: inherit;
+  }
+  & .benefit-summary .growth-reward-summary > div {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    min-height: 34px;
+  }
+  & .benefit-summary .growth-reward-summary b { color: var(--primary); }
+  & .benefit-summary .welfare-approval-fields { margin: 0; }
+  & .benefit-summary [role="alert"] { color: var(--destructive); }
+  & :is(.benefit-amount, .benefit-purchase > div:first-child, .benefit-skills > div, .benefit-fit > div:first-child) {
+    display: flex;
+    gap: 6px 12px;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    color: var(--muted);
+  }
+  & .benefit-amount strong {
+    color: var(--primary);
+    font-size: clamp(18px, 1.25vw, 21px);
+    font-weight: 600;
+  }
+  & .benefit-purchase strong, & .benefit-fit strong { color: var(--foreground); }
+  & .benefit-purchase .welfare-capital-purchase { padding: 0; margin: 0; }
+  & .benefit-purchase .welfare-contract-items { max-height: none; overflow: visible; }
+  & .benefit-proof p { margin: 0; white-space: pre-wrap; }
+  & .benefit-images {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    gap: 10px;
+  }
+  & .benefit-images a { display: grid; place-items: center; cursor: zoom-in; }
+  & .benefit-images img { display: block; width: 100%; max-height: 330px; object-fit: contain; }
+  & .benefit-delivery .welfare-loss-contract { margin: 0; padding: 0; border: none; }
+  & .benefit-delivery .welfare-contract-handoff { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  & .benefit-delivery .welfare-contract-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    min-height: 54px;
+    border-bottom: 1px solid var(--rv-rule);
+  }
+  & .benefit-delivery .welfare-contract-copy label {
+    display: grid;
+    align-items: center;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    min-width: 0;
+  }
+  & .benefit-delivery .welfare-contract-copy input {
+    min-width: 0;
+    padding: 0;
+    text-align: end;
+    font: inherit;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: var(--foreground);
+  }
+  & .benefit-delivery .welfare-contract-copy button { border-color: transparent; background: transparent; }
+  & .benefit-fit + .benefit-fit { margin-top: 20px; }
+  & .benefit-loadout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  & .benefit-loadout > :is(.loss-rack, .eve-image, img) {
+    width: min(224px, 100%);
+    margin-inline: auto;
+    justify-self: center;
+  }
+  & .benefit-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+  & .benefit-table :is(th, td) {
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--rv-rule);
+    text-align: end;
+    font-weight: 500;
+  }
+  & .benefit-table th:first-child { text-align: start; }
+  & .benefit-table th[scope="row"] > span { display: flex; align-items: center; gap: 8px; }
+  & .benefit-table :is(img, .eve-image) { width: 25px; height: 25px; flex: none; }
+  & .benefit-table th[scope="rowgroup"] { background: var(--rv-tint); padding-block: 5px; }
+  & .benefit-table thead, & .benefit-table th[scope="rowgroup"] { color: var(--muted); }
+  & .benefit-skills [data-passed="true"] { color: var(--primary); }
+  & .benefit-skills [data-short="true"] { color: var(--destructive); }
+  & .benefit-level { display: inline-flex; gap: 2px; margin-inline-end: 8px; }
+  & .benefit-level i { width: 5px; height: 10px; border-radius: 1px; background: var(--border); }
+  & .benefit-level i[data-on="true"] { background: var(--primary); }
+  @media (max-width: 480px) {
+    & .benefit-level { display: none; }
+    & .benefit-delivery .welfare-contract-copy label { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    & .benefit-delivery .welfare-contract-copy input { text-align: start; }
+  }
+}

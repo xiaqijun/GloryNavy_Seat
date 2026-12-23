@@ -694,21 +694,20 @@ for (const language of ["zh-CN", "en"]) {
     page,
   }) => {
     const ctl = await setup(page, language, true);
-    await page
-      .getByRole("button", { name: en ? "Approve" : "批准", exact: true })
-      .click();
     await expect(page.getByRole("dialog")).toContainText("1.25B ISK");
     await page
       .getByLabel(en ? "Action note" : "处理说明", { exact: true })
       .fill("Reviewed purchase");
     await page
-      .getByRole("button", { name: en ? "Confirm" : "确认", exact: true })
+      .getByRole("button", { name: en ? "Approve" : "批准", exact: true })
       .click();
     await expect.poll(() => ctl.commands.length).toBe(1);
     expect(ctl.commands[0]).toMatchObject({
       action: "approve",
       id: "99",
       version: "1",
+      note: "Reviewed purchase",
+      detail: { base_minor: 1000000000000 },
     });
   });
   test(`${language} approval displays the saved purchase and all its items`, async ({

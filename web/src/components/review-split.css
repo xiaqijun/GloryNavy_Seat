@@ -1,0 +1,189 @@
+/* Only the approval center opts in. Keep source forms and confirmation dialogs compact. */
+.ui-modal.rv-dialog.rv-review.rv-split,
+[data-live-member] .ui-modal.rv-dialog.rv-review.rv-split {
+  --dialog-width: 960px;
+  --rv-rule: color-mix(in srgb, var(--border) 80%, transparent);
+  --rv-gutter: 24px;
+  --rv-accent: var(--option-ink, var(--primary));
+  --overlay-padding: var(--rv-gutter);
+  font-variant-numeric: tabular-nums;
+  & > .ui-modal-header {
+    min-height: 72px;
+    padding-inline: var(--rv-gutter);
+    border-bottom: 1px solid var(--rv-rule);
+  }
+  & > .ui-modal-header h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  & > .ui-modal-header .rv-status { margin-inline-start: 4px; }
+  & > .ui-modal-footer > button:last-child { margin-inline-start: auto; }
+  & > .ui-modal-body { display: block; overflow: auto; min-height: 0; padding: 0; }
+  & > .ui-modal-footer {
+    min-height: 72px;
+    padding: 12px var(--rv-gutter);
+    border-top: 1px solid var(--rv-rule);
+  }
+  & .rv-columns {
+    display: grid;
+    grid-template-columns: minmax(314px,40%) minmax(0,1fr);
+    height: clamp(260px, calc(100dvh - 220px), 522px);
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  & .rv-aside, & .rv-tab-panel, & .rv-tab-list {
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+    overscroll-behavior: contain;
+    min-height: 0;
+    min-width: 0;
+    &::-webkit-scrollbar { width: 4px; height: 4px; }
+    &::-webkit-scrollbar-thumb { border-radius: 4px; background: var(--muted); }
+  }
+  & .rv-aside {
+    padding: 0 20px;
+    border-inline-end: 1px solid var(--rv-rule);
+  }
+  & .rv-aside > .rv-identity {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 14px 0;
+    background: transparent;
+    border-bottom: 1px solid var(--rv-rule);
+  }
+  & .rv-aside .rv-identity > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    grid-column: auto;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+  & .rv-aside .rv-identity dt { display: flex; align-items: center; gap: 6px; font-size: 13px; flex: none; }
+  & .rv-aside .rv-identity dt svg { width: 14px; height: 14px; }
+  & .rv-aside .rv-identity dd { font-size: 14px; text-align: end; }
+  & .rv-aside .rv-identity time { font-size: 13px; }
+  & .rv-summary, & .rv-steps { padding-block: 16px; display: grid; min-width: 0; gap: 12px; }
+  & .rv-summary { grid-template-columns: minmax(0,1fr); }
+  & .rv-summary > strong { font-size: 17px; }
+  & .rv-summary :is(p,h3,dl), & .rv-steps :is(h3,ol) { margin: 0; }
+  & .rv-summary :is(.review-detail-facts,.rv-pricing) { border: none; padding: 0; }
+  & .rv-summary .is-award, & .rv-summary .rv-amount {
+    padding-top: 12px;
+    border-top: 1px dashed var(--rv-rule);
+  }
+  & .rv-summary .is-award dd, & .rv-summary .rv-amount dd {
+    font-size: clamp(18px, 1.4vw, 22px);
+    color: var(--rv-accent);
+    overflow-wrap: anywhere;
+  }
+  & .rv-summary small { color: var(--muted); font-size: 13px; }
+  & .rv-steps { border-top: 1px solid var(--rv-rule); }
+  & .rv-steps h3, & .rv-summary h3 {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  & .rv-steps h3 svg { color: var(--muted); }
+  & .rv-steps ol { list-style: none; padding: 0; }
+  & .rv-steps li {
+    display: flex;
+    position: relative;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0 6px 25px;
+    align-items: baseline;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  & .rv-steps li::before {
+    content: "";
+    position: absolute;
+    inset: 12px auto auto 5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  & .rv-steps li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset: 22px auto -10px 8px;
+    border-left: 1px solid var(--rv-rule);
+  }
+  & .rv-steps li:last-child { color: var(--rv-accent); }
+  & .rv-steps li:last-child::before { background: currentColor; }
+  & .rv-steps li time { flex: none; color: var(--muted); font-size: 12px; }
+  & .rv-tabs { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  & .rv-tab-list {
+    flex: none;
+    display: flex;
+    gap: 20px;
+    padding-inline: var(--rv-gutter);
+    box-shadow: inset 0 -1px var(--rv-rule);
+  }
+  & .rv-tab-list button {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: 7px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    min-height: 58px;
+    font: inherit;
+    color: var(--muted);
+    padding: 0;
+    cursor: pointer;
+  }
+  & .rv-tab-list button:hover { color: var(--foreground); }
+  & .rv-tab-list button[data-state="active"] {
+    color: var(--rv-accent);
+    box-shadow: inset 0 -2px currentColor;
+  }
+  & .rv-tab-panel { flex: 1; padding: 16px var(--rv-gutter); }
+  & .rv-tab-panel[hidden] { display: none; }
+  & :is(.rv-tab-panel,.rv-tab-list button):focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+  & .rv-tab-panel > :first-child { margin-block-start: 0; }
+  & .rv-tab-panel > :last-child { margin-block-end: 0; }
+  & .rv-tab-panel .approval-settlement-copy-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 0; }
+  & .rv-tab-panel .approval-batch-copy-field {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 54px;
+    border-bottom: 1px solid var(--rv-rule);
+  }
+  & .rv-tab-panel .approval-batch-copy-field label { flex: 1; display: flex; gap: 8px; align-items: center; white-space: nowrap; min-width: 0; }
+  & .rv-tab-panel .approval-batch-copy-field input { text-align: end; background: transparent; border: 0; font-variant-numeric: tabular-nums; box-shadow: none; min-width: 0; }
+  & .rv-tab-panel .approval-batch-copy-field button { border: none; background: transparent; color: var(--primary); box-shadow: none; }
+  & .rv-tab-panel .approval-settlement-items { grid-template-columns: minmax(0,1fr); }
+  & .rv-line {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--rv-rule);
+  }
+  & .rv-line:first-child { padding-top: 0; }
+  & .rv-line > :last-child { text-align: end; }
+  & .rv-line .approval-status { color: var(--primary); }
+  @media (max-width: 740px), (max-height: 520px) {
+    --rv-gutter: 16px;
+    & > .ui-modal-header, & > .ui-modal-footer { min-height: 56px; }
+    & .rv-columns { display: flex; flex-direction: column; height: auto; }
+    & .rv-aside { display: contents; }
+    & .rv-aside > .rv-identity, & .rv-summary, & .rv-steps { padding: 12px var(--rv-gutter); }
+    & .rv-steps { order: 2; }
+    & .rv-tab-list { gap: 16px; border-top: 1px solid var(--rv-rule); }
+    & .rv-tab-list button { min-height: 48px; }
+    & .rv-tab-panel { flex: none; overflow: visible; }
+    & .rv-tab-panel .approval-batch-copy-field label { display: grid; white-space: normal; gap: 0; }
+    & .rv-tab-panel .approval-batch-copy-field input { text-align: start; padding-inline: 0; }
+  }
+}

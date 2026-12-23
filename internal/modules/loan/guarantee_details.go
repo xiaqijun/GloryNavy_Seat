@@ -16,10 +16,14 @@ type guaranteeDetail struct {
 
 // Call only after the case read authorization succeeds. Resolve stored role IDs
 // in one batch, independently of the current invitation candidate directory.
-func (s *Service) guaranteeDetails(ctx context.Context, rows []store.Guarantee) []guaranteeDetail {
+func (s *Service) guaranteeDetails(ctx context.Context, rows []store.Guarantee, borrowerID int64) ([]guaranteeDetail, string) {
 	out := make([]guaranteeDetail, len(rows))
-	ids := make([]int64, 0, len(rows))
-	seen := make(map[int64]bool, len(rows))
+	ids := make([]int64, 0, len(rows)+1)
+	seen := make(map[int64]bool, len(rows)+1)
+	if borrowerID > 0 {
+		ids = append(ids, borrowerID)
+		seen[borrowerID] = true
+	}
 	for i, row := range rows {
 		out[i].Guarantee = row
 		if row.GuarantorCharacterID > 0 && !seen[row.GuarantorCharacterID] {
@@ -28,16 +32,19 @@ func (s *Service) guaranteeDetails(ctx context.Context, rows []store.Guarantee) 
 		}
 	}
 	if s.CharacterNames == nil || len(ids) == 0 {
-		return out
+		return out, ""
 	}
 	names, err := s.CharacterNames(ctx, ids)
 	if err != nil {
-		return out
+		return out, ""
 	}
 	for i := range out {
 		if out[i].GuarantorCharacterID > 0 {
 			out[i].GuarantorCharacterName = strings.TrimSpace(names[out[i].GuarantorCharacterID])
 		}
 	}
-	return out
+	if borrowerID > 0 {
+		return out, strings.TrimSpace(names[borrowerID])
+	}
+	return out, ""
 }

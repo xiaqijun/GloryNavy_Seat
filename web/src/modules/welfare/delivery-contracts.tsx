@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
-import { Modal } from "@/components/ui/dialog";
+import { ReviewDialog } from "@/components/review-dialog";
 import { EveImage } from "@/components/eve-image";
 import { contractStatuses } from "@/modules/eve/contracts-api";
 import * as api from "./api";
@@ -150,7 +150,7 @@ export function DeliveryContracts({
     }
   }
   return (
-    <Modal
+    <ReviewDialog decision className="rv-delivery" recipient={item.detail.character_name}
       title={selected ? msg("确认交付合同") : msg("关联交付合同")}
       close={close}
       busy={busy}
@@ -301,6 +301,6 @@ export function DeliveryContracts({
         </>
       )}
       {error && <p role="alert">{error}</p>}
-    </Modal>
+    </ReviewDialog>
   );
 }

@@ -5,13 +5,6 @@
   background: var(--card);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-  &.rv-loss:has(.rv-loss-grid[data-split="true"]) {
-    --dialog-width: 960px;
-  }
-  &.approval-loan-detail,
-  &.rv-settlement {
-    --dialog-width: 680px;
-  }
   & > .ui-modal-header {
     min-height: 64px;
     gap: 12px;
@@ -29,8 +22,7 @@
   }
   & h2 small,
   & .rv-meta,
-  & time,
-  & .rv-applicant > span {
+  & time {
     color: var(--muted);
     font-size: 13px;
     font-weight: 400;
@@ -70,7 +62,6 @@
     padding-block: 16px;
     min-height: 0;
   }
-  & .rv-applicant,
   & .review-detail-facts > div,
   & .rv-pricing > div,
   & .rv-heading {
@@ -80,18 +71,10 @@
     min-width: 0;
     gap: 12px;
   }
-  & .rv-applicant {
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 14px;
-    margin-bottom: 14px;
-  }
-  & .rv-applicant strong {
-    text-align: end;
-  }
   & .review-detail-heading > .approval-status,
   & .review-detail-heading > .welfare-status,
   & .welfare-details > .review-detail-heading > div > span,
-  & .welfare-capital-detail > .welfare-capital-heading > div > span,
+  & .welfare-capital-detail .welfare-capital-heading > div > span,
   & .welfare-capital-heading > .welfare-status,
   & .welfare-loss-heading > .welfare-status {
     display: none;
@@ -137,15 +120,14 @@
     border: 0;
     padding: 0;
     background: transparent;
-    color: var(--primary);
     min-height: 44px;
     font-size: 13px;
+    color: var(--primary);
   }
   & .rv-pager {
     gap: 2px;
-    white-space: nowrap;
     color: var(--muted);
-    font-size: 13px;
+    white-space: nowrap;
   }
   & .rv-pager button {
     width: 44px;
@@ -170,8 +152,8 @@
     padding-block: 12px;
   }
   & .rv-actions,
-  & .welfare-actions,
-  & .approval-modal-actions {
+  & .approval-modal-actions,
+  & .welfare-actions {
     justify-content: flex-end;
     gap: 10px;
     margin: 0;
@@ -182,11 +164,7 @@
   & .rv-actions {
     margin-inline-start: auto;
   }
-  & .rv-actions button[data-slot] {
-    min-height: 44px;
-    min-width: 78px;
-    white-space: normal;
-  }
+  & .rv-actions button[data-slot] { min-height: 44px; min-width: 78px; }
   & .rv-actions [data-action="reject"] {
     color: var(--destructive);
   }
@@ -211,22 +189,11 @@
   & .rv-activity {
     grid-area: activity;
   }
-  & .rv-ship {
-    display: flex;
-    align-items: center;
-    padding-block: 16px;
-    gap: 16px;
-  }
-  & .rv-ship h3 {
-    font-size: 21px;
-    font-weight: 650;
-    margin: 0;
-  }
+  & .rv-ship { display: flex; align-items: center; }
+  & .rv-ship h3 { margin: 0; }
   & .rv-picture {
     display: grid;
     place-items: center;
-    width: 96px;
-    height: 96px;
     flex: none;
     overflow: hidden;
     border-radius: 12px;
@@ -242,7 +209,6 @@
   & .rv-meta {
     flex-wrap: wrap;
     gap: 4px 12px;
-    margin-block: 4px;
   }
   & .rv-meta b {
     font-weight: 500;
@@ -252,7 +218,6 @@
   & .rv-equipment,
   & .rv-activity {
     border-top: 1px solid var(--border);
-    padding-block: 14px;
   }
   & .rv-activity {
     margin-inline: var(--rv-inset);
@@ -286,19 +251,8 @@
   & .rv-equipment .welfare-km-layout {
     grid-template-columns: minmax(0, 1fr);
   }
-  & .rv-pricing {
-    display: grid;
-    margin: 6px 0 0;
-    gap: 12px;
-  }
-  & .rv-amount {
-    padding-top: 12px;
-    border-top: 1px dashed var(--border);
-  }
-  & .rv-amount dd {
-    font-size: 23px;
-    color: var(--primary);
-  }
+  & .rv-pricing { display: grid; }
+  & .rv-amount dd { color: var(--primary); }
   & .rv-amount small {
     color: var(--muted);
     font-size: 12px;
@@ -306,14 +260,12 @@
   }
   & .rv-activity ol {
     list-style: none;
-    margin: 10px 0 0;
     padding: 0;
   }
   & .rv-activity li {
     display: flex;
     align-items: center;
     gap: 10px;
-    min-height: 34px;
   }
   & .rv-activity li::before {
     color: var(--muted);
@@ -326,27 +278,13 @@
     margin-inline-start: auto;
     flex: none;
   }
-  & .rv-activity small {
-    margin-inline-start: 8px;
-    color: var(--muted);
-    font-size: 13px;
-  }
   & .rv-notes p {
     margin: 8px 0 0;
     white-space: pre-wrap;
   }
-  & .welfare-battle-report {
-    padding-block: 12px 18px;
-  }
   & .welfare-battle-facts {
     gap: 3px 10px;
     margin-bottom: 15px;
-  }
-  & .welfare-battle-comparisons :is(th, td) {
-    height: 39px;
-  }
-  & .welfare-battle-comparisons tbody tr {
-    border: none;
   }
   & .welfare-battle-own {
     display: inline;
@@ -355,7 +293,6 @@
   & .rv-balance {
     display: flex;
     gap: 4px;
-    height: 5px;
     margin-bottom: 10px;
   }
   & .rv-balance span {
@@ -378,51 +315,484 @@
       border-top: none;
     }
   }
-  @media (max-width: 760px) {
-    & > .ui-modal-header {
-      min-height: 56px;
-    }
-    & > .ui-modal-footer {
-      min-height: 62px;
-      gap: 2px 8px;
-      padding-block: 8px;
-    }
-    & .rv-ship {
-      gap: 12px;
-    }
-    & .rv-picture {
-      width: 74px;
-      height: 74px;
-    }
-    & .rv-meta {
-      font-size: 12px;
-    }
-    & .rv-actions button[data-slot] {
-      min-width: 0;
-      padding-inline: 10px;
-    }
-    & .rv-actions,
-    & .welfare-actions {
-      gap: 6px;
-    }
-    & .rv-pager {
-      margin-inline-start: -10px;
-    }
-    & .rv-amount dd {
-      font-size: 20px;
-    }
-  }
 }
 
-[data-live-member] .ui-modal:has(.rv-decision) {
-  --dialog-width: 580px;
-  & .welfare-form > .rv-decision,
-  & .rv-decision .welfare-loss-review-overview {
+
+/* Queue dialogs share one identity row. Personal dialogs never receive rv-review. */
+[data-live-member] .ui-modal.rv-dialog.rv-review {
+  --rv-inset: clamp(18px, 1.55vw, 26px);
+  --overlay-padding: var(--rv-inset);
+  --rv-rule: color-mix(in srgb, var(--border) 76%, transparent);
+  --rv-tint: color-mix(in srgb, var(--foreground) 3%, var(--card));
+  --dialog-width: 640px;
+  font-size: 14px;
+  line-height: 1.5;
+
+  &.rv-type-loan, &.rv-type-exchange { --dialog-width: 708px; }
+  &.rv-settlement { --dialog-width: 740px; }
+  &.rv-type-capital { --dialog-width: 884px; }
+  &.rv-loss:has(.rv-loss-grid[data-split="true"]) { --dialog-width: 960px; }
+  &.rv-confirm { --dialog-width: 600px; }
+  &.rv-delivery { --dialog-width: 760px; }
+
+  & > .ui-modal-header {
+    min-height: 62px;
+    padding-block: 8px;
+    gap: 14px;
+    border-color: var(--rv-rule);
+  }
+  & > .ui-modal-header h2 {
+    font-size: 18px;
+    font-weight: 620;
+    gap: 6px 10px;
+  }
+  & .rv-mark {
+    order: -1;
+    color: var(--primary);
+    flex: none;
+  }
+  & .rv-status {
+    margin-inline-start: auto;
+    font-size: 12px;
+    font-weight: 550;
+    padding: 4px 10px;
+  }
+  & .rv-status[data-state="failed"], & .rv-failed { color: var(--destructive); }
+  & > .ui-modal-body { padding-block: 0; }
+  & .rv-identity {
+    display: flex;
+    align-items: stretch;
+    padding: 16px var(--rv-inset);
+    margin: 0 calc(-1 * var(--rv-inset));
+    gap: 0;
+    background: var(--rv-tint);
+    border-bottom: 1px solid var(--rv-rule);
+  }
+  & .rv-identity > div {
+    display: grid;
+    align-content: start;
+    flex: 1 1 0;
+    gap: 5px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  & .rv-identity > div + div {
+    border-inline-start: 1px solid var(--border);
+    padding-inline-start: var(--rv-inset);
+    margin-inline-start: var(--rv-inset);
+  }
+  & .rv-identity dt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  & .rv-identity dt svg { width: 14px; height: 14px; flex: none; }
+  & .rv-identity dd, & .rv-identity time {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--foreground);
+    font-size: 15px;
+    font-weight: 550;
+    line-height: 1.35;
+  }
+  & .rv-identity time { font-weight: 500; }
+  & > .ui-modal-body > :is(.review-detail, .act-record, .welfare-capital-detail, form) {
+    padding-block: 20px;
+    gap: 16px;
+  }
+  & .review-detail-heading > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px;
+  }
+  & .review-detail-heading strong, & .act-project > h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  & .act-project > h3 svg { display: none; }
+  & :is(.review-detail, .act-record, .rv-capital-overview) > details {
+    padding: 0;
+    margin: 0;
+    border-top: 1px solid var(--rv-rule);
+  }
+  & :is(.review-detail, .act-record, .rv-capital-overview, .welfare-capital-detail) > details > summary {
+    cursor: pointer;
+    min-height: 40px;
+    padding-top: 12px;
+    color: var(--foreground);
+    font-size: 14px;
+    font-weight: 550;
+  }
+  & summary::marker { color: var(--muted); font-size: 0.85em; }
+  & .welfare-audit {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 12px;
+    padding-block: 8px;
+    font-size: 13px;
+  }
+  & .welfare-audit p { margin: 0; }
+  & .rv-actions button[data-slot] { min-width: 84px; }
+  & .rv-actions :is([data-action="reject"], [data-action="reject_cancel"]) {
+    color: var(--destructive);
+    border-color: color-mix(in srgb, var(--destructive) 38%, transparent);
+  }
+  & .rv-actions :is([data-action="reject"], [data-action="reject_cancel"]):enabled:hover {
+    background: color-mix(in srgb, var(--destructive) 9%, transparent);
+  }
+  & .rv-pager {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    gap: 4px;
+    margin-inline-start: -10px;
+  }
+  & .rv-pager button {
+    color: var(--foreground);
+    min-width: 40px;
+  }
+  & .rv-pager button:disabled { opacity: .45; }
+  & > .ui-modal-footer {
+    padding-block: 10px;
+    min-height: 66px;
+    gap: 6px 12px;
+    border-color: var(--rv-rule);
+  }
+  & :is(.review-detail, .act-project, .approval-order) .growth-reward-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+    gap: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: 0;
+  }
+  & .growth-reward-summary > strong {
+    padding-bottom: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  & :is(.review-detail, .act-project, .approval-order) .growth-reward-summary > div {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) minmax(min-content, max-content);
+    align-items: center;
+    column-gap: 12px;
+    min-height: 48px;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    padding: 7px 0;
+    border: 0;
+    border-bottom: 1px solid var(--rv-rule);
+    background: transparent;
+    border-radius: 0;
+  }
+  & .growth-reward-summary > div :is(svg, .eve-image) { width: 32px; height: 32px; }
+  & .growth-reward-summary > div > svg { color: var(--primary); padding: 5px; }
+  & .growth-reward-summary > div > b {
+    color: var(--foreground);
+    font-size: 14px;
+    text-align: end;
+    font-weight: 600;
+    max-width: 22ch;
+    overflow-wrap: anywhere;
+  }
+  & .act-record > section + section { border: 0; padding: 0; }
+  & .act-record > section + details { margin-top: 16px; }
+  & .act-record .act-material, & .welfare-proof { overflow-wrap: anywhere; }
+  & .act-material { line-height: 1.65; }
+  & .act-record .act-project { display: grid; gap: 12px; }
+
+  /* Amount first, with the evidence beside it on wide screens. */
+  &.rv-loss > .ui-modal-body, &.rv-type-capital > .ui-modal-body { padding: 0; }
+  &.rv-loss .rv-identity, &.rv-type-capital .rv-identity { margin: 0; }
+  & .rv-ship { gap: 14px; padding-block: 20px; }
+  & .rv-picture { width: 76px; height: 76px; border-radius: 10px; }
+  & .rv-ship h3, & .welfare-capital-heading strong { font-size: 19px; font-weight: 620; }
+  & .rv-meta { margin: 3px 0 0; }
+  & .rv-ship > div:last-child { min-width: 0; }
+  & .rv-section { padding-block: 12px 16px; }
+  & .rv-pricing { gap: 10px; margin-top: 4px; }
+  & .rv-amount { padding: 0 0 5px; border: 0; flex-wrap: wrap; }
+  & .rv-amount dd { font-size: 24px; line-height: 1.3; }
+  & .rv-pricing > div:not(.rv-amount) :is(dt, dd) { font-size: 13px; }
+  & .rv-pricing > div:not(.rv-amount) dd { font-weight: 500; }
+  & .rv-heading { min-height: 36px; }
+  & .rv-heading button { min-height: 36px; }
+  & .rv-activity ol { margin: 6px 0 0; }
+  & .rv-activity li { min-height: 30px; font-size: 13px; }
+  & .rv-km { margin-top: 2px; min-height: 36px; }
+  & .rv-balance { height: 6px; }
+  & .welfare-battle-report { padding-block: 20px 14px; }
+  & .welfare-battle-comparisons :is(th, td) { height: 35px; }
+  & .welfare-battle-comparisons tr + tr { border-top: 1px solid var(--rv-rule); }
+  & .rv-notes p { margin: 5px 0 0; line-height: 1.6; }
+  &.rv-type-capital > .ui-modal-body > .welfare-capital-detail { padding: 0; gap: 0; }
+  & .rv-capital-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  & .rv-capital-layout > section {
+    min-width: 0;
+    padding: 20px var(--rv-inset);
+  }
+  & .rv-capital-overview {
+    display: grid;
+    gap: 18px;
+    align-content: start;
+  }
+  & .rv-capital-overview .welfare-capital-heading .eve-image {
+    width: 58px;
+    height: 58px;
+    border-radius: 9px;
+  }
+  & .rv-capital-overview > .welfare-capital-facts {
+    gap: 14px 18px;
+    padding: 0;
+  }
+  & .welfare-capital-facts .is-award { grid-column: 1 / -1; }
+  & .welfare-capital-facts .is-award dd {
+    color: var(--primary);
+    font-size: 24px;
+    line-height: 1.3;
+  }
+  & .rv-capital-overview .welfare-capital-progress {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 14px 0 0;
+    border-bottom: 0;
+    border-top: 1px solid var(--rv-rule);
+    gap: 12px 6px;
+  }
+  & .rv-capital-evidence { border-top: 1px solid var(--rv-rule); }
+  & .rv-purchase { margin: 0; min-width: 0; }
+  & .rv-purchase > summary {
+    font-size: 15px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  & .welfare-capital-purchase {
+    margin-top: 12px;
+    gap: 12px;
+    border: none;
+    padding: 0;
+    background: none;
+  }
+  & .welfare-capital-purchase :is(.welfare-contract-heading, .welfare-capital-facts) {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    gap: 10px 14px;
+  }
+  & .welfare-capital-purchase .welfare-capital-facts dd { font-size: 14px; font-weight: 550; }
+  & .rv-purchase > p { margin: 10px 0 0; }
+  & .rv-purchase .welfare-contract-items { padding: 0; margin: 0; }
+
+  /* Loans and settlement records retain the exact amounts and copy actions. */
+  & .rv-loan-amounts {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr));
+    background: none;
+    border-radius: 0;
+    padding: 15px 0;
+    gap: 14px;
+    border-block: 1px solid var(--rv-rule);
+  }
+  & .rv-loan-amounts > div { display: grid; align-content: start; gap: 6px; }
+  & .rv-loan-amounts dt { font-size: 13px; }
+  & .rv-loan-amounts dd { text-align: start; font-size: 17px; line-height: 1.35; }
+  & :is(.rv-loan-amounts, .rv-repayment, .rv-pricing, .welfare-capital-facts) dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  & .rv-loan-amounts .is-award dd { font-size: 19px; }
+  & .rv-loan-amounts small { color: var(--muted); font-size: 12px; font-weight: 400; }
+  & .review-detail-section { border: 0; padding: 0; }
+  & .rv-repayment {
+    display: grid;
+    gap: 8px;
+    margin: 10px 0;
+  }
+  & .rv-repayment > div {
+    display: grid;
+    grid-template-columns: minmax(78px, 1fr) minmax(0, 2.2fr);
     gap: 12px;
   }
-  & .welfare-loss-preview {
-    padding: 14px;
-    background: var(--member-field);
-    border-radius: 10px;
+  & .rv-repayment dt { color: var(--muted); }
+  & .rv-repayment dd { margin: 0; font-weight: 550; text-align: end; }
+  & .review-detail-section p {
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--muted);
+    margin: 12px 0 0;
   }
+  & .approval-settlement-summary {
+    border: 0;
+    padding: 0;
+    gap: 5px 16px;
+  }
+  & .rv-batch-progress {
+    display: block;
+    width: 100%;
+    height: 5px;
+    appearance: none;
+    background: var(--rv-rule);
+    color: var(--primary);
+    border-radius: 4px;
+    overflow: hidden;
+    margin: -6px 0 0;
+    border: none;
+  }
+  & .rv-batch-progress::-webkit-progress-bar { background: var(--rv-rule); }
+  & .rv-batch-progress::-webkit-progress-value { background: var(--primary); }
+  & .rv-batch-progress::-moz-progress-bar { background: var(--primary); }
+  & .approval-settlement-copy-grid { padding: 0; background: none; gap: 12px 18px; }
+  & .approval-batch-copy-field:last-child { grid-column: 1 / -1; }
+  & .approval-settlement-detail .approval-settlement-items {
+    gap: 0;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+  }
+  & .approval-settlement-items li { border-block-end: 1px solid var(--rv-rule); padding: 7px 0; }
+  & .rv-failed strong { color: inherit; }
+
+  &.rv-confirm .rv-identity { padding-block: 12px; }
+  &.rv-confirm .rv-identity > div {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  & .rv-decision > .welfare-capital-detail { gap: 12px; }
+  & .rv-decision .welfare-capital-progress { display: none; }
+  & .rv-decision > .welfare-capital-detail .welfare-capital-facts { gap: 10px; }
+  & .rv-decision > .review-detail { gap: 10px; }
+  &.rv-confirm .welfare-form fieldset { gap: 14px; }
+  &.rv-confirm .exchange-decision-summary > span { display: none; }
+  & .approval-risk { min-width: 0; margin-block: 0; }
+  &.rv-confirm .approval-risk {
+    background: none;
+    border: none;
+    padding: 0;
+    gap: 12px;
+  }
+  &.rv-confirm .approval-risk > label:has(textarea) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  &.rv-confirm > .ui-modal-body > label {
+    display: grid;
+    gap: 8px;
+    padding-block: 20px;
+  }
+  & .rv-decision .welfare-loss-heading small { display: none; }
+  & .rv-decision .welfare-loss-identity {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 14px;
+  }
+  & .rv-decision .welfare-loss-heading { gap: 10px; flex-wrap: nowrap; }
+  & .rv-decision .welfare-loss-heading > div { flex: 1 1 auto; }
+  & .rv-decision .welfare-loss-heading > .eve-image {
+    width: 42px;
+    height: 42px;
+    border-radius: 8px;
+  }
+  & .rv-decision .welfare-loss-facts { align-items: center; margin: 0; }
+  & .rv-decision .welfare-loss-review-quote { justify-content: space-between; }
+  &.rv-confirm textarea { min-height: 80px; }
+  &.rv-delivery .ui-modal-body > :not(.rv-identity) { margin-block: 16px; }
+  & [role="alert"]:not(:empty) { overflow-wrap: anywhere; }
+
+  @media (min-width: 900px) {
+    & .rv-loss-grid[data-split="true"], & .rv-capital-layout {
+      grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+    }
+    & .rv-capital-evidence, & .rv-loss-grid[data-split="true"] .rv-evidence {
+      border-block-start: none;
+      border-inline-start: 1px solid var(--rv-rule);
+    }
+    & .rv-loss-grid[data-split="true"][data-report="false"] {
+      grid-template-areas: "overview evidence" "overview activity";
+    }
+    & .rv-loss-grid[data-report="false"][data-split="true"] .rv-activity {
+      margin: 0;
+      padding-inline: var(--rv-inset);
+      border-inline-start: 1px solid var(--rv-rule);
+    }
+  }
+  @media (max-width: 899px) {
+    &.rv-loss:has(.rv-loss-grid[data-split="true"]), &.rv-type-capital { --dialog-width: 640px; }
+  }
+  @media (max-width: 760px) {
+    --rv-inset: 18px;
+    & > .ui-modal-header { min-height: 56px; gap: 8px; }
+    & > .ui-modal-header h2 { font-size: 16px; gap: 4px 7px; }
+    & .rv-mark { width: 17px; height: 17px; }
+    & .rv-status { font-size: 12px; padding: 3px 8px; }
+    & .rv-identity { padding-block: 14px; }
+    & .rv-identity > div + div { padding-inline-start: 12px; margin-inline-start: 12px; }
+    & .rv-identity dd, & .rv-identity time { font-size: 14px; }
+    & .rv-identity dt svg { display: none; }
+    & .rv-amount dd { font-size: 21px; }
+    & .rv-picture { width: 64px; height: 64px; }
+    & .rv-section, & .rv-ship { padding-block: 12px; }
+    & .rv-capital-layout > section { padding-block: 16px; }
+    & .rv-capital-overview { gap: 14px; }
+    & .rv-actions button[data-slot] { min-width: 0; padding-inline: 10px; }
+    & .rv-pager { gap: 0; }
+    & .rv-pager button { min-width: 40px; }
+    & > .ui-modal-footer { padding-block: 8px; gap: 4px 6px; min-height: 60px; }
+    & .rv-heading button, & .rv-km, & .rv-purchase > summary { min-height: 44px; }
+  }
+  @media (max-width: 540px) {
+    & .rv-identity:has(> :nth-child(3)) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      row-gap: 10px;
+    }
+    & .rv-identity > div:nth-child(3) {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      grid-column: 1 / -1;
+      border: none;
+      margin: 0;
+      padding: 0;
+    }
+    & .rv-identity time { font-size: 13px; color: var(--muted); }
+    & .rv-loan-amounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    & .rv-loan-amounts .is-award { grid-column: 1 / -1; }
+    & .rv-loan-amounts dd { font-size: 15px; }
+    & .growth-reward-summary > div > b { max-width: 15ch; }
+    & .approval-settlement-copy-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 380px) {
+    --rv-inset: 14px;
+    & .rv-actions button[data-slot] { padding-inline: 8px; }
+    & .rv-actions, & .welfare-actions { gap: 4px; }
+    & .rv-mark { display: none; }
+  }
+}
+[data-live-member] .ui-modal.rv-loading {
+  --dialog-width: 440px;
+  & :is([role="status"], [role="alert"]) { display: flex; align-items: center; gap: 12px; margin: 0; }
+  & [role="alert"] { flex-wrap: wrap; justify-content: space-between; }
 }

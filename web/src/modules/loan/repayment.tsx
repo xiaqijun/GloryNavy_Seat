@@ -60,11 +60,24 @@ export function RepaymentFields({ value, onChange }: { value: RepaymentChoice; o
 }
 
 type Terms = { installment_count: number; interval_days: number; first_due_at?: string | null; requested_due_at?: string | null };
-export function RepaymentSummary({ item }: { item: Terms }) {
+export function RepaymentSummary({ item, review = false }: { item: Terms; review?: boolean }) {
   const due = item.requested_due_at || item.first_due_at;
+  const method = item.installment_count === 1 ? msg("到期一次还清") : msg("分 {0} 期，每 {1} 天还款", item.installment_count, item.interval_days);
+  const label = item.installment_count === 1 ? msg("到期还款时间") : msg("首期还款时间");
+  const dueText = due
+    ? new Date(due).toLocaleString(getLocale(), item.requested_due_at ? { timeZone: "Asia/Shanghai" } : undefined)
+      + (item.requested_due_at ? ` ${msg("（北京时间）")}` : "")
+    : msg("放款核验后 {0} 天首次还款", item.interval_days);
   return <>
-    <p>{msg("还款方式")}: {item.installment_count === 1 ? msg("到期一次还清") : msg("分 {0} 期，每 {1} 天还款", item.installment_count, item.interval_days)}</p>
-    {due ? <p>{item.installment_count === 1 ? msg("到期还款时间") : msg("首期还款时间")}: {new Date(due).toLocaleString(getLocale(), item.requested_due_at ? { timeZone: "Asia/Shanghai" } : undefined)}{item.requested_due_at && ` ${msg("（北京时间）")}`}</p> : <p>{msg("放款核验后 {0} 天首次还款", item.interval_days)}</p>}
+    {review ? (
+      <dl className="rv-repayment">
+        <div><dt>{msg("还款方式")}</dt><dd>{method}</dd></div>
+        <div><dt>{label}</dt><dd>{dueText}</dd></div>
+      </dl>
+    ) : <>
+      <p>{msg("还款方式")}: {method}</p>
+      <p>{due ? `${label}: ${dueText}` : dueText}</p>
+    </>}
     {item.requested_due_at && !item.first_due_at && <p>{msg("当前应还金额为预计值，放款核验后按实际借款天数确定，不会超过申请时的预计金额。")}</p>}
   </>;
 }
