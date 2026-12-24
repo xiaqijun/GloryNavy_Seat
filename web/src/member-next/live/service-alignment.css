@@ -131,8 +131,37 @@
   & .sv-receipt .sv-capacity progress {
     width: clamp(85px, 10vw, 186px);
     height: 8px;
-    accent-color: var(--primary);
+    appearance: none;
+    border: 0;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--background);
+    accent-color: var(--option-ink);
   }
+  & .sv-receipt .sv-capacity progress::-webkit-progress-bar {
+    background: var(--background);
+  }
+  & .sv-receipt .sv-capacity progress::-webkit-progress-value {
+    background: var(--option-ink);
+  }
+  & .sv-receipt .sv-capacity progress::-moz-progress-bar {
+    background: var(--option-ink);
+  }
+}
+
+/* Contract details mount in a portal, outside the member page root. */
+.contract-detail .sv-contract-estimate {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-inline: 0;
+}
+.contract-detail .sv-contract-estimate .ui-select-trigger {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 @container services (min-width: 1250px) {
@@ -175,13 +204,40 @@
   }
 }
 @container services (max-width: 705px) {
-  #member-main .sv-itinerary {
+  #member-main .sv-courier .sv-itinerary {
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
   #member-main .sv-itinerary > .sv-tools {
     grid-area: auto;
+    order: -1;
     justify-self: stretch;
     justify-content: space-between;
+  }
+  #member-main .sv-courier .sv-columns .sv-tabs {
+    width: auto;
+    flex: 1 1 auto;
+    background: var(--background);
+    padding: 3px;
+    border-radius: var(--member-control);
+  }
+  #member-main .sv-courier .sv-tabs button {
+    min-height: 40px;
+    padding-inline: 6px;
+  }
+  #member-main .sv-courier .sv-tabs button[aria-pressed="true"] {
+    color: var(--option-ink);
+    background: var(--card);
+    box-shadow: var(--option-frame);
+  }
+  #member-main .sv-courier .sv-tabs + button {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  #member-main .sv-courier .sv-fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+    gap: 10px;
+    font-size: 13px;
   }
   #member-main .sv-itinerary .sv-rates,
   #member-main .sv-receipt .sv-quote {
@@ -195,6 +251,28 @@
   }
   #member-main .sv-receipt > button {
     align-self: stretch;
+  }
+}
+@media (max-width: 760px) {
+  #member-main .lm-wallet-view .lm-trend .lm-subhead {
+    column-gap: 6px;
+  }
+  #member-main .lm-wallet-view .lm-subhead > div:first-child {
+    gap: 8px;
+  }
+  #member-main .lm-wallet-view .lm-subhead .mn-segments .mn-choice {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  #member-main .lm-wallet-view .lm-subhead .mn-segments span::before {
+    content: none;
+  }
+  #member-main .lm-wallet-view > header > .lm-controls {
+    align-items: stretch;
+  }
+  #member-main .lm-wallet-view > header > .lm-controls > :only-child {
+    width: 100%;
+    max-width: none;
   }
 }
 @container contract-workspace (min-width: 1250px) {
@@ -258,13 +336,26 @@
     & .sv-appraisal .sv-price-table > header {
       flex: none;
     }
-    & .sv-courier .sv-columns:not(:has(textarea)) {
+    & .sv-root.sv-courier .sv-columns:not(:has(textarea)) {
       min-height: 0;
       align-items: start;
     }
     & .lm-wallet-view:has(.lm-latest) .lm-toolbar {
       min-height: var(--hit);
       align-items: center;
+    }
+    & .lm-wallet-view .lm-history,
+    & .lm-wallet-view .lm-history .mn-table,
+    & .lm-wallet-view .lm-history .mn-scroll {
+      min-height: 0;
+    }
+    & .lm-wallet-view .lm-history .mn-scroll {
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+    & .lm-wallet-view:has(.lm-history) > .lm-toolbar,
+    & .lm-wallet-view:has(.lm-history) > .lm-filters {
+      flex: none;
     }
     & .lm-wallet-view:has(.lm-latest) {
       grid-template-rows: auto auto minmax(270px, 39vh) minmax(206px, 1fr);
@@ -295,6 +386,9 @@
     & .ms-loan[data-view="dashboard"] .ms-records {
       display: flex;
       flex-direction: column;
+    }
+    & .ms-loan[data-view="dashboard"] .ms-records > header {
+      padding-block: 6px;
     }
     & .ms-loan[data-view="dashboard"] .loan-table-wrap {
       overflow: auto;

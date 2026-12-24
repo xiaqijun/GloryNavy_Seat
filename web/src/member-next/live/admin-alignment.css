@@ -32,6 +32,12 @@
   padding: 12px;
   gap: 12px;
 }
+#member-main .ma-page .access-role-row > button[aria-pressed="true"] {
+  background: var(--option-bg);
+}
+#member-main .ma-page .access-editor-card {
+  background: var(--card);
+}
 #member-main .ma-page .access-role-row > button > svg {
   margin-inline-start: auto;
   flex: none;
@@ -94,6 +100,9 @@
 #member-main .access-editor .access-permission {
   min-width: 0;
   align-content: start;
+  border: 0;
+  box-shadow: none;
+  background: none;
 }
 #member-main .access-editor .access-editor-actions {
   display: flex;
@@ -138,6 +147,40 @@
 @media (max-width:1280px) {
   #member-main .access-editor .access-permission-list {
     grid-template-columns: minmax(0,1fr);
+  }
+}
+@media (min-width:1440px) {
+  #member-main .access-editor .access-permission-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #member-main .access-editor .access-permission:has(.access-scope) {
+    display: grid;
+    grid-template-columns: minmax(165px, 18%) minmax(0, 1fr);
+    grid-column: 1 / -1;
+    gap: 14px;
+    align-items: start;
+  }
+  #member-main .access-permission:has(.access-scope-picker) > .access-check {
+    margin-top: 28px;
+  }
+  #member-main .access-permission .access-scope {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    padding: 0;
+  }
+  #member-main .access-scope:has(.access-scope-picker) .access-scope-label {
+    margin-top: 28px;
+  }
+  #member-main .access-scope-picker .access-filter-fields {
+    align-items: start;
+  }
+  #member-main .access-scope .access-scope-label {
+    gap: 8px;
+  }
+  #member-main .access-scope .login-error {
+    grid-column: 1 / -1;
   }
 }
 
@@ -206,10 +249,21 @@
   padding-inline: clamp(10px,1vw,28px);
 }
 #member-main .ma-task-groups ~ .ma-list .ma-table td {
-  padding-block: clamp(8px, 1vh, 18px);
+  padding-block: clamp(5px, .65vh, 12px);
+}
+#member-main .ma-task-groups ~ .ma-list .ma-table td:first-child .mn-link {
+  height: auto;
+  min-height: 26px;
+  padding: 0;
 }
 #member-main .ma-task-groups ~ .ma-list .ma-table td:last-child {
   padding-inline: 10px;
+}
+#member-main .ma-page .sync-page :is(.rate-caption, .rate-bucket-main, .token-row, .token-head) {
+  padding-inline: 14px;
+}
+#member-main .ma-page .sync-page .rate-caption {
+  padding-top: 12px;
 }
 @media (min-width:1111px) {
   #member-main .ma-page:has(> .ma-task-groups) {
@@ -234,22 +288,84 @@
   }
 }
 @media (max-width:709px) {
+  #member-main .ma-page .sync-toolbar:has(#token-search) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  #member-main .ma-page .sync-toolbar form:has(#token-search) {
+    grid-column: 1 / -1;
+  }
+  #member-main .sync-toolbar:has(#token-search) .ui-select-trigger {
+    width: 100%;
+  }
   #member-main .ma-page .ma-task-groups {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: thin;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   #member-main .ma-task-groups button {
-    flex: 1 0 max-content;
-    padding-inline: 14px;
+    flex-direction: row;
+    text-align: start;
+    gap: 6px;
+    min-height: 48px;
+    padding: 8px 12px;
+    font-size: 13px;
   }
-  #member-main .ma-task-heading form {
-    order: 1;
+  #member-main .ma-task-groups button:nth-child(odd) {
+    border-inline-start: 0;
+  }
+  #member-main .ma-task-groups button:nth-child(n+3) {
+    border-top: var(--line);
+  }
+  #member-main .ma-task-groups button:last-child {
+    grid-column: 1/-1;
+  }
+  #member-main .ma-task-groups button::before {
+    display: block;
+  }
+  #member-main .ma-task-groups b {
+    margin: 0 0 0 auto;
+    font-size: 16px;
+  }
+  #member-main .ma-page:has(> .ma-task-groups) > .mn-segments,
+  #member-main .ma-page:has(> .sync-page) > .mn-segments,
+  #member-main .ma-page .access-tabs {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #member-main .ma-page :is(.access-tabs, .mn-segments) > button {
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+  #member-main .ma-page .ma-task-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  #member-main .ma-page .ma-task-heading > button {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  #member-main .ma-page .ma-task-heading form {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     width: 100%;
     gap: 8px;
   }
   #member-main .ma-task-heading .mn-search {
-    flex: 1 1 145px;
+    width: 100%;
+  }
+  #member-main .ma-task-heading form > button[type="submit"] {
+    min-width: 44px;
+    padding: 0 8px;
+    font-size: 0;
+    gap: 0;
+  }
+  #member-main .ma-task-heading form > button[type="submit"] svg {
+    width: 18px;
+    height: 18px;
   }
 }
 
@@ -476,7 +592,46 @@
     display: none;
   }
   #member-main .ma-page .ma-delivery-filter > input {
-    flex: 1 1 170px;
+    width: 100%;
+    min-width: 0;
+  }
+  #member-main .ma-page .ma-delivery-filter {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  #member-main .ma-page .mt-channel-choices .ma-channel-icon {
+    display: none;
+  }
+  #member-main .ma-page.mt-channels > .ma-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #member-main .ma-page.mt-channels .ma-summary > .ma-channel-field {
+    grid-column: auto;
+    width: auto;
+  }
+  #member-main .mt-channels .ma-summary > .ma-actions {
+    grid-column: 1/-1;
+    justify-content: space-between;
+    margin-inline-start: 0;
+  }
+  #member-main .ma-page .access-editor-card {
+    padding: var(--inset);
+  }
+  #member-main .ma-page .ma-overview > div {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
+    align-items: center;
+    font-size: 13px;
+  }
+  #member-main .ma-overview svg {
+    grid-row: 1 / span 2;
+  }
+  #member-main .ma-overview strong {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    text-align: end;
+    font-size: 1em;
   }
   #member-main .ma-page .mt-channel-choices button {
     flex-direction: column;

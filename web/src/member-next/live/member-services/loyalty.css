@@ -70,12 +70,6 @@
   color: var(--muted);
   font-size: 13px;
 }
-.ms-lp .mn-mobile-rows li {
-  padding: 13px var(--inset);
-}
-.ms-lp .mn-mobile-rows .mn-row {
-  margin-top: 7px;
-}
 .ms-lp .mn-tools > small {
   margin-left: auto;
 }
@@ -92,8 +86,85 @@
 .ms-lp .mn-table {
   flex: auto;
 }
-.ms-lp .mn-table td {
+.ms-lp-filter,
+.ms-lp-grid td > small {
+  display: none;
+}
+.ms-lp-grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ms-lp-grid :is(th, td) {
+  text-align: end;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.ms-lp-grid th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
+  color: var(--muted);
+  height: 46px;
+  font-weight: 500;
+  font-size: 0.94em;
+}
+.ms-lp-grid th:first-child {
+  width: 26%;
+  text-align: start;
+}
+.ms-lp-grid th:nth-child(2) {
+  width: 12%;
+}
+.ms-lp-grid th:last-child {
+  width: 18%;
+}
+.ms-lp-grid :is(td, th):first-child {
+  padding-inline-start: var(--inset);
+}
+.ms-lp-grid :is(td, th):last-child {
+  padding-inline-end: var(--inset);
+}
+.ms-lp-offer {
+  position: relative;
+}
+.ms-lp-offer td {
   height: 68px;
+}
+.ms-lp-offer td:last-child {
+  font-weight: 600;
+  color: var(--option-ink);
+}
+.ms-lp-offer .ms-item::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+}
+.ms-lp-offer:is(:hover, [data-open="true"]) {
+  background: var(--hover);
+}
+.ms-lp-offer[data-open="true"] .ms-item svg {
+  transform: rotate(180deg);
+}
+.ms-lp-grid td.ms-lp-extra {
+  height: auto;
+  text-align: start;
+  padding-block: 14px;
+}
+.ms-lp-breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--inset);
+  border-radius: var(--member-control);
+  padding: var(--inset);
+  background: var(--background);
+}
+.ms-lp-breakdown h3 {
+  font-size: inherit;
+  margin: 0 0 6px;
 }
 .ms-method summary {
   cursor: pointer;
@@ -122,17 +193,74 @@
   .ms-pricing > div:nth-child(2) {
     grid-column: span 2;
   }
-  .ms-lp .mn-table {
-    --grid-pad-x: 8px;
+  .ms-lp-grid :is(th, td) {
+    padding-inline: 8px;
   }
 }
 @container lp (max-width:830px) {
+  .ms-lp-filter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px var(--inset);
+  }
+  .ms-lp-filter button {
+    flex: none;
+  }
+  .ms-pricing[data-open="false"] {
+    display: none;
+  }
+  .ms-pricing[data-open="true"] {
+    padding-block-start: 0;
+  }
   .ms-lp .mn-scroll {
     max-height: none;
   }
-  .ms-lp .mn-row {
-    gap: 6px;
-    flex-wrap: wrap;
+  .ms-lp-grid,
+  .ms-lp-grid tbody,
+  .ms-lp-grid tr,
+  .ms-lp-grid td {
+    display: block;
+  }
+  .ms-lp-grid thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ms-lp-grid tr.ms-lp-offer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px var(--inset);
+    border-bottom: 1px solid var(--border);
+  }
+  .ms-lp-grid .ms-lp-offer td {
+    height: auto;
+    padding: 0;
+    text-align: start;
+    border: 0;
+  }
+  .ms-lp-grid .ms-lp-offer td > small {
+    display: block;
+    font-weight: 400;
+  }
+  .ms-lp-grid .ms-lp-offer td:first-child,
+  .ms-lp-grid .ms-lp-offer td:last-child {
+    grid-column: 1 / -1;
+  }
+  .ms-lp-grid .ms-lp-offer td:last-child {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: end;
+  }
+  .ms-lp-breakdown {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
   }
   .ms-lp .mn-tools > small {
     order: 4;

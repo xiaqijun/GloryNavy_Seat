@@ -1,3 +1,29 @@
+/* Match the template's segmented page switcher without replacing the tabs. */
+#member-main
+  :is(.sv-training .sv-tabs, .op-support .op-tabs, .op-exchange .op-tabs) {
+  align-self: center;
+  width: fit-content;
+  max-width: 100%;
+  gap: 2px;
+  border-radius: 10px;
+  padding: 3px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border);
+  & button {
+    min-height: 38px;
+    padding-inline: 12px;
+    color: var(--muted);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    border-radius: 7px;
+  }
+  & button:is([aria-current="page"], [aria-pressed="true"]) {
+    color: var(--primary);
+    background: var(--selected);
+  }
+}
+
 /* Skill categories and the filterable detail table share a baseline. */
 #member-main .sv-training {
   & .sv-metrics > div,
@@ -56,6 +82,15 @@
     border: 0;
     border-radius: 4px;
     accent-color: var(--success);
+    appearance: none;
+    background: var(--hover);
+  }
+  & .sv-now progress::-webkit-progress-bar {
+    background: var(--hover);
+  }
+  & .sv-now progress::-webkit-progress-value {
+    background: var(--success);
+    border-radius: 4px;
   }
   & .sv-now:hover span:first-child {
     color: var(--primary);
@@ -100,6 +135,7 @@
     overflow-wrap: anywhere;
   }
   & .sv-skill-table h2 small {
+    margin-inline-start: 5px;
     font-weight: 450;
     color: var(--muted);
   }
@@ -118,6 +154,62 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  & .sv-skill-table .skill-levels {
+    gap: 3px;
+    align-items: center;
+  }
+  & .sv-skill-table .skill-levels i {
+    width: clamp(10px, 1vw, 22px);
+    height: 8px;
+    border-radius: 2px;
+    border: 0;
+    background: var(--hover);
+  }
+  & .sv-skill-table .skill-levels i.filled {
+    background: var(--success);
+  }
+}
+@container services (min-width: 710px) {
+  #member-main .sv-training .sv-skill-table > .sv-bar .mn-search {
+    flex: 0 1 clamp(224px, 21cqi, 420px);
+    width: auto;
+    min-width: 0;
+  }
+}
+@container services (max-width: 709px) {
+  #member-main .sv-training .sv-skill-table > .sv-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    & :is(h2, .mn-search, .mn-link) {
+      grid-column: 1/-1;
+      width: 100%;
+      max-width: none;
+    }
+    & .ui-select-trigger {
+      width: 100%;
+    }
+  }
+  #member-main .sv-training .sv-skill-mobile {
+    & > .sv-skill {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    & > span:nth-child(5) {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: end;
+    }
+    & > span:nth-child(2) {
+      grid-column: 2;
+      grid-row: 2;
+    }
+    & .mn-link {
+      grid-column: auto;
+      justify-self: end;
+      text-align: end;
+      white-space: normal;
+    }
   }
 }
 @container services (min-width: 871px) {
@@ -148,6 +240,10 @@
     margin-top: auto;
     border-top: var(--line);
     padding-top: 10px;
+  }
+  & .library-choices button.selected {
+    box-shadow: inset 3px 0 var(--primary);
+    color: var(--primary);
   }
   & .library-fitting-groups {
     display: grid;
@@ -237,6 +333,9 @@
         var(--card) 65%
       );
     }
+    & .mt-fitting-browser {
+      background: color-mix(in srgb, var(--card) 60%, var(--background));
+    }
     & .library-ship-image.eve-image {
       width: clamp(84px, 10.5vh, 152px);
       height: clamp(84px, 10.5vh, 152px);
@@ -324,11 +423,68 @@
       border: 0;
     }
     & .welfare-toolbar {
+      display: flex;
+      flex: 1 1 auto;
+      max-width: 100%;
+      width: auto;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
       padding: 0;
+    }
+    & .welfare-toolbar > .ui-select-trigger {
+      width: auto;
+      max-width: min(100%, 320px);
+      min-width: min(100%, 180px);
     }
     & > .welfare-records {
       grid-area: 3 / 1;
       min-height: 280px;
+    }
+  }
+}
+@container welfare-records (min-width: 800px) {
+  #member-main .op-welfare .welfare-list .welfare-row {
+    grid-template-columns:
+      minmax(0, 1.6fr) minmax(128px, 1fr) minmax(244px, 1fr)
+      16px;
+    padding-inline: var(--inset);
+    gap: var(--space);
+    border-bottom: var(--line);
+    & .welfare-amount {
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+    & .welfare-record-state {
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      column-gap: var(--space);
+    }
+    & time {
+      font-size: 14px;
+      color: var(--muted);
+    }
+  }
+}
+@media (max-width: 799px) {
+  #member-main .op-welfare .welfare-pane > .welfare-quota-card {
+    order: -1;
+    padding: 12px 14px;
+    gap: 8px;
+    & .welfare-quota-kind {
+      background: transparent;
+    }
+  }
+  #member-main .op-welfare .welfare-pane .welfare-toolbar:has(.mn-link) {
+    & .welfare-loss-entry {
+      grid-column: auto;
+      justify-content: center;
+    }
+    & > button:only-of-type {
+      grid-column: 1/-1;
     }
   }
 }
@@ -347,11 +503,12 @@
   & .sentry-consumption-list {
     display: grid;
     gap: 0;
+    min-height: 0;
     align-content: start;
     grid-auto-rows: max-content;
   }
   & .sentry-consumption-row {
-    padding: 12px 0;
+    padding: 9px 0;
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -359,8 +516,15 @@
   & .sentry-consumption-row + .sentry-consumption-row {
     border-top: var(--line);
   }
+  & .sentry-consumption-amount {
+    font-variant-numeric: tabular-nums;
+  }
 }
 @media (min-width: 1111px) {
+  #member-main .sentry-page .sentry-consumption-main > div:first-child {
+    display: grid;
+    gap: 3px;
+  }
   #member-main .sentry-page .sentry-usage-summary {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -389,6 +553,22 @@
 }
 
 /* Exchange and reward catalog. */
+#member-main
+  :is(.op-reward, .ma-catalog .mn-table)
+  .growth-reward-summary-compact {
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  gap: 6px;
+  & > div {
+    gap: 6px;
+  }
+  & b {
+    font-weight: 500;
+    font-size: inherit;
+  }
+}
 #member-main .op-exchange {
   & .op-store-tools .mn-search {
     margin-inline-start: auto;
@@ -404,9 +584,55 @@
   }
   & .op-reward footer small {
     color: var(--muted);
+    margin-inline-end: auto;
   }
   & .op-reward .op-item > span {
     gap: 4px;
+  }
+  & .op-reward .op-item > :first-child {
+    width: clamp(56px, 4.1vw, 90px);
+    height: clamp(56px, 4.1vw, 90px);
+  }
+  & .op-reward .op-item b {
+    font-size: var(--title);
+  }
+  & .op-reward .op-contents {
+    color: var(--foreground);
+    line-height: 1.5;
+    font-size: 14px;
+  }
+  & .op-reward .growth-reward-summary-compact .eve-image {
+    width: 22px;
+    height: 22px;
+  }
+}
+@media (max-width: 709px) {
+  #member-main
+    :is(.sv-training .sv-tabs, .op-support .op-tabs, .op-exchange .op-tabs) {
+    width: 100%;
+    & button {
+      min-height: 44px;
+      padding-inline: 5px;
+      flex: 1 1 0;
+    }
+    & button svg {
+      display: none;
+    }
+  }
+  #member-main .op-exchange .op-store-tools {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+    & .mn-search {
+      grid-area: 2 / 1 / 3 / -1;
+      width: 100%;
+    }
+  }
+  #member-main .op-exchange .op-reward {
+    gap: 10px;
+    & footer {
+      padding-top: 8px;
+    }
   }
 }
 #member-main .ma-catalog {

@@ -260,7 +260,7 @@ export function Board({
                     disabled={!kindOptions.length}
                   />
                 )}
-                {group === "loss" && (
+                {group === "loss" && !memberActions && (
                   <Link to="/losses" className="welfare-loss-entry">
                     {msg("舰船损失")}
                     <ArrowUpRight size={16} aria-hidden="true" />

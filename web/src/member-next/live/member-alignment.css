@@ -202,3 +202,96 @@
     order: 2;
   }
 }
+
+/* The topic page owns the viewport until its back button restores the index. */
+@media (max-width: 1099px) {
+  #member-main .ms-guide[data-open="true"] > aside {
+    display: none;
+  }
+  #member-main .ms-guide article header > button:last-child span:has(svg) {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 709px) {
+  #member-main .ms-feedback[data-open="false"] > .mn-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #member-main .ms-feedback .mn-tools > :is(.mn-segments, .ms-feedback-actions) {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  #member-main .ms-feedback .mn-tools > :is(.mn-select, .ui-select, .ui-select-trigger) {
+    width: 100%;
+    min-width: 0;
+  }
+  #member-main .ms-feedback .mn-segments > button {
+    flex: 1;
+    min-height: 44px;
+  }
+  #member-main .ms-feedback-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  #member-main .ms-feedback-actions:has(button:nth-child(3)) {
+    grid-template-columns: auto repeat(2, minmax(0, 1fr));
+  }
+  #member-main .ms-feedback-actions > button:not(:first-child) {
+    padding-inline: 6px;
+    min-width: 0;
+    white-space: normal;
+  }
+  #member-main .lm-account .lm-roster {
+    padding: 0;
+  }
+  #member-main .lm-account .lm-roster > header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 10px var(--inset) 14px;
+  }
+  #member-main .lm-roster header :is(.lm-character-actions, .lm-toolbar) {
+    display: contents;
+  }
+  #member-main .lm-roster header .lm-controls:first-child {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    gap: 8px;
+  }
+  #member-main .lm-roster header .lm-controls:first-child > button {
+    flex: 1 1 auto;
+  }
+  #member-main .lm-roster header .lm-controls:last-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #member-main .lm-account .lm-roster > div[role="group"] {
+    max-height: max(340px, 55dvh);
+  }
+  #member-main .lm-account .lm-roster div[role="group"] button {
+    min-height: 64px;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    padding: 8px var(--inset);
+    border-top: var(--line);
+    border-radius: 0;
+  }
+  #member-main .lm-roster div[role="group"] .lm-avatar {
+    grid-row: 1 / span 2;
+    width: 36px;
+    height: 36px;
+  }
+  #member-main .lm-roster div[role="group"] button > span:nth-child(2) {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  #member-main .lm-roster div[role="group"] button > span:nth-child(3) {
+    font-size: 12px;
+    color: var(--muted);
+  }
+}

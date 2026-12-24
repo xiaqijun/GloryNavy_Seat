@@ -140,7 +140,7 @@ npm --prefix web run test:e2e -- member-ant.spec.ts member-theme.spec.ts member-
 | --- | --- |
 | 居中办理 | 桌面使用 [Ant Design Modal](../../web/src/member-next/desktop-overlay.tsx)。创建活动、借款、审批和发放沿用各自的宽度、标题状态、翻单和操作条件。 |
 | 右侧详情 | 通过 `presentation="drawer"` 或 `DetailDrawer` 明确选择桌面 Drawer。标准宽 536px。舰船损失证据用 `wide` 选择 820px。窗口不会随异步内容改换位置。 |
-| 手机编辑 | [Ant Design Mobile](../../web/src/member-next/phone-overlay.tsx) 的 Popup 承载长表单和详情。紧凑表单用 CenterPopup。标题与底部操作独立于滚动正文，保留安全区。 |
+| 手机编辑 | [Ant Design Mobile](../../web/src/member-next/phone-overlay.tsx) 的 Popup 承载长表单和详情。成员区的紧凑表单保留 CenterPopup 的焦点和关闭行为，按[手机弹层样式](../../web/src/member-next/live/overlays.css)贴底展开。标题与底部操作独立于滚动正文，保留安全区。 |
 | 操作确认 | 保留单独的 Radix AlertDialog 和取消优先焦点，使用成员区按钮。点击遮罩不确认也不退出。删除、撤销和放弃修改用危险色。授予角色和点名发放 PAP 用普通确认色。 |
 
 [共用弹层](../../web/src/member-next/member-overlays.tsx)负责遮罩、焦点约束、滚动锁和关闭顺序。桌面和手机面板分开按需加载。首次加载时可取消。打开后切换断点只调整排版，不重新挂载表单。下拉展开时先按 Esc 收起下拉。关闭后优先返回业务提供的焦点目标，否则回到原按钮。若按钮在切屏时更换 DOM 节点，只查找同一 React 组件的标识。

@@ -271,6 +271,17 @@
   }
 }
 @container details (min-width: 900px) {
+  .co-events .attendance-detail-heading > .co-brief,
+  .co-events .co-brief dl {
+    row-gap: 10px;
+  }
+  .co-events .co-brief-note {
+    padding-top: 10px;
+  }
+  .co-events .co-crew-line:not(.co-crew-head) {
+    min-height: clamp(50px, 5vh, 68px);
+    padding-block: 4px;
+  }
   .co-events .attendance-capture :is(label.account-character-select, .account-character-select-single > label) {
     display: flex;
     align-items: center;

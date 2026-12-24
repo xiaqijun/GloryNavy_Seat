@@ -1,19 +1,20 @@
 import { Distribution } from "../distribution";
-import { useMemo, useState } from "react";
+import { Fragment, useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ListFilter } from "lucide-react";
 import { EveImage } from "@/components/eve-image";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { getLocale, msg } from "@/lib/i18n";
 import * as api from "@/modules/lp/api";
-import { DataTable } from "../../table";
+import { PageControls } from "../../page-controls";
+import { gridKeyDown } from "../../grid-focus";
 import {
   SearchBox,
   Select,
   TextField,
   Status,
   StateBlock,
-  DetailDrawer,
+  Button,
   Facts,
 } from "../../ui";
 import { Failure, Refresh, Loading } from "../shared";
@@ -46,6 +47,8 @@ function Amount({ value }: { value: number | null }) {
 }
 type Row = ReturnType<typeof lpRows>[number];
 export default function Loyalty({ user }: { user: string }) {
+  const [filterOpen, setFilterOpen] = useState(false);
+  const id = useId();
   const [faction, setFaction] = useState(""),
     [picked, setPicked] = useState("1000130"),
     [region, setRegion] = useState(markets[0][0]),
@@ -119,10 +122,17 @@ export default function Loyalty({ user }: { user: string }) {
         : [],
     [shop, quote, mode, rate, search, sort],
   );
-  const selected = rows.find((r) => r.offer.offer_id === detail);
+
   const name = (id: number) => nameOf(shop?.names[id]) || "#" + id;
   const size = 25,
     current = Math.min(page, Math.max(1, Math.ceil(rows.length / size)));
+  const pageRows = rows.slice((current - 1) * size, current * size);
+  const selected = pageRows.find((r) => r.offer.offer_id === detail);
+  const pages = Math.ceil(rows.length / size);
+  const turn = (next: number) => {
+    setPage(next);
+    setDetail(undefined);
+  };
   const points = (r: Row) =>
     [
       r.offer.lp_cost && num(r.offer.lp_cost) + " LP",
@@ -145,7 +155,14 @@ export default function Loyalty({ user }: { user: string }) {
       </strong>
     );
   const item = (r: Row) => (
-    <button className="ms-item" onClick={() => setDetail(r.offer.offer_id)}>
+    <button
+      type="button"
+      className="ms-item"
+      data-grid-action="open"
+      aria-expanded={selected === r}
+      aria-controls={selected === r ? id + "-materials" : undefined}
+      onClick={() => setDetail(selected === r ? undefined : r.offer.offer_id)}
+    >
       <EveImage
         id={String(r.offer.type_id)}
         kind="type"
@@ -160,13 +177,91 @@ export default function Loyalty({ user }: { user: string }) {
           · {msg("材料明细")}
         </small>
       </span>
-      <ChevronRight size={15} />
+      <ChevronDown aria-hidden size={15} />
     </button>
   );
+  const details = selected && (
+    <div className="ms-lp-breakdown" id={id + "-materials"}>
+      <div>
+        <Facts
+          items={[
+            [
+              msg("产出"),
+              name(selected.product.type_id) +
+                " × " +
+                num(selected.product.quantity),
+            ],
+            [
+              msg("商店 ISK"),
+              <Amount key="store" value={selected.offer.isk_cost} />,
+            ],
+          ]}
+        />
+      </div>
+      <div>
+        <h3>{msg("材料明细")}</h3>
+        {!selected.materials.length && <p>{msg("无需材料")}</p>}
+        {selected.materials.map((m, i) => (
+          <div key={i}>
+            {i === selected.offer.required_items.length && (
+              <h3>{msg("制造材料（ME 0）")}</h3>
+            )}
+            <div className="ms-material">
+              <EveImage
+                id={String(m.type_id)}
+                kind="type"
+                className="ms-product"
+              />
+              <span>
+                {name(m.type_id)} × {num(m.quantity)}
+              </span>
+              <Amount
+                value={
+                  quote?.items[m.type_id]?.sell
+                    ? quote.items[m.type_id].sell! * m.quantity
+                    : null
+                }
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+  const waiting = msg(
+    offers.isFetching ? "正在读取 LP 商店…" : "正在查询市场价格…",
+  );
+  const labels = [
+    msg("兑换物品"),
+    msg("点数"),
+    msg("ISK 与材料成本"),
+    msg("产出估值"),
+    msg("预计收益"),
+    msg("单位点数收益"),
+  ];
   return (
     <div className="ms-lp">
       <div className="mn-card ms-lp-list">
-        <section className="ms-pricing" aria-label={msg("查询条件")}>
+        <div className="ms-lp-filter">
+          <b>
+            {nameOf(active) || msg("NPC 军团")} ·{" "}
+            {markets.find(([key]) => key === region)?.[1]}
+          </b>
+          <Button
+            variant="outline"
+            aria-expanded={filterOpen}
+            aria-controls={id + "-filters"}
+            onClick={() => setFilterOpen(!filterOpen)}
+          >
+            <ListFilter size={16} aria-hidden /> {msg("筛选")}
+          </Button>
+        </div>
+        <section
+          className="ms-pricing"
+          id={id + "-filters"}
+          data-open={filterOpen}
+          aria-label={msg("查询条件")}
+        >
           <div>
             {msg("NPC 阵营")}
             <Select
@@ -262,12 +357,14 @@ export default function Loyalty({ user }: { user: string }) {
               reset();
             }}
           />
-          <small>
-            {quote?.observed_at &&
-              [
-                quote.source || "ESI / Fuzzwork",
-                new Date(quote.observed_at).toLocaleString(getLocale()),
-              ].join(" · ")}
+          <small role={invalid ? "alert" : undefined}>
+            {invalid && !filterOpen
+              ? msg("税费须为 0 至 100")
+              : quote?.observed_at &&
+                [
+                  quote.source || "ESI / Fuzzwork",
+                  new Date(quote.observed_at).toLocaleString(getLocale()),
+                ].join(" · ")}
           </small>
           <Select
             label={msg("排序")}
@@ -287,6 +384,7 @@ export default function Loyalty({ user }: { user: string }) {
             type="button"
             className="mn-link ms-lp-reset"
             onClick={() => {
+              setFilterOpen(false);
               setFaction("");
               setPicked("1000130");
               setRegion(markets[0][0]);
@@ -308,88 +406,99 @@ export default function Loyalty({ user }: { user: string }) {
           !failed && <StateBlock state="empty" title={msg("没有匹配的军团")} />
         ) : (
           !offers.isError && (
-            <DataTable
-              label={msg("兑换项目")}
-              minWidth={830}
-              rows={rows.slice((current - 1) * size, current * size)}
-              total={rows.length}
-              page={current}
-              size={size}
-              onPage={setPage}
-              rowKey={(r) => r.offer.offer_id}
-              status={
-                pending
-                  ? {
-                      state: "loading",
-                      title: msg(
-                        offers.isFetching
-                          ? "正在读取 LP 商店…"
-                          : "正在查询市场价格…",
-                      ),
+            <section
+              className="mn-table"
+              aria-label={msg("兑换项目")}
+              aria-busy={pending}
+            >
+              <div className="mn-scroll" key={current} onKeyDown={gridKeyDown}>
+                {pageRows.length ? (
+                  <table className="ms-lp-grid" aria-label={msg("兑换项目")}>
+                    <thead>
+                      <tr>
+                        {labels.map((label) => (
+                          <th key={label} scope="col">
+                            {label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pageRows.map((r) => (
+                        <Fragment key={r.offer.offer_id}>
+                          <tr
+                            className="ms-lp-offer"
+                            data-open={selected === r}
+                          >
+                            <td>{item(r)}</td>
+                            {[
+                              points(r),
+                              <Amount key="cost" value={r.cost} />,
+                              <Amount key="value" value={r.revenue} />,
+                              gain(r),
+                              efficiency(r),
+                            ].map((value, i) => (
+                              <td key={labels[i + 1]}>
+                                <small aria-hidden>{labels[i + 1]}</small>
+                                {value}
+                              </td>
+                            ))}
+                          </tr>
+                          {selected === r && (
+                            <tr>
+                              <td
+                                className="ms-lp-extra"
+                                colSpan={labels.length}
+                              >
+                                {details}
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <StateBlock
+                    state={pending ? "loading" : "empty"}
+                    title={
+                      pending
+                        ? waiting
+                        : msg(
+                            search
+                              ? "没有匹配的兑换项目"
+                              : "该军团暂无兑换项目",
+                          )
                     }
-                  : !rows.length
-                    ? {
-                        state: "empty",
-                        title: msg(
-                          search ? "没有匹配的兑换项目" : "该军团暂无兑换项目",
-                        ),
+                  />
+                )}
+              </div>
+              {!!pageRows.length && (
+                <footer className="mn-pagination">
+                  <span aria-live="polite">
+                    {pending
+                      ? waiting
+                      : msg(
+                          "{0}–{1} / {2} 条",
+                          num((current - 1) * size + 1),
+                          num((current - 1) * size + pageRows.length),
+                          num(rows.length),
+                        )}
+                  </span>
+                  {pages > 1 && (
+                    <PageControls
+                      busy={pending}
+                      page={current}
+                      pages={pages}
+                      back={current > 1 ? () => turn(current - 1) : undefined}
+                      next={
+                        current < pages ? () => turn(current + 1) : undefined
                       }
-                    : undefined
-              }
-              columns={[
-                {
-                  id: "offer",
-                  label: msg("兑换物品"),
-                  width: "26%",
-                  cell: item,
-                },
-                {
-                  id: "lp",
-                  label: msg("点数"),
-                  align: "right",
-                  width: "12%",
-                  cell: points,
-                },
-                {
-                  id: "cost",
-                  label: msg("ISK 与材料成本"),
-                  align: "right",
-                  cell: (r) => <Amount value={r.cost} />,
-                },
-                {
-                  id: "value",
-                  label: msg("产出估值"),
-                  align: "right",
-                  cell: (r) => <Amount value={r.revenue} />,
-                },
-                {
-                  id: "profit",
-                  label: msg("预计收益"),
-                  align: "right",
-                  cell: gain,
-                },
-                {
-                  id: "efficiency",
-                  label: msg("单位点数收益"),
-                  align: "right",
-                  width: "18%",
-                  cell: efficiency,
-                },
-              ]}
-              mobileRow={(r) => (
-                <>
-                  {item(r)}
-                  <div className="mn-row">
-                    {points(r)}
-                    <b>{efficiency(r)}</b>
-                  </div>
-                  <div className="mn-row">
-                    {msg("预计收益")}
-                    {gain(r)}
-                  </div>
-                </>
+                    />
+                  )}
+                </footer>
               )}
-            />
+            </section>
           )
         )}
       </div>
@@ -425,64 +534,6 @@ export default function Loyalty({ user }: { user: string }) {
         </p>
         ESI · SDE {shop?.sde_build ?? catalog.data?.build ?? "—"}
       </details>
-      {selected && (
-        <DetailDrawer
-          title={name(selected.offer.type_id)}
-          close={() => setDetail(undefined)}
-        >
-          <Facts
-            items={[
-              [msg("点数"), points(selected)],
-              [
-                msg("产出"),
-                name(selected.product.type_id) +
-                  " × " +
-                  num(selected.product.quantity),
-              ],
-              [
-                msg("商店 ISK"),
-                <Amount key="store" value={selected.offer.isk_cost} />,
-              ],
-              [
-                msg("ISK 与材料成本"),
-                <Amount key="cost" value={selected.cost} />,
-              ],
-              [
-                msg("产出估值"),
-                <Amount key="output" value={selected.revenue} />,
-              ],
-              [msg("预计收益"), gain(selected)],
-              [msg("单位点数收益"), efficiency(selected)],
-            ]}
-          />
-          <h3>{msg("材料明细")}</h3>
-          {!selected.materials.length && <p>{msg("无需材料")}</p>}
-          {selected.materials.map((m, i) => (
-            <div key={i}>
-              {i === selected.offer.required_items.length && (
-                <h3>{msg("制造材料（ME 0）")}</h3>
-              )}
-              <div className="ms-material">
-                <EveImage
-                  id={String(m.type_id)}
-                  kind="type"
-                  className="ms-product"
-                />
-                <span>
-                  {name(m.type_id)} × {num(m.quantity)}
-                </span>
-                <Amount
-                  value={
-                    quote?.items[m.type_id]?.sell
-                      ? quote.items[m.type_id].sell! * m.quantity
-                      : null
-                  }
-                />
-              </div>
-            </div>
-          ))}
-        </DetailDrawer>
-      )}
     </div>
   );
 }

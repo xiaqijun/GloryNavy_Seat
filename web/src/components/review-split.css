@@ -179,9 +179,20 @@
     & .rv-columns { display: flex; flex-direction: column; height: auto; }
     & .rv-aside { display: contents; }
     & .rv-aside > .rv-identity, & .rv-summary, & .rv-steps { padding: 12px var(--rv-gutter); }
+    & .rv-aside > .rv-identity {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .rv-aside .rv-identity dd { overflow-wrap: anywhere; }
     & .rv-steps { order: 2; }
     & .rv-tab-list { gap: 16px; border-top: 1px solid var(--rv-rule); }
     & .rv-tab-list button { min-height: 48px; }
+    @media (max-width: 370px) {
+      & .rv-tab-list:has(> :nth-child(4)) {
+        justify-content: space-between;
+        gap: 10px;
+      }
+      & .rv-tab-list:has(> :nth-child(4)) button svg { display: none; }
+    }
     & .rv-tab-panel { flex: none; overflow: visible; }
     & .rv-tab-panel .approval-batch-copy-field label { display: grid; white-space: normal; gap: 0; }
     & .rv-tab-panel .approval-batch-copy-field input { text-align: start; padding-inline: 0; }
