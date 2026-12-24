@@ -88,7 +88,7 @@ func (s *Service) FleetEmail(ctx context.Context, account, expected, subject, bo
 	if err != nil || !member.Verified || !member.Enabled || member.Revision != a.Revision || member.Email != a.Email {
 		return Result{State: "skipped", Reason: "email_unavailable"}
 	}
-	return s.sendEmail(ctx, smtpConfig{Host: c.Host, Port: c.Port, ImplicitTLS: c.ImplicitTLS, Username: c.Username, Password: secret, From: c.Sender}, a.Email, subject, body)
+	return s.sendEmail(ctx, smtpConfig{Host: c.Host, Port: c.Port, ImplicitTLS: c.ImplicitTLS, Username: c.Username, Password: secret, From: c.Sender}, a.Email, subject, renderFleetEmail(body))
 }
 
 func (s *Service) FleetCorporationMail(ctx context.Context, corporation int64, expected, subject, body string) Result {

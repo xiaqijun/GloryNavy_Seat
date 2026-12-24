@@ -101,7 +101,7 @@ func (s *Service) RequestEmailCode(ctx context.Context, user, address string) er
 	if !current.Enabled || current.Revision != c.Revision {
 		return ErrVersion
 	}
-	result := s.sendEmail(ctx, smtpConfig{Host: c.Host, Port: c.Port, ImplicitTLS: c.ImplicitTLS, Username: c.Username, Password: secret, From: c.Sender}, address, "荣耀海军邮箱验证码", "验证码："+code+"<br>验证码十分钟内有效。")
+	result := s.sendEmail(ctx, smtpConfig{Host: c.Host, Port: c.Port, ImplicitTLS: c.ImplicitTLS, Username: c.Username, Password: secret, From: c.Sender}, address, "荣耀海军邮箱验证码", renderCodeEmail(code))
 	if result.State != "sent" {
 		return ErrEmailConfig
 	}

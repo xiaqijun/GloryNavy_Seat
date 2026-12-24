@@ -122,26 +122,62 @@ func mailText(s string, limit int) string {
 	return out.String()
 }
 
+// A shared instruction only applies when every item has the same action.
+// Compare original text, before escaping or shortening it for display.
+func commonMailAction(items []remindermessage.Item) string {
+	if len(items) == 0 || strings.TrimSpace(items[0].Action) == "" {
+		return ""
+	}
+	for _, item := range items[1:] {
+		if item.Action != items[0].Action {
+			return ""
+		}
+	}
+	return items[0].Action
+}
+
 func renderMessage(title, link string, items []remindermessage.Item) (string, error) {
 	if len(items) == 0 || len(items) > mailBatchSize {
 		return "", ErrEvents
 	}
 	var body strings.Builder
-	fmt.Fprintf(&body, "%s：%d 项。<br>", mailText(title, 40), len(items))
+	fmt.Fprintf(&body, "<b>%s</b> · 共 %d 项<br>", mailText(title, 40), len(items))
+	common := commonMailAction(items)
 	for i, item := range items {
-		fmt.Fprintf(&body, "<br>%d. %s<br>", i+1, mailText(item.Title, 100))
+		body.WriteString("<br>")
+		if len(items) > 1 {
+			fmt.Fprintf(&body, "<b>%02d · %s</b><br>", i+1, mailText(item.Title, 100))
+		} else if item.Title != title {
+			fmt.Fprintf(&body, "<b>%s</b><br>", mailText(item.Title, 100))
+		}
 		if len(item.Fields) > 12 {
 			return "", ErrEvents
 		}
-		for _, f := range item.Fields {
-			if f.Value == "" {
-				continue
+		for _, row := range mailRows(item.Fields) {
+			if row.style == mailHighlight {
+				body.WriteString("<b>")
 			}
-			fmt.Fprintf(&body, "%s：%s<br>", mailText(f.Label, 24), mailText(f.Value, 100))
+			for j, f := range row.fields {
+				if j > 0 {
+					if utf8.RuneCountInString(row.fields[0].Value)+utf8.RuneCountInString(f.Value) > 28 {
+						body.WriteString("<br>")
+					} else {
+						body.WriteString("　·　")
+					}
+				}
+				fmt.Fprintf(&body, "%s：%s", mailText(f.Label, 24), mailText(f.Value, 100))
+			}
+			if row.style == mailHighlight {
+				body.WriteString("</b>")
+			}
+			body.WriteString("<br>")
 		}
-		if item.Action != "" {
+		if common == "" && strings.TrimSpace(item.Action) != "" {
 			fmt.Fprintf(&body, "%s<br>", mailText(item.Action, 160))
 		}
+	}
+	if common != "" {
+		fmt.Fprintf(&body, "<br>%s<br>", mailText(common, 160))
 	}
 	fmt.Fprintf(&body, "<br><a href=\"%s\">查看详情</a>", html.EscapeString(link))
 	// Fail before sending rather than cutting a tag, amount or an unlisted receipt.
