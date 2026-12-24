@@ -151,3 +151,97 @@ test("an attendee can inspect the roster without manager controls or notice quer
   await expect(page.getByText("联盟 PAP 明细", { exact: true })).toBeVisible();
   await capture(page, "attendance-alliance-" + width);
 });
+
+test("PAP batch counts, previews and issues only the selected corporation", async ({ page, hasTouch }) => {
+  await openActivity(page);
+  const other = { id: "98530803", name: "北星军团" };
+  const pending = [corp, other].map((c, i) => ({
+    id: String(90 + i), title: "联合巡航", corporation_id: c.id,
+    participants: 2 + i, starts_at: now, state: "closed", version: "3",
+    can_manage: true, pap_points: 2, pap_issued: false,
+  }));
+  const issued: string[] = [];
+  await page.route("**/api/v1/attendance/context", route =>
+    route.fulfill({ json: { data: { corporations: [corp, other], characters: [pilot] } } }));
+  await page.route("**/api/v1/attendance/pap/pending", route =>
+    route.fulfill({ json: { data: {
+      events: pending.filter(e => !issued.includes(e.id)), next_cursor: "",
+    } } }));
+  await page.route("**/api/v1/attendance/events/*/pap", route => {
+    expect(route.request().method()).toBe("POST");
+    issued.push(new URL(route.request().url()).pathname.split("/").at(-2)!);
+    expect(route.request().postDataJSON()).toMatchObject({
+      points: 2, reason: "已核对出勤", version: "3", revoke: false,
+    });
+    return route.fulfill({ json: { data: { saved: true } } });
+  });
+  // Reload the member app after replacing the single-corporation context.
+  await page.reload();
+  await page.getByRole("tab", { name: "军团 PAP", exact: true }).click();
+  const issue = page.getByRole("button", { name: /统一发放/ });
+  const dialog = page.getByRole("dialog", { name: "统一发放军团 PAP" });
+  const rows = dialog.locator(".attendance-pap-batch-row");
+  await expect(issue).toContainText("2");
+  await issue.click();
+  await expect(dialog).toContainText("所有可管理军团");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText(corp.name);
+  await expect(rows.last()).toContainText(other.name);
+  await dialog.getByRole("button", { name: "取消", exact: true }).click();
+  await page.getByRole("combobox", { name: "军团 PAP 范围" }).click();
+  if (hasTouch) {
+    const wheel = page.getByRole("spinbutton", { name: "军团 PAP 范围" });
+    await expect(wheel).toBeFocused();
+    await wheel.press("ArrowDown");
+    await expect(wheel).toHaveAttribute("aria-valuetext", corp.name + " · 全团");
+    await page.getByRole("dialog").getByRole("button", { name: "确定", exact: true }).tap();
+  } else {
+    await page.getByRole("option", { name: corp.name + " · 全团" }).click();
+  }
+  await expect(issue).toContainText("1");
+  await issue.click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(corp.name);
+  await expect(dialog).not.toContainText(other.name);
+  await expect(dialog).toContainText("预计发放 4 分");
+  await dialog.getByRole("textbox", { name: "发分说明" }).fill("已核对出勤");
+  await dialog.getByRole("button", { name: "发放全部", exact: true }).click();
+  await expect(dialog).toContainText("已处理 1/1 场活动");
+  await expect(rows).toContainText(corp.name);
+  expect(issued).toEqual(["90"]);
+  await dialog.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(issue).toHaveCount(0);
+});
+
+test("a failed PAP page can be retried in place or left for the previous page", async ({ page }) => {
+  await openActivity(page, false);
+  let failSecond = true;
+  await page.route("**/api/v1/attendance/pap?**", route => {
+    const index = new URL(route.request().url()).searchParams.get("page");
+    if (index === "1" && failSecond)
+      return route.fulfill({ status: 503, json: { error: { code: "unavailable", message: "暂不可用" } } });
+    return route.fulfill({ json: { data: {
+      points: 2, events: 2, participations: 2, more: index === "0",
+      rows: [{
+        event_id: index === "0" ? "100" : "99", character_id: pilot.id, account_id: "user",
+        name: pilot.name, title: index === "0" ? "首场集结" : "次场集结", starts_at: now, points: 1,
+      }],
+    } } });
+  });
+  await page.getByRole("tab", { name: "军团 PAP", exact: true }).click();
+  const panel = page.locator(".pap-corporation-content");
+  const retry = panel.getByRole("button", { name: "重试", exact: true });
+  const next = panel.getByRole("button", { name: "下一页", exact: true });
+  await expect(panel).toContainText("首场集结");
+  await next.click();
+  await expect(retry).toBeVisible({ timeout: 15000 });
+  await expect(panel).not.toContainText("首场集结");
+  await panel.getByRole("button", { name: "上一页", exact: true }).click();
+  await expect(panel).toContainText("首场集结");
+  await next.click();
+  await expect(retry).toBeVisible({ timeout: 15000 });
+  failSecond = false;
+  await retry.click();
+  await expect(panel).toContainText("次场集结");
+  await expect(retry).toHaveCount(0);
+});

@@ -347,11 +347,19 @@ export function PAPPanel({
       staleTime: 30_000,
     });
   }, [client, corp, page, period, q.data?.more, user]);
-  const [batch, setBatch] = useState(false);
+  const [batch, setBatch] = useState<Event[] | null>(null);
   const pending = useQuery({
     queryKey: ["attendance", "pap-pending", user],
     queryFn: ({ signal }) => getPendingPAP(signal),
   });
+  // The pending endpoint covers all manageable corporations, unlike the report.
+  const corporations = new Map(context.corporations.map((c) => [c.id, c.name]));
+  const candidates = pending.isSuccess
+    ? pending.data.events.filter((event) =>
+        event.can_manage && corporations.has(event.corporation_id) &&
+        (!corp || event.corporation_id === corp),
+      )
+    : [];
   return (
     <div className="attendance-section pap-page">
       <div className="pap-corporation-content">
@@ -386,22 +394,32 @@ export function PAPPanel({
               { value: "30d", label: msg("近 30 天") },
             ]}
           />
-          {pending.data && pending.data.events.length > 0 && (
+          {candidates.length > 0 && (
             <Button
               className="pap-toolbar-action"
-              onClick={() => setBatch(true)}
+              onClick={() => setBatch(candidates)}
               disabled={pending.isFetching}
             >
               <Award aria-hidden="true" />
               {msg("统一发放")}
               <span className="attendance-count-badge">
-                {pending.data.events.length}
+                {candidates.length}
               </span>
             </Button>
           )}
         </div>
         {q.isError ? (
-          <p role="alert">{q.error.message}</p>
+          <div className="attendance-toolbar" role="alert">
+            <span>{q.error.message}</span>
+            {page > 0 && (
+              <Button variant="outline" onClick={() => setPage(page - 1)}>
+                {msg("上一页")}
+              </Button>
+            )}
+            <Button variant="outline" disabled={q.isFetching} onClick={() => void q.refetch()}>
+              {msg("重试")}
+            </Button>
+          </div>
         ) : !q.data ? (
           <p role="status">{msg("正在读取")}</p>
         ) : (
@@ -492,11 +510,13 @@ export function PAPPanel({
           </>
         )}
       </div>
-      {batch && pending.data && (
+      {batch && (
         <PAPBatchIssue
           csrf={csrf}
-          events={pending.data.events}
-          close={() => setBatch(false)}
+          events={batch}
+          corporationID={corp}
+          corporations={corporations}
+          close={() => setBatch(null)}
           onComplete={() => {
             void pending.refetch();
             void q.refetch();

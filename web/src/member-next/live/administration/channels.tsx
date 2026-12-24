@@ -180,18 +180,24 @@ function Channel({
   if (query.isError)
     return <Failure error={query.error} retry={() => void query.refetch()} />;
   const config = query.data;
+  const unconfigured =
+    "sender_id" in config &&
+    (config.status === "not_configured" || !config.sender_id || config.sender_id === "0");
   const name =
     "sender_id" in config
-      ? config.sender_name ||
-        config.characters.find((c) => c.id === config.sender_id)?.name
+      ? unconfigured
+        ? ""
+        : config.sender_name ||
+          config.characters.find((c) => c.id === config.sender_id)?.name ||
+          `#${config.sender_id}`
       : "sender" in config
         ? config.sender
         : config.corporation_name;
   const details = "sender_id" in config
     ? [
         [msg("发件角色"), name],
-        [msg("当前状态"), config.status === "ready" ? msg("已就绪") :
-          !config.sender_id ? msg("未配置") : msg("需要授权发信")],
+        [msg("当前状态"), unconfigured ? msg("未配置") :
+          config.status === "ready" ? msg("已就绪") : msg("需要授权发信")],
       ]
     : "sender" in config
       ? [[msg("发件邮箱"), name], ["SMTP", config.host && `${config.host} · ${config.port}`]]

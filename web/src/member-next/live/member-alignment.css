@@ -149,6 +149,10 @@
   }
 }
 @media (min-width: 1111px) {
+  /* The desktop template puts settings inside a narrow sidebar. */
+  #member-main .lm-account-grid > .lm-profile {
+    grid-template-columns: minmax(0, 1fr);
+  }
   #member-main .lm-account-grid {
     grid-template-columns: clamp(295px, 26%, 680px) minmax(0, 1fr);
     grid-template-rows: auto auto;

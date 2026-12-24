@@ -10,6 +10,7 @@ import { ContractPicker } from "@/modules/market/contract-picker";
 import "@/modules/market/market.css";
 import { Button, StateBlock, Select } from "../../ui";
 import { Refresh, Loading, Failure } from "../shared";
+import { courierListError, pasteItemList } from "./item-list-limits";
 import { itemText, transferable, routeOptions } from "./rules";
 import "./services.css";
 const format = (n: number) =>
@@ -51,7 +52,7 @@ export default function Courier({
     retry: false,
   });
   const estimate = useMutation({
-    mutationFn: (v: string) => api.appraise(csrf, v),
+    mutationFn: (v: string) => api.appraise(csrf, v.trim()),
   });
   const { origins, destinations, options } = routeOptions(
     q.isSuccess ? q.data : undefined,
@@ -81,6 +82,12 @@ export default function Courier({
     mark("");
     warn("");
   };
+  function changeCargo(value: string) {
+    update(value);
+    setSource("");
+    estimate.reset();
+    reset();
+  }
   function changeMode(next: boolean) {
     if (manual === next) return;
     toggle(next);
@@ -123,6 +130,7 @@ export default function Courier({
     .map((pair) => pair.join(": "))
     .join("\n");
   const busy = estimate.isPending;
+  const listError = manual ? "" : courierListError(text);
   return (
     <div className="sv-root sv-courier">
       <section className="mn-card sv-panel sv-itinerary">
@@ -244,18 +252,20 @@ export default function Courier({
                 rows={7}
                 value={text}
                 disabled={busy}
-                maxLength={100000}
+                aria-invalid={!!listError}
+                aria-describedby={listError ? "sv-courier-list-error" : undefined}
                 placeholder={msg("粘贴物品名称和数量")}
-                onChange={(e) => {
-                  update(e.target.value);
-                  setSource("");
-                  estimate.reset();
-                  reset();
-                }}
+                onChange={(e) => changeCargo(e.target.value)}
+                onPaste={(e) => pasteItemList(e, changeCargo)}
               />
+              {listError && (
+                <p id="sv-courier-list-error" role="alert">
+                  {listError}
+                </p>
+              )}
               <div className="sv-bar">
                 <Button
-                  disabled={!text.trim() || busy}
+                  disabled={!text.trim() || !!listError || busy}
                   onClick={() => {
                     reset();
                     estimate.mutate(text);
@@ -440,12 +450,9 @@ export default function Courier({
             choose(false);
             reset();
             const list = itemText(v);
-            if (!transferable(v) || list.length > 100000) {
-              warn(
-                list.length > 100000
-                  ? msg("清单过长，请拆分后估价")
-                  : msg("合同报价不完整，未替换货物清单"),
-              );
+            const error = courierListError(list);
+            if (!transferable(v) || error) {
+              warn(error || msg("合同报价不完整，未替换货物清单"));
               return;
             }
             setSource(label);

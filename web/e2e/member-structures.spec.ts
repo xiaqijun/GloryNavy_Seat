@@ -50,6 +50,27 @@ async function openStructures(page: Page, params = "", items = structures) {
   return main;
 }
 
+test("structure IDs distinguish missing names and are searchable with or without #", async ({ page, hasTouch }) => {
+  if (hasTouch) await page.setViewportSize({ width: 320, height: 720 });
+  const main = await openStructures(page, "", [
+    { ...fort, id: "1000000000001", name: "" },
+    { ...fort, id: "1000000000002", name: "   " },
+    { ...fort, id: "1000000000003", name: "北辰一号" },
+  ]);
+  const cards = main.getByRole("article");
+  await expect(cards).toHaveCount(3);
+  await expect(main.getByRole("heading", { name: "#1000000000001" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "#1000000000002" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const search = main.getByRole("textbox", { name: "搜索建筑、星系或类型" });
+  await search.fill("#1000000000002");
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText("#1000000000002");
+  await search.fill("1000000000003");
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText("北辰一号");
+});
+
 test("structures keep the incoming corporation and alert scope, search localized states and expose real details", async ({ page }) => {
   const main = await openStructures(page, "?corporation_id=98530802&alerts=1");
   const cards = main.getByRole("article");

@@ -11,14 +11,19 @@ type Result = { event: Event; error?: string };
 export function PAPBatchIssue({
   csrf,
   events,
+  corporationID,
+  corporations,
   close,
   onComplete,
 }: {
   csrf: string;
   events: Event[];
+  corporationID: string;
+  corporations: ReadonlyMap<string, string>;
   close: () => void;
   onComplete: () => void;
 }) {
+  const corporationName = (id: string) => corporations.get(id) || msg("军团 #{0}", id);
   const [reason, setReason] = useState("");
   const [points, setPoints] = useState<Record<string, number>>(() =>
     Object.fromEntries(
@@ -90,6 +95,9 @@ export function PAPBatchIssue({
         void submit();
       }}
     >
+      <p className="attendance-note">
+        {msg("发放范围")} · {corporationID ? corporationName(corporationID) : msg("所有可管理军团")}
+      </p>
       {result ? (
         <div className="attendance-pap-batch-result" role="status">
           <strong>
@@ -104,6 +112,7 @@ export function PAPBatchIssue({
               )}
               <span>
                 <strong>{item.event.title}</strong>
+                <small>{corporationName(item.event.corporation_id)}</small>
                 {item.error && <small role="alert">{item.error}</small>}
               </span>
             </div>
@@ -111,15 +120,13 @@ export function PAPBatchIssue({
         </div>
       ) : (
         <>
-          <p className="attendance-note">
-            {msg("以下活动将逐场发放，保留各自的出勤名单和审计记录。")}
-          </p>
           <div className="attendance-pap-batch-list">
             {events.map((event) => (
               <div className="attendance-pap-batch-row" key={event.id}>
                 <CalendarCheck2 aria-hidden="true" />
                 <span className="attendance-event-copy">
                   <strong>{event.title}</strong>
+                  <small>{corporationName(event.corporation_id)}</small>
                   <small>
                     {formatDate(event.starts_at)} · {event.participants} {msg("名角色")}
                   </small>
@@ -127,7 +134,7 @@ export function PAPBatchIssue({
                 <label>
                   {msg("每角色分值")}
                   <FormInput
-                    aria-label={msg("{0} 每角色分值", event.title)}
+                    aria-label={msg("{0} 每角色分值", corporationName(event.corporation_id) + " · " + event.title)}
                     type="number"
                     min={1}
                     max={10000}

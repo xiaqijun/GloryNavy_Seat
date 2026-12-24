@@ -21,6 +21,7 @@ import { RatioEditor } from "@/modules/market/page";
 import * as market from "@/modules/market/api";
 import { Button, StateBlock } from "../../ui";
 import { Failure, Loading } from "../shared";
+import { appraisalListError, courierListError, pasteItemList } from "./item-list-limits";
 import { itemText, transferable } from "./rules";
 import "./services.css";
 export type Valuation = {
@@ -101,13 +102,14 @@ export default function Appraisal({
     showError(false);
   };
   const busy = estimate.isPending;
-  const rows = draft.split(/\r?\n/).filter((x) => x.trim()).length;
-  const valid = rows > 0 && rows <= 100 && draft.length <= 32768;
+  const listError = source ? "" : appraisalListError(draft);
+  const valid = !!draft.trim() && !listError;
   if (q.isPending) return <Loading />;
   if (q.isError) return <Failure error={q.error} retry={q.refetch} />;
   const ratio = result?.ratio_bps ?? q.data.settings.ratio_bps;
   const goods = result ? itemText(result) : "";
   const complete = result && transferable(result) && !busy;
+  const shippingError = ship && complete ? courierListError(goods) : "";
   const times =
     result?.lines.flatMap((l) =>
       l.observed_at ? [Date.parse(l.observed_at)] : [],
@@ -183,8 +185,10 @@ export default function Appraisal({
             readOnly={!!source}
             value={source ? goods : draft}
             onChange={(e) => reset(e.target.value)}
+            onPaste={(e) => pasteItemList(e, reset)}
             rows={6}
-            maxLength={32768}
+            aria-invalid={!!listError}
+            aria-describedby={source ? undefined : "sv-items-hint"}
             placeholder={msg(
               "粘贴游戏中的物品清单，或逐行输入：\n三钛合金 × 1000\nDamage Control II × 1",
             )}
@@ -201,10 +205,11 @@ export default function Appraisal({
             ) : (
               <>
                 <span
+                  id="sv-items-hint"
                   className="sv-hint"
-                  role={rows > 100 ? "alert" : undefined}
+                  role={listError ? "alert" : undefined}
                 >
-                  {msg("最多 100 行 · 数量默认为 1")}
+                  {listError || msg("最多 100 行 · 数量默认为 1")}
                 </span>
                 <Button disabled={!valid || busy} type="submit">
                   {busy ? msg("正在估价…") : msg("估价")}
@@ -277,7 +282,7 @@ export default function Appraisal({
                 </Button>
                 {ship && (
                   <Button
-                    disabled={!complete || goods.length > 100000}
+                    disabled={!complete || !!shippingError}
                     onClick={() => ship(goods)}
                   >
                     <Truck size={16} />
@@ -285,9 +290,7 @@ export default function Appraisal({
                   </Button>
                 )}
               </div>
-              {goods.length > 100000 && (
-                <p role="alert">{msg("清单过长，请拆分后估价")}</p>
-              )}
+              {shippingError && <p role="alert">{shippingError}</p>}
               {copyError && <p role="alert">{msg("复制失败，请手动复制")}</p>}
             </>
           ) : (

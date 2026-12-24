@@ -15,7 +15,7 @@ import {
 import { Failure, Loading, Refresh } from "../shared";
 import { useBusinessParams } from "../operations/params";
 import { contains } from "../operations/records";
-import { buildingList, buildingType, fuelLevel, fuelAlert } from "./data";
+import { buildingList, buildingName, buildingType, fuelLevel, fuelAlert } from "./data";
 import { useMinute } from "./hooks";
 import { beijingTime, fuelRemaining } from "./overview-data";
 import { stateNames } from "./structure-states";
@@ -87,7 +87,7 @@ function Building({ item, now }: { item: Structure; now: number }) {
       <header>
         <EveImage kind="type" id={item.type_id} variation="render" />
         <div>
-          <h3>{item.name || msg("未命名建筑")}</h3>
+          <h3>{buildingName(item)}</h3>
           <small>
             {structureSystem(item)} · {typeName(item)}
           </small>
@@ -195,6 +195,7 @@ export default function Structures({ user }: { user: string }) {
         contains(
           keyword,
           s.name,
+          "#" + s.id,
           structureSystem(s),
           typeName(s),
           s.corporation_name,

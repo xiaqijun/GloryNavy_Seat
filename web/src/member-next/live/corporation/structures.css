@@ -94,6 +94,7 @@
 .co-structures .co-building h3 {
   font-size: clamp(15px, 0.8vw, 18px);
   margin: 0 0 2px;
+  overflow-wrap: anywhere;
 }
 .co-structures .co-building .mn-status {
   min-width: 0;

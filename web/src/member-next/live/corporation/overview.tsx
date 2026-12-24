@@ -6,7 +6,7 @@ import { msg, getLocale } from "@/lib/i18n";
 import type { PAPReport } from "@/modules/attendance/pap-api";
 import type { Structure } from "@/modules/structures/api";
 import { Segments } from "../../ui";
-import { buildingList, fuelAlert, fuelLevel } from "./data";
+import { buildingList, buildingName, fuelAlert, fuelLevel } from "./data";
 import { useMinute } from "./hooks";
 import { stateNames } from "./structure-states";
 import { beijingTime, fuelRemaining, headcountSummary, type RecentEvent, type OnlineStats } from "./overview-data";
@@ -121,7 +121,7 @@ function WatchRow({ item, now }: { item: Structure; now: number }) {
   const services = Array.isArray(item.services) ? item.services.map(s => s?.name).filter(v => typeof v === "string" && v).join(" · ") : "";
   return <div className="ops-site ops-row" data-level={level} role="row">
     <span className="ops-symbol" aria-hidden="true"><Building2 size={18} /></span>
-    <span className="ops-label" role="rowheader"><strong>{item.name || msg("未命名建筑")}</strong>
+    <span className="ops-label" role="rowheader"><strong>{buildingName(item)}</strong>
       <small><span className="ops-zone">{zone} · </span>{type}</small>
     </span>
     <span className="ops-field" role="cell">{zone}</span>

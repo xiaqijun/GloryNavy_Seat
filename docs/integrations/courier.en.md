@@ -1,5 +1,7 @@
 # Courier service
 
+Courier appraisal accepts up to 100,000 Unicode code points and 5,000 lines after trimming leading and trailing whitespace. Interior blank lines count. These limits also apply when importing a contract or transferring an item appraisal.
+
 Destination options display the provider's location name only, without appending a transport type or adding a transport-type selector. Quotes and contract parameters remain tied to the selected route ID.
 
 The /courier page implements the HA Logistics workflow requested from glory-navy revision 955c2ded. Live routes provide origin, destination, transport type, rates, minimum reward, volume limit, expiration and completion days. Paused routes are unavailable; no example rates become production defaults.

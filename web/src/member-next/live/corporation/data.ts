@@ -2,6 +2,10 @@ import type { Event, Entry } from "@/modules/attendance/api";
 import type { Structure } from "@/modules/structures/api";
 import { contains } from "../operations/records";
 
+export function buildingName(item: Pick<Structure, "name" | "id">) {
+  return item.name.trim() || "#" + item.id;
+}
+
 export function eventStage(event: Event, now: number) {
   return event.state === "closed"
     ? "closed"

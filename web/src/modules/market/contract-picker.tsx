@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { msg } from "@/lib/i18n";
+import { APIError } from "@/lib/http";
 import {
   getContractOwners,
   getContracts,
@@ -125,8 +126,17 @@ function ContractList({
     },
     getNextPageParam: (page) => page.next_cursor || undefined,
   });
-  const ready = list.isSuccess && !dirty;
-  const candidates = ready ? list.data.pages.flatMap((page) => page.items) : [];
+  // Retain earlier pages only for transient errors. A rejected scope or
+  // expired cursor needs a fresh query before allowing selection.
+  const retryNext =
+    list.isFetchNextPageError &&
+    (!(list.error instanceof APIError) ||
+      list.error.status >= 500 ||
+      list.error.status === 429 ||
+      list.error.status === 408);
+  const ready = !dirty && (list.isSuccess || retryNext);
+  const candidates =
+    ready && list.data ? list.data.pages.flatMap((page) => page.items) : [];
   const selected = candidates.find((item) => item.id === selectedID);
   const estimate = useMutation({
     onMutate: () => setBusy(true),
@@ -188,7 +198,7 @@ function ContractList({
       </p>
       {dirty && <p role="status">{msg("搜索后选择合同")}</p>}
       {!dirty && list.isPending && <p role="status">{msg("正在读取")}</p>}
-      {!dirty && list.isError && (
+      {!dirty && list.isError && !retryNext && (
         <p role="alert">
           {list.error.message}{" "}
           <Button variant="outline" onClick={() => void list.refetch()}>
@@ -196,7 +206,7 @@ function ContractList({
           </Button>
         </p>
       )}
-      {ready && !candidates.length && (
+      {ready && !candidates.length && !list.hasNextPage && (
         <p role="status">{msg("当前没有可选合同")}</p>
       )}
       <fieldset
@@ -235,13 +245,16 @@ function ContractList({
           </FormChoice>
         ))}
       </fieldset>
+      {ready && retryNext && <p role="alert">{list.error.message}</p>}
       {ready && list.hasNextPage && (
         <Button
           variant="outline"
           disabled={list.isFetching || estimate.isPending}
-          onClick={() => void list.fetchNextPage()}
+          onClick={() => void list.fetchNextPage({ cancelRefetch: false })}
         >
-          {list.isFetchingNextPage ? msg("正在读取") : msg("加载更多")}
+          {list.isFetchingNextPage
+            ? msg("正在读取")
+            : retryNext ? msg("重试") : msg("加载更多")}
         </Button>
       )}
       <div className="market-contract-actions">

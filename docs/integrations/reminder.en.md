@@ -2,6 +2,8 @@
 
 ## Email notifications
 
+The verification request carries only the code. The server uses the account's `pending_email`. The account page shows that address next to the code field and clears the previous input on address changes, resends or a change of account revision.
+
 Standard email reminders use a branded subject, for example `【荣耀海军 SEAT】待审批提醒`. The HTML email shows the reminder type, total, individual business details, and a link to the relevant page. It uses inline styles and remains readable with images blocked. The format applies to business reminders sent by SMTP. See the [release record](../history/feedback-email-html-release-20261124.md).
 
 The first event is pending approvals: actionable welfare requests/cancellations, exchange cancellations and corporation loans from live approval sources, excluding self-review. `/reminders` is under Administration; all settings, history and retries require current site administrator status. QQ remains disabled and is not used for recipient selection.
