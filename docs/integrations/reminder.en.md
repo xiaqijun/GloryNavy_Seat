@@ -35,7 +35,7 @@ Migration 98 adds event selection, activation timestamps and receipt category wh
 
 ## Business mail content
 
-All 20 categories use ephemeral details read under the source module's current authorization. The subject is the category name. The Chinese body lists the item/reference, business fields, next action and page link. Existing sender and current-main-character routing are preserved; there is no manual per-category recipient picker.
+All 20 categories use ephemeral details read under the source module's current authorization. The EVE Mail subject is the category name. Standard email keeps the corporation prefix. The Chinese body shows key values first, followed by details and references, the next action and a page link. Existing sender and current-main-character routing are preserved.
 
 | Business | Fields |
 | --- | --- |
@@ -50,7 +50,7 @@ All 20 categories use ephemeral details read under the source module's current a
 | Authorization/structures/sync/Sentry | Character, structure/corporation/system or key name; authorization state, fuel/unanchor deadline, sync resource/failures/last success, controlled reason and action. No tokens, secrets or raw upstream errors |
 | Feedback | Number, BUG/feature type, title, current state, author/content or responder/reply excerpt, recorded status change and time |
 
-Money is formatted from integer minor units with two decimal places and thousands separators, preserving signs without floats or M/B/T abbreviations. Dates explicitly use UTC. Character names use local cached names, falling back to IDs when unavailable. Missing facts are not invented. User text is escaped; long remarks/replies end with an ellipsis and link to full details.
+Money is formatted from integer minor units with two decimal places and thousands separators, preserving signs without floats or M/B/T abbreviations. Personal reminder dates explicitly use UTC. Character names use local cached names, falling back to IDs when unavailable. Missing facts are not invented. User text is escaped. Long remarks and replies end with an ellipsis and link to full details.
 
 A single item has no number and omits its heading if it matches the reminder title. Multiple items are numbered within each message. When every item has the same nonempty instruction, it appears once after the list. Otherwise each instruction stays with its own item. Each personal reminder includes a single details link.
 
