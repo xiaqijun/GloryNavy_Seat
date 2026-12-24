@@ -1,7 +1,7 @@
 import { FormChoice } from "@/components/ui/form-choice";
 import { FormInput, FormTextArea } from "@/components/ui/form-fields";
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   Check,
   ChevronRight,
@@ -23,7 +23,6 @@ import {
   amount as contractAmount,
   getContracts,
   title as contractTitle,
-  type Contract,
 } from "@/modules/eve/contracts-api";
 import { APIError, apiFetch } from "@/lib/http";
 import { msg } from "@/lib/i18n";
@@ -350,11 +349,16 @@ function ApplicationEditor({
     !fileError;
   const allSelected =
     characters.length > 0 && recipients.length === characters.length;
+  const changeContractOwner = (id: string) => {
+    setContractCharacterID(id);
+    setContractID("");
+    setContractSearch("");
+    setContractQuery("");
+  };
   const selectRecipients = (ids: string[]) => {
     setSelectedCharacters(ids);
     if (!ids.includes(contractCharacterID)) {
-      setContractCharacterID(ids[0] || "");
-      setContractID("");
+      changeContractOwner(ids[0] || "");
     }
   };
   const toggleCharacter = (id: string) =>
@@ -370,21 +374,33 @@ function ApplicationEditor({
   const contractCharacter = recipients.find(
     (character) => character.id === contractCharacterID,
   );
-  const contractList = useQuery({
-    queryKey: ["activity", "contracts", contractCharacterID, contractQuery],
-    queryFn: ({ signal }) =>
+  const editingSearch = contractSearch.trim() !== contractQuery;
+  const contractList = useInfiniteQuery({
+    queryKey: [
+      "activity",
+      "contracts",
+      contractCharacter?.account_id,
+      contractCharacterID,
+      contractQuery,
+    ],
+    initialPageParam: "",
+    queryFn: ({ pageParam, signal }) =>
       getContracts(
         {
           kind: "character",
           id: contractCharacterID,
           name: contractCharacter?.name || "",
         },
-        new URLSearchParams({ q: contractQuery }),
+        new URLSearchParams({ q: contractQuery, before: pageParam }),
         signal,
       ),
-    enabled: showContracts && !!contractCharacter,
+    getNextPageParam: (page) => page.next_cursor || undefined,
+    enabled: showContracts && !!contractCharacter && !editingSearch,
+    retry: false,
+    gcTime: 0,
   });
-  const contractItems = contractList.data?.items || [];
+  const contractItems =
+    contractList.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <Modal
       className="act-form-modal"
@@ -515,10 +531,7 @@ function ApplicationEditor({
                   <AccountCharacterSelect
                     label={msg("合同所属角色")}
                     value={contractCharacterID}
-                    onChange={(value) => {
-                      setContractCharacterID(value);
-                      setContractID("");
-                    }}
+                    onChange={changeContractOwner}
                     characters={recipients}
                   />
                 )}
@@ -559,9 +572,10 @@ function ApplicationEditor({
                     <X size={15} />
                   </button>
                 )}
-                {contractList.isPending ? (
+                {editingSearch ? null : contractList.isPending ? (
                   <small role="status">{msg("正在读取合同")}</small>
-                ) : contractList.isError ? (
+                ) : contractList.isError &&
+                  !contractList.isFetchNextPageError ? (
                   <div className="act-line">
                     <span role="alert">{msg("合同读取失败，请重试")}</span>
                     <Button
@@ -575,7 +589,7 @@ function ApplicationEditor({
                 ) : (
                   <div className="act-options">
                     {contractItems.length ? (
-                      contractItems.slice(0, 20).map((contract: Contract) => (
+                      contractItems.map((contract) => (
                         <button
                           type="button"
                           key={contract.id}
@@ -587,7 +601,9 @@ function ApplicationEditor({
                             <small>
                               #{contract.id} ·{" "}
                               {contractAmount(
-                                contract.price || contract.reward,
+                                contract.type === "courier"
+                                  ? contract.reward
+                                  : contract.price,
                               )}{" "}
                               ISK
                             </small>
@@ -600,6 +616,32 @@ function ApplicationEditor({
                     )}
                   </div>
                 )}
+                {!editingSearch &&
+                  contractList.hasNextPage &&
+                  (!contractList.isError ||
+                    contractList.isFetchNextPageError) && (
+                    <div className="act-line">
+                      {contractList.isFetchNextPageError && (
+                        <span role="alert">{msg("合同读取失败，请重试")}</span>
+                      )}
+                      <Button
+                        type="button"
+                        variant="link"
+                        disabled={contractList.isFetching}
+                        onClick={() =>
+                          void contractList.fetchNextPage({
+                            cancelRefetch: false,
+                          })
+                        }
+                      >
+                        {contractList.isFetchingNextPage
+                          ? msg("正在读取合同")
+                          : contractList.isFetchNextPageError
+                            ? msg("重试")
+                            : msg("加载更多")}
+                      </Button>
+                    </div>
+                  )}
               </div>
             )}
           </div>

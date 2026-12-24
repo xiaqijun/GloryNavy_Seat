@@ -120,7 +120,7 @@ export const isOrders = (v: unknown): v is Orders =>
       id(r.version) &&
       (id(r.type_id) ||
         (r.type_id === "0" &&
-          isPhysical(r.content) &&
+          r.content !== undefined &&
           (r.content.isk_minor || 0) > 0)) &&
       id(r.recipient_id) &&
       typeof r.name === "string" &&

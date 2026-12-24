@@ -172,12 +172,14 @@
   }
   & .act-options {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     max-height: 168px;
     overflow-y: auto;
     scrollbar-width: thin;
   }
   & .act-options button {
     display: flex;
+    min-width: 0;
     align-items: center;
     justify-content: space-between;
     text-align: start;
@@ -187,6 +189,10 @@
     padding: 8px 4px;
     color: inherit;
     cursor: pointer;
+  }
+  & .act-options button > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   & .act-options button small {
     display: block;

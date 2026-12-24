@@ -72,6 +72,18 @@ describe("reward quantity", () => {
     const valid = (o: unknown) => isOrders({ items: [o], next_cursor: "" });
     expect(valid(order)).toBe(true);
     expect(valid({ ...order, units: undefined })).toBe(true);
+    const iskOnly = {
+      ...order,
+      type_id: "0",
+      content: { fittings: [], items: [], isk_minor: 120_000_000_000_000 },
+    };
+    expect(isPhysical(iskOnly.content)).toBe(false);
+    expect(isOrders({ items: [order, iskOnly], next_cursor: "" })).toBe(true);
+    expect(valid({ ...iskOnly, content: undefined })).toBe(false);
+    for (const isk_minor of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])
+      expect(
+        valid({ ...iskOnly, content: { ...iskOnly.content, isk_minor } }),
+      ).toBe(false);
     for (const units of [0, -1, 1.5, 1000001])
       expect(valid({ ...order, units })).toBe(false);
   });
