@@ -17,6 +17,9 @@ HOST = "127.0.0.1"
 PUBLIC_PATHS = (
     "/", "/en/", "/recruitment/", "/en/recruitment/",
     "/fleet-activity/", "/en/fleet-activity/",
+    "/chinese-corps/", "/en/chinese-corps/",
+    "/frt-recruitment/", "/en/frt-recruitment/",
+    "/new-pilots/", "/en/new-pilots/",
 )
 DISCOVERY = ("robots.txt", "sitemap.xml", "llms.txt")
 

@@ -72,7 +72,9 @@ try {
 
 LP 查询：在原 MODULES 中追加 lp（依赖 identity/access/eve），保持 SDE_WORK_DIR 活动 ZIP，按需设置 LP_HTTP_PROXY。无迁移与新 scope，见 [LP 指南](integrations/lp.zh-CN.md)。
 
-公开首页构建：`cd web && npm run build` 先进行类型检查和 Vite 构建，再生成静态首页、成员壳 `app.html`、`robots.txt`、`sitemap.xml` 与 `llms.txt`。不要仅运行 `vite build` 后直接部署；预渲染不需要后端、会话或生产数据。`npm run preview` 对成员路径使用应用壳，生产路由同步使用 `deploy/edge-https.conf`，见[首页说明](ui/homepage.md)。
+在 `web` 目录运行 `npm run build`，经类型检查和 Vite 构建后生成 12 个中英文公开页面、成员壳 `app.html`、`robots.txt`、`sitemap.xml` 与 `llms.txt`。单独运行 `vite build` 会跳过预渲染。`npm run preview` 对成员路径使用应用壳，生产路由同步使用 `deploy/edge-https.conf`，见[首页说明](ui/homepage.md)。
+
+普通构建离线读取[已校验的军团战绩](../web/src/lib/public-combat.json)。[发布脚本](../scripts/build-release.mjs)为前端构建设置 `SEAT_REFRESH_PUBLIC_COMBAT=1`，也可在本地构建时显式设置。此时[快照加载器](../web/tooling/public-combat-snapshot.mjs)在渲染前向官网匿名请求一次 `/api/v1/eve/public/activity`，12 秒超时。只有通过[战绩校验](integrations/public-corporation.zh-CN.md)且不早于仓库快照的数据才会用于本次构建。刷新失败时保留仓库快照和原时间，仓库快照损坏时构建失败。中英文共用同一份结果，React 渲染全程离线，构建日志输出快照的 UTC 时间。
 
 联盟 PAP 可由独立香港主机采集，本站经私网读取；本地仍可使用同机示例地址。配置、完整采集验证和恢复步骤见 [WinterCo PAP 接入](integrations/winterco-pap.zh-CN.md#独立采集主机迁移)，常驻服务模板为 `deploy/seat-pap.service`。
 

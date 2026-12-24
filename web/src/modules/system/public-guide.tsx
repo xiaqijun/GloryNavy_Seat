@@ -9,6 +9,8 @@ import {
 import { ThemeSwitch } from "@/components/theme-switch";
 import { getLocale, msg } from "@/lib/i18n";
 import { publicPath, type PublicPage } from "@/lib/public-paths";
+import { guideTopic, guideTopics } from "@/lib/guide-topics";
+import { RecruitingTopic } from "./recruiting-topics";
 import { compactISK, useLandingActivity } from "./landing-record";
 import "./public-guide.css";
 
@@ -94,16 +96,31 @@ function Recruitment() {
 }
 
 function CombatRecord() {
-  const { activity } = useLandingActivity();
-  const combat = activity.data?.combat;
+  const { activity, combat, dated } = useLandingActivity();
   const locale = getLocale();
+  const months = combat?.months ?? [];
+  const first = new Date(months[0]?.month + "-01T00:00:00Z");
+  const complete = months.length === 6 && months.every((row, index) =>
+    row.kills !== null && Date.parse(row.month + "-01T00:00:00Z") ===
+      Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + index, 1),
+  );
+  const total = complete ? months.reduce((sum, row) => sum + (row.kills ?? 0), 0) : null;
 
   return (
     <section id="record" aria-labelledby="record-title">
-      <h2 id="record-title">{msg("近六个月公开战绩")}</h2>
+      <h2 id="record-title">
+        {dated && combat
+          ? msg("{0} 至 {1} 的公开战绩", months[0].month, months[5].month)
+          : msg("近六个月公开战绩")}
+      </h2>
+      {total !== null && (
+        <p className="pg-total">
+          {msg("荣耀海军在这六个月参与了 {0} 次击毁。", total.toLocaleString(locale))}
+        </p>
+      )}
       <p>
         {msg(
-          "按 UTC 月统计军团参与的击毁，含尚未结束的本月。目标价值由 zKillboard 估算。",
+          "按 UTC 自然月统计，最后一个月截至下方更新时间。目标价值由 zKillboard 估算。",
         )}
       </p>
       {combat && (
@@ -133,22 +150,14 @@ function CombatRecord() {
           </table>
           <p className="pg-date">
             <time dateTime={combat.updated_at}>
-              {msg(
-                "上次更新 {0}",
-                new Date(combat.updated_at).toLocaleString(locale, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                  timeZone: "UTC",
-                }),
-              )}{" "}
+              {msg("上次更新 {0}", new Date(combat.updated_at).toISOString().slice(0, 16).replace("T", " "))}{" "}
               UTC
             </time>
           </p>
         </>
       )}
       {(activity.isError ||
-        (!activity.isPending && !combat) ||
-        combat?.stale) && (
+        (!activity.isPending && (!activity.data?.combat || activity.data.combat.stale))) && (
         <div className="pg-warning" role="status">
           {combat ? msg("最近可用快照") : msg("公开战绩暂不可用")}
           <button
@@ -195,6 +204,7 @@ function FleetActivity() {
   ];
   return (
     <>
+      <CombatRecord />
       <section>
         <h2>{msg("跟队前的准备")}</h2>
         {activities.map(({ icon: Icon, title, link, text }) => (
@@ -209,7 +219,6 @@ function FleetActivity() {
           </div>
         ))}
       </section>
-      <CombatRecord />
       <section className="pg-history">
         <h2>{msg("历史集结")}</h2>
         <div>
@@ -241,6 +250,8 @@ export function PublicGuide({ page }: { page: Exclude<PublicPage, "home"> }) {
   const locale = getLocale();
   const alternate = locale === "en" ? "zh-CN" : "en";
   const recruiting = page === "recruitment";
+  const fleet = page === "fleet-activity";
+  const topic = page === "recruitment" || page === "fleet-activity" ? null : guideTopic(page);
   const home = publicPath("home", locale);
   return (
     <div className="public-guide">
@@ -272,7 +283,7 @@ export function PublicGuide({ page }: { page: Exclude<PublicPage, "home"> }) {
             </a>
             <a
               href={publicPath("fleet-activity", locale)}
-              aria-current={recruiting ? undefined : "page"}
+              aria-current={fleet ? "page" : undefined}
             >
               {msg("舰队战绩")}
             </a>
@@ -293,17 +304,21 @@ export function PublicGuide({ page }: { page: Exclude<PublicPage, "home"> }) {
       <main id="main" tabIndex={-1}>
         <div className="pg-hero" data-page={page}>
           <div className="pg-width">
-            <h1>{recruiting ? msg("加入荣耀海军") : msg("舰队活动与战绩")}</h1>
+            <h1>{topic?.heading ?? (recruiting ? msg("加入荣耀海军") : msg("舰队活动与战绩"))}</h1>
             <p>
-              {recruiting
+              {topic?.description ?? (recruiting
                 ? msg(
                     "荣耀海军（Glory Navy）是 EVE Online 宁静服（欧服）的华人军团。我们在 00 地区参加主权战，也带新人熟悉舰队作战。",
                   )
                 : msg(
                     "从小队出击到旗舰会战，荣耀海军的舰队活跃在 EVE Online 宁静服的 00 地区。",
-                  )}
+                  ))}
             </p>
-            {recruiting ? (
+            {topic ? (
+              <a className="pg-source" href={publicPath("recruitment", locale)}>
+                {msg("入团指南")} <ArrowRight size={17} aria-hidden />
+              </a>
+            ) : recruiting ? (
               <div className="pg-contact">
                 {msg("QQ 招募群")} <strong>674743797</strong>
               </div>
@@ -320,9 +335,18 @@ export function PublicGuide({ page }: { page: Exclude<PublicPage, "home"> }) {
             )}
           </div>
         </div>
-        <div className="pg-width pg-body">
-          {recruiting ? <Recruitment /> : <FleetActivity />}
+        <div className="pg-width pg-body" data-page={page}>
+          {page === "recruitment" ? <Recruitment /> :
+            page === "fleet-activity" ? <FleetActivity /> : <RecruitingTopic page={page} />}
         </div>
+        <nav className="pg-width pg-topics" aria-label={msg("招募专题")}>
+          {guideTopics.map(slug => (
+            <a key={slug} href={publicPath(slug, locale)} aria-current={page === slug ? "page" : undefined}>
+              {guideTopic(slug).label}
+              {page !== slug && <ArrowRight aria-hidden size={15} />}
+            </a>
+          ))}
+        </nav>
       </main>
       <footer>
         <div className="pg-width">

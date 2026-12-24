@@ -38,7 +38,8 @@ for (const name of ['server', 'migrate', 'jobs-migrate', 'access-admin', 'sde-im
 }
 const npmCLI = process.env.npm_execpath || path.join(path.dirname(process.execPath),
   process.platform === 'win32' ? 'node_modules/npm/bin/npm-cli.js' : '../lib/node_modules/npm/bin/npm-cli.js');
-run(process.execPath, [npmCLI, '--prefix', 'web', 'run', preview ? 'build:member' : 'build']);
+run(process.execPath, [npmCLI, '--prefix', 'web', 'run', preview ? 'build:member' : 'build'],
+  { env: { ...process.env, SEAT_REFRESH_PUBLIC_COMBAT: '1' } });
 const webRoot = path.join(root, preview ? 'web/.local/member-candidate' : 'web/dist');
 const appShell = readFileSync(path.join(webRoot, 'app.html'), 'utf8');
 const memberFile = path.join(webRoot, 'member.html');

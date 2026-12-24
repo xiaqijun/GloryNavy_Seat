@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "vite";
 import { publicLocales, publicRoutes } from "../src/lib/public-paths.ts";
+import { releaseCombatSnapshot } from "./public-combat-snapshot.mjs";
 
 // Keep the official release directory independent of the opt-in member build.
 // The Go browser test supplies a fresh temporary directory for each run.
@@ -41,6 +42,9 @@ const shell = member ? original.replace("<html ", "<html data-member-preview ") 
 await writeFile(output("app.html"), shell);
 
 const entries = [];
+const combatSnapshot = await releaseCombatSnapshot(process.env.SEAT_REFRESH_PUBLIC_COMBAT === "1");
+const combatJSON = JSON.stringify(combatSnapshot);
+console.log("Public combat snapshot (UTC):", combatSnapshot.updated_at);
 for (const language of publicLocales) {
   // Build the server entry with production transforms. Keeping it outside the
   // publish tree prevents server-only modules from becoming downloadable.
@@ -48,7 +52,10 @@ for (const language of publicLocales) {
   await build({
     logLevel: "error",
     publicDir: false,
-    define: { "import.meta.env.SEAT_PRERENDER_LOCALE": JSON.stringify(language) },
+    define: {
+      "import.meta.env.SEAT_PRERENDER_LOCALE": JSON.stringify(language),
+      "import.meta.env.SEAT_PRERENDER_COMBAT": JSON.stringify(combatJSON),
+    },
     build: {
       ssr: "tooling/prerender-home.tsx",
       outDir: serverDir,
@@ -83,6 +90,9 @@ for (const language of publicLocales) {
       })
       .join("\n");
     const { title, description } = publicSiteMetadata(page);
+    const combatAttr = page === "home" || page === "fleet-activity"
+      ? ` data-public-combat="${escape(combatJSON)}"`
+      : "";
     const html = original
       .replace('<html lang="zh-CN">', `<html lang="${locale}">`)
       .replace(/<title>.*?<\/title>/s, () => `<title>${escape(title)}</title>`)
@@ -90,9 +100,11 @@ for (const language of publicLocales) {
       .replace("<!--public-head-->", () => `${head}\n${preloads.join("\n")}`)
       .replace(/<!--boot-fallback-start-->[\s\S]*?<!--boot-fallback-end-->/, "")
       .replace('<div id="root"></div>', () =>
-        `<div id="root" data-prerendered="${locale}">${rendered}</div>`);
+        `<div id="root" data-prerendered="${locale}"${combatAttr}>${rendered}</div>`);
     if ((rendered.match(/<h1\b/g) ?? []).length !== 1 ||
         (page === "home" && (!rendered.includes("674743797") || !rendered.includes('id="requirements-title"'))) ||
+        (page === "fleet-activity" && (!rendered.includes(combatSnapshot.updated_at) ||
+          combatSnapshot.months.some(({ month }) => !rendered.includes(`="${month}"`)))) ||
         !html.includes(`rel="canonical" href="${new URL(path, publicSiteURL).href}"`))
       throw new Error("Incomplete public snapshot: " + path);
     const directory = output(path.slice(1));

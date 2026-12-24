@@ -30,7 +30,7 @@ LP-01（2026-10-21，已发布待真实页面验收）：LP 查询已发布 `v0.
 
 APPROVAL-DETAIL-01（2026-10-21，待修复）：隔离 PostgreSQL 回归发现 `approval/internal/store.Index.Get` 的通用索引详情 SQL 缺少闭合括号，返回 SQLSTATE 42601。兑换使用来源专用 `ApprovalDetail`，本轮兑换列表修复不走该回退路径；没有顺带修改其他来源详情。需补齐真实 SQL 详情回归并修复通用回退路径，覆盖授权、角色解绑和管理权限撤销。证据见[兑换可见性记录](history/exchange-approval-visibility-20261021.md)。
 
-WEB-01 / 搜索收录跟踪。按[官网收录与站长验证](operations/public-search.md)完成 Google、Bing 和百度的站点验证，按平台权限提交站点地图或规范网址。分别记录抓取状态、六页实际收录情况、语言匹配及 AI 可查证的来源引用。运维文件检查通过不能代替这些结果。[早期记录](history/public-home-seo-20261020.md)中的滚动定位问题仍按动作连贯性验收。
+WEB-01 / 搜索收录跟踪。Google、Bing 和百度已验证并提交原 6 个网址。按[官网收录与站长验证](operations/public-search.md)跟踪各平台抓取和实际收录。三个双语专题上线后检查地图是否发现全部 12 个网址，按平台配额补交新增页，复核语言匹配及 AI 引用的统计月份、参与击毁口径和来源。运维文件检查通过不能代替这些结果。[早期记录](history/public-home-seo-20261020.md)中的滚动定位问题仍按动作连贯性验收。
 
 PAP-03 补充（2026-10-20）：绑定数量和个人失败快照展示已随 `v0.1.0-alliance-pap-bindings-20261020` 发布，真实数据只读投影确认 5 个绑定角色、9.5 PAP。采集器已迁到香港，16:15 正式同步恢复 ready/complete，44 个角色、434.50 PAP；完整获取约 2–5 秒。保留跨时段采集/续期/月界稳定性和真实登录浏览器验收，见[显示修复](history/alliance-pap-bindings-20261020.md)及[香港迁移证据](history/pap-collector-hk-20261020.md)。
 

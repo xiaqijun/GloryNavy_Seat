@@ -24,9 +24,17 @@ The user requested public combat and online figures, explicitly counting multibo
 
 This user-authorized aggregate is a narrow public projection, not a change to member-data authorization. Deploy frontend and backend together. Older backends return 404 and the new activity section degrades independently.
 
-The final UI shows current-month numbers only, without charts, coverage explanations, methodology tooltips or source timestamps. The six-month projection remains in the API contract; reducing visual copy does not remove validation.
-
 Online cache lasts at most 30 seconds. Expired samples trigger a new aggregate on the next request; the browser checks earlier at expires_at (minimum one second) instead of waiting the full polling interval. Original sample freshness is never extended.
+
+## Default combat records (2026-12-24, pending release)
+
+The [release build](../development.md) extracts only the corporation ID, UTC update time, months, kill participation counts and estimated target values from the anonymous response. Both languages share one snapshot across the home and fleet activity pages. HTML excludes online statistics, member details and the raw response. The API, permissions and sampling checks stay unchanged.
+
+[Refresh validation](../../web/src/lib/public-combat.ts) requires corporation 98530802 and `stale=false`. The update must be at most 30 minutes old, with up to one minute of forward clock skew. Each of the six consecutive months ending in the UTC month of the update must have a nonnegative integer kill count. Target values may be missing. If no suitable newer snapshot is available, the build retains the checked-in public figures and their original timestamp.
+
+The static home page names the month. The fleet activity page lists six months, the UTC update time and the zKillboard source. Browsers fetch on load and refresh every 30 seconds. Live results show a dash for unknown numbers and 0 for confirmed zeroes. The total appears only when all six counts are available. Failed requests leave dated records visible with a retry option.
+
+The corporation timeline highlights the month with the highest count, choosing the more recent month in a tie. It omits this highlight for six zeroes, missing months, unknown counts, a stale flag or a failed request. A missing valuation hides only the amount.
 
 ## ESI and caching
 

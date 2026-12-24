@@ -62,7 +62,7 @@ test("selected activity survives reload, language change and history", async ({p
   await expectChapterStart(page, "fleet");
   await expect(choices.nth(2)).toHaveAttribute("aria-pressed", "true");
   await choices.first().click();
-  await expect(page).toHaveURL("/?view=public#fleet");
+  await expect(page).toHaveURL("/en/?view=public#fleet");
 });
 
 test("the record highlights the real peak only for a complete six-month window", async ({ page }) => {
@@ -245,12 +245,14 @@ test("public home does not read private module or business data", async ({
   await expect(page.locator(".landing-stat dd[title], .landing-stat p")).toHaveCount(0);
 });
 
-test("missing activity keeps unknown values and corporation data", async ({ page }) => {
+test("missing activity keeps dated public records and corporation data", async ({ page }) => {
   await setup(page, "anonymous");
   await page.route("**/api/v1/eve/public/activity", route => route.fulfill({json:{data:{corporation_id:98530802,combat:null,online:null}}}));
   await page.goto("/#strength");
-  await expect(page.locator(".landing-stat dd")).toHaveText(["379", "—", "—"]);
-  await expect(page.locator(".landing-data-footer")).toContainText("公开战绩暂不可用");
+  await expect(page.locator(".landing-stat dd").first()).toHaveText("379");
+  await expect(page.locator(".landing-stat dd").nth(1)).toHaveText(/^[\d,]+$/);
+  await expect(page.locator(".landing-stat dt").nth(1)).toContainText(/\d{4}-\d{2}/);
+  await expect(page.locator(".landing-data-footer")).toContainText("最近可用快照");
   await expect(page.locator(".landing-combat-chart")).toHaveCount(0);
 });
 
@@ -749,7 +751,7 @@ test("one retry restores both unavailable public statistics", async ({ page }) =
   await page.goto("/#strength");
   const footer = page.locator(".landing-data-footer");
   await expect(footer).toContainText("公开资料暂不可用");
-  await expect(footer).toContainText("公开战绩暂不可用");
+  await expect(footer).toContainText("最近可用快照");
   const retry = footer.getByRole("button", { name: "重试" });
   await expect(retry).toHaveCount(1);
   await page.unroute(failing);

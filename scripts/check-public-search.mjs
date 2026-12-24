@@ -5,7 +5,7 @@ const site = "https://seat.glorynavy.com";
 const origin = process.argv[2] ?? site;
 if (origin !== site && !/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(origin))
   throw new Error("Use the official site or a loopback preview.");
-const pages = ["/", "/recruitment/", "/fleet-activity/"];
+const pages = ["/", "/recruitment/", "/fleet-activity/", "/chinese-corps/", "/frt-recruitment/", "/new-pilots/"];
 const locales = ["zh-CN", "en"];
 const localized = (path, language) => language === "en" ? "/en" + path : path;
 const paths = pages.flatMap(path => locales.map(lang => localized(path, lang)));
@@ -47,6 +47,26 @@ for (const path of pages) {
     const graph = JSON.parse(json[1])["@graph"];
     assert(graph.some(node => node["@type"] === "WebPage" && node.url === site + uri && node.inLanguage === lang), uri);
     assert(robots.includes("Allow: " + uri + "$") && summary.includes(site + uri), uri);
+    if (path === "/" || path === "/fleet-activity/") {
+      const snapshot = html.match(/data-public-combat="([^"]+)"/)?.[1];
+      assert(snapshot, uri + " missing public combat projection");
+      const combat = JSON.parse(snapshot.replaceAll("&quot;", '"'));
+      assert.deepEqual(Object.keys(combat).sort(), ["corporation_id", "months", "updated_at"]);
+      assert.equal(combat.corporation_id, 98530802);
+      assert.equal(combat.months.length, 6);
+      for (const row of combat.months)
+        assert.deepEqual(Object.keys(row).sort(), ["kills", "month", "value"]);
+      if (path === "/fleet-activity/") {
+        const rows = html.match(/<tbody>(.*?)<\/tbody>/s)?.[1] ?? "";
+        assert.equal(rows.match(/<tr>/g)?.length, 6, uri);
+        for (const row of combat.months) {
+          assert(rows.includes(row.month) && rows.includes(">" + row.kills.toLocaleString(lang) + "</td>"), uri);
+        }
+        assert(html.includes(combat.updated_at) && html.includes("zKillboard"), uri);
+      }
+    } else {
+      assert(!html.includes("data-public-combat="), uri);
+    }
     console.log("OK", uri);
   }
 }

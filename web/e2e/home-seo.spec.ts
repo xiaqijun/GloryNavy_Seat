@@ -93,10 +93,10 @@ test("initial HTTP document contains public content, one canonical and linked en
 });
 
 const origin = "https://seat.glorynavy.com";
-const topics = ["", "recruitment/", "fleet-activity/"];
+const topics = ["", "recruitment/", "fleet-activity/", "chinese-corps/", "frt-recruitment/", "new-pilots/"];
 const paths = topics.flatMap((topic) => ["/" + topic, "/en/" + topic]);
 
-test("crawl documents only advertise the six public pages", async ({
+test("crawl documents only advertise the twelve public pages", async ({
   request,
 }) => {
   const robots = await request.get("/robots.txt");
@@ -190,10 +190,26 @@ test.describe("public HTML without JavaScript", () => {
         expect(graph).toContainEqual(
           expect.objectContaining({ "@type": "BreadcrumbList" }),
         );
-        await expect(page.locator("main")).toContainText(
-          zh === "/recruitment/" ? "674743797" : "PVP",
-          { ignoreCase: true },
-        );
+        const expected = {
+          "/recruitment/": /674743797/,
+          "/fleet-activity/": /zKillboard/i,
+          "/chinese-corps/": /ISK/,
+          "/frt-recruitment/": /674743797/,
+          "/new-pilots/": /Mumble|FC/,
+        }[zh];
+        await expect(page.locator("main")).toContainText(expected!);
+        await expect(page.locator(".pg-topics a")).toHaveCount(3);
+        if (zh === "/fleet-activity/") {
+          await expect(page.locator(".pg-body > section:first-child")).toHaveAttribute("id", "record");
+          await expect(page.locator("#record tbody tr")).toHaveCount(6);
+          await expect(page.locator("#record .pg-date")).toContainText("UTC");
+          await expect(page.locator("#record .pg-total")).toContainText(/\d/);
+        }
+      } else {
+        await expect(page.locator(".landing-stat dd").nth(1)).toHaveText(/^[\d,]+$/);
+        await expect(page.locator(".landing-stat dt").nth(1)).toContainText(/\d{4}-\d{2}/);
+        await expect(page.locator("#stats-title time")).toContainText("UTC");
+        await expect(page.locator(".landing-data-footer")).toHaveCSS("margin-top", "0px");
       }
     });
   }
@@ -288,6 +304,35 @@ test("switching public language preserves section and updates the canonical", as
     );
     await expect(page.locator("#join-title")).toBeInViewport();
   }
+});
+
+test("dated public records survive a failed fetch and yield to live data on retry", async ({page}) => {
+  await publicAPI(page);
+  let ready = false;
+  const now = new Date();
+  const months = Array.from({length: 6}, (_, i) => ({
+    month: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + i, 1)).toISOString().slice(0, 7),
+    kills: i === 2 ? null : 0, value: null,
+  }));
+  await page.route("**/api/v1/eve/public/activity", route => ready
+    ? route.fulfill({json:{data:{corporation_id:98530802,online:null,
+        combat:{months, updated_at:now.toISOString(),stale:false}}}})
+    : route.fulfill({status:503,json:{error:{message:"offline"}}}));
+  await page.goto("/fleet-activity/");
+  await expect(page.locator("#record .pg-warning")).toContainText("最近可用快照");
+  await expect(page.locator("#record tbody tr")).toHaveCount(6);
+  ready = true;
+  await page.locator("#record button").click();
+  await expect(page.locator("#record .pg-warning")).toHaveCount(0);
+  await expect(page.locator("#record tbody tr").first().locator("td")).toHaveText(["0", "—"]);
+  await expect(page.locator("#record .pg-total")).toHaveCount(0);
+
+  months[2].kills = 0;
+  months[0].month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 6, 1))
+    .toISOString().slice(0, 7);
+  await page.reload();
+  await expect(page.locator("#record tbody tr").last().locator("time")).toHaveText(months[0].month);
+  await expect(page.locator("#record .pg-total")).toHaveCount(0);
 });
 
 test("public guides hydrate in both languages without private requests", async ({

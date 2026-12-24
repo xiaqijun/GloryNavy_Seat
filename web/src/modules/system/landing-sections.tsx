@@ -19,7 +19,7 @@ import { msg, getLocale } from "@/lib/i18n";
 import { getPublicCorporation } from "./public-corporation-api";
 import { compactISK, type LandingActivity } from "./landing-record";
 
-export function PublicStrength({ activity, now }: LandingActivity) {
+export function PublicStrength({ activity, now, combat, dated }: LandingActivity) {
   const query = useQuery({
     queryKey: ["public", "corporation"],
     queryFn: ({ signal }) => getPublicCorporation(signal),
@@ -28,9 +28,8 @@ export function PublicStrength({ activity, now }: LandingActivity) {
     retry: 1,
   });
   const data = query.data;
-  const combat = activity.data?.combat;
-  const retryActivity = activity.isError || (!activity.isPending && !combat);
-  const current = combat?.months.find(
+  const retryActivity = activity.isError || (!activity.isPending && (!activity.data?.combat || activity.data.combat.stale));
+  const current = dated ? combat?.months.at(-1) : combat?.months.find(
     (m) => m.month === now.toISOString().slice(0, 7),
   );
   const icons = [UsersRound, Crosshair, Gem];
@@ -39,7 +38,8 @@ export function PublicStrength({ activity, now }: LandingActivity) {
       data ? data.member_count.toLocaleString(getLocale()) : "—",
       msg("军团角色"),
     ],
-    [current?.kills?.toLocaleString(getLocale()) ?? "—", msg("本月击毁")],
+    [current?.kills?.toLocaleString(getLocale()) ?? "—",
+      dated && current ? msg("{0} 击毁", current.month) : msg("本月击毁")],
     [
       current?.value != null ? compactISK(current.value) : "—",
       msg("击毁价值"),
@@ -50,6 +50,11 @@ export function PublicStrength({ activity, now }: LandingActivity) {
       <div className="landing-strength-heading">
         <h3 id="stats-title" className="sr-only">
           {msg("军团实力")}
+          {dated && combat && (
+            <time dateTime={combat.updated_at}>
+              {" "}{msg("上次更新 {0}", new Date(combat.updated_at).toISOString().slice(0, 16).replace("T", " "))} UTC
+            </time>
+          )}
         </h3>
         <a
           className="landing-text-link"
@@ -86,7 +91,7 @@ export function PublicStrength({ activity, now }: LandingActivity) {
         {!activity.isPending && !combat && (
           <span role="status">{msg("公开战绩暂不可用")}</span>
         )}
-        {(data?.stale || combat?.stale || (activity.isError && combat)) && (
+        {(data?.stale || (dated && !activity.isPending)) && (
           <span role="status">{msg("最近可用快照")}</span>
         )}
         {(query.isError || retryActivity) && (

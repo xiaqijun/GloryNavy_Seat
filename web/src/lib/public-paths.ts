@@ -1,6 +1,8 @@
 // This allowlist is shared by the application, prerenderer and preview server.
 // Never derive crawlable paths from the authenticated module registry.
-export const publicPages = ["home", "recruitment", "fleet-activity"] as const;
+export const publicPages = [
+  "home", "recruitment", "fleet-activity", "chinese-corps", "frt-recruitment", "new-pilots",
+] as const;
 export type PublicPage = (typeof publicPages)[number];
 export const publicLocales = ["zh-CN", "en"] as const;
 export type PublicLocale = (typeof publicLocales)[number];
