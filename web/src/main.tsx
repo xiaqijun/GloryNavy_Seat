@@ -7,6 +7,7 @@ import { BrowserRouter } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/query";
 import { getLocale, initializeLocale } from "./lib/i18n";
+import { publicRoute } from "./lib/public-paths";
 import { ToastProvider } from "./components/ui/toast";
 import { initializeTheme } from "./lib/theme";
 
@@ -42,10 +43,9 @@ const application = (
   </StrictMode>
 );
 const root = document.getElementById("root")!;
-// The static snapshot is anonymous Chinese content. Other locales and OAuth
-// error responses mount normally rather than hydrating different initial text.
+// Hydrate only when the URL, selected language and anonymous snapshot match.
 if (
-  window.location.pathname === "/" &&
+  publicRoute(window.location.pathname) &&
   root.dataset.prerendered === getLocale() &&
   !new URLSearchParams(window.location.search).has("error")
 ) {

@@ -14,6 +14,11 @@ import time
 
 DEPLOY = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
+PUBLIC_PATHS = (
+    "/", "/en/", "/recruitment/", "/en/recruitment/",
+    "/fleet-activity/", "/en/fleet-activity/",
+)
+DISCOVERY = ("robots.txt", "sitemap.xml", "llms.txt")
 
 
 def check(ok, message):
@@ -75,8 +80,14 @@ def prepare(source, target, member):
     web = target / "web"
     web.mkdir(parents=True)
     check((source / "member.html").is_file() == member, "wrong build for " + target.name)
-    documents = ["app.html", "index.html"] + (["member.html"] if member else [])
-    for name in documents:
+    documents = ["app.html"] + (["member.html"] if member else [])
+    for path in PUBLIC_PATHS:
+        name = path.lstrip("/") + "index.html"
+        # A baseline made before the bilingual release may only contain "/".
+        if member or path == "/" or (source / name).is_file():
+            documents.append(name)
+    for name in [*documents, *DISCOVERY]:
+        (web / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source / name, web / name)
     shutil.copytree(source / "assets", web / "assets")
     hashes = {}
@@ -90,6 +101,36 @@ def prepare(source, target, member):
         refs = re.findall(r'(?:src|href)="(/assets/[^"]+)"', doc)
         check(refs and all(ref in hashes for ref in refs), "missing dependency in " + name)
     return hashes
+
+
+def check_public_routes(get, web):
+    for path in PUBLIC_PATHS:
+        file = web / path.lstrip("/") / "index.html"
+        status, headers, body = get(path + "?test=1")
+        if not file.is_file():
+            check(status == 404, "missing public page fell back to SPA " + path)
+            continue
+        check(status == 200 and body == file.read_bytes(), "wrong public page " + path)
+        check(headers.get("Cache-Control") == "no-cache", "cached public HTML " + path)
+        check(not headers.get("X-Robots-Tag") and b"noindex" not in body,
+              "blocked public HTML " + path)
+        check(b"data-prerendered" in body and b"application/ld+json" in body,
+              "missing public content " + path)
+        aliases = [path + "index.html"]
+        if path != "/":
+            aliases.append(path.rstrip("/"))
+        for alias in aliases:
+            code, headers, _ = get(alias + "?test=2")
+            check(code == 301 and headers.get("Location") == "https://seat.glorynavy.com" + path + "?test=2",
+                  "invalid redirect " + alias)
+    for name in DISCOVERY:
+        status, headers, body = get("/" + name)
+        check(status == 200 and body == (web / name).read_bytes(), "wrong discovery file " + name)
+        check(headers.get("Cache-Control") == "max-age=3600", "unexpected expiry " + name)
+    for path in ["/en/account", "/en/settings/", "/recruitment/other", "/fleet-activity-old"]:
+        status, headers, body = get(path)
+        check(status == 200 and headers.get("X-Robots-Tag") == "noindex, nofollow"
+              and body == (web / "app.html").read_bytes(), "unexpected public path " + path)
 
 
 def exercise(port, backend, root, old, new):
@@ -113,6 +154,7 @@ def exercise(port, backend, root, old, new):
                 (root / "previous-static").rename(root / "current")
                 (root / "candidate").rename(root / "previous-static")
             member = stage == "candidate"
+            check_public_routes(get, root / "current/web")
             for path in ["/", "/login", "/account", "/workspace", "/wallet?part=journal", "/member.html"]:
                 name = "index.html" if path == "/" else "app.html"
                 if member and path == "/member.html":
@@ -148,7 +190,8 @@ def exercise(port, backend, root, old, new):
                       and headers.get("Referrer-Policy") == "no-referrer"
                       and headers.get("Cache-Control") == "no-store", "unexpected callback proxy response")
             check(backend.calls == before + 2, "callback was cached")
-            print(f"PASS {stage}: 6 documents, {len(assets)} assets, 4 missing files, 2 callback probes")
+            print(f"PASS {stage}: public routes, discovery files, app shell, {len(assets)} assets, "
+                  "4 missing files, 2 callback probes")
     finally:
         client.close()
 

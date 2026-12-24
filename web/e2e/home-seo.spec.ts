@@ -92,23 +92,111 @@ test("initial HTTP document contains public content, one canonical and linked en
   expect(graph[0]).not.toHaveProperty("foundingDate");
 });
 
-test("crawl documents are real files and only advertise the public homepage", async ({
+const origin = "https://seat.glorynavy.com";
+const topics = ["", "recruitment/", "fleet-activity/"];
+const paths = topics.flatMap((topic) => ["/" + topic, "/en/" + topic]);
+
+test("crawl documents only advertise the six public pages", async ({
   request,
 }) => {
   const robots = await request.get("/robots.txt");
   expect(robots.headers()["content-type"]).toContain("text/plain");
-  expect(await robots.text()).toContain("Allow: /$");
-  expect(await robots.text()).toContain("Disallow: /");
+  const rules = await robots.text();
+  expect(rules).toContain("Disallow: /");
+  expect(rules).toContain(`Sitemap: ${origin}/sitemap.xml`);
+  for (const path of paths) expect(rules).toContain(`Allow: ${path}$`);
   const sitemap = await request.get("/sitemap.xml");
   expect(sitemap.headers()["content-type"]).toContain("xml");
   const xml = await sitemap.text();
-  expect(xml.match(/<loc>/g)).toHaveLength(1);
-  expect(xml).toContain("<loc>https://seat.glorynavy.com/</loc>");
+  const urls = Array.from(xml.matchAll(/<loc>([^<]+)<\/loc>/g), (m) => m[1]);
+  expect(urls.sort()).toEqual(paths.map((path) => origin + path).sort());
   expect(xml).not.toMatch(/workspace|account|lastmod/);
   const summary = await request.get("/llms.txt");
   expect(summary.headers()["content-type"]).toContain("text/plain");
-  expect(await summary.text()).toContain("福利条件与额度以站内当前规则为准");
-  expect(await summary.text()).not.toContain("<html");
+  const content = await summary.text();
+  expect(content).toContain("福利条件与额度以站内当前规则为准");
+  expect(content).not.toMatch(/<html|\/account|\/workspace/);
+  for (const path of paths) expect(content).toContain(origin + path);
+});
+
+test.describe("public HTML without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("legacy English links preserve the chapter and leave OAuth results alone", async ({ page, request }) => {
+    await page.goto("/?lang=en#join");
+    await expect(page).toHaveURL("/en/#join");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    const auth = await request.get("/?lang=en&error=invalid_state", { maxRedirects: 0 });
+    expect(auth.status()).toBe(200);
+  });
+
+  for (const path of paths) {
+    test(`${path} has a body, language links and matching structured data`, async ({
+      page,
+    }) => {
+      const lang = path.startsWith("/en/") ? "en" : "zh-CN";
+      const zh = path.replace(/^\/en\//, "/");
+      const url = origin + path;
+      const response = await page.goto(path);
+      expect(response?.status()).toBe(200);
+      expect(response?.headers()["x-robots-tag"] ?? "").not.toContain(
+        "noindex",
+      );
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      await expect(page.locator("#root")).toHaveAttribute(
+        "data-prerendered",
+        lang,
+      );
+      await expect(page.locator("h1")).toBeVisible();
+      await expect(page.locator("main")).toContainText(
+        lang === "en" ? /Glory Navy/ : /荣耀海军/,
+      );
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+        "content",
+        /^index,/,
+      );
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+        "href",
+        url,
+      );
+      await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+        "content",
+        url,
+      );
+      const links = page.locator('head link[rel="alternate"][hreflang]');
+      await expect(links).toHaveCount(3);
+      for (const code of ["zh-CN", "en", "x-default"]) {
+        await expect(page.locator(`link[hreflang="${code}"]`)).toHaveAttribute(
+          "href",
+          origin + (code === "en" ? "/en" : "") + zh,
+        );
+      }
+      const data = await page
+        .locator('script[type="application/ld+json"]')
+        .textContent();
+      const graph = JSON.parse(data!)["@graph"];
+      expect(graph).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ "@type": "Organization" }),
+          expect.objectContaining({ "@type": "WebSite" }),
+          expect.objectContaining({
+            "@type": "WebPage",
+            url,
+            inLanguage: lang,
+          }),
+        ]),
+      );
+      if (zh !== "/") {
+        expect(graph).toContainEqual(
+          expect.objectContaining({ "@type": "BreadcrumbList" }),
+        );
+        await expect(page.locator("main")).toContainText(
+          zh === "/recruitment/" ? "674743797" : "PVP",
+          { ignoreCase: true },
+        );
+      }
+    });
+  }
 });
 
 test("public introduction remains usable with JavaScript disabled", async ({
@@ -159,9 +247,15 @@ test("hydration keeps the document and metadata coherent, including English", as
   await expect(page).toHaveTitle(
     "Glory Navy | EVE Online corporation recruitment & member services",
   );
-  await expect(page.locator("#strength .landing-history")).toContainText("over 80 pilots");
-  await expect(page.locator("#fleet")).toContainText("Guristas anomalies and deadspace sites");
-  await expect(page.locator("#support")).toContainText("convert it to Nutshell Coins");
+  await expect(page.locator("#strength .landing-history")).toContainText(
+    "over 80 pilots",
+  );
+  await expect(page.locator("#fleet")).toContainText(
+    "Guristas anomalies and deadspace sites",
+  );
+  await expect(page.locator("#support")).toContainText(
+    "convert it to Nutshell Coins",
+  );
   await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute(
     "content",
     "en_US",
@@ -176,17 +270,72 @@ test("hydration keeps the document and metadata coherent, including English", as
   expect(errors).toEqual([]);
 });
 
+test("switching public language preserves section and updates the canonical", async ({
+  page,
+}) => {
+  await publicAPI(page);
+  await page.goto("/#join");
+  for (const path of ["/en/", "/"]) {
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-app-ready",
+      "true",
+    );
+    await page.locator(".language-switch").click();
+    await expect(page).toHaveURL(path + "#join");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      origin + path,
+    );
+    await expect(page.locator("#join-title")).toBeInViewport();
+  }
+});
+
+test("public guides hydrate in both languages without private requests", async ({
+  page,
+}) => {
+  const issues: string[] = [];
+  page.on("pageerror", (error) => issues.push(error.message));
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (
+      pathname.startsWith("/api/") &&
+      !pathname.startsWith("/api/v1/eve/public/")
+    )
+      issues.push(pathname);
+  });
+  await publicAPI(page);
+  for (const path of paths.filter((p) => p !== "/" && p !== "/en/")) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-app-ready",
+      "true",
+    );
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      origin + path,
+    );
+    await expect(
+      page.locator('script[type="application/ld+json"]'),
+    ).toHaveCount(1);
+    await expect(page.locator("main h1")).toBeVisible();
+  }
+  expect(issues).toEqual([]);
+});
+
 test("member documents and client navigation do not inherit public indexing", async ({
   page,
   request,
 }) => {
-  const response = await request.get("/workspace", {
-    headers: { Accept: "text/html" },
-  });
-  const html = await response.text();
-  expect(html).toContain('content="noindex, nofollow"');
-  expect(html).not.toContain("application/ld+json");
-  expect(html).not.toContain('data-prerendered="zh-CN"');
+  for (const path of ["/workspace", "/account", "/login", "/en/workspace/"]) {
+    const response = await request.get(path, {
+      headers: { Accept: "text/html" },
+    });
+    const html = await response.text();
+    expect(html).toContain('content="noindex, nofollow"');
+    expect(html).not.toMatch(
+      /application\/ld\+json|data-prerendered|rel="canonical"|hreflang=/,
+    );
+  }
   await publicAPI(page, true);
   await page.goto("/");
   await page.getByRole("link", { name: "进入工作台" }).click();

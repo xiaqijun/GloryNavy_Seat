@@ -1,0 +1,58 @@
+// Read-only public verification. Never submit a URL, send credentials or follow redirects.
+import assert from "node:assert/strict";
+
+const site = "https://seat.glorynavy.com";
+const origin = process.argv[2] ?? site;
+if (origin !== site && !/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(origin))
+  throw new Error("Use the official site or a loopback preview.");
+const pages = ["/", "/recruitment/", "/fleet-activity/"];
+const locales = ["zh-CN", "en"];
+const localized = (path, language) => language === "en" ? "/en" + path : path;
+const paths = pages.flatMap(path => locales.map(lang => localized(path, lang)));
+
+async function read(path) {
+  const response = await fetch(origin + path, {
+    redirect: "manual",
+    signal: AbortSignal.timeout(15000),
+    headers: { Accept: "text/html,application/xml,text/plain" },
+  });
+  assert.equal(response.status, 200, path);
+  return { html: await response.text(), headers: response.headers };
+}
+
+const { html: xml } = await read("/sitemap.xml");
+assert.deepEqual([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).sort(),
+  paths.map(path => site + path).sort(), "Sitemap public URL set");
+const { html: robots } = await read("/robots.txt");
+assert(robots.includes("Disallow: /") && robots.includes("Sitemap: " + site + "/sitemap.xml"));
+const { html: summary } = await read("/llms.txt");
+const titles = new Set();
+for (const path of pages) {
+  for (const lang of locales) {
+    const uri = localized(path, lang);
+    const { html, headers } = await read(uri);
+    assert(headers.get("content-type")?.startsWith("text/html"));
+    assert(!/noindex/i.test((headers.get("x-robots-tag") ?? "") + html.slice(0, html.indexOf("</head>"))), uri);
+    assert(html.includes('<html lang="' + lang + '"') && html.includes('data-prerendered="' + lang + '"'), uri);
+    assert.equal((html.match(/<h1\b/g) ?? []).length, 1, uri);
+    const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
+    assert(title && !titles.has(title), uri + " missing or duplicate title");
+    titles.add(title);
+    const links = [...html.matchAll(/<link\b[^>]*>/gi)].map(m => m[0]);
+    const hasLink = (attr, url) => links.filter(link => link.includes(attr) && link.includes('href="' + url + '"')).length === 1;
+    assert(hasLink('rel="canonical"', site + uri), uri);
+    for (const alternate of [...locales, "x-default"])
+      assert(hasLink('hreflang="' + alternate + '"', site + localized(path, alternate)), uri + " " + alternate);
+    const json = html.match(/<script[^>]+type="application\/ld\+json"[^>]*>(.*?)<\/script>/s);
+    const graph = JSON.parse(json[1])["@graph"];
+    assert(graph.some(node => node["@type"] === "WebPage" && node.url === site + uri && node.inLanguage === lang), uri);
+    assert(robots.includes("Allow: " + uri + "$") && summary.includes(site + uri), uri);
+    console.log("OK", uri);
+  }
+}
+for (const path of ["/login", "/workspace", "/account", "/member.html"]) {
+  const { html, headers } = await read(path);
+  assert(/noindex/i.test((headers.get("x-robots-tag") ?? "") + html.split("</head>")[0]), path);
+  assert(!html.includes("application/ld+json") && !html.includes("data-prerendered="), path);
+}
+console.log("PASS: bilingual pages, crawl documents and private route separation.");

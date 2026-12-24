@@ -22,7 +22,7 @@ test("the recruitment anchor survives a layout change and a language reload", as
   await page.getByRole("button", {name: "切换为英文"}).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expectChapterStart(page, "join");
-  await expect(page).toHaveURL("/?view=public#join");
+  await expect(page).toHaveURL("/en/?view=public#join");
   if (browserName === "webkit" && isMobile) {
     // Mobile WebKit does not implement mouse.wheel. Exercise the same reading offset.
     await page.waitForLoadState("load");

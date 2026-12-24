@@ -368,6 +368,14 @@ html[lang="en"] .landing-ship-id span { display: none; }
   grid-column: 1/-1;
 }
 .landing-footer span { color: #fff; font-weight: 700; }
+.landing-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-ink, #f1d197);
+  text-underline-offset: 4px;
+}
+.landing-footer a:hover, .landing-footer a:focus-visible { text-decoration: underline; }
 html[data-theme="dark"] .landing-requirements { background: #060e19f5; }
 @media (prefers-reduced-motion: no-preference) {
   /* Animate only the hulls. The caption, figure and controls stay put. */

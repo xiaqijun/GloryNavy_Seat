@@ -3,6 +3,8 @@ import { lazy, Suspense, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { PageBoundary } from "@/app/page-boundary";
 import PublicHome from "@/modules/system/landing-page";
+import { PublicGuide } from "@/modules/system/public-guide";
+import { publicRoute } from "@/lib/public-paths";
 import { usePageMetadata } from "@/app/page-metadata";
 
 // Only the reviewed, local introduction is public. Do not fetch the private
@@ -15,17 +17,18 @@ const MemberApp = lazy(() =>
 
 export default function App() {
   const location = useLocation();
-  usePageMetadata(location.pathname);
+  const route = publicRoute(location.pathname);
+  usePageMetadata(route?.page);
   useEffect(() => {
     document.documentElement.dataset.appReady = "true";
     return () => {
       delete document.documentElement.dataset.appReady;
     };
   }, []);
-  if (location.pathname === "/") {
+  if (route) {
     return (
       <PageBoundary>
-        <PublicHome />
+        {route.page === "home" ? <PublicHome /> : <PublicGuide page={route.page} />}
       </PageBoundary>
     );
   }

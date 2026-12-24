@@ -1,6 +1,8 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { build, createServer } from "vite";
+import { pathToFileURL } from "node:url";
+import { build } from "vite";
+import { publicLocales, publicRoutes } from "../src/lib/public-paths.ts";
 
 // Keep the official release directory independent of the opt-in member build.
 // The Go browser test supplies a fresh temporary directory for each run.
@@ -20,116 +22,126 @@ if (member) {
 }
 const output = (file) => join(outDir, file);
 
-const server = await createServer({
-  server: { middlewareMode: true, watch: null },
-  appType: "custom",
-  logLevel: "error",
-});
 const escape = (text) =>
   text
     .replaceAll("&", "&amp;")
     .replaceAll('"', "&quot;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
-try {
+
+// Resolve module-level labels separately per language, like two browser documents.
+const original = await readFile(output("index.html"), "utf8");
+if (
+  !original.includes('<div id="root"></div>') ||
+  !original.includes("<!--public-head-->") ||
+  !original.includes('<html lang="zh-CN">')
+)
+  throw new Error("Public HTML template markers are missing");
+const shell = member ? original.replace("<html ", "<html data-member-preview ") : original;
+await writeFile(output("app.html"), shell);
+
+const entries = [];
+for (const language of publicLocales) {
+  // Build the server entry with production transforms. Keeping it outside the
+  // publish tree prevents server-only modules from becoming downloadable.
+  const serverDir = join(process.cwd(), "node_modules/.cache/gnv-public", language);
+  await build({
+    logLevel: "error",
+    publicDir: false,
+    define: { "import.meta.env.SEAT_PRERENDER_LOCALE": JSON.stringify(language) },
+    build: {
+      ssr: "tooling/prerender-home.tsx",
+      outDir: serverDir,
+      emptyOutDir: false,
+      rollupOptions: { output: { entryFileNames: "render.mjs" } },
+    },
+  });
   const { renderHome, pageHeadItems, publicSiteMetadata, publicSiteURL } =
-    await server.ssrLoadModule("/tooling/prerender-home.tsx");
-  const original = await readFile(output("index.html"), "utf8");
-  if (
-    !original.includes('<div id="root"></div>') ||
-    !original.includes("<!--public-head-->")
-  )
-    throw new Error("Public HTML template markers are missing");
-  // Preserve a noindex application shell for every non-public route.
-  // The API can be newer than the static release during rollout or rollback.
-  // Advertise the switch only in a shell packaged with a real member entry.
-  const shell = member
-    ? original.replace("<html ", "<html data-member-preview ")
-    : original;
-  if (member && !shell.includes("<html data-member-preview "))
-    throw new Error("Missing candidate shell marker");
-  await writeFile(output("app.html"), shell);
-  const fetch = globalThis.fetch;
-  let rendered;
-  try {
-    globalThis.fetch = () => {
-      throw new Error("Prerendering must not fetch live data");
-    };
-    rendered = renderHome();
-  } finally {
-    globalThis.fetch = fetch;
+    await import(pathToFileURL(join(serverDir, "render.mjs")).href);
+  for (const { page, path, locale } of publicRoutes) {
+    if (locale !== language) continue;
+    const fetch = globalThis.fetch;
+    let rendered;
+    try {
+      globalThis.fetch = () => {
+        throw new Error("Prerendering must not fetch live data");
+      };
+      rendered = renderHome(path);
+    } finally {
+      globalThis.fetch = fetch;
+    }
+    const preloads = rendered.match(/<link\b[^>]*rel="preload"[^>]*\/>/g) ?? [];
+    for (const preload of preloads) rendered = rendered.replace(preload, "");
+    const head = pageHeadItems(page, locale)
+      .map(({ tag, attrs, text }) => {
+        const attributes = Object.entries(attrs)
+          .map(([key, value]) => `${key}="${escape(value)}"`)
+          .join(" ");
+        return tag === "script"
+          ? `<script data-site-meta ${attributes}>${text}</script>`
+          : `<${tag} data-site-meta ${attributes}>`;
+      })
+      .join("\n");
+    const { title, description } = publicSiteMetadata(page);
+    const html = original
+      .replace('<html lang="zh-CN">', `<html lang="${locale}">`)
+      .replace(/<title>.*?<\/title>/s, () => `<title>${escape(title)}</title>`)
+      .replace(/<meta data-site-meta name="robots"[^>]*>/, "")
+      .replace("<!--public-head-->", () => `${head}\n${preloads.join("\n")}`)
+      .replace(/<!--boot-fallback-start-->[\s\S]*?<!--boot-fallback-end-->/, "")
+      .replace('<div id="root"></div>', () =>
+        `<div id="root" data-prerendered="${locale}">${rendered}</div>`);
+    if ((rendered.match(/<h1\b/g) ?? []).length !== 1 ||
+        (page === "home" && (!rendered.includes("674743797") || !rendered.includes('id="requirements-title"'))) ||
+        !html.includes(`rel="canonical" href="${new URL(path, publicSiteURL).href}"`))
+      throw new Error("Incomplete public snapshot: " + path);
+    const directory = output(path.slice(1));
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, "index.html"), html);
+    entries.push({ path, locale, title, description, url: new URL(path, publicSiteURL).href });
   }
-  // React's resource hints belong in the head, not among hydration children.
-  const preloads = rendered.match(/<link\b[^>]*rel="preload"[^>]*\/>/g) ?? [];
-  for (const preload of preloads) rendered = rendered.replace(preload, "");
-  const head = pageHeadItems(true, "zh-CN")
-    .map(({ tag, attrs, text }) => {
-      const attributes = Object.entries(attrs)
-        .map(([key, value]) => `${key}="${escape(value)}"`)
-        .join(" ");
-      return tag === "script"
-        ? `<script data-site-meta ${attributes}>${text}</script>`
-        : `<${tag} data-site-meta ${attributes}>`;
-    })
-    .join("\n");
-  const html = original
-    .replace(
-      /<title>.*?<\/title>/s,
-      `<title>${escape(publicSiteMetadata().title)}</title>`,
-    )
-    .replace(/<meta data-site-meta name="robots"[^>]*>/, "")
-    .replace("<!--public-head-->", `${head}\n${preloads.join("\n")}`)
-    .replace(/<!--boot-fallback-start-->[\s\S]*?<!--boot-fallback-end-->/, "")
-    .replace(
-      '<div id="root"></div>',
-      `<div id="root" data-prerendered="zh-CN">${rendered}</div>`,
-    );
-  if (!html.includes("674743797") || !html.includes('id="requirements-title"'))
-    throw new Error("Public content was not fully prerendered");
-  await writeFile(output("index.html"), html);
-  await writeFile(
-    output("robots.txt"),
-    [
-      "User-agent: *",
-      "Disallow: /",
-      "Allow: /$",
-      "Allow: /?",
-      "Allow: /assets/",
-      "Allow: /images/",
-      "Allow: /robots.txt$",
-      "Allow: /sitemap.xml$",
-      "Allow: /llms.txt$",
-      "",
-      `Sitemap: ${publicSiteURL}sitemap.xml`,
-      "",
-    ].join("\n"),
-  );
-  await writeFile(
-    output("sitemap.xml"),
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${publicSiteURL}</loc></url></urlset>\n`,
-  );
-  await writeFile(
-    output("llms.txt"),
-    [
-      "# 荣耀海军 Glory Navy",
-      "",
-      `> ${publicSiteMetadata().description}`,
-      "",
-      "这是 EVE Online 玩家军团网站。EVE Online 及官方舰船素材归 CCP 所有。",
-      "",
-      "## 公开介绍",
-      `- [军团介绍](${publicSiteURL}#strength)：2016 年在晨曦成立，2021 年 8 月在宁静重建。`,
-      `- [军团活动](${publicSiteURL}#fleet)：PVP 舰队、PVE 教学、工业生产。`,
-      `- [成员保障](${publicSiteURL}#support)：新人帮助、补损与福利、PAP 与果壳币奖励。福利条件与额度以站内当前规则为准。`,
-      `- [加入我们](${publicSiteURL}#join)：QQ 招募群 674743797，联系群管理员；入团要求见该章节。`,
-      "",
-      "本站成员页面需要登录，不属于公开介绍。",
-      "",
-    ].join("\n"),
-  );
-  console.log(
-    "Public home prerendered; app shell, robots, sitemap and llms.txt generated.",
-  );
-} finally {
-  await server.close();
+
 }
+
+const base = entries[0].url;
+await writeFile(output("robots.txt"), [
+  "User-agent: *",
+  "Disallow: /",
+  ...entries.flatMap(({ path }) => [`Allow: ${path}$`, `Allow: ${path}?`]),
+  "Allow: /assets/",
+  "Allow: /images/",
+  "Allow: /theme-init.js$",
+  "Allow: /robots.txt$",
+  "Allow: /sitemap.xml$",
+  "Allow: /llms.txt$",
+  "",
+  `Sitemap: ${base}sitemap.xml`,
+  "",
+].join("\n"));
+await writeFile(output("sitemap.xml"), [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+  ...entries.map(({ url }) => `  <url><loc>${escape(url)}</loc></url>`),
+  "</urlset>",
+  "",
+].join("\n"));
+await writeFile(output("llms.txt"), [
+  "# 荣耀海军 Glory Navy",
+  "",
+  "> EVE Online · Tranquility · G.N.V · Corporation 98530802",
+  "",
+  "## 中文",
+  ...entries.filter(e => e.locale === "zh-CN").map(e => `- [${e.title}](${e.url})。${e.description}`),
+  `- [成员保障](${base}#support)。福利条件与额度以站内当前规则为准。`,
+  "",
+  "## English",
+  ...entries.filter(e => e.locale === "en").map(e => `- [${e.title}](${e.url}). ${e.description}`),
+  `- [Member benefits](${base}en/#support). Eligibility and limits follow current SeAT rules.`,
+  "",
+  "## Sources",
+  "- [Glory Navy on zKillboard](https://zkillboard.com/corporation/98530802/)",
+  "",
+  "这是 EVE Online 玩家军团网站。成员页面需要登录。EVE Online 及官方舰船素材归 CCP 所有。",
+  "",
+].join("\n"));
+console.log(`Public home prerendered in ${publicLocales.length} languages, ${entries.length} public pages and crawl documents generated.`);

@@ -6,7 +6,8 @@ import { ThemeSwitch } from "@/components/theme-switch";
 import { useSession } from "@/modules/identity";
 import { EveSignInButton } from "@/modules/eve/login-components";
 import { useLoginError } from "@/modules/eve/use-login-error";
-import { msg } from "@/lib/i18n";
+import { getLocale, msg } from "@/lib/i18n";
+import { publicPath, publicRoute } from "@/lib/public-paths";
 import { EmblemHologram } from "./emblem-hologram";
 import { LandingRecord, useLandingActivity } from "./landing-record";
 import { LandingSkies } from "./landing-skies";
@@ -132,7 +133,7 @@ export default function LandingPage() {
       cancelAnimationFrame(frame);
       update();
       const hash = "#" + active;
-      if (!element.isConnected || location.pathname !== "/" || location.hash === hash) return;
+      if (!element.isConnected || publicRoute(location.pathname)?.page !== "home" || location.hash === hash) return;
       if (active === "home" && (!location.hash || location.hash === "#main")) return;
       if (location.hash && location.hash !== "#main" &&
         !sections.some(({ id }) => "#" + id === location.hash)) return;
@@ -565,6 +566,8 @@ export default function LandingPage() {
             </section>
             <footer className="landing-footer">
               <span>Glory Navy</span>
+              <a href={publicPath("recruitment", getLocale())}>{msg("入团指南")}</a>
+              <a href={publicPath("fleet-activity", getLocale())}>{msg("舰队战绩")}</a>
               <p>
                 {msg("EVE Online 玩家军团网站。EVE Online 及官方舰船素材归 CCP 所有。")}
               </p>

@@ -10,7 +10,7 @@ export {
   publicSiteURL,
 } from "../src/lib/public-site";
 
-export function renderHome() {
+export function renderHome(path: string) {
   // An empty, per-build cache prevents sessions or live statistics entering HTML.
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -20,7 +20,7 @@ export function renderHome() {
       <StrictMode>
         <QueryClientProvider client={client}>
           <ToastProvider>
-            <MemoryRouter initialEntries={["/"]}>
+            <MemoryRouter initialEntries={[path]}>
               <App />
             </MemoryRouter>
           </ToastProvider>

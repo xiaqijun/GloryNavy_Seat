@@ -1,5 +1,16 @@
+import { publicGuideEnglish } from "./public-guide-en";
+
 // Chinese source text is the stable message key. Keep interpolation placeholders intact.
 export const english: Record<string, string> = {
+  ...publicGuideEnglish,
+  "EVE 欧服华人军团招募与新人入团指南｜荣耀海军 Glory Navy":
+    "Join Glory Navy | Chinese-speaking EVE Online corporation on Tranquility",
+  "想在 EVE 欧服加入华人军团？了解荣耀海军的 00 PVP 招募要求、Mumble 语音和新人首次出勤准备。加入 QQ 群 674743797 联系管理员，再在游戏内申请。":
+    "Learn how to join Glory Navy on Tranquility, prepare for your first nullsec fleet and use Mumble. Contact an admin in QQ group 674743797 before applying in game.",
+  "EVE 宁静服舰队活动与公开战绩｜荣耀海军 Glory Navy":
+    "Glory Navy fleet activities and combat record | EVE Online",
+  "查看荣耀海军在 EVE 宁静服的 00 PVP 舰队、古斯塔斯 PVE 教学与工业采矿活动，了解军团历史和近六个月的公开击毁记录，并在 zKillboard 核对来源。":
+    "Explore Glory Navy’s nullsec PvP, Guristas PvE training and mining fleets on Tranquility. Review six months of public combat activity and check the source on zKillboard.",
   "当前训练": "Current training",
   "暂无训练": "No active training",
   "已满级": "Max level",
