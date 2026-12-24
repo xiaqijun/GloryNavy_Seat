@@ -1,11 +1,14 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { RecordGrid } from "@/components/ui/record-grid";
+import { FormInput } from "@/components/ui/form-fields";
+import { FormSelect } from "@/components/ui/form-select";
 import { getLocale, msg } from "@/lib/i18n";
 
 type Delivery = {
   id: string;
   createdAt: string;
   status: ReactNode;
+  statusLabel?: string;
 } & (
   | { body: string }
   | { recipient: string; event: string; count: number; action: ReactNode }
@@ -17,11 +20,23 @@ export function DeliveryGrid({
   label,
   rows,
   group = false,
+  filterable = false,
 }: {
   label: string;
   rows: Delivery[];
   group?: boolean;
+  filterable?: boolean;
 }) {
+  const [term, setTerm] = useState("");
+  const [state, setState] = useState("all");
+  const states = [...new Set(rows.map((row) => row.statusLabel).filter((v): v is string => !!v))];
+  const active = states.includes(state) ? state : "all";
+  const needle = term.trim().toLocaleLowerCase();
+  const matches = !filterable ? rows : rows.filter((row) => {
+    const fields = "body" in row ? row.body : row.recipient + " " + row.event;
+    return (active === "all" || row.statusLabel === active) &&
+      (row.id + " " + fields).toLocaleLowerCase().includes(needle);
+  });
   const headers = group
     ? [msg("时间"), msg("内容"), msg("状态")]
     : [
@@ -35,7 +50,7 @@ export function DeliveryGrid({
   const widths = group
     ? ["24%", undefined, "20%"]
     : ["19%", undefined, "17%", "10%", "16%", "98px"];
-  const values = rows.map((row) => {
+  const values = matches.map((row) => {
     const time = (
       <time dateTime={row.createdAt}>
         {new Date(row.createdAt).toLocaleString(getLocale())}
@@ -51,6 +66,33 @@ export function DeliveryGrid({
     };
   });
   return (
+    <>
+    {filterable && (
+      <div className="ma-delivery-filter">
+        <b>{msg("{0} 项", matches.length.toLocaleString(getLocale()))}</b>
+        <FormInput
+          type="search"
+          value={term}
+          aria-label={msg("搜索本页发送记录")}
+          placeholder={msg("搜索本页发送记录")}
+          onChange={(e) => setTerm(e.target.value)}
+        />
+        <FormSelect
+          label={msg("状态")}
+          value={active}
+          onValueChange={setState}
+          options={[{ value: "all", label: msg("全部状态") }, ...states.map((value) => ({ value, label: value }))]}
+        />
+      </div>
+    )}
+    {filterable && !values.length ? (
+      <div className="ma-delivery-empty">
+        {msg("暂无符合条件的记录")}
+        <button type="button" className="mn-link" onClick={() => { setTerm(""); setState("all"); }}>
+          {msg("重置筛选")}
+        </button>
+      </div>
+    ) : (
     <div className="reminder-table-scroll qq-structure-records">
       <RecordGrid<(typeof values)[number]>
         className="reminder-table"
@@ -85,5 +127,7 @@ export function DeliveryGrid({
         )}
       />
     </div>
+    )}
+    </>
   );
 }

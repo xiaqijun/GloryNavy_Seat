@@ -165,211 +165,234 @@ export default function Loyalty({ user }: { user: string }) {
   );
   return (
     <div className="ms-lp">
-      <section className="mn-card ms-pricing" aria-label={msg("查询条件")}>
-        <div>
-          {msg("NPC 阵营")}
-          <Select
-            label={msg("NPC 阵营")}
-            value={faction}
-            onValueChange={(v) => {
-              setFaction(v);
-              reset();
-            }}
-            options={[
-              { label: msg("全部阵营"), value: "" },
-              ...(catalog.data?.factions ?? []).map((f) => ({
-                label: nameOf(f),
-                value: String(f.id),
-              })),
-            ]}
-          />
-        </div>
-        <div>
-          {msg("NPC 军团")}
-          <div className="ms-npc">
-            {corp && (
-              <EveImage id={corp} kind="corporation" className="ms-product" />
-            )}
-            <SearchableSelect
-              label={msg("NPC 军团")}
-              value={corp}
-              options={corps.map((c) => ({
-                value: String(c.id),
-                label: [
-                  ...new Set(
-                    [nameOf(c), getLocale() === "en" ? c.zh : c.en].filter(
-                      Boolean,
-                    ),
-                  ),
-                ].join(" · "),
-              }))}
+      <div className="mn-card ms-lp-list">
+        <section className="ms-pricing" aria-label={msg("查询条件")}>
+          <div>
+            {msg("NPC 阵营")}
+            <Select
+              label={msg("NPC 阵营")}
+              value={faction}
               onValueChange={(v) => {
-                setPicked(v);
+                setFaction(v);
+                reset();
+              }}
+              options={[
+                { label: msg("全部阵营"), value: "" },
+                ...(catalog.data?.factions ?? []).map((f) => ({
+                  label: nameOf(f),
+                  value: String(f.id),
+                })),
+              ]}
+            />
+          </div>
+          <div>
+            {msg("NPC 军团")}
+            <div className="ms-npc">
+              {corp && (
+                <EveImage id={corp} kind="corporation" className="ms-product" />
+              )}
+              <SearchableSelect
+                label={msg("NPC 军团")}
+                value={corp}
+                options={corps.map((c) => ({
+                  value: String(c.id),
+                  label: [
+                    ...new Set(
+                      [nameOf(c), getLocale() === "en" ? c.zh : c.en].filter(
+                        Boolean,
+                      ),
+                    ),
+                  ].join(" · "),
+                }))}
+                onValueChange={(v) => {
+                  setPicked(v);
+                  reset();
+                }}
+              />
+            </div>
+          </div>
+          <div>
+            {msg("市场")}
+            <Select
+              label={msg("市场")}
+              value={region}
+              options={markets.map(([value, label]) => ({ value, label }))}
+              onValueChange={(v) => {
+                setRegion(v);
                 reset();
               }}
             />
           </div>
-        </div>
-        <div>
-          {msg("市场")}
-          <Select
-            label={msg("市场")}
-            value={region}
-            options={markets.map(([value, label]) => ({ value, label }))}
-            onValueChange={(v) => {
-              setRegion(v);
+          <div>
+            {msg("售价依据")}
+            <Select
+              label={msg("售价依据")}
+              value={mode}
+              options={[
+                { value: "sell", label: msg("最低卖单") },
+                { value: "buy", label: msg("最高买单") },
+              ]}
+              onValueChange={(v) => {
+                setMode(v === "buy" ? "buy" : "sell");
+                reset();
+              }}
+            />
+          </div>
+          <TextField
+            label={msg("税费 / %")}
+            type="number"
+            inputMode="decimal"
+            min={0}
+            max={100}
+            step="0.01"
+            value={tax}
+            onChange={(e) => {
+              setTax(e.target.value);
+              reset();
+            }}
+            error={invalid ? msg("税费须为 0 至 100") : undefined}
+          />
+        </section>
+        <div className="mn-tools">
+          <SearchBox
+            label={msg("搜索兑换物品")}
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
               reset();
             }}
           />
-        </div>
-        <div>
-          {msg("售价依据")}
+          <small>
+            {quote?.observed_at &&
+              [
+                quote.source || "ESI / Fuzzwork",
+                new Date(quote.observed_at).toLocaleString(getLocale()),
+              ].join(" · ")}
+          </small>
           <Select
-            label={msg("售价依据")}
-            value={mode}
+            label={msg("排序")}
             options={[
-              { value: "sell", label: msg("最低卖单") },
-              { value: "buy", label: msg("最高买单") },
+              { value: "efficiency", label: msg("单位点数收益") },
+              { value: "profit", label: msg("预计收益") },
+              { value: "lp", label: msg("LP 成本") },
+              { value: "name", label: msg("物品名称") },
             ]}
+            value={sort}
             onValueChange={(v) => {
-              setMode(v === "buy" ? "buy" : "sell");
+              setSort(v);
               reset();
             }}
           />
+          <button
+            type="button"
+            className="mn-link ms-lp-reset"
+            onClick={() => {
+              setFaction("");
+              setPicked("1000130");
+              setRegion(markets[0][0]);
+              setMode("sell");
+              setTax("0");
+              setSearch("");
+              setSort("efficiency");
+              reset();
+            }}
+          >
+            {msg("重置")}
+          </button>
+          <Refresh pending={pending} onClick={refresh} />
         </div>
-        <TextField
-          label={msg("税费 / %")}
-          type="number"
-          inputMode="decimal"
-          min={0}
-          max={100}
-          step="0.01"
-          value={tax}
-          onChange={(e) => {
-            setTax(e.target.value);
-            reset();
-          }}
-          error={invalid ? msg("税费须为 0 至 100") : undefined}
-        />
-      </section>
-      <div className="mn-tools">
-        <SearchBox
-          label={msg("搜索兑换物品")}
-          value={search}
-          onChange={(v) => {
-            setSearch(v);
-            reset();
-          }}
-        />
-        <Select
-          label={msg("排序")}
-          options={[
-            { value: "efficiency", label: msg("单位点数收益") },
-            { value: "profit", label: msg("预计收益") },
-            { value: "lp", label: msg("LP 成本") },
-            { value: "name", label: msg("物品名称") },
-          ]}
-          value={sort}
-          onValueChange={(v) => {
-            setSort(v);
-            reset();
-          }}
-        />
-        <small>
-          {quote?.observed_at &&
-            [
-              quote.source || "ESI / Fuzzwork",
-              new Date(quote.observed_at).toLocaleString(getLocale()),
-            ].join(" · ")}
-        </small>
-        <Refresh pending={pending} onClick={refresh} />
-      </div>
-      {failed && <Failure error={failed.error} retry={refresh} />}
-      {catalog.isPending ? (
-        <Loading />
-      ) : !corp ? (
-        !failed && <StateBlock state="empty" title={msg("没有匹配的军团")} />
-      ) : (
-        !offers.isError && (
-          <DataTable
-            label={msg("兑换项目")}
-            minWidth={830}
-            rows={rows.slice((current - 1) * size, current * size)}
-            total={rows.length}
-            page={current}
-            size={size}
-            onPage={setPage}
-            rowKey={(r) => r.offer.offer_id}
-            status={
-              pending
-                ? {
-                    state: "loading",
-                    title: msg(
-                      offers.isFetching
-                        ? "正在读取 LP 商店…"
-                        : "正在查询市场价格…",
-                    ),
-                  }
-                : !rows.length
+        {failed && <Failure error={failed.error} retry={refresh} />}
+        {catalog.isPending ? (
+          <Loading />
+        ) : !corp ? (
+          !failed && <StateBlock state="empty" title={msg("没有匹配的军团")} />
+        ) : (
+          !offers.isError && (
+            <DataTable
+              label={msg("兑换项目")}
+              minWidth={830}
+              rows={rows.slice((current - 1) * size, current * size)}
+              total={rows.length}
+              page={current}
+              size={size}
+              onPage={setPage}
+              rowKey={(r) => r.offer.offer_id}
+              status={
+                pending
                   ? {
-                      state: "empty",
+                      state: "loading",
                       title: msg(
-                        search ? "没有匹配的兑换项目" : "该军团暂无兑换项目",
+                        offers.isFetching
+                          ? "正在读取 LP 商店…"
+                          : "正在查询市场价格…",
                       ),
                     }
-                  : undefined
-            }
-            columns={[
-              { id: "offer", label: msg("兑换物品"), width: "26%", cell: item },
-              {
-                id: "lp",
-                label: msg("点数"),
-                align: "right",
-                width: "12%",
-                cell: points,
-              },
-              {
-                id: "cost",
-                label: msg("ISK 与材料成本"),
-                align: "right",
-                cell: (r) => <Amount value={r.cost} />,
-              },
-              {
-                id: "value",
-                label: msg("产出估值"),
-                align: "right",
-                cell: (r) => <Amount value={r.revenue} />,
-              },
-              {
-                id: "profit",
-                label: msg("预计收益"),
-                align: "right",
-                cell: gain,
-              },
-              {
-                id: "efficiency",
-                label: msg("单位点数收益"),
-                align: "right",
-                width: "18%",
-                cell: efficiency,
-              },
-            ]}
-            mobileRow={(r) => (
-              <>
-                {item(r)}
-                <div className="mn-row">
-                  {points(r)}
-                  <b>{efficiency(r)}</b>
-                </div>
-                <div className="mn-row">
-                  {msg("预计收益")}
-                  {gain(r)}
-                </div>
-              </>
-            )}
-          />
-        )
-      )}
+                  : !rows.length
+                    ? {
+                        state: "empty",
+                        title: msg(
+                          search ? "没有匹配的兑换项目" : "该军团暂无兑换项目",
+                        ),
+                      }
+                    : undefined
+              }
+              columns={[
+                {
+                  id: "offer",
+                  label: msg("兑换物品"),
+                  width: "26%",
+                  cell: item,
+                },
+                {
+                  id: "lp",
+                  label: msg("点数"),
+                  align: "right",
+                  width: "12%",
+                  cell: points,
+                },
+                {
+                  id: "cost",
+                  label: msg("ISK 与材料成本"),
+                  align: "right",
+                  cell: (r) => <Amount value={r.cost} />,
+                },
+                {
+                  id: "value",
+                  label: msg("产出估值"),
+                  align: "right",
+                  cell: (r) => <Amount value={r.revenue} />,
+                },
+                {
+                  id: "profit",
+                  label: msg("预计收益"),
+                  align: "right",
+                  cell: gain,
+                },
+                {
+                  id: "efficiency",
+                  label: msg("单位点数收益"),
+                  align: "right",
+                  width: "18%",
+                  cell: efficiency,
+                },
+              ]}
+              mobileRow={(r) => (
+                <>
+                  {item(r)}
+                  <div className="mn-row">
+                    {points(r)}
+                    <b>{efficiency(r)}</b>
+                  </div>
+                  <div className="mn-row">
+                    {msg("预计收益")}
+                    {gain(r)}
+                  </div>
+                </>
+              )}
+            />
+          )
+        )}
+      </div>
       {!!rows.length && !invalid && quote && (
         <Distribution
           title={msg("本页单位收益")}

@@ -175,8 +175,13 @@ export function Management({ user, csrf, member = false }: { user: string; csrf:
   });
   const busy = save.isPending || remove.isPending;
   if (!member && roles.isSuccess && !selected && !busy) setSelected(roles.data[0] ?? { id: crypto.randomUUID(), name: "", version: "0", grants: [] });
+  const keyword = term.trim().toLocaleLowerCase();
   const matching = roles.data?.filter((role) =>
-    role.name.toLocaleLowerCase().includes(term.trim().toLocaleLowerCase()),
+    role.name.toLocaleLowerCase().includes(keyword) ||
+    (member && role.grants.some(({ permission }) =>
+      permissions.data?.some((p) => p.id === permission &&
+        (p.label.toLocaleLowerCase().includes(keyword) || p.id.includes(keyword))),
+    )),
   ) ?? [];
   const newRoleButton = (
     <Button
@@ -236,15 +241,19 @@ export function Management({ user, csrf, member = false }: { user: string; csrf:
               <div className="access-role-layout">
                 <div className="access-role-sidebar">
                   <div className="access-section-heading">
-                    <span className="muted">
-                      {matching.length} {msg("个角色")}
-                    </span>
+                    {member ? (
+                      <h2>{msg("平台角色")} <small>{matching.length}</small></h2>
+                    ) : (
+                      <span className="muted">
+                        {matching.length} {msg("个角色")}
+                      </span>
+                    )}
                     {!member && newRoleButton}
                   </div>
                   {!member && !!roles.data.length && <SearchInput aria-label={msg("平台角色列表") + " · " + msg("筛选")} placeholder={msg("角色名称")} value={term} clearable={!!term} onClear={() => setTerm("")} onChange={e => setTerm(e.target.value)} />}
                   {member && (
                     <FormInput className="ma-role-filter" type="search" value={term}
-                      aria-label={msg("搜索平台角色")} placeholder={msg("搜索平台角色")}
+                      aria-label={msg("搜索平台角色")} placeholder={msg("搜索角色或权限")}
                       onChange={(event) => setTerm(event.target.value)} />
                   )}
                   <div
@@ -276,8 +285,9 @@ export function Management({ user, csrf, member = false }: { user: string; csrf:
                               {msg("项权限")}{" "}
                             </small>
                           </span>
+                          {member && <ChevronRight size={16} aria-hidden="true" />}
                         </button>
-                        <IconAction
+                        {!member && <IconAction
                           label={msg("删除{0}", r.name)}
                           disabled={busy}
                           onClick={() => {
@@ -286,7 +296,7 @@ export function Management({ user, csrf, member = false }: { user: string; csrf:
                           }}
                         >
                           <Trash2 aria-hidden="true" />
-                        </IconAction>
+                        </IconAction>}
                       </div>
                     ))}
                   </div>
@@ -299,7 +309,8 @@ export function Management({ user, csrf, member = false }: { user: string; csrf:
                 </div>
                 <Card className="access-editor-card">
                   <CardContent>
-                    {selected ? (
+                    {selected && (!member || !keyword || dirty || selected.version === "0" ||
+                      matching.some((role) => role.id === selected.id)) ? (
                       <RoleEditor
                         onDirty={member ? markDirty : undefined}
                         user={user}
@@ -307,6 +318,10 @@ export function Management({ user, csrf, member = false }: { user: string; csrf:
                         role={selected}
                         permissions={permissions.data}
                         busy={busy}
+                        onDelete={member && selected.version !== "0" ? () => {
+                          setRemoving(selected);
+                          remove.reset();
+                        } : undefined}
                         onAssign={selected.version === "0" ? undefined : () => setTab("members")}
                         error={save.error?.message ?? ""}
                         onSave={(r) => save.mutate(r)}

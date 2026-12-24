@@ -125,47 +125,36 @@ export default function Courier({
   const busy = estimate.isPending;
   return (
     <div className="sv-root sv-courier">
-      <section className="mn-card sv-panel">
-        <div className="sv-bar sv-route">
-          <Select
-            label={msg("起点")}
-            placeholder={msg("起点")}
-            value={origins.some((o) => o.value === origin) ? origin : ""}
-            disabled={!origins.length}
-            options={origins}
-            onValueChange={(v) => {
-              from(v);
-              const available = routeOptions(q.data, v).destinations;
-              to(available.length === 1 ? String(available[0].id) : "");
-              reset();
-            }}
-          />
-          <ArrowRight size={17} />
-          <Select
-            label={msg("终点")}
-            placeholder={msg("终点")}
-            value={route ? routeID : ""}
-            options={options}
-            disabled={!options.length}
-            onValueChange={(v) => {
-              to(v);
-              reset();
-            }}
-          />
-          <div className="sv-tools">
-            <a
-              className="mn-link"
-              href="https://hallogistics.space/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              HA Logistics <ExternalLink size={15} />
-            </a>
-            <Refresh
-              pending={q.isFetching}
-              onClick={() => {
+      <section className="mn-card sv-panel sv-itinerary">
+        <div className="sv-route">
+          <div>
+            <span>{msg("起点")}</span>
+            <Select
+              label={msg("起点")}
+              placeholder={msg("起点")}
+              value={origins.some((o) => o.value === origin) ? origin : ""}
+              disabled={!origins.length}
+              options={origins}
+              onValueChange={(v) => {
+                from(v);
+                const available = routeOptions(q.data, v).destinations;
+                to(available.length === 1 ? String(available[0].id) : "");
                 reset();
-                void q.refetch();
+              }}
+            />
+          </div>
+          <ArrowRight size={17} aria-hidden />
+          <div>
+            <span>{msg("终点")}</span>
+            <Select
+              label={msg("终点")}
+              placeholder={msg("终点")}
+              value={route ? routeID : ""}
+              options={options}
+              disabled={!options.length}
+              onValueChange={(v) => {
+                to(v);
+                reset();
               }}
             />
           </div>
@@ -188,7 +177,6 @@ export default function Courier({
                   ? format(route.transport_volume) + " m³"
                   : msg("不限"),
               ],
-              ...terms.map(([label, n]) => [label, msg("{0} 天", n)]),
             ].map(([label, v]) => (
               <div key={label}>
                 <dt>{label}</dt>
@@ -199,6 +187,23 @@ export default function Courier({
         ) : routeID ? (
           <p role="alert">{msg("当前筛选已不可用")}</p>
         ) : null}
+        <div className="sv-tools">
+          <a
+            className="mn-link"
+            href="https://hallogistics.space/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            HA Logistics <ExternalLink size={15} />
+          </a>
+          <Refresh
+            pending={q.isFetching}
+            onClick={() => {
+              reset();
+              void q.refetch();
+            }}
+          />
+        </div>
       </section>
       <div className="sv-columns">
         <section className="mn-card sv-panel">
@@ -316,8 +321,28 @@ export default function Courier({
           {!valid && <p role="alert">{msg("请输入有效的非负数字")}</p>}
           {problem && <p role="alert">{problem}</p>}
         </section>
-        <section className="mn-card sv-panel" aria-label={msg("快递合同")}>
-          <h2>{msg("快递合同")}</h2>
+        <section
+          className="mn-card sv-panel sv-receipt"
+          aria-label={msg("快递合同")}
+        >
+          <header className="sv-bar">
+            <h2>{msg("快递合同")}</h2>
+            {route && (
+              <span className="sv-tools sv-hint">
+                {origin} <ArrowRight size={15} aria-hidden /> {route.end}
+              </span>
+            )}
+          </header>
+          {route && (!result || result.oversized) && (
+            <dl className="sv-rates">
+              {terms.map(([label, n]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{msg("{0} 天", n)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {!route ? (
             <StateBlock state="empty" title={msg("请选择路线")} />
           ) : busy ? (
@@ -331,18 +356,20 @@ export default function Courier({
             />
           ) : (
             <>
-              <dl className="sv-rates">
+              <dl className="sv-rates sv-quote">
                 <div>
                   <dt>{msg("运费")}</dt>
-                  <dd>{isk(result.reward)}</dd>
+                  <dd title={format(result.reward) + " ISK"}>
+                    {isk(result.reward)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{msg("合同押金 / ISK")}</dt>
+                  <dd title={format(price) + " ISK"}>{isk(price)}</dd>
                 </div>
                 <div>
                   <dt>{msg("总计体积")}</dt>
                   <dd>{format(size)} m³</dd>
-                </div>
-                <div>
-                  <dt>{msg("合同押金 / ISK")}</dt>
-                  <dd>{format(price)}</dd>
                 </div>
               </dl>
               <div className="sv-bar sv-hint">
@@ -355,30 +382,42 @@ export default function Courier({
                 {result.minimumApplied && (
                   <span>{msg("已按最低运费计算")}</span>
                 )}
+                {!!route.transport_volume && (
+                  <span className="sv-capacity">
+                    <progress
+                      aria-label={msg("运量上限")}
+                      value={Math.min(size, route.transport_volume)}
+                      max={route.transport_volume}
+                    />
+                    {format((100 * size) / route.transport_volume)}%
+                  </span>
+                )}
               </div>
               {result.oversized ? (
                 <p role="alert">{msg("体积超出路线运量，请拆分合同")}</p>
               ) : (
                 <>
-                  {fields.map(([label, v]) => (
-                    <div key={label} className="sv-copy">
-                      <label>
-                        {label}
-                        <FormInput
-                          readOnly
-                          value={v}
-                          onFocus={(e) => e.target.select()}
-                        />
-                      </label>
-                      <IconAction
-                        label={msg("复制 {0}", label)}
-                        disabled={!ready}
-                        onClick={() => void copy(label, v)}
-                      >
-                        {copied === label + v ? <Check /> : <Copy />}
-                      </IconAction>
-                    </div>
-                  ))}
+                  <div className="sv-contract-fields">
+                    {[...fields, ...terms].map(([label, v]) => (
+                      <div key={label} className="sv-copy">
+                        <label>
+                          {label}
+                          <FormInput
+                            readOnly
+                            value={v}
+                            onFocus={(e) => e.target.select()}
+                          />
+                        </label>
+                        <IconAction
+                          label={msg("复制 {0}", label)}
+                          disabled={!ready}
+                          onClick={() => void copy(label, v)}
+                        >
+                          {copied === label + v ? <Check /> : <Copy />}
+                        </IconAction>
+                      </div>
+                    ))}
+                  </div>
                   <Button
                     disabled={!ready}
                     onClick={() => void copy(msg("合同信息"), info)}

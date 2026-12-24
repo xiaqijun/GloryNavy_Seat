@@ -535,26 +535,32 @@
       "questions": [
         {
           "title": "为什么看不到某个菜单或军团？",
+          "topics": ["account", "navigation", "administration", "tools"],
           "answer": "先确认已登录并补齐社区资料；菜单还取决于模块是否启用和当前权限。请管理员核对本站角色及军团范围，不要反复添加角色。"
         },
         {
           "title": "为什么已经在游戏操作，网站还没更新？",
+          "topics": ["account", "navigation", "wallet", "training", "pap", "losses", "courier", "tools", "mail", "feedback"],
           "answer": "先核对所选角色、筛选条件和最近同步时间，再检查授权状态。后台同步和游戏缓存有延迟；刷新页面不会跳过这些等待。仍异常时提交角色、时间和编号。"
         },
         {
           "title": "合同已经领取，为什么仍待核验？",
+          "topics": ["contracts", "welfare", "exchange", "loans", "officers", "losses", "courier"],
           "answer": "确认使用了指定接收角色，游戏合同已完成且明细已同步，并核对结算 ID、双方、物品数量和金额。只看到合同编号或已创建，不代表本站核验通过。"
         },
         {
           "title": "取消了兑换，为什么余额还没退回？",
+          "topics": ["wallet", "pap", "exchange", "officers"],
           "answer": "区分“撤销兑换”和“申请取消”：符合直接撤销条件的订单会整单退款；已开始发放的订单需取消审核通过。核对订单最终状态和对应币流水，不要只看已提交取消请求。"
         },
         {
           "title": "为什么旗舰购舰合同不在候选列表？",
+          "topics": ["contracts", "welfare"],
           "answer": "选择实际购舰角色，清除过窄的关键词并继续加载；合同须为已完成的个人购买合同，舰船与物品明细已同步，并符合所选补贴类别。"
         },
         {
           "title": "为什么贷款暂无可用专员或抵押不能提交？",
+          "topics": ["loans"],
           "answer": "请管理员核对贷款角色是否已分配给成员且军团范围有效。抵押还需当前借款确有保障缺口、全部物品有估值、八折价值足额，且角色与资产仍有效。"
         }
       ]

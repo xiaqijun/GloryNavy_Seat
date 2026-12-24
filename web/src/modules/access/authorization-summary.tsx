@@ -31,6 +31,7 @@ export function AuthorizationSummary({
   onReauthorize,
   submitting,
   disabled = false,
+  rolesInProfile = false,
 }: {
   syncContent?: ReactNode;
   identityHeader?: ReactNode;
@@ -39,6 +40,7 @@ export function AuthorizationSummary({
   onReauthorize: () => void;
   submitting: boolean;
   disabled?: boolean;
+  rolesInProfile?: boolean;
 }) {
   const query = useQuery({
     queryKey: ["access", "me", userID],
@@ -214,7 +216,7 @@ export function AuthorizationSummary({
                   aria-label={msg("ESI 同步")}
                 >
                   {syncContent}
-                  {(state === "reauthorize" || fact?.needs_authorization) && (
+                  {!rolesInProfile && (state === "reauthorize" || fact?.needs_authorization) && (
                     <Button
                       onClick={onReauthorize}
                       disabled={submitting || disabled}
@@ -286,7 +288,7 @@ export function AuthorizationSummary({
                   )}
                 </section>
               )}
-              <section
+              {!rolesInProfile && <section
                 className="account-footer-section"
                 aria-label={msg("平台角色")}
               >
@@ -317,7 +319,7 @@ export function AuthorizationSummary({
                       </span>
                     )}
                 </div>
-              </section>
+              </section>}
             </div>
           </Card>
         </div>

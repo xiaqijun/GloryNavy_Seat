@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   BadgeCheck,
+  ClipboardCheck,
   ChevronRight,
   Ellipsis,
   Landmark,
@@ -429,42 +430,52 @@ export default function Lending({
       )}
     </section>
   );
+  const creditLimit = (
+    <div>
+      <dt>
+        <Wallet aria-hidden size={20} />
+        {msg("个人额度")}
+      </dt>
+      <dd>
+        {account.state === "provisional" || account.total_limit_minor == null
+          ? "—"
+          : securityMoney(account.total_limit_minor)}
+      </dd>
+    </div>
+  );
+  const score = (
+    <div>
+      <dt>
+        <BadgeCheck aria-hidden size={20} />
+        {msg("信用评分")}
+      </dt>
+      <dd>
+        {account.state === "provisional"
+          ? msg("待评估")
+          : account.score == null
+            ? "—"
+            : account.score + " / 100"}
+      </dd>
+    </div>
+  );
+  const poolStatus = open ? msg("贷款池开放") : msg("统一贷款池暂不可用");
   return (
-    <div className="ms-loan" data-ledger={business ? ledger : undefined}>
-      {(business || summary) && (
+    <div
+      className="ms-loan"
+      data-ledger={business ? ledger : undefined}
+      data-view={view}
+    >
+      {business && (
         <section className="mn-card ms-credit">
           <dl className="ms-metrics">
-            <div>
-              <dt>
-                <Wallet aria-hidden size={20} />
-                {msg("个人额度")}
-              </dt>
-              <dd>
-                {account.state === "provisional" ||
-                account.total_limit_minor == null
-                  ? "—"
-                  : securityMoney(account.total_limit_minor)}
-              </dd>
-            </div>
-            <div>
-              <dt>
-                <BadgeCheck aria-hidden size={20} />
-                {msg("信用评分")}
-              </dt>
-              <dd>
-                {account.state === "provisional"
-                  ? msg("待评估")
-                  : account.score == null
-                    ? "—"
-                    : account.score + "/100"}
-              </dd>
-            </div>
+            {creditLimit}
+            {score}
             <div>
               <dt>
                 <Landmark aria-hidden size={20} />
                 {msg("统一贷款池")}
               </dt>
-              <dd>{open ? msg("贷款池开放") : msg("统一贷款池暂不可用")}</dd>
+              <dd>{poolStatus}</dd>
             </div>
           </dl>
         </section>
@@ -497,6 +508,7 @@ export default function Lending({
           />
         )}
         <div className="mn-options">
+          {summary && <span>{poolStatus}</span>}
           {(!phone || !business) && (
             <Refresh pending={pending} onClick={refresh} />
           )}
@@ -583,6 +595,25 @@ export default function Lending({
           )}
         </div>
       </div>
+      {summary && (
+        <section className="mn-card ms-credit">
+          <dl className="ms-metrics">
+            {score}
+            {creditLimit}
+            <div>
+              <dt>
+                <ClipboardCheck aria-hidden size={20} />
+                {msg("待审批")}
+              </dt>
+              <dd>
+                {cases.isSuccess
+                  ? mine.filter((item) => item.state === "submitted").length
+                  : "—"}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      )}
       {view === "risk" ? (
         context.can_manage_pool ? (
           <PolicySettings

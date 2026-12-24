@@ -95,6 +95,7 @@ function Tasks({
   const [term, edit] = useState(search),
     [history, inspect] = useState<SyncTarget | null>(null);
   const [pages, turn] = useState([""]);
+  const [quick, setQuick] = useState("");
   const after = pages.at(-1) ?? "";
   const toast = useToast();
   const client = useQueryClient();
@@ -194,31 +195,42 @@ function Tasks({
       </div>
     );
   };
-  const counts = [
-    [msg("本页任务"), tasks?.length],
-    [
-      msg("需要处理"),
-      tasks?.filter((t) => t.state === "blocked" || t.state === "failed")
-        .length,
-    ],
-    [msg("同步中"), tasks?.filter((t) => t.state === "running").length],
-    [msg("已排队"), tasks?.filter((t) => t.state === "queued").length],
+  // These counts describe only the loaded cursor page. The server selector
+  // below continues to search across the entire authorized data set.
+  const groups = [
+    ["attention", msg("需要处理")],
+    ["running", msg("同步中")],
+    ["queued", msg("已排队")],
+    ["deferred", msg("稍后重试")],
+    ["idle", msg("等待下次同步")],
   ] as const;
+  const inGroup = (t: SyncTarget, id: string) =>
+    id === "attention" ? t.state === "blocked" || t.state === "failed" : t.state === id;
+  const shown = quick ? tasks?.filter((t) => inGroup(t, quick)) : tasks;
   return (
     <>
-      <div className="mn-card mt-strip mt-sync">
-        {counts.map(([title, count]) => (
-          <div key={title}>
+      <div className="mn-card mt-sync ma-task-groups" role="group" aria-label={msg("本页任务")}>
+        {groups.map(([id, title]) => (
+          <button
+            key={id}
+            type="button"
+            data-state={id}
+            aria-pressed={quick === id}
+            disabled={!tasks}
+            onClick={() => setQuick(quick === id ? "" : id)}
+          >
             <span>{title}</span>
-            <b>{count ?? "—"}</b>
-          </div>
+            <b>{tasks?.filter((t) => inGroup(t, id)).length ?? "—"}</b>
+          </button>
         ))}
       </div>
-      <div className="ma-row">
+      <div className="ma-row ma-task-heading">
+        <h2>{msg("本页任务")} <small>{shown?.length ?? "—"}</small></h2>
         <form
           className="ma-actions"
           onSubmit={(e) => {
             e.preventDefault();
+            setQuick("");
             turn([""]);
             patch({ search: term.trim() });
           }}
@@ -259,18 +271,23 @@ function Tasks({
             {!list.data.available && (
               <p role="alert">{msg("同步服务暂不可用")}</p>
             )}
-            {!list.data.targets.length ? (
+            {!shown?.length ? (
               <StateBlock
                 state="empty"
                 title={msg("暂无匹配的同步任务")}
-                action={search || state ? msg("重置筛选") : undefined}
-                onAction={() => patch({ search: "", state: "" })}
+                action={search || state || quick ? msg("重置筛选") : undefined}
+                onAction={() => {
+                  setQuick("");
+                  edit("");
+                  turn([""]);
+                  patch({ search: "", state: "" });
+                }}
               />
             ) : (
               <RecordGrid
                 className="ma-table"
                 label={msg("同步任务")}
-                rows={list.data.targets}
+                rows={shown}
                 rowKey={(t) => t.id}
                 minWidth={790}
                 columns={[
@@ -279,13 +296,13 @@ function Tasks({
                     id: "resource",
                     label: msg("数据项"),
                     cell: resource,
-                    width: "19%",
+                    width: "17%",
                   },
                   {
                     id: "status",
                     label: msg("状态"),
                     cell: status,
-                    width: "20%",
+                    width: "25%",
                   },
                   {
                     id: "last",
@@ -323,11 +340,11 @@ function Tasks({
         )}
         <Paging
           newer={
-            pages.length > 1 ? () => turn((p) => p.slice(0, -1)) : undefined
+            pages.length > 1 ? () => { setQuick(""); turn((p) => p.slice(0, -1)); } : undefined
           }
           older={
             next && !list.isFetching && !list.isError
-              ? () => turn((p) => [...p, next])
+              ? () => { setQuick(""); turn((p) => [...p, next]); }
               : undefined
           }
         />

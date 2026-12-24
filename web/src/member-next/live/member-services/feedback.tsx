@@ -1,6 +1,13 @@
 import { useState, useRef, useEffect, type ComponentProps } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, Bug, Lightbulb } from "lucide-react";
+import {
+  ArrowLeft,
+  Plus,
+  Bug,
+  Lightbulb,
+  Paperclip,
+  Settings2,
+} from "lucide-react";
 import type { Session } from "@/modules/identity/api";
 import { Compose, Thread } from "@/modules/feedback/page";
 import { RewardSettings } from "@/modules/feedback/rewards";
@@ -9,6 +16,7 @@ import { getLocale, msg } from "@/lib/i18n";
 import { IconAction } from "@/components/ui/icon-action";
 import {
   Button,
+  SearchBox,
   Status,
   Select,
   StateBlock,
@@ -68,7 +76,7 @@ function TicketPanel({
         )}
         <h2>{title}</h2>
       </header>
-      {children}
+      <div className="ms-thread-body">{children}</div>
       {footer && <footer>{footer}</footer>}
     </article>
   );
@@ -82,6 +90,7 @@ export default function Feedback({ session }: { session: Session }) {
     [status, setStatus] = useState(""),
     [pages, setPages] = useState([""]);
   const [dialog, setDialog] = useState<"compose" | "settings">();
+  const [keyword, setKeyword] = useState("");
   const compact = useCompact();
   const before = pages.at(-1) ?? "";
   const q = useQuery({
@@ -89,7 +98,23 @@ export default function Feedback({ session }: { session: Session }) {
     queryFn: ({ signal }) => api.list(scope, kind, status, before, signal),
   });
   const admin = q.isSuccess && q.data.administrator;
-  const rows = q.isSuccess && (scope === "mine" || admin) ? q.data.tickets : [];
+  const records =
+    q.isSuccess && (scope === "mine" || admin) ? q.data.tickets : [];
+  const words = keyword
+    .trim()
+    .normalize("NFKC")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  const rows = words.length
+    ? records.filter((t) => {
+        const haystack = [t.title, "#" + t.id, t.author_name]
+          .join(" ")
+          .normalize("NFKC")
+          .toLowerCase();
+        return words.every((word) => haystack.includes(word));
+      })
+    : records;
   const id = params.get("ticket") ?? "";
   const ticket = /^[1-9]\d*$/.test(id)
     ? id
@@ -105,6 +130,7 @@ export default function Feedback({ session }: { session: Session }) {
   const close = () => patch({ ticket: "" }, true);
   const reset = () => {
     close();
+    setKeyword("");
     setPages([""]);
   };
   const clear = () => {
@@ -113,7 +139,7 @@ export default function Feedback({ session }: { session: Session }) {
     setStatus("");
     reset();
   };
-  const filtering = !!kind || !!status || scope === "all";
+  const filtering = !!kind || !!status || scope === "all" || !!words.length;
   return (
     <div className="co-root ms-feedback" data-open={!!ticket}>
       <div className="mn-tools">
@@ -121,8 +147,8 @@ export default function Feedback({ session }: { session: Session }) {
           <Segments
             label={msg("反馈范围")}
             items={[
-              { id: "mine", label: msg("我的反馈") },
               { id: "all", label: msg("全部反馈") },
+              { id: "mine", label: msg("我的反馈") },
             ]}
             value={scope}
             onChange={(v) => {
@@ -166,15 +192,16 @@ export default function Feedback({ session }: { session: Session }) {
             pending={q.isFetching || detail.isFetching}
             onClick={() => void refresh()}
           />
-          {admin && (
-            <Button variant="outline" onClick={() => setDialog("settings")}>
-              {msg("奖励设置")}
-            </Button>
-          )}
           <Button onClick={() => setDialog("compose")}>
             <Plus />
             {msg("提交反馈")}
           </Button>
+          {admin && (
+            <Button variant="outline" onClick={() => setDialog("settings")}>
+              <Settings2 />
+              {msg("奖励设置")}
+            </Button>
+          )}
         </div>
       </div>
       <Split
@@ -182,9 +209,22 @@ export default function Feedback({ session }: { session: Session }) {
         selected={!!ticket}
         list={
           <div className="mn-card co-directory">
+            <div className="ms-filter-row">
+              <SearchBox
+                label={msg("本页搜索标题、编号或成员")}
+                value={keyword}
+                onChange={(value) => {
+                  setKeyword(value);
+                  if (id) close();
+                }}
+              />
+              {q.isSuccess && (
+                <small role="status">{msg("{0} 条", rows.length)}</small>
+              )}
+            </div>
             <div
               className="co-list-scroll"
-              key={scope + kind + status + before}
+              key={scope + kind + status + before + keyword}
             >
               {q.isError ? (
                 <>
@@ -200,7 +240,9 @@ export default function Feedback({ session }: { session: Session }) {
               ) : !rows.length ? (
                 <StateBlock
                   state="empty"
-                  title={msg("暂无反馈")}
+                  title={
+                    words.length ? msg("本页没有匹配的反馈") : msg("暂无反馈")
+                  }
                   action={filtering ? msg("重置筛选") : msg("提交反馈")}
                   onAction={filtering ? clear : () => setDialog("compose")}
                 />
@@ -216,31 +258,42 @@ export default function Feedback({ session }: { session: Session }) {
                       aria-current={ticket === t.id ? "true" : undefined}
                       onClick={() => patch({ ticket: t.id })}
                     >
-                      <span>
-                        <Icon size={16} />
-                        {kinds[t.kind]} · #{t.id}
-                        <Status
-                          tone={
-                            t.status === "resolved"
-                              ? "mint"
-                              : t.status === "awaiting_confirmation"
-                                ? "gold"
-                                : t.status === "in_progress"
-                                  ? "blue"
-                                  : "plain"
-                          }
-                        >
-                          {statuses[t.status]}
-                        </Status>
+                      <span
+                        className="ms-ticket-kind"
+                        data-kind={t.kind}
+                        title={kinds[t.kind]}
+                      >
+                        <Icon size={19} aria-hidden="true" />
+                        <span className="sr-only">{kinds[t.kind]}</span>
                       </span>
-                      <strong>{t.title}</strong>
-                      <small>
-                        {t.author_name} ·{" "}
-                        {new Date(t.updated_at).toLocaleString(getLocale(), {
-                          dateStyle: "short",
-                          timeStyle: "short",
-                        })}
-                      </small>
+                      <span className="ms-ticket-label">
+                        <strong>{t.title}</strong>
+                        <small>
+                          #{t.id} · {t.author_name} ·{" "}
+                          {new Date(t.updated_at).toLocaleString(getLocale(), {
+                            month: "2-digit",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                          {!!t.images?.length && (
+                            <Paperclip size={14} aria-label={msg("截图")} />
+                          )}
+                        </small>
+                      </span>
+                      <Status
+                        tone={
+                          t.status === "resolved"
+                            ? "mint"
+                            : t.status === "awaiting_confirmation"
+                              ? "gold"
+                              : t.status === "in_progress"
+                                ? "blue"
+                                : "plain"
+                        }
+                      >
+                        {statuses[t.status]}
+                      </Status>
                     </button>
                   );
                 })
@@ -252,6 +305,7 @@ export default function Feedback({ session }: { session: Session }) {
                   q.data.next_before
                     ? () => {
                         close();
+                        setKeyword("");
                         setPages([...pages, q.data.next_before]);
                       }
                     : undefined
@@ -260,6 +314,7 @@ export default function Feedback({ session }: { session: Session }) {
                   pages.length > 1
                     ? () => {
                         close();
+                        setKeyword("");
                         setPages(pages.slice(0, -1));
                       }
                     : undefined
@@ -295,6 +350,7 @@ export default function Feedback({ session }: { session: Session }) {
           close={() => setDialog(undefined)}
           done={(t) => {
             setDialog(undefined);
+            setKeyword("");
             setScope("mine");
             setKind("");
             setStatus("");

@@ -1,7 +1,19 @@
 import { FormTextArea } from "@/components/ui/form-fields";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Copy, ChevronDown } from "lucide-react";
+import {
+  ArrowLeft,
+  Box,
+  Copy,
+  ChevronDown,
+  Layers,
+  Package,
+  Orbit,
+  Cpu,
+  ListMinus,
+  ListPlus,
+} from "lucide-react";
+import { slotNames } from "@/modules/fittings/model";
 import { msg } from "@/lib/i18n";
 import { memberDetailsPath } from "@/lib/use-member-character";
 import { useToast } from "@/components/ui/toast-context";
@@ -43,6 +55,17 @@ const Slots: SlotView = ({ groups, eft }) => {
     ({ label }, i) => override[label] ?? (!compact || i < 2),
   );
   const full = opened.every(Boolean);
+  const slots = groups.map((group, index) => ({ ...group, index }));
+  const mainSlots = [slotNames.high, slotNames.medium, slotNames.low];
+  const primary = slots.filter((slot) => mainSlots.includes(slot.label));
+  const secondary = slots.filter((slot) => !mainSlots.includes(slot.label));
+  const columns = [primary, secondary].filter((column) => column.length);
+  const symbols = new Map([
+    ...mainSlots.map((label) => [label, Layers] as const),
+    [slotNames.cargo, Package],
+    [slotNames.drone_bay, Orbit],
+    [slotNames.rig, Cpu],
+  ]);
   const copy = async () => {
     if (!eft) return;
     try {
@@ -56,6 +79,7 @@ const Slots: SlotView = ({ groups, eft }) => {
   return (
     <div className="sv-slots">
       <div className="sv-tools">
+        <h2>{msg("舰船装备")}</h2>
         {eft && (
           <Button variant="outline" onClick={() => void copy()}>
             <Copy size={16} />
@@ -71,6 +95,7 @@ const Slots: SlotView = ({ groups, eft }) => {
               )
             }
           >
+            {full ? <ListMinus size={16} /> : <ListPlus size={16} />}
             {full ? msg("全部收起") : msg("全部展开")}
           </Button>
         )}
@@ -78,27 +103,39 @@ const Slots: SlotView = ({ groups, eft }) => {
       {error && (
         <label>
           {msg("复制失败，请手动复制")}
-          <FormTextArea value={eft} readOnly onFocus={(e) => e.target.select()} />
+          <FormTextArea
+            value={eft}
+            readOnly
+            onFocus={(e) => e.target.select()}
+          />
         </label>
       )}
       <div className="library-fitting-groups">
-        {groups.map(({ label, rows }, i) => (
-          <section key={label}>
-            <h3>
-              <button
-                type="button"
-                aria-expanded={opened[i]}
-                onClick={() =>
-                  setOverride({ ...override, [label]: !opened[i] })
-                }
-              >
-                {label}
-                <span>{rows.length}</span>
-                <ChevronDown size={16} />
-              </button>
-            </h3>
-            {opened[i] && rows}
-          </section>
+        {columns.map((column) => (
+          <div key={column[0].label} className="sv-slot-stack">
+            {column.map(({ label, rows, index: i }) => {
+              const Icon = symbols.get(label) ?? Box;
+              return (
+                <section key={label}>
+                  <h3>
+                    <button
+                      type="button"
+                      aria-expanded={opened[i]}
+                      onClick={() =>
+                        setOverride({ ...override, [label]: !opened[i] })
+                      }
+                    >
+                      <Icon size={17} aria-hidden />
+                      {label}
+                      <span>{rows.length}</span>
+                      <ChevronDown size={16} />
+                    </button>
+                  </h3>
+                  {opened[i] && rows}
+                </section>
+              );
+            })}
+          </div>
         ))}
       </div>
     </div>

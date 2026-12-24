@@ -1,0 +1,438 @@
+/* Skill categories and the filterable detail table share a baseline. */
+#member-main .sv-training {
+  & .sv-metrics > div,
+  & .sv-now {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    align-content: center;
+  }
+  & .sv-metrics > div > span,
+  & .sv-now > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  & .sv-metrics svg,
+  & .sv-limited {
+    color: var(--primary);
+  }
+  & .sv-metrics strong {
+    font-size: clamp(19px, 1.36vw, 32px);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  & .sv-now {
+    justify-content: stretch;
+    text-align: start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  & .sv-now :is(svg:last-child, b + b) {
+    margin-inline-start: auto;
+  }
+  & .sv-now span + span {
+    color: inherit;
+    font-size: 14px;
+  }
+  & .sv-now b:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .sv-now b + b {
+    color: var(--success);
+  }
+  & .sv-now progress {
+    width: 100%;
+    height: 6px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 4px;
+    accent-color: var(--success);
+  }
+  & .sv-now:hover span:first-child {
+    color: var(--primary);
+  }
+  & .sv-groups {
+    padding: 0;
+    gap: 0;
+  }
+  & .sv-groups button {
+    min-height: clamp(54px, 6.8vh, 100px);
+    padding-inline: var(--inset);
+    border-radius: 0;
+  }
+  & .sv-groups button:first-child {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--card);
+    min-height: clamp(64px, 7vh, 94px);
+    border-bottom: var(--line);
+  }
+  & .sv-groups button[aria-pressed="true"] {
+    box-shadow: inset 3px 0 var(--primary);
+  }
+  & .sv-skill-table {
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+  }
+  & .sv-skill-table > :is(.sv-bar, .mn-table) {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  & .sv-skill-table > .sv-bar {
+    min-height: clamp(64px, 7vh, 94px);
+    padding: 10px var(--inset);
+  }
+  & .sv-skill-table h2 {
+    margin-inline-end: auto;
+    font-size: var(--title);
+    overflow-wrap: anywhere;
+  }
+  & .sv-skill-table h2 small {
+    font-weight: 450;
+    color: var(--muted);
+  }
+  & .sv-skill {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 10px;
+  }
+  & .sv-skill svg {
+    grid-row: span 2;
+    color: var(--primary);
+  }
+  & .sv-skill :is(b, small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@container services (min-width: 871px) {
+  #member-main .sv-training .sv-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(235px, 1.55fr);
+    gap: 0;
+    padding-inline: 0;
+    align-items: stretch;
+  }
+  #member-main .sv-training .sv-metrics > * {
+    padding-inline: clamp(12px, 1.25cqi, 32px);
+  }
+  #member-main .sv-training .sv-metrics > * + * {
+    border-inline-start: var(--line);
+    border-radius: 0;
+  }
+}
+@container services (min-width: 1081px) {
+  #member-main .sv-overview {
+    grid-template-columns: clamp(280px, 24%, 580px) minmax(0, 1fr);
+  }
+}
+
+/* Group high, medium and low slots together, with support bays alongside. */
+#member-main .sv-fittings {
+  & .library-count {
+    order: 1;
+    margin-top: auto;
+    border-top: var(--line);
+    padding-top: 10px;
+  }
+  & .library-fitting-groups {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 12px;
+  }
+  & .sv-slots .sv-tools h2 {
+    margin-inline-end: auto;
+    font-size: var(--title);
+  }
+  & .sv-slot-stack {
+    display: grid;
+    gap: clamp(8px, 1.25vh, 24px);
+    min-width: 0;
+  }
+  & .sv-slot-stack > section {
+    display: block;
+    min-width: 0;
+    border: 0;
+  }
+  & .sv-slot-stack h3 {
+    padding: 0;
+    background: transparent;
+  }
+  & .sv-slot-stack h3 button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: clamp(44px, 4.85vh, 78px);
+    padding-inline: 12px;
+    background: var(--hover);
+  }
+  & .sv-slot-stack h3 button:hover {
+    background: var(--selected);
+  }
+  & .sv-slot-stack h3 button span {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+  }
+  & .sv-slot-stack h3 button svg {
+    margin: 0;
+  }
+  & .sv-slot-stack h3 button svg:first-child {
+    color: var(--primary);
+    transform: none;
+  }
+  & .sv-slot-stack .library-item {
+    padding: 5px 10px;
+    min-height: clamp(42px, 4.8vh, 82px);
+  }
+  & .sv-slot-stack .library-item + .library-item {
+    border-top: var(--line);
+  }
+  & .library-item .eve-image {
+    width: clamp(32px, 3.35vh, 52px);
+    height: clamp(32px, 3.35vh, 52px);
+  }
+}
+@container details (min-width: 710px) {
+  #member-main
+    .sv-fittings
+    .library-fitting-groups:has(.sv-slot-stack + .sv-slot-stack) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1111px) {
+  #member-main .sv-fittings {
+    & .co-split[data-pane="fittings"] {
+      border: var(--line);
+      border-radius: var(--frame);
+      background: var(--card);
+      overflow: hidden;
+    }
+    & .co-grip {
+      background: linear-gradient(var(--border), var(--border)) center / 1px
+        100% no-repeat;
+    }
+    & :is(.mt-fitting-browser, .library-detail, .library-browser) {
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    & .library-ship {
+      background: linear-gradient(
+        110deg,
+        color-mix(in srgb, var(--primary) 6%, var(--card)),
+        var(--card) 65%
+      );
+    }
+    & .library-ship-image.eve-image {
+      width: clamp(84px, 10.5vh, 152px);
+      height: clamp(84px, 10.5vh, 152px);
+    }
+  }
+}
+
+/* Losses and applications share the project toolbar and the main ledger. */
+#member-main .op-support .mt-losses > .mt-strip {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#member-main .op-support .mt-losses > .op-tools {
+  flex-wrap: wrap;
+}
+#member-main .mt-losses > .op-tools .mn-search {
+  flex: 1 1 220px;
+  max-width: 340px;
+  min-width: min(100%, 130px);
+}
+@media (min-width: 1111px) {
+  #member-main
+    .op-support:has(.mt-losses):not(:has(.mt-losses > [role="alert"])) {
+    height: max(570px, var(--room));
+    grid-template-rows: auto auto minmax(160px, 1fr) auto auto;
+  }
+  #member-main .op-support:has(.mt-losses) .op-tools .ui-select-trigger {
+    max-width: min(100%, clamp(130px, 10vw, 208px));
+  }
+  #member-main .op-support:has(> .op-list:not(.mt-losses)) {
+    height: max(520px, var(--room));
+    & > .op-list {
+      min-height: 0;
+    }
+    & .op-list > .mn-table {
+      min-height: 0;
+      flex: 1;
+      overflow: auto;
+    }
+    & .op-list > .op-tools .mn-search {
+      margin-inline-start: auto;
+    }
+  }
+
+  /* Only the loss project has quotas. Preserve the other project workspaces. */
+  #member-main .op-welfare .welfare-pane:has(> .welfare-quota-card) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(280px, 1fr);
+    & > .welfare-quota-card {
+      grid-area: 1 / 1;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: auto;
+      align-items: center;
+      gap: var(--inset);
+      padding: 12px var(--inset);
+      border-radius: var(--frame) var(--frame) 0 0;
+      box-shadow: none;
+    }
+    & .welfare-quota-kind {
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+    & .welfare-quota-periods {
+      gap: var(--inset);
+    }
+    & .welfare-quota-period + .welfare-quota-period {
+      border-inline-start: var(--line);
+      padding-inline-start: var(--inset);
+    }
+    & > .welfare-service {
+      grid-area: 2 / 1;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: calc(-1 * var(--space));
+      padding: 10px var(--inset);
+      box-shadow: none;
+      border-radius: 0 0 var(--frame) var(--frame);
+      border-top: 0;
+    }
+    & > .welfare-service > h2 {
+      padding: 0;
+      margin-inline-end: auto;
+      border: 0;
+    }
+    & .welfare-toolbar {
+      padding: 0;
+    }
+    & > .welfare-records {
+      grid-area: 3 / 1;
+      min-height: 280px;
+    }
+  }
+}
+@media (max-width: 709px) {
+  #member-main .mt-losses > .mt-strip > div {
+    padding-inline: 10px;
+  }
+}
+
+/* Keep the price, balance and both kinds of settlement on a single strip. */
+#member-main .sentry-page .sentry-usage {
+  width: 100%;
+  max-width: none;
+}
+#member-main .sentry-page .mt-usage-records {
+  & .sentry-consumption-list {
+    display: grid;
+    gap: 0;
+    align-content: start;
+    grid-auto-rows: max-content;
+  }
+  & .sentry-consumption-row {
+    padding: 12px 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  & .sentry-consumption-row + .sentry-consumption-row {
+    border-top: var(--line);
+  }
+}
+@media (min-width: 1111px) {
+  #member-main .sentry-page .sentry-usage-summary {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: 0;
+    background: var(--card);
+    border-radius: var(--frame);
+    border: var(--line);
+    & .sentry-usage-metric {
+      padding: 0 var(--inset);
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      background: transparent;
+      min-height: 0;
+    }
+    & .sentry-usage-metric + .sentry-usage-metric {
+      border-inline-start: var(--line);
+    }
+    & .sentry-usage-metric strong {
+      font-size: var(--metric);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+/* Exchange and reward catalog. */
+#member-main .op-exchange {
+  & .op-store-tools .mn-search {
+    margin-inline-start: auto;
+  }
+  & .op-reward footer {
+    flex-wrap: wrap;
+  }
+  & .op-reward footer strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  & .op-reward footer small {
+    color: var(--muted);
+  }
+  & .op-reward .op-item > span {
+    gap: 4px;
+  }
+}
+#member-main .ma-catalog {
+  & .mt-rates > button {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 10px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  & .mt-rates > button:hover {
+    background: var(--hover);
+  }
+  & .mt-rates :is(small, svg:last-child),
+  & .ma-price-mode {
+    color: var(--muted);
+    font-weight: 450;
+  }
+  & .mt-rates :is(b, svg:first-child) {
+    color: var(--primary);
+  }
+  & .ma-price-mode {
+    display: block;
+    margin-top: 2px;
+  }
+}

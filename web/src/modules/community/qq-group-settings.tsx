@@ -36,11 +36,17 @@ export function QQGroupSettings({ userID, csrf, compact = false }: { userID: str
   const editor = <QQGroupSettingsEditor key={key} initial={settings.data.items} csrf={csrf} />;
   if (!compact) return editor;
   return <section className="mn-card mt-group">
-    <h2>{msg("QQ 入群审批")} · {settings.data.items.length}</h2>
+    <h2>{msg("QQ 入群审批")} <small>{settings.data.items.length}</small></h2>
+    <ol className="ma-admission-steps">
+      <li>{msg("填写绑定码")}</li>
+      <li>{msg("核对军团身份")}</li>
+      <li>{msg("审批入群")}</li>
+    </ol>
     <div className="mt-group-rows">
       {settings.data.items.map(item => <div key={item.group_openid} className="mt-group-row">
-        <b>{item.label || msg("未配置")}</b>
-        <span>{item.enabled ? msg("已启用") : msg("已停用")}</span>
+        <UsersRound size={18} aria-hidden="true" />
+        <div><b>{item.label || msg("未配置")}</b><small>{item.group_openid}</small></div>
+        <span data-enabled={item.enabled}>{item.enabled ? msg("已启用") : msg("已停用")}</span>
       </div>)}
     </div>
     <details><summary>{msg("管理员配置")}</summary>{editor}</details>
@@ -67,11 +73,10 @@ export function QQBotSettings({ userID, csrf, compact = false }: { userID: strin
   if (!compact) return editor;
   return <details className="mn-card mt-bot-summary">
     <summary>
-      <b><Bot size={20} aria-hidden="true" />{msg("官方 QQ Bot")}</b>
-      <span>{msg("状态")}<b>{settings.data.enabled ? msg("机器人已启用") : msg("机器人已停用")}</b></span>
-      <span>{msg("接收方式：WebSocket")}</span>
+      <b><Bot size={22} aria-hidden="true" />{msg("官方 QQ Bot")}</b>
+      <span>{msg("状态")}<b data-enabled={settings.data.enabled}>{settings.data.enabled ? msg("机器人已启用") : msg("机器人已停用")}</b></span>
       <span>{msg("AppID")}<b>{settings.data.app_id || "—"}</b></span>
-      <span>{settings.data.secret_configured ? msg("密钥已配置") : msg("尚未配置密钥")}</span>
+      <span>{msg("接收方式：WebSocket")}<b>{settings.data.secret_configured ? msg("密钥已配置") : msg("尚未配置密钥")}</b></span>
       <strong>{msg("管理员配置")} ›</strong>
     </summary>
     {editor}

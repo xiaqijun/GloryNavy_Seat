@@ -2,7 +2,7 @@ import { useState } from "react";
 import { availability, catalogRows, type Row } from "./rules";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Settings2, Pencil } from "lucide-react";
+import { Plus, Settings2, Pencil, Coins, ChevronRight } from "lucide-react";
 import { msg, getLocale } from "@/lib/i18n";
 import { RewardSummary } from "@/components/reward-summary";
 import { IconAction } from "@/components/ui/icon-action";
@@ -63,8 +63,18 @@ export default function Catalog({
   if (list.isError)
     return <Failure error={list.error} retry={() => void list.refetch()} />;
   const settings = config.isSuccess ? config.data : undefined;
-  const needsSettings = state === "listed" || state === "hidden";
-  const rows = catalogRows(list.data, settings?.shop.rewards, term, state);
+  const needsSettings =
+    state === "listed" || state === "hidden" || state === "empty";
+  const rows = catalogRows(
+    list.data,
+    settings?.shop.rewards,
+    term,
+    state === "empty" ? "listed" : state,
+  ).filter(({ offer }) =>
+    state === "empty"
+      ? offer?.stock === 0
+      : state !== "listed" || offer?.stock !== 0,
+  );
   const size = 14,
     active = Math.min(page, Math.max(1, Math.ceil(rows.length / size)));
   const status = (r: Row) => {
@@ -72,6 +82,8 @@ export default function Catalog({
       case "archived":
         return <Status tone="plain">{msg("已停用")}</Status>;
       case "listed":
+        if (r.offer?.stock === 0)
+          return <Status tone="plain">{msg("已兑完")}</Status>;
         return <Status tone="mint">{msg("已上架")}</Status>;
       case "hidden":
         return <Status tone="gold">{msg("未上架")}</Status>;
@@ -114,12 +126,28 @@ export default function Catalog({
       </span>
     );
   };
+  const value = ({ entry, offer }: Row) =>
+    offer && !entry.archived && offer.isk_value > 0
+      ? offer.isk_value.toLocaleString(getLocale())
+      : "—";
   const stock = ({ entry, offer }: Row) =>
     offer && !entry.archived ? offer.stock.toLocaleString(getLocale()) : "—";
   return (
     <div className="ma-page ma-catalog">
       {settings?.shop.admin && (
         <div className="mn-card ma-actions mt-rates">
+          <Button
+            variant="outline"
+            onClick={() => show({ kind: "rate", shop: settings.shop })}
+          >
+            <Coins size={18} />
+            {msg("果壳币价值")}
+            <b>
+              {settings.shop.isk_per_coin?.toLocaleString(getLocale()) ?? "—"}{" "}
+              ISK
+            </b>
+            <Pencil size={14} />
+          </Button>
           {settings.context.sources.map((source) => (
             <Button
               key={source.id}
@@ -131,19 +159,16 @@ export default function Catalog({
                 1 → {(source.minor_per_unit / 100).toLocaleString(getLocale())}{" "}
                 {msg("果壳币")}
               </b>
+              {source.mode && (
+                <small>
+                  {source.mode === "automatic"
+                    ? msg("自动兑换")
+                    : msg("手动兑换")}
+                </small>
+              )}
+              <Pencil size={14} />
             </Button>
           ))}
-          <Button
-            variant="outline"
-            onClick={() => show({ kind: "rate", shop: settings.shop })}
-          >
-            {msg("果壳币价值")}
-            <b>
-              1 →{" "}
-              {settings.shop.isk_per_coin?.toLocaleString(getLocale()) ?? "—"}{" "}
-              ISK
-            </b>
-          </Button>
         </div>
       )}
       <div className="ma-row">
@@ -166,6 +191,7 @@ export default function Catalog({
             options={[
               { value: "all", label: msg("全部状态") },
               { value: "listed", label: msg("已上架") },
+              { value: "empty", label: msg("已兑完") },
               { value: "hidden", label: msg("未上架") },
               { value: "archived", label: msg("已停用") },
             ]}
@@ -180,7 +206,7 @@ export default function Catalog({
         </div>
         <div className="ma-actions">
           <Link className="mn-link" to="/exchange">
-            {msg("兑换中心")} ↗
+            {msg("兑换中心")} <ChevronRight size={16} />
           </Link>
 
           <Button onClick={() => show({ kind: "edit" })}>
@@ -217,7 +243,7 @@ export default function Catalog({
             {
               id: "name",
               label: msg("奖励名称"),
-              width: "22%",
+              width: "19%",
               cell: ({ entry }) => (
                 <Button
                   variant="link"
@@ -234,20 +260,38 @@ export default function Catalog({
               cell: (r) => <RewardSummary rewards={r.entry.content} compact />,
             },
             {
+              id: "value",
+              label: msg("每份价值") + " / ISK",
+              width: "15%",
+              align: "right",
+              cell: value,
+            },
+            {
               id: "price",
               label: msg("兑换价格"),
               width: "14%",
               align: "right",
-              cell: price,
+              cell: (r) => (
+                <>
+                  <b>{price(r)}</b>
+                  {r.offer?.pricing && !r.entry.archived && (
+                    <small className="ma-price-mode">
+                      {r.offer.pricing.automatic
+                        ? msg("自动核价")
+                        : msg("手动定价")}
+                    </small>
+                  )}
+                </>
+              ),
             },
             {
               id: "stock",
               label: msg("库存"),
-              width: "10%",
+              width: "8%",
               align: "right",
               cell: stock,
             },
-            { id: "status", label: msg("状态"), width: "12%", cell: status },
+            { id: "status", label: msg("状态"), width: "10%", cell: status },
             {
               id: "actions",
               label: msg("操作"),
@@ -262,6 +306,11 @@ export default function Catalog({
                 {status(r)}
               </div>
               <RewardSummary rewards={r.entry.content} compact />
+              {r.offer && !r.entry.archived && (
+                <small>
+                  {msg("每份价值")} {value(r)} ISK
+                </small>
+              )}
               <div className="ma-row">
                 <span>
                   {price(r)} · {msg("库存")} {stock(r)}

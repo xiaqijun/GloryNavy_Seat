@@ -183,6 +183,7 @@ function MyCases({
   const [search, setSearch] = useState("");
   const [cursors, turn] = useState([""]);
   const [kind, choose] = useState("");
+  const [state, chooseState] = useState("");
   const { params, patch } = useBusinessParams();
   const client = useQueryClient();
   const cursor = cursors[cursors.length - 1];
@@ -199,22 +200,25 @@ function MyCases({
     retry: false,
     staleTime: 0,
   });
-  const rows = visibleCases(
+  const cases = visibleCases(
     q.isSuccess ? q.data.items : [],
     user,
     corp,
     losses,
-  ).filter((v) =>
-    contains(
-      search,
-      v.id,
-      api.caseLabel(v),
-      v.detail.character_name,
-      v.detail.loss_evidence?.solar_system_name,
-      v.detail.killmail_id,
-      v.reference,
-      api.states[v.state],
-    ),
+  );
+  const rows = cases.filter(
+    (v) =>
+      (!state || state === v.state) &&
+      contains(
+        search,
+        v.id,
+        api.caseLabel(v),
+        v.detail.character_name,
+        v.detail.loss_evidence?.solar_system_name,
+        v.detail.killmail_id,
+        v.reference,
+        api.states[v.state],
+      ),
   );
   const open = (v: api.Case) => patch({ case: v.id });
   const close = () => patch({ case: "" }, true);
@@ -228,7 +232,8 @@ function MyCases({
       <span>
         <b>{v.detail.loss_evidence?.ship_name || api.caseLabel(v)}</b>
         <small>
-          {v.detail.character_name || "—"} · #{v.id}
+          #{v.id}
+          {v.detail.loss_evidence?.ship_name ? " · " + api.caseLabel(v) : ""}
         </small>
       </span>
     </span>
@@ -249,8 +254,8 @@ function MyCases({
   const columns: Column<api.Case>[] = [
     {
       id: "ship",
-      label: msg("项目 / 角色"),
-      width: "29%",
+      label: msg("项目"),
+      width: "23%",
       cell: (v) => (
         <button
           className="op-name"
@@ -260,6 +265,12 @@ function MyCases({
           {project(v)}
         </button>
       ),
+    },
+    {
+      id: "character",
+      label: msg("接收角色"),
+      width: "14%",
+      cell: (v) => v.detail.character_name || "—",
     },
     {
       id: "context",
@@ -272,11 +283,11 @@ function MyCases({
     {
       id: "amount",
       label: msg("核准金额"),
-      width: "18%",
+      width: "16%",
       align: "right",
       cell: caseMoney,
     },
-    { id: "state", label: msg("状态"), width: "15%", cell: status },
+    { id: "state", label: msg("状态"), width: "12%", cell: status },
     {
       id: "date",
       label: msg("提交时间"),
@@ -300,6 +311,21 @@ function MyCases({
   return (
     <div className="op-list">
       <div className="op-tools">
+        <Select
+          label={msg("状态")}
+          value={state}
+          options={[
+            { value: "", label: msg("全部状态") },
+            ...Array.from(
+              new Set([...cases.map((c) => c.state), state].filter(Boolean)),
+              (value) => ({
+                value,
+                label: api.states[value] || value,
+              }),
+            ),
+          ]}
+          onValueChange={chooseState}
+        />
         <SearchBox
           label={msg("搜索本页记录")}
           value={search}
@@ -339,7 +365,7 @@ function MyCases({
           status={
             rows.length
               ? undefined
-              : search || kind
+              : search || kind || state
                 ? {
                     state: "empty",
                     title: msg("暂无符合条件的记录"),
@@ -347,6 +373,7 @@ function MyCases({
                     onAction: () => {
                       turn([""]);
                       choose("");
+                      chooseState("");
                       setSearch("");
                     },
                   }
@@ -365,6 +392,7 @@ function MyCases({
               {status(v)}
               <ChevronRight />
               <small>
+                {v.detail.character_name || "—"} ·{" "}
                 {v.detail.loss_evidence?.solar_system_name}{" "}
                 {stamp(v.created_at)}
               </small>

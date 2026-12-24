@@ -1,132 +1,182 @@
 .ms-guide {
   display: grid;
-  grid-template-columns: clamp(260px, 20%, 410px) minmax(0, 1fr);
+  grid-template-columns: clamp(268px, 22%, 550px) minmax(0, 1fr);
   gap: var(--space);
   overflow-wrap: anywhere;
-  align-items: start;
+  align-items: stretch;
 }
-.ms-guide > aside {
+#member-main .ms-guide > aside {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-height: calc(100dvh - var(--bar) - 2 * var(--pad));
-  position: sticky;
-  top: calc(var(--bar) + var(--pad));
-  padding: 16px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
 }
 .ms-guide nav {
+  min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
+  padding-bottom: 12px;
 }
 .ms-guide nav h3 {
-  padding: 10px;
+  padding: 1.3em var(--inset) 0.45em;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-mini, 13px);
 }
 .ms-guide nav button,
 .ms-guide .mn-link,
 .ms-guide header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
+  gap: 13px;
+  min-height: clamp(44px, 4.25vh, 72px);
   text-align: left;
 }
-.ms-guide nav button,
-.ms-guide .mn-link {
+#member-main .ms-guide nav button {
   width: 100%;
-  justify-content: space-between;
+  padding: 0.55em var(--inset);
+  border-radius: 0;
+  justify-content: flex-start;
+  min-height: clamp(44px, 4.25vh, 72px);
 }
-.ms-guide nav button {
-  padding: 9px 10px;
-  border-radius: 8px;
+#member-main .ms-guide nav button > svg {
+  display: block;
+  width: 17px;
+}
+.ms-guide nav button:focus-visible {
+  outline-offset: -3px;
 }
 .ms-guide nav button:hover {
   background: var(--hover);
 }
 .ms-guide nav [aria-current] {
-  color: var(--primary);
-  background: var(--selected);
+  color: var(--option-ink);
+  background: var(--option-bg);
+  box-shadow: inset 3px 0 var(--option-ink);
   font-weight: 600;
 }
-.ms-guide nav small {
+.ms-guide nav small,
+.ms-guide header small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-mini, 13px);
   display: block;
-  margin-top: 5px;
+  margin-block: 4px;
+}
+.ms-guide mark {
+  background: var(--option-bg);
+  color: var(--option-ink);
+  font-weight: 600;
 }
 .ms-guide svg {
   flex-shrink: 0;
 }
-.ms-guide article {
+#member-main .ms-guide article {
   container: guide / inline-size;
+  padding: calc(var(--inset) * 1.3);
+  scroll-padding-top: var(--inset);
 }
-.ms-guide header h2 {
-  font-size: clamp(19px, 1.25vw, 24px);
+.ms-guide header > div {
   flex: 1;
   min-width: 0;
+}
+.ms-guide header h2 {
+  line-height: 1.46;
+  font-size: 1.34em;
   scroll-margin-top: calc(var(--bar) + 18px);
 }
 .ms-guide article > p,
-.ms-guide time,
-.ms-guide ul {
+.ms-reading p,
+.ms-reading ul {
   color: var(--muted);
+  line-height: 1.85;
+  margin-top: 9px;
 }
 .ms-reading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(220px, 24%, 380px);
-  gap: var(--inset);
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 30%);
+  gap: calc(1.35 * var(--inset));
   margin-top: var(--inset);
   padding-top: var(--inset);
   border-top: 1px solid var(--border);
   line-height: 1.85;
 }
 .ms-reading section + section {
-  margin-top: 24px;
+  margin-top: calc(1.35 * var(--inset));
 }
 .ms-reading h3 {
-  font-size: var(--title);
-  margin-bottom: 10px;
+  font-size: 1.04em;
+  margin-bottom: 0.6em;
 }
 .ms-reading ol,
 .ms-reading ul {
-  padding-inline-start: 1.5em;
-  list-style: decimal;
-  font-size: clamp(15px, 0.85vw, 17px);
-  max-width: 76em;
+  padding: 0;
+  margin: 1.1em 0;
+  list-style: none;
+  max-width: 60em;
+}
+.ms-reading ol {
+  counter-reset: step;
+}
+.ms-reading ol li {
+  counter-increment: step;
+  display: flex;
+  align-items: flex-start;
+  gap: 1em;
+  margin-top: 1.15em;
+}
+.ms-reading ol li::before {
+  content: counter(step);
+  background: var(--option-bg);
+  color: var(--option-ink);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 2em;
+  height: 2em;
+  font-size: 0.88em;
+  font-weight: 600;
+  flex: none;
 }
 .ms-reading ul {
-  list-style: disc;
-  font-size: 14px;
-  background: var(--surface);
-  padding: 14px 16px 14px 32px;
-  border-radius: 10px;
+  font-size: 0.97em;
+  padding-left: 1em;
+  border-left: 3px solid var(--border);
 }
-.ms-reading li + li {
-  margin-top: 9px;
-}
-.ms-reading ol li::marker {
-  color: var(--primary);
-  font-weight: 600;
+.ms-reading ul li + li {
+  margin-top: 0.5em;
 }
 .ms-reading aside {
   padding-left: var(--inset);
   border-left: 1px solid var(--border);
 }
-.ms-reading summary {
-  min-height: 44px;
+.ms-reading summary,
+.ms-reading .mn-link {
+  min-height: 46px;
+  width: 100%;
+  height: auto;
+  padding: 0.6em 0;
+  font-size: inherit;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  white-space: normal;
   cursor: pointer;
-  padding-block: 9px;
+  justify-content: space-between;
 }
-.ms-reading time {
-  display: block;
-  font-size: 13px;
-  margin-top: 24px;
+.ms-reading summary {
+  display: list-item;
+  list-style: revert;
 }
-@container guide (max-width:840px) {
+.ms-reading summary::marker {
+  color: var(--muted);
+  font-size: 0.8em;
+}
+.ms-reading .mn-link:is(a, :hover) {
+  color: var(--option-ink);
+}
+@container guide (max-width:880px) {
   .ms-reading {
-    grid-template-columns: 100%;
+    grid-template-columns: minmax(0, 1fr);
   }
   .ms-reading aside {
     padding: 0;
@@ -137,15 +187,14 @@
   .ms-guide {
     display: block;
   }
-  .ms-guide > aside {
-    position: static;
-    max-height: none;
-  }
   .ms-guide[data-open="true"] > aside {
     display: none;
   }
-  .ms-guide header {
-    flex-wrap: nowrap;
+  .ms-guide header > button:last-child span {
+    display: none;
+  }
+  #member-main .ms-guide article {
+    padding: var(--inset);
   }
 }
 @media print {
@@ -166,6 +215,8 @@
   }
   #member-main:has(.ms-guide),
   .ms-guide article {
+    height: auto !important;
+    overflow: visible !important;
     padding: 0 !important;
     margin: 0 !important;
     box-shadow: none;

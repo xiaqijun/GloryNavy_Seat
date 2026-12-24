@@ -1,0 +1,364 @@
+/* Asset and tool workspaces. Keep the real forms and their error states in flow. */
+#member-main {
+  & .sv-appraisal .sv-panel h2,
+  & .sv-appraisal .sv-price-table h2,
+  & .sv-courier .sv-capacity {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  & .sv-appraisal .sv-panel h2 svg {
+    color: var(--primary);
+  }
+  & .sv-appraisal .sv-panel > .sv-tools small {
+    margin-inline-end: auto;
+  }
+  & .sv-appraisal .sv-price-table > header {
+    margin: 0;
+    padding: 12px var(--inset);
+    border-bottom: var(--line);
+  }
+  & .sv-appraisal .sv-price-table h2 {
+    margin: 0;
+  }
+  & .sv-appraisal .sv-price-table h2 small {
+    font-weight: 500;
+  }
+  & .sv-appraisal .sv-price-table :is(td, th):first-child {
+    width: 26%;
+  }
+  & .sv-appraisal .sv-price-table :is(td, th):nth-child(2) {
+    width: 12%;
+  }
+  & .sv-appraisal .sv-price-table tbody td:nth-child(4) {
+    font-weight: 600;
+  }
+  & :is(.sv-appraisal, .sv-courier) textarea {
+    line-height: 1.8;
+    tab-size: 12;
+  }
+
+  & .sv-courier .sv-itinerary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px var(--inset);
+  }
+  & .sv-itinerary .sv-route {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 12px;
+    align-items: end;
+    min-width: 0;
+  }
+  & .sv-itinerary .sv-route > div {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  & .sv-itinerary .sv-route > div > span {
+    color: var(--muted);
+    font-size: 0.93em;
+  }
+  & .sv-itinerary .sv-route > svg {
+    color: var(--muted);
+    margin-block-end: 13px;
+    grid-area: auto;
+  }
+  & .sv-itinerary .sv-route .ui-select-trigger {
+    width: 100%;
+  }
+  & .sv-itinerary > .sv-tools {
+    grid-area: 1 / 2;
+    justify-self: end;
+    align-self: end;
+  }
+  & .sv-itinerary > :is(.sv-rates, .mn-state, [role="alert"], [role="status"]) {
+    grid-column: 1 / -1;
+  }
+  & .sv-itinerary .sv-rates {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  & .sv-courier .sv-rates dd {
+    font-variant-numeric: tabular-nums;
+  }
+  & .sv-courier .sv-contract-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--inset);
+  }
+  & .sv-courier .sv-copy {
+    flex-wrap: nowrap;
+    align-items: center;
+    padding-block: 10px;
+    border-top: var(--line);
+    gap: 6px;
+  }
+  & .sv-courier .sv-copy label {
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    font-size: 0.93em;
+  }
+  & .sv-courier .sv-copy input {
+    min-height: 26px;
+    padding: 0;
+    background: transparent;
+    border-color: transparent;
+    border-radius: 3px;
+    font-size: 1.1em;
+    font-weight: 550;
+    text-overflow: ellipsis;
+  }
+  & .sv-courier .sv-copy input:focus-visible {
+    border-color: var(--primary);
+  }
+  & .sv-receipt .sv-quote {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-block: 14px;
+    border-block: var(--line);
+  }
+  & .sv-receipt .sv-quote dd {
+    font-size: clamp(18px, 1.2vw, 26px);
+  }
+  & .sv-receipt .sv-quote div:first-child dd {
+    color: var(--primary);
+  }
+  & .sv-receipt > button {
+    margin-top: auto;
+    align-self: end;
+  }
+  & .sv-receipt .sv-capacity progress {
+    width: clamp(85px, 10vw, 186px);
+    height: 8px;
+    accent-color: var(--primary);
+  }
+}
+
+@container services (min-width: 1250px) {
+  #member-main .sv-itinerary:has(.sv-rates) {
+    grid-template-columns: minmax(0, 38fr) minmax(0, 62fr) auto;
+  }
+  #member-main .sv-itinerary:has(.sv-rates) > .sv-tools {
+    grid-column: 3;
+    align-self: center;
+  }
+  #member-main .sv-itinerary .sv-route + .sv-rates {
+    grid-column: 2;
+    padding: 0 0 0 var(--inset);
+    border: none;
+    border-left: var(--line);
+  }
+}
+@container services (min-width: 920px) {
+  #member-main .sv-appraisal .sv-prices {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    padding-block: var(--inset);
+    border-block: var(--line);
+  }
+  #member-main .sv-appraisal .sv-prices > div {
+    padding: 0;
+    border: none;
+    gap: 7px;
+  }
+  #member-main .sv-appraisal .sv-prices > div + div {
+    padding-inline-start: var(--inset);
+    border-inline-start: var(--line);
+  }
+  #member-main .sv-appraisal textarea {
+    height: clamp(142px, 16.5dvh, 270px);
+    min-height: 142px;
+  }
+  #member-main .sv-courier textarea {
+    height: clamp(180px, 22dvh, 360px);
+  }
+}
+@container services (max-width: 705px) {
+  #member-main .sv-itinerary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #member-main .sv-itinerary > .sv-tools {
+    grid-area: auto;
+    justify-self: stretch;
+    justify-content: space-between;
+  }
+  #member-main .sv-itinerary .sv-rates,
+  #member-main .sv-receipt .sv-quote {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #member-main .sv-receipt .sv-quote > div:first-child {
+    grid-column: 1 / -1;
+  }
+  #member-main .sv-courier .sv-contract-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #member-main .sv-receipt > button {
+    align-self: stretch;
+  }
+}
+@container contract-workspace (min-width: 1250px) {
+  #member-main .sv-contracts .contract-table {
+    --sv-columns: minmax(0, 16.5fr) minmax(86px, 6fr) minmax(0, 17fr)
+      minmax(0, 11fr) minmax(125px, 10fr) minmax(104px, 12fr) minmax(82px, 9fr)
+      minmax(60px, 6.5fr);
+  }
+}
+@container contract-workspace (min-width: 761px) {
+  #member-main .sv-contracts .contract-owner {
+    width: clamp(136px, 10vw, 210px);
+  }
+  #member-main .sv-contracts .contract-toolbar > form {
+    flex: 1 1 0;
+    min-width: 125px;
+  }
+  #member-main .sv-issue button {
+    min-height: clamp(40px, 4.1vh, 56px);
+  }
+  #member-main .sv-issue:has(button[aria-expanded="false"]) {
+    background: var(--hover);
+  }
+}
+
+#member-main {
+  & .ms-lp-list {
+    min-width: 0;
+    padding: 0;
+  }
+  & .ms-lp-list > .mn-tools {
+    padding: 0 var(--inset) 14px;
+  }
+  & .ms-lp-list > .mn-tools small {
+    color: var(--muted);
+    margin-left: 0;
+    margin-inline-end: auto;
+  }
+  & .ms-lp-list .mn-table {
+    box-shadow: none;
+    border: none;
+    border-top: var(--line);
+    border-radius: 0 0 var(--frame) var(--frame);
+  }
+  & .ms-lp-reset {
+    min-height: var(--hit);
+  }
+}
+@media (min-width: 1111px) {
+  #member-main {
+    & .sv-appraisal {
+      height: max(590px, var(--room));
+      grid-template-rows: auto minmax(190px, 1fr);
+    }
+    & .sv-appraisal .sv-price-table {
+      height: auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    & .sv-appraisal .sv-price-table > header {
+      flex: none;
+    }
+    & .sv-courier .sv-columns:not(:has(textarea)) {
+      min-height: 0;
+      align-items: start;
+    }
+    & .lm-wallet-view:has(.lm-latest) .lm-toolbar {
+      min-height: var(--hit);
+      align-items: center;
+    }
+    & .lm-wallet-view:has(.lm-latest) {
+      grid-template-rows: auto auto minmax(270px, 39vh) minmax(206px, 1fr);
+    }
+    & .lm-wallet-view .lm-totals > .mt-wallet-metric {
+      min-height: clamp(88px, 10.5vh, 156px);
+      gap: 9px;
+    }
+    & .lm-wallet-view .lm-parts button {
+      min-height: clamp(44px, 4.1vh, 68px);
+    }
+    & .lm-wallet-view .lm-stat-heading .lm-costs {
+      gap: 4px var(--inset);
+      padding-left: var(--inset);
+      margin-left: calc(var(--inset) - 10px);
+    }
+    & .ms-loan[data-view="dashboard"] .ms-ledger[data-side="false"] {
+      --loan-panel: clamp(300px, 31vh, 460px);
+      align-items: stretch;
+    }
+    &
+      .ms-loan[data-view="dashboard"]
+      .ms-ledger[data-side="false"]
+      :is(.mt-distribution, .ms-records) {
+      height: var(--loan-panel);
+      min-height: 0;
+    }
+    & .ms-loan[data-view="dashboard"] .ms-records {
+      display: flex;
+      flex-direction: column;
+    }
+    & .ms-loan[data-view="dashboard"] .loan-table-wrap {
+      overflow: auto;
+      flex: 1;
+      min-height: 0;
+      scrollbar-width: thin;
+    }
+    & .ms-lp-list:has(.mn-table) {
+      display: flex;
+      flex-direction: column;
+      height: max(420px, calc(var(--room) - 44px - var(--space)));
+    }
+    & .ms-lp:has(.mt-distribution) .ms-lp-list:has(.mn-table) {
+      height: max(
+        420px,
+        calc(var(--room) - var(--chart-room) - 44px - 2 * var(--space))
+      );
+    }
+    & .ms-lp .ms-lp-list:has(.mn-table) > .mn-table {
+      height: auto;
+      min-height: 0;
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
+    & .ms-lp-list > .mn-table .mn-scroll {
+      max-height: none;
+      min-height: 0;
+      overflow: auto;
+      flex: 1;
+    }
+  }
+}
+@media (min-width: 1111px) and (max-height: 930px) {
+  #member-main .lm-wallet-view:has(.lm-latest) {
+    grid-template-rows: auto auto minmax(250px, 1.35fr) minmax(184px, 1fr);
+  }
+  #member-main .lm-wallet-view .lm-totals > .mt-wallet-metric {
+    min-height: 88px;
+    gap: 5px;
+  }
+  #member-main .lm-wallet-view .lm-stat-heading {
+    min-height: 50px;
+  }
+}
+@media (min-width: 1111px) {
+  @container analysis (max-width: 800px) {
+    #member-main .lm-wallet-view .lm-stat-heading .lm-costs {
+      margin-left: 0;
+      padding-left: 12px;
+      column-gap: 14px;
+    }
+    #member-main .lm-wallet-view .lm-costs > span {
+      column-gap: 4px;
+    }
+    #member-main .lm-wallet-view .lm-costs small {
+      display: none;
+    }
+  }
+  @container analysis (max-width: 640px) {
+    #member-main .lm-wallet-view .lm-stat-heading .lm-costs {
+      padding-left: 0;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+  }
+}

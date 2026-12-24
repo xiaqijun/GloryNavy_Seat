@@ -15,6 +15,10 @@ import "../ui.css";
 import "../shell.css";
 import "./live.css";
 import "./templates.css";
+import "./service-alignment.css";
+import "./training-alignment.css";
+import "./admin-alignment.css";
+import "./member-alignment.css";
 import "./overlays.css";
 
 initializeLocale();

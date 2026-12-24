@@ -140,7 +140,7 @@ function ChannelChoice({
   });
   return (
     <button type="button" aria-pressed={selected} onClick={pick}>
-      <Icon size={20} />
+      <span className="ma-channel-icon"><Icon size={20} aria-hidden="true" /></span>
       <strong>{label}</strong>
       {data && (
         <Status tone={data.enabled ? "mint" : "plain"}>
@@ -187,30 +187,39 @@ function Channel({
       : "sender" in config
         ? config.sender
         : config.corporation_name;
-  const events = "events" in config ? config.events.length : undefined;
+  const details = "sender_id" in config
+    ? [
+        [msg("发件角色"), name],
+        [msg("当前状态"), config.status === "ready" ? msg("已就绪") :
+          !config.sender_id ? msg("未配置") : msg("需要授权发信")],
+      ]
+    : "sender" in config
+      ? [[msg("发件邮箱"), name], ["SMTP", config.host && `${config.host} · ${config.port}`]]
+      : [[msg("军团"), name], [msg("群 OpenID"), config.group_openid],
+          [msg("官方 QQ Bot"), config.bot_ready ? msg("已就绪") : msg("未就绪")]];
+  if ("events" in config) {
+    details.push([msg("提醒类型"), `${config.events.length} / ${config.available_events.length}`]);
+  }
   return (
     <>
-      <div className="mn-card ma-summary">
-        <div>
-          <b>{label}</b>
-          <Status tone={config.enabled ? "mint" : "plain"}>
-            {config.enabled ? msg("已启用") : msg("已停用")}
-          </Status>
+      <section className="mn-card ma-summary" aria-label={label}>
+        {details.map(([key, value]) => (
+          <div key={key} className="ma-channel-field">
+            <small>{key}</small>
+            <b>{value || msg("未配置")}</b>
+          </div>
+        ))}
+        <div className="ma-actions">
+          <Refresh pending={query.isFetching} onClick={() => void query.refetch()} />
+          <Button variant="outline" onClick={() => edit(true)}>
+            <Settings2 />
+            {msg("渠道设置")}
+          </Button>
         </div>
-        <span>{name || msg("未配置")}</span>
-        {events !== undefined && (
-          <span>
-            {msg("提醒类型")} · {events}
-          </span>
-        )}
-        <Button variant="outline" onClick={() => edit(true)}>
-          <Settings2 />
-          {msg("渠道设置")}
-        </Button>
-      </div>
+      </section>
       <div className="reminder-page">
         {id === "eve" && eve.data ? (
-          <Records user={user} csrf={csrf} events={eve.data.available_events} />
+          <Records filterable user={user} csrf={csrf} events={eve.data.available_events} />
         ) : (
           <DeliveryLog
             user={user}
@@ -476,6 +485,7 @@ function DeliveryLog({
       return {
         ...common,
         body: item.body,
+        statusLabel: msg(states[item.status] ?? "结果待确认"),
         status:
           msg(states[item.status] ?? "结果待确认") +
           (item.error_code ? " (" + item.error_code + ")" : ""),
@@ -484,6 +494,7 @@ function DeliveryLog({
     return {
       ...common,
       recipient: item.recipient,
+      statusLabel: msg(states[item.state] ?? "结果待确认"),
       event: msg(events.find((e) => e.id === item.event)?.name ?? "提醒"),
       count: item.notice_count,
       status: (
@@ -526,7 +537,7 @@ function DeliveryLog({
       ) : !rows?.length ? (
         <StateBlock state="empty" title={msg("暂无发送记录")} />
       ) : (
-        <DeliveryGrid group={group} label={label} rows={rows} />
+        <DeliveryGrid filterable group={group} label={label} rows={rows} />
       )}
       {retry.error && <p role="alert">{retry.error.message}</p>}
     </Panel>

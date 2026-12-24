@@ -1,7 +1,17 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Clock3, GraduationCap, ListChecks } from "lucide-react";
+import {
+  Activity,
+  ArrowLeft,
+  BookOpen,
+  ChevronRight,
+  CircleGauge,
+  Clock3,
+  GraduationCap,
+  Layers,
+  ListChecks,
+} from "lucide-react";
 import { msg, getLocale } from "@/lib/i18n";
 import { memberDetailsPath } from "@/lib/use-member-character";
 import { AccountCharacterSelect } from "@/components/account-character-select";
@@ -13,7 +23,7 @@ import { DataTable } from "../../table";
 import { moveFocus } from "../../keyboard";
 import { useBusinessParams } from "../operations/params";
 import { Failure, Loading, Refresh } from "../shared";
-import { skillGroups, matchSkills } from "./rules";
+import { skillGroups, matchSkills, skillState } from "./rules";
 import "./services.css";
 const number = (value?: number | null) =>
   value == null ? "—" : value.toLocaleString(getLocale());
@@ -22,6 +32,56 @@ const states = {
   unknown: msg("生效未知"),
   effective: msg("正常生效"),
 };
+function CurrentTraining({
+  data,
+  open,
+}: {
+  data?: api.Snapshot;
+  open: () => void;
+}) {
+  const known = data?.queue_meta.observed_at;
+  const current = known
+    ? data.queue.find((row) => row.state === "training")
+    : undefined;
+  const start = Date.parse(current?.start ?? "");
+  const end = Date.parse(current?.finish ?? "");
+  const at = Date.parse(data?.calculated_at ?? "");
+  const percent =
+    end > start && Number.isFinite(at)
+      ? Math.max(
+          0,
+          Math.min(100, Math.floor((100 * (at - start)) / (end - start))),
+        )
+      : null;
+  return (
+    <button type="button" className="sv-now" onClick={open}>
+      <span>
+        <Clock3 size={16} />
+        {msg("当前训练")}
+        <ChevronRight size={16} />
+      </span>
+      <span>
+        <b>
+          {current
+            ? current.name + " " + msg("{0} 级", current.level)
+            : known
+              ? msg("暂无训练")
+              : data?.queue_meta.status === "blocked"
+                ? msg("需要重新授权")
+                : msg("待同步")}
+        </b>
+        {percent !== null && <b>{percent}%</b>}
+      </span>
+      {current && percent !== null && (
+        <progress
+          aria-label={msg("{0} 本次训练进度估算", current.name)}
+          max={100}
+          value={percent}
+        />
+      )}
+    </button>
+  );
+}
 export default function Training({ session }: { session: Session }) {
   const { params, patch } = useBusinessParams();
   const member = params.get("member") || "",
@@ -105,6 +165,7 @@ export default function Training({ session }: { session: Session }) {
           ))}
         </nav>
         <div className="sv-tools">
+          {data && <Meta value={data.skills_meta} />}
           <AccountCharacterSelect
             label={msg("查看角色")}
             value={character?.id || ""}
@@ -129,42 +190,57 @@ export default function Training({ session }: { session: Session }) {
         />
       ) : (
         <>
-          <div className="sv-metrics mn-card">
-            <div>
-              <b>{character.name}</b>
-              {data && <Meta value={data.skills_meta} />}
+          {view !== "plans" && (
+            <div className="sv-metrics mn-card">
+              <div>
+                <span>
+                  <Layers size={16} />
+                  {msg("已投入 SP")}
+                </span>
+                <strong>{number(data?.total_sp)}</strong>
+              </div>
+              <div>
+                <span>
+                  <CircleGauge size={16} />
+                  {msg("未分配")} SP
+                </span>
+                <strong>{number(data?.unallocated_sp)}</strong>
+              </div>
+              <div>
+                <span>
+                  <GraduationCap size={16} />
+                  {msg("满级技能")}
+                </span>
+                <strong>
+                  {data?.skills_meta.observed_at
+                    ? number(
+                        data.skills.filter((s) => s.trained === 5).length,
+                      ) +
+                      " / " +
+                      number(data.skills.length)
+                    : "—"}
+                </strong>
+              </div>
+              <div>
+                <span>
+                  <Activity size={16} />
+                  {states.limited}
+                </span>
+                <strong>
+                  {data?.skills_meta.observed_at
+                    ? number(
+                        data.skills.filter((s) => skillState(s) === "limited")
+                          .length,
+                      )
+                    : "—"}
+                </strong>
+              </div>
+              <CurrentTraining
+                data={data}
+                open={() => patch({ view: "queue", plan: "", corporation: "" })}
+              />
             </div>
-            <div>
-              <span>{msg("技能点")}</span>
-              <strong>{number(data?.total_sp)}</strong>
-            </div>
-            <div>
-              <span>{msg("未分配")}</span>
-              <strong>{number(data?.unallocated_sp)}</strong>
-            </div>
-            <div>
-              <span>{msg("满级技能")}</span>
-              <strong>
-                {data?.skills_meta.observed_at
-                  ? number(data.skills.filter((s) => s.trained === 5).length) +
-                    " / " +
-                    number(data.skills.length)
-                  : "—"}
-              </strong>
-            </div>
-            <Button
-              variant="link"
-              type="button"
-              className="mn-link"
-              onClick={() =>
-                patch({ view: "queue", plan: "", corporation: "" })
-              }
-            >
-              <Clock3 size={16} />
-              {data?.queue.find((r) => r.state === "training")?.name ||
-                msg("训练队列")}
-            </Button>
-          </div>
+          )}
           {snapshot.isError && (
             <Failure error={snapshot.error} retry={snapshot.refetch} />
           )}
@@ -196,6 +272,7 @@ export default function Training({ session }: { session: Session }) {
               <Overview
                 key={character.id}
                 rows={data.skills}
+                queue={data.queue_meta.observed_at ? data.queue : []}
                 corp={corps.find((c) => c.id === corp)?.id}
                 open={(id) =>
                   patch({
@@ -216,10 +293,12 @@ export default function Training({ session }: { session: Session }) {
 
 function Overview({
   rows,
+  queue,
   corp,
   open,
 }: {
   rows: api.Skill[];
+  queue: api.QueueItem[];
   corp?: string;
   open: (id: string) => void;
 }) {
@@ -269,7 +348,31 @@ function Overview({
       }
   const groups = skillGroups(rows),
     total = groups.reduce((n, [, v]) => n + v, 0);
-  const filtered = matchSkills(rows, english, group, state, query);
+  const activity = new Map(
+    queue
+      .filter((row) => row.state === "scheduled" || row.state === "training")
+      .map((row) => [row.id, row.state]),
+  );
+  const current = queue.find((row) => row.state === "training");
+  if (current) activity.set(current.id, current.state);
+  const extraStates = {
+    training: msg("训练中"),
+    scheduled: msg("排队中"),
+    maxed: msg("已满级"),
+  };
+  const filtered = matchSkills(
+    rows,
+    english,
+    group,
+    state in states ? state : "",
+    query,
+  ).filter((row) =>
+    state === "maxed"
+      ? row.trained === 5
+      : state in extraStates
+        ? activity.get(row.id) === state
+        : true,
+  );
   const page = Math.max(1, Math.min(index, Math.ceil(filtered.length / size)));
   const reset = () => {
     filter("");
@@ -283,6 +386,7 @@ function Overview({
   };
   const name = (r: api.Skill) => (
     <div className="sv-skill">
+      <BookOpen size={18} aria-hidden />
       <b>{r.name}</b>
       <small>
         {r.group}
@@ -292,14 +396,29 @@ function Overview({
   );
   const active = (r: api.Skill) =>
     r.active === null ? (
-      <Status tone="plain">{states.unknown}</Status>
-    ) : r.active < r.trained ? (
-      <Status tone="gold">
-        {states.limited} · {r.active}
-      </Status>
+      "—"
     ) : (
-      <span>{r.active}</span>
+      <span className={r.active < r.trained ? "sv-limited" : undefined}>
+        {msg("{0} 级", r.active)}
+      </span>
     );
+  const status = (r: api.Skill) => {
+    const effective = skillState(r);
+    if (effective === "limited")
+      return <Status tone="gold">{states.limited}</Status>;
+    if (effective === "unknown")
+      return <Status tone="plain">{states.unknown}</Status>;
+    const item = activity.get(r.id);
+    if (item === "training")
+      return <Status tone="mint">{extraStates.training}</Status>;
+    if (item === "scheduled")
+      return <Status tone="plain">{extraStates.scheduled}</Status>;
+    return r.trained === 5 ? (
+      <Status tone="mint">{extraStates.maxed}</Status>
+    ) : (
+      msg("已训练")
+    );
+  };
   const matches = (r: api.Skill) =>
     linked.get(r.id)?.map((p) => (
       <Button
@@ -337,8 +456,11 @@ function Overview({
           </button>
         ))}
       </aside>
-      <section className="sv-skill-table">
+      <section className="sv-skill-table mn-card">
         <div className="sv-bar">
+          <h2>
+            {group || msg("全部技能")} <small>{number(filtered.length)}</small>
+          </h2>
           <SearchBox
             label={msg("搜索技能")}
             value={query}
@@ -367,10 +489,12 @@ function Overview({
             }}
             options={[
               { value: "", label: msg("全部状态") },
-              ...Object.entries(states).map(([value, label]) => ({
-                value,
-                label,
-              })),
+              ...Object.entries({ ...states, ...extraStates }).map(
+                ([value, label]) => ({
+                  value,
+                  label,
+                }),
+              ),
             ]}
           />
           {(catalog.isError || plans.isError) && (
@@ -406,7 +530,7 @@ function Overview({
                 }
           }
           columns={[
-            { id: "name", label: msg("技能"), width: "29%", cell: name },
+            { id: "name", label: msg("技能"), width: "24%", cell: name },
             {
               id: "trained",
               label: msg("已训练"),
@@ -415,17 +539,18 @@ function Overview({
             },
             {
               id: "active",
-              label: msg("生效等级"),
-              width: "17%",
+              label: msg("当前生效"),
+              width: "12%",
               cell: active,
             },
             {
               id: "sp",
               label: msg("技能点"),
               align: "right",
-              width: "17%",
+              width: "15%",
               cell: (r) => number(r.points),
             },
+            { id: "status", label: msg("状态"), width: "14%", cell: status },
             { id: "plan", label: msg("军团要求"), cell: matches },
           ]}
           mobileRow={(r) => (
@@ -436,6 +561,7 @@ function Overview({
               <span>
                 {msg("生效等级")} · {active(r)}
               </span>
+              <span>{status(r)}</span>
               {linked.has(r.id) && matches(r)}
             </div>
           )}

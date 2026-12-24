@@ -2,7 +2,7 @@ import { FormChoice } from "@/components/ui/form-choice";
 import { useState, type ComponentProps } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Coins, Gift, ReceiptText, ScrollText } from "lucide-react";
+import { Coins, Gift, ReceiptText, ScrollText, Settings2 } from "lucide-react";
 import { msg } from "@/lib/i18n";
 import { EveImage } from "@/components/eve-image";
 import { RewardSummary } from "@/components/reward-summary";
@@ -113,6 +113,7 @@ function Store({ session, shop }: BusinessProps & { shop: Shop }) {
     refetchInterval: 60000,
   });
   const [search, filter] = useState("");
+  const [category, setCategory] = useState("");
   const [available, toggle] = useState(false);
   const [quote, select] = useState<{ reward: Reward; shop: Shop } | null>(null);
   const toast = useToast();
@@ -120,14 +121,30 @@ function Store({ session, shop }: BusinessProps & { shop: Shop }) {
   if (ctx.isError) return <Failure error={ctx.error} retry={ctx.refetch} />;
   if (ctx.isPending) return <Loading />;
   const chars = ctx.data.characters;
-  const rewards = filterRewards(shop, search, available, !!chars.length);
+  const categories = {
+    ship: msg("配装"),
+    item: msg("物品"),
+    isk: "ISK",
+  };
+  const categoryOf = (r: Reward) =>
+    r.content?.fittings.length ? "ship" : r.type_id === "0" ? "isk" : "item";
+  const rewards = filterRewards(shop, search, available, !!chars.length).filter(
+    (r) => !category || categoryOf(r) === category,
+  );
   return (
     <>
-      <div className="op-tools">
-        <SearchBox
-          label={msg("搜索奖励、物品或配装")}
-          value={search}
-          onChange={filter}
+      <div className="op-tools op-store-tools">
+        <Select
+          label={msg("全部分类")}
+          value={category}
+          onValueChange={setCategory}
+          options={[
+            { value: "", label: msg("全部分类") },
+            ...Object.entries(categories).map(([value, label]) => ({
+              value,
+              label,
+            })),
+          ]}
         />
         <FormChoice
           className="op-check"
@@ -137,6 +154,17 @@ function Store({ session, shop }: BusinessProps & { shop: Shop }) {
         >
           {msg("仅可兑换")}
         </FormChoice>
+        <SearchBox
+          label={msg("搜索奖励、物品或配装")}
+          value={search}
+          onChange={filter}
+        />
+        {shop.admin && (
+          <Link className="mn-link" to="/rewards">
+            <Settings2 size={16} />
+            {msg("奖励库")}
+          </Link>
+        )}
       </div>
       {!chars.length && (
         <Link className="mn-link" to="/account">
@@ -164,11 +192,9 @@ function Store({ session, shop }: BusinessProps & { shop: Shop }) {
                     <Coins />
                   )}
                   <span>
+                    <small>{categories[categoryOf(r)]}</small>
                     <b>{name}</b>
-                    <small>
-                      {msg("库存")} {formatNumber(r.stock)} ·{" "}
-                      {formatNumber(r.isk_value)} ISK
-                    </small>
+                    <small>{formatNumber(r.isk_value)} ISK</small>
                   </span>
                 </div>
                 <div className="op-contents">
@@ -181,7 +207,13 @@ function Store({ session, shop }: BusinessProps & { shop: Shop }) {
                   )}
                 </div>
                 <footer>
-                  <strong>{price}</strong>
+                  <strong>
+                    <Coins size={16} />
+                    {price}
+                  </strong>
+                  <small>
+                    {msg("库存")} {formatNumber(r.stock)}
+                  </small>
                   <Button
                     disabled={!possible || !chars.length}
                     aria-label={msg("兑换 {0}", name)}
@@ -202,13 +234,14 @@ function Store({ session, shop }: BusinessProps & { shop: Shop }) {
         <StateBlock
           state="empty"
           title={
-            search || available
+            search || category || available
               ? msg("暂无符合条件的记录")
               : msg("暂无可兑换奖励")
           }
-          action={search || available ? msg("重置筛选") : undefined}
+          action={search || category || available ? msg("重置筛选") : undefined}
           onAction={() => {
             filter("");
+            setCategory("");
             toggle(false);
           }}
         />

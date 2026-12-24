@@ -58,6 +58,7 @@ function Log(props: Scope & { pilot: api.Character; pilots: api.Character[] }) {
   const { corp, user, csrf, pilot, pilots } = props;
   const { params, patch } = useBusinessParams();
   const [search, filter] = useState("");
+  const [kind, setKind] = useState("");
   const [pages, turn] = useState([""]);
   const toast = useToast();
   const cursor = pages[pages.length - 1];
@@ -89,13 +90,22 @@ function Log(props: Scope & { pilot: api.Character; pilots: api.Character[] }) {
       void q.refetch();
     },
   });
-  const rows = q.isSuccess
-    ? q.data.items.filter(
-        (l) =>
-          matchesLoss(l, corp, pilot.id) &&
-          contains(search, l.ship_name, l.solar_system_name, l.id, pilot.name),
-      )
+  const pageRows = q.isSuccess
+    ? q.data.items.filter((l) => matchesLoss(l, corp, pilot.id))
     : [];
+  const rows = pageRows.filter(
+    (loss) =>
+      (!kind ||
+        loss.reimbursement?.kind === kind ||
+        eligible(loss).includes(kind)) &&
+      contains(
+        search,
+        loss.ship_name,
+        loss.solar_system_name,
+        loss.id,
+        pilot.name,
+      ),
+  );
   const next = q.isSuccess ? q.data.next_cursor : "";
   const open = (l: api.Loss) => patch({ km: l.id, pilot: pilot.id, corp });
   const ship = (l: api.Loss) => (
@@ -103,7 +113,12 @@ function Log(props: Scope & { pilot: api.Character; pilots: api.Character[] }) {
       <EveImage kind="type" id={l.ship_type_id} variation="render" />
       <span>
         <b>{l.ship_name || "#" + l.ship_type_id}</b>
-        <small>KM #{l.id}</small>
+        <small>
+          KM #{l.id}
+          {l.reimbursement?.kind && api.kinds[l.reimbursement.kind]
+            ? " · " + api.kinds[l.reimbursement.kind]
+            : ""}
+        </small>
       </span>
     </span>
   );
@@ -156,15 +171,16 @@ function Log(props: Scope & { pilot: api.Character; pilots: api.Character[] }) {
     days.set(day, (days.get(day) ?? 0) + 1);
   }
   const metrics = [
-    [msg("本页损失"), rows.length],
-    [msg("舰船"), new Set(rows.map((l) => l.ship_type_id)).size],
+    [msg("本页损失"), pageRows.length],
+    [msg("可申请"), pageRows.filter((l) => eligible(l).length > 0).length],
     [
-      msg("星系"),
-      new Set(
-        rows.map((l) => l.solar_system_id).filter((id) => id && id !== "0"),
-      ).size,
+      msg("我的申请"),
+      pageRows.filter(
+        (l) =>
+          l.reimbursement?.status === "completed" ||
+          l.reimbursement?.status === "processing",
+      ).length,
     ],
-    [msg("我的申请"), rows.filter((l) => l.reimbursement).length],
   ] as const;
   return (
     <div className="op-list mt-losses">
@@ -187,6 +203,18 @@ function Log(props: Scope & { pilot: api.Character; pilots: api.Character[] }) {
           label={msg("本页舰船 / 星系 / KM")}
           value={search}
           onChange={filter}
+        />
+        <Select
+          label={msg("补损类型")}
+          value={kind}
+          options={[
+            { value: "", label: msg("全部类型") },
+            ...api.activeLossKinds.map((value) => ({
+              value,
+              label: api.kinds[value],
+            })),
+          ]}
+          onValueChange={setKind}
         />
         <IconAction
           label={msg("同步击毁记录")}
@@ -211,12 +239,15 @@ function Log(props: Scope & { pilot: api.Character; pilots: api.Character[] }) {
           status={
             rows.length
               ? undefined
-              : search
+              : search || kind
                 ? {
                     state: "empty",
                     title: msg("暂无符合条件的记录"),
                     action: msg("重置筛选"),
-                    onAction: () => filter(""),
+                    onAction: () => {
+                      filter("");
+                      setKind("");
+                    },
                   }
                 : { state: "empty", title: msg("暂无已同步的损失记录") }
           }

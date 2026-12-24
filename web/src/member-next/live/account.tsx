@@ -1,7 +1,18 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
-import { Plus, Star, Unlink, LogOut, RefreshCw } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  Plus,
+  Star,
+  Unlink,
+  LogOut,
+  RefreshCw,
+  UsersRound,
+  ShieldCheck,
+  ChevronRight,
+  Check,
+  CloudCheck,
+} from "lucide-react";
 import { msg, getLocale } from "@/lib/i18n";
 import { useToast } from "@/components/ui/toast-context";
 import { EveImage } from "@/components/eve-image";
@@ -180,14 +191,43 @@ export default function Account({
       {params.get("merged") === "1" && <p role="status">{msg("账号已合并")}</p>}
       {!unlink && error && <p role="alert">{error.message}</p>}
       <div className="lm-account-grid">
+        <aside className="account-settings lm-profile">
+          {modules.includes("community.qq-admin") && (
+            <CommunityProfile userID={user} csrf={csrf} />
+          )}
+          {modules.includes("reminder.manage") && (
+            <EmailAccount user={user} csrf={csrf} compact />
+          )}
+          {access && (
+            <section className="mn-card mt-roles">
+              <h2>
+                <ShieldCheck size={18} aria-hidden />
+                {msg("平台角色")}
+              </h2>
+              {access.administrator && <span>{msg("管理员")}</span>}
+              {access.site_roles.map((role) => (
+                <span key={role.id}>{role.name}</span>
+              ))}
+              {!access.administrator && !access.site_roles.length && (
+                <span>{msg("未分配角色")}</span>
+              )}
+            </section>
+          )}
+        </aside>
         <Panel
           className="lm-roster"
-          title={msg("绑定角色")}
+          title={
+            <>
+              <UsersRound size={18} aria-hidden />
+              {msg("绑定角色")}{" "}
+              <small>{chars.isSuccess ? list.length : "—"}</small>
+            </>
+          }
           actions={
             <div className="lm-character-actions">
-              <b>{chars.isSuccess ? list.length : "—"}</b>
               <div className="lm-toolbar">
                 <div className="lm-controls">
+                  <MergeAccount csrf={csrf} disabled={busy || !canAuthorize} />
                   <Button
                     disabled={busy || !canAuthorize}
                     onClick={() => authorize.mutate(undefined)}
@@ -195,7 +235,6 @@ export default function Account({
                     <Plus />
                     {msg("添加角色")}
                   </Button>
-                  <MergeAccount csrf={csrf} disabled={busy || !canAuthorize} />
                 </div>
                 <div className="lm-controls">
                   <Refresh
@@ -227,10 +266,10 @@ export default function Account({
               onKeyDown={(event) => moveFocus(event, "button[aria-pressed]")}
             >
               <div className="lm-identity-columns" aria-hidden="true">
-                <span>{msg("角色")}</span>
+                <span>{msg("游戏角色")}</span>
                 <span>{msg("军团")}</span>
-                <span>{msg("状态")}</span>
-                <span>{msg("同步时间")}</span>
+                <span>{msg("ESI 授权")}</span>
+                <span>{msg("最近同步")}</span>
               </div>
               {list.map((c) => (
                 <button
@@ -246,7 +285,12 @@ export default function Account({
                   <EveImage kind="character" id={c.id} className="lm-avatar" />
                   <span>
                     <b>{c.name}</b>
-                    <small>#{c.id}</small>
+                    {c.is_main && (
+                      <small className="lm-main-badge">
+                        <Star size={14} aria-hidden />
+                        {msg("主角色")}
+                      </small>
+                    )}
                   </span>
                   <span>{fact(c.id)?.corporation?.name || "—"}</span>
                   <span>
@@ -266,7 +310,7 @@ export default function Account({
                     </Status>
                   </span>
                   <small className="mt-character-date">{syncTime(c.id)}</small>
-                  {c.is_main && <Star size={16} aria-label={msg("主角色")} />}
+                  {selected?.id === c.id && <Check size={18} aria-hidden />}
                 </button>
               ))}
             </div>
@@ -291,44 +335,51 @@ export default function Account({
                     userID={user}
                     characterID={selected.id}
                     identityHeader={header}
+                    rolesInProfile={!!access}
                     onReauthorize={() => authorize.mutate(selected.id)}
                     submitting={authorize.isPending}
                     disabled={busy || !canAuthorize}
                     syncContent={
-                      <SyncRows
-                        characterID={selected.id}
-                        userID={user}
-                        csrf={csrf}
-                      />
+                      <div className="lm-esi-summary">
+                        <h3>
+                          <CloudCheck size={17} aria-hidden />
+                          {msg("ESI 授权")}
+                        </h3>
+                        <span>{authority(selected.id)}</span>
+                        <small>
+                          {msg("最近同步")} {syncTime(selected.id)}
+                        </small>
+                      </div>
                     }
                   />
                 ) : (
                   <div className="mn-card">{header}</div>
                 )}
+                {status.data.corporation_roles &&
+                  active &&
+                  modules.includes("access.management") && (
+                    <details
+                      className="mn-card lm-sync-details"
+                      key={`sync-${selected.id}`}
+                    >
+                      <summary>{msg("ESI 同步")}</summary>
+                      <SyncRows
+                        characterID={selected.id}
+                        userID={user}
+                        csrf={csrf}
+                      />
+                    </details>
+                  )}
               </>
             )
           )}
+          {modules.includes("system.help") && (
+            <Link className="lm-account-help" to="/help?topic=account">
+              {msg("登录与绑定角色")}
+              <ChevronRight size={16} aria-hidden />
+            </Link>
+          )}
         </div>
-        <aside className="account-settings lm-profile">
-          {modules.includes("community.qq-admin") && (
-            <CommunityProfile userID={user} csrf={csrf} />
-          )}
-          {modules.includes("reminder.manage") && (
-            <EmailAccount user={user} csrf={csrf} />
-          )}
-          {access && (
-            <section className="mn-card mt-roles">
-              <h2>{msg("平台角色")}</h2>
-              {access.administrator && <span>{msg("管理员")}</span>}
-              {access.site_roles.map((role) => (
-                <span key={role.id}>{role.name}</span>
-              ))}
-              {!access.administrator && !access.site_roles.length && (
-                <span>{msg("未分配角色")}</span>
-              )}
-            </section>
-          )}
-        </aside>
       </div>
       {canRemove && unlink === selected.id && (
         <ConfirmDialog

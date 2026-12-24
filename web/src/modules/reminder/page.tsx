@@ -117,10 +117,12 @@ export function Records({
   user,
   csrf,
   events,
+  filterable = false,
 }: {
   user: string;
   csrf: string;
   events: api.ReminderEvent[];
+  filterable?: boolean;
 }) {
   const [pages, setPages] = useState<string[]>([""]);
   const before = pages.at(-1) ?? "";
@@ -157,6 +159,8 @@ export function Records({
           <p className="muted">{msg("暂无发送记录")}</p>
         ) : (
           <DeliveryGrid
+            key={before}
+            filterable={filterable}
             label={msg("发送记录")}
             rows={records.data.map((d) => ({
               id: d.id,
@@ -164,6 +168,7 @@ export function Records({
               recipient: d.recipient_name || d.recipient_id,
               event: msg(events.find((e) => e.id === d.event)?.name ?? "提醒"),
               count: d.notice_count,
+              statusLabel: msg(states[d.state] ?? "结果待确认"),
               status: (
                 <>
                   <span>{msg(states[d.state] ?? "结果待确认")}</span>

@@ -1,0 +1,503 @@
+/* System administration. Keep the role editor and the task list stable while
+   filtering. Configuration and health panels follow their own content. */
+#member-main .ma-page {
+  --admin-mark: clamp(36px, 3.7vh, 54px);
+  --admin-row: clamp(62px, 6.1vh, 90px);
+}
+#member-main .ma-page :is(.ma-channel-icon, .access-role-icon, .mt-group-row > svg, .mt-bot-summary > summary > b svg) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--admin-mark);
+  height: var(--admin-mark);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+}
+#member-main .ma-page :is(.mt-group-row > svg, .mt-bot-summary > summary > b svg) {
+  padding: 8px;
+}
+#member-main .ma-page [aria-pressed="true"] :is(.ma-channel-icon, .access-role-icon, strong) {
+  color: var(--primary);
+}
+#member-main .ma-page :is(.access-section-heading, .ma-task-heading, .mt-group) h2 small {
+  margin-inline-start: 6px;
+  font-weight: 400;
+}
+
+/* Role navigation, editor and persistent actions */
+#member-main .ma-page .access-role-row > button {
+  min-height: var(--admin-row);
+  width: 100%;
+  padding: 12px;
+  gap: 12px;
+}
+#member-main .ma-page .access-role-row > button > svg {
+  margin-inline-start: auto;
+  flex: none;
+  color: var(--muted);
+}
+#member-main .ma-page .access-role-row strong {
+  font-size: inherit;
+  font-weight: 600;
+}
+#member-main .ma-page .access-role-row small {
+  font-size: var(--text-small);
+}
+#member-main .ma-page .access-role-sidebar {
+  padding: 12px;
+}
+#member-main .ma-page .access-role-sidebar h2 {
+  padding: 6px 10px 2px;
+  font-size: var(--title);
+}
+#member-main .ma-page .access-role-list {
+  scrollbar-width: thin;
+}
+#member-main .access-editor > .ma-role-fields {
+  max-width: none;
+  grid-template-columns: minmax(0, 480px) auto;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: var(--space);
+}
+#member-main .ma-role-fields > :is(label, p) {
+  grid-column: 1/-1;
+}
+#member-main .ma-role-fields > button {
+  grid-area: 2/2;
+  color: var(--destructive);
+}
+#member-main .access-editor .access-permission-group summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#member-main .access-editor .access-permission-group summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin-inline: auto 4px;
+}
+#member-main .access-permission-group[open] summary::after {
+  transform: rotate(225deg);
+}
+#member-main .access-editor .access-permission-list {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px var(--space);
+}
+#member-main .access-editor .access-permission {
+  min-width: 0;
+  align-content: start;
+}
+#member-main .access-editor .access-editor-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  align-items: center;
+  background: var(--card);
+}
+@media (min-width:1111px) {
+  #member-main .ma-page .access-role-layout {
+    grid-template-columns: clamp(260px, 21%, 520px) minmax(0,1fr);
+  }
+  #member-main .ma-page .access-editor-card {
+    padding: 0;
+    scroll-padding-block: 88px;
+  }
+  #member-main .ma-page .access-editor-card > [data-slot="card-content"] {
+    min-height: 100%;
+  }
+  #member-main .ma-page .access-editor {
+    padding-inline: var(--inset);
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  #member-main .ma-page .access-editor :is(.access-editor-heading, .access-editor-actions) {
+    position: sticky;
+    background: var(--card);
+    z-index: 2;
+    margin-inline: calc(-1 * var(--inset));
+    padding: 12px var(--inset);
+  }
+  #member-main .ma-page .access-editor-heading {
+    top: 0;
+  }
+  #member-main .ma-page .access-editor-actions {
+    bottom: 0;
+    margin-block-start: auto;
+    border-top: var(--line);
+  }
+}
+@media (max-width:1280px) {
+  #member-main .access-editor .access-permission-list {
+    grid-template-columns: minmax(0,1fr);
+  }
+}
+
+/* Five current-page filters, followed by the global search and status query. */
+#member-main .ma-page .ma-task-groups {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  overflow: hidden;
+  padding: 0;
+  min-height: var(--admin-row);
+}
+#member-main .ma-task-groups button {
+  min-width: 0;
+  min-height: var(--hit);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px clamp(10px,1.2vw,32px);
+  color: var(--muted);
+  text-align: start;
+}
+#member-main .ma-task-groups button + button {
+  border-inline-start: var(--line);
+}
+#member-main .ma-task-groups button::before,
+#member-main .ma-overview strong::before,
+#member-main .ma-bot [data-enabled]::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  display: inline-block;
+  flex: none;
+  background: currentColor;
+  border-radius: 50%;
+}
+#member-main .ma-task-groups [data-state="attention"]::before,
+#member-main .ma-task-groups [data-state="deferred"]::before {
+  color: var(--primary);
+}
+#member-main .ma-task-groups [data-state="idle"]::before {
+  color: var(--success);
+}
+#member-main .ma-task-groups [data-state="running"]::before {
+  color: var(--info, var(--foreground));
+}
+#member-main .ma-task-groups b {
+  margin-inline-start: auto;
+  color: var(--foreground);
+  font-size: 1.42em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#member-main .ma-task-groups button:enabled:hover {
+  background: var(--hover);
+}
+#member-main .ma-task-groups [aria-pressed="true"] {
+  background: var(--selected);
+}
+#member-main .ma-task-groups [aria-pressed="true"] b {
+  color: var(--primary);
+}
+#member-main .ma-task-heading form {
+  margin-inline-start: auto;
+}
+#member-main .ma-task-groups ~ .ma-list .ma-table :is(td, th) {
+  padding-inline: clamp(10px,1vw,28px);
+}
+#member-main .ma-task-groups ~ .ma-list .ma-table td {
+  padding-block: clamp(8px, 1vh, 18px);
+}
+#member-main .ma-task-groups ~ .ma-list .ma-table td:last-child {
+  padding-inline: 10px;
+}
+@media (min-width:1111px) {
+  #member-main .ma-page:has(> .ma-task-groups) {
+    height: max(560px,var(--room));
+    grid-template-rows: auto auto auto minmax(200px,1fr);
+  }
+  #member-main .ma-page:has(> .ma-task-groups) .ma-list {
+    height: auto;
+  }
+}
+@media (max-width:1100px) {
+  #member-main .ma-task-groups button {
+    flex-direction: column;
+    gap: 4px;
+    text-align: center;
+  }
+  #member-main .ma-task-groups button::before {
+    display: none;
+  }
+  #member-main .ma-task-groups b {
+    margin: auto 0 0;
+  }
+}
+@media (max-width:709px) {
+  #member-main .ma-page .ma-task-groups {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  #member-main .ma-task-groups button {
+    flex: 1 0 max-content;
+    padding-inline: 14px;
+  }
+  #member-main .ma-task-heading form {
+    order: 1;
+    width: 100%;
+    gap: 8px;
+  }
+  #member-main .ma-task-heading .mn-search {
+    flex: 1 1 145px;
+  }
+}
+
+/* Channel summaries, delivery records and QQ admission */
+#member-main .mt-channels .ma-summary {
+  min-width: 0;
+  gap: var(--space);
+}
+#member-main .ma-summary .ma-channel-field {
+  flex: 1 1 132px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 4px;
+}
+#member-main .ma-summary .ma-channel-field:nth-child(2) {
+  flex-grow: 1.2;
+}
+#member-main .ma-summary .ma-channel-field b {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+#member-main .ma-summary > .ma-actions {
+  margin-inline-start: auto;
+}
+#member-main .ma-page .ma-delivery-filter,
+#member-main .ma-page .ma-delivery-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+  padding-block: 8px;
+  color: var(--muted);
+}
+#member-main .ma-page .ma-delivery-filter > b {
+  margin-inline-end: auto;
+}
+#member-main .ma-page .ma-delivery-filter > input {
+  width: clamp(198px,20vw,400px);
+  min-height: var(--hit);
+  max-width: 100%;
+  padding-inline: 12px;
+  color: var(--foreground);
+  border: var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+#member-main .ma-page .ma-delivery-empty {
+  justify-content: center;
+  padding-block: var(--inset);
+}
+#member-main .ma-page .ma-delivery-empty button {
+  min-height: var(--hit);
+}
+#member-main .ma-page .reminder-table thead th {
+  background: var(--surface);
+}
+#member-main .ma-page .reminder-table td {
+  padding-block: clamp(12px,1.5vh,26px);
+}
+#member-main .ma-bot .ma-admission-steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 16px var(--inset);
+  border-block-start: var(--line);
+  gap: 12px;
+  font-size: var(--text-small);
+  counter-reset: admission;
+}
+#member-main .ma-admission-steps li {
+  display: flex;
+  align-items: center;
+  counter-increment: admission;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+#member-main .ma-admission-steps li::before {
+  content: counter(admission);
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: var(--selected);
+  width: 25px;
+  height: 25px;
+  flex: none;
+  border-radius: 50%;
+}
+#member-main .ma-admission-steps li:not(:last-child)::after {
+  content: "";
+  flex: 1;
+  border-bottom: var(--line);
+}
+#member-main .ma-bot .mt-group-row {
+  align-items: center;
+  justify-content: flex-start;
+}
+#member-main .ma-bot .mt-group-row > div {
+  flex: 1;
+  min-width: 0;
+}
+#member-main .ma-bot .mt-group-row small {
+  display: block;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+#member-main .ma-bot [data-enabled]::before,
+#member-main .ma-overview strong::before {
+  margin-inline-end: 8px;
+  vertical-align: middle;
+}
+#member-main .ma-bot .mt-bot-summary [data-enabled="true"],
+#member-main .ma-bot .mt-group-row [data-enabled="true"] {
+  color: var(--success);
+}
+#member-main .ma-bot .mt-group > details > .community-card {
+  border: 0;
+  border-top: var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+@media (min-width:1111px) {
+  #member-main .ma-bot > .ma-split {
+    grid-template-columns: minmax(0,1.45fr) minmax(0,1fr);
+  }
+  #member-main .ma-page.mt-channels {
+    height: max(560px,var(--room));
+    grid-template-rows: auto auto minmax(235px,1fr);
+  }
+  #member-main .ma-page.mt-channels > .reminder-page {
+    height: auto;
+    min-height: 0;
+  }
+}
+
+/* System status: icon + label and actual state in one service strip. */
+#member-main .ma-page .ma-overview {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+}
+#member-main .ma-page .ma-overview > div {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  column-gap: 16px;
+  row-gap: 3px;
+  align-content: center;
+  padding: var(--inset);
+  font-weight: 600;
+}
+#member-main .ma-page .ma-overview > div + div {
+  border-inline-start: var(--line);
+}
+#member-main .ma-overview span {
+  display: contents;
+}
+#member-main .ma-overview svg {
+  grid-row: 1 / span 3;
+  grid-column: 1;
+  align-self: center;
+  width: clamp(46px,5vh,66px);
+  height: auto;
+  padding: 11px;
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--muted);
+}
+#member-main .ma-overview :is(strong,small) {
+  grid-column: 2;
+  font-weight: 500;
+}
+#member-main .ma-overview strong {
+  color: var(--success);
+  font-size: 1.09em;
+}
+#member-main .ma-overview > div:last-child strong {
+  color: var(--muted);
+}
+#member-main .ma-overview > div:last-child strong::before {
+  display: none;
+}
+#member-main .ma-page:has(> .ma-overview) .mt-summary-links {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  column-gap: var(--space);
+}
+#member-main .ma-page:has(> .ma-overview) .ma-link {
+  min-height: var(--admin-row);
+  padding-inline: 10px;
+}
+#member-main .ma-page:has(> .ma-overview) .ma-link > svg:first-child {
+  width: var(--admin-mark);
+  height: var(--admin-mark);
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+}
+@media (max-width:900px) {
+  #member-main .ma-page .ma-overview > div {
+    padding: 12px;
+    gap: 4px 9px;
+  }
+  #member-main .ma-overview svg {
+    width: 36px;
+    padding: 8px;
+  }
+}
+@media (max-width:709px) {
+  #member-main .ma-page .ma-overview,
+  #member-main .ma-page:has(> .ma-overview) .mt-summary-links {
+    grid-template-columns: minmax(0,1fr);
+  }
+  #member-main .ma-page .ma-overview > div + div {
+    border-inline-start: none;
+    border-block-start: var(--line);
+  }
+  #member-main .ma-page .ma-overview > div {
+    min-height: var(--admin-row);
+  }
+  #member-main .ma-page .ma-admission-steps {
+    display: grid;
+  }
+  #member-main .ma-admission-steps li::after {
+    display: none;
+  }
+  #member-main .ma-page .ma-delivery-filter > input {
+    flex: 1 1 170px;
+  }
+  #member-main .ma-page .mt-channel-choices button {
+    flex-direction: column;
+    min-width: 0;
+    padding: 6px;
+    text-align: center;
+  }
+  #member-main .ma-page .mt-channel-choices button strong {
+    margin: 0;
+    white-space: normal;
+  }
+  #member-main .ma-page .mt-channel-choices .mn-status {
+    display: inline-flex;
+    font-size: 12px;
+    white-space: normal;
+    margin-top: auto;
+  }
+  #member-main .ma-role-fields > button {
+    grid-area: auto;
+  }
+  #member-main .access-editor > .ma-role-fields {
+    grid-template-columns: minmax(0,1fr);
+  }
+}

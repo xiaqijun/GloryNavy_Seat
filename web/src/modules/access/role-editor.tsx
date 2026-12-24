@@ -3,7 +3,7 @@ import { FormInput } from "@/components/ui/form-fields";
 import { msg } from "@/lib/i18n";
 import { FormSelect } from "@/components/ui/form-select";
 import { useEffect, useRef, useState } from "react";
-import { Filter, Save, ShieldCheck, UsersRound } from "lucide-react";
+import { Filter, Save, ShieldCheck, Trash2, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Grant, Permission, Role } from "./manage-api";
 import { ScopePicker } from "./scope-picker";
@@ -17,6 +17,7 @@ export function RoleEditor({
   permissions,
   busy,
   onAssign,
+  onDelete,
   error,
   onSave,
   onReload,
@@ -27,6 +28,7 @@ export function RoleEditor({
   permissions: Permission[];
   busy: boolean;
   onAssign?: () => void;
+  onDelete?: () => void;
   error: string;
   onSave: (role: Role) => void;
   onReload: () => void;
@@ -43,9 +45,10 @@ export function RoleEditor({
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [initialGrants] = useState(grants);
+  const changed = name !== role.name || JSON.stringify(initialGrants) !== JSON.stringify(grants);
   useEffect(() => {
-    onDirty?.(name !== role.name || JSON.stringify(initialGrants) !== JSON.stringify(grants));
-  }, [grants, initialGrants, name, onDirty, role.name]);
+    onDirty?.(changed);
+  }, [changed, onDirty]);
   const summary = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (error) summary.current?.focus();
@@ -151,7 +154,7 @@ export function RoleEditor({
           )}
         </div>
       )}
-      <div className="access-field">
+      <div className={onDelete ? "access-field ma-role-fields" : "access-field"}>
         <label htmlFor="role-name">{msg("角色名称")}</label>
         <FormInput
           id="role-name"
@@ -168,6 +171,18 @@ export function RoleEditor({
             {errors.name}
           </p>
         )}
+        {onDelete && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={onDelete}
+            aria-label={msg("删除{0}", role.name)}
+          >
+            <Trash2 aria-hidden="true" />
+            {msg("删除角色")}
+          </Button>
+        )}
       </div>
       {groups
         .filter((group) => permissions.some(group.test))
@@ -175,7 +190,8 @@ export function RoleEditor({
           <details
             className="access-permission-group"
             key={group.name}
-            open={index < 2}
+            open={index < 2 || (!!onDirty && initialGrants.some((grant) =>
+              permissions.some((p) => p.id === grant.permission && group.test(p))))}
           >
             <summary>
               {group.name}
@@ -186,6 +202,7 @@ export function RoleEditor({
                     .filter((p) => grants.some((g) => g.permission === p.id))
                     .length
                 }
+                {onDirty && <> / {permissions.filter(group.test).length}</>}
               </span>
             </summary>
             <div className="access-permission-list">
@@ -263,6 +280,20 @@ export function RoleEditor({
           </details>
         ))}
       <div className="access-editor-actions">
+        {onDirty && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || !changed}
+            onClick={() => {
+              setName(role.name);
+              setGrants(initialGrants);
+              setErrors({});
+            }}
+          >
+            {msg("重置")}
+          </Button>
+        )}
         <Button type="submit" disabled={busy} aria-busy={busy}>
           <Save aria-hidden="true" />
           {busy ? msg("正在保存") : msg("保存角色")}

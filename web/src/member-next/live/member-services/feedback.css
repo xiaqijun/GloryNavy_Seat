@@ -19,40 +19,79 @@
   margin-left: auto;
 }
 .ms-feedback .ms-subject {
-  display: grid;
-  gap: 7px;
-  padding: 16px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: clamp(13px, 1.6vh, 26px) var(--inset);
   width: 100%;
   border-bottom: 1px solid var(--border);
   text-align: left;
   overflow-wrap: anywhere;
 }
-.ms-subject > span {
+.ms-ticket-kind {
+  flex: none;
+  width: 2.8em;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  display: grid;
+  place-items: center;
+  background: var(--background);
+  color: var(--option-ink);
+}
+.ms-ticket-kind[data-kind="bug"] {
+  color: var(--destructive);
+}
+.ms-ticket-label {
+  flex: 1;
+  min-width: 0;
+}
+.ms-ticket-label strong {
+  line-height: 1.5;
+  font-weight: 600;
+}
+.ms-ticket-label small {
   display: flex;
-  gap: 6px;
   align-items: center;
   flex-wrap: wrap;
-  font-size: 13px;
-  color: var(--muted);
-}
-.ms-subject strong {
-  font-size: 15px;
+  column-gap: 8px;
+  margin-top: 4px;
 }
 .ms-subject .mn-status {
-  margin-left: auto;
+  flex-shrink: 0;
+}
+@container master (max-width:430px) {
+  .ms-feedback .ms-subject {
+    gap: 9px;
+    padding-inline: 12px;
+  }
+  .ms-ticket-kind {
+    width: 32px;
+  }
+}
+@container master (max-width:335px) {
+  .ms-feedback .ms-subject {
+    flex-wrap: wrap;
+  }
+  .ms-ticket-label {
+    flex-basis: calc(100% - 48px);
+  }
+  .ms-subject .mn-status {
+    margin-left: 41px;
+  }
 }
 .ms-subject:hover {
   background: var(--hover);
 }
 .ms-subject[aria-current] {
-  background: var(--selected);
-  box-shadow: inset 3px 0 var(--primary);
+  background: var(--option-bg);
+  box-shadow: inset 3px 0 var(--option-ink);
 }
 .ms-feedback .ms-subject:focus-visible {
   outline-offset: -3px;
 }
-.ms-ticket {
-  padding-bottom: 0;
+.ms-feedback .ms-ticket {
+  padding: 0;
+  border-radius: var(--radius);
   display: flex;
   flex-direction: column;
   min-height: 100%;
@@ -61,13 +100,59 @@
 .ms-ticket > header {
   justify-content: flex-start;
   gap: 10px;
+  padding: 12px var(--inset) 0;
+  margin: 0;
+}
+#member-main .ms-ticket > header h2 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.ms-thread-body {
+  padding: 10px var(--inset) 0;
+}
+@media (min-width: 1100px) {
+  #member-main .ms-feedback .co-details {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #member-main .ms-feedback .ms-ticket {
+    height: 100%;
+    overflow: hidden;
+  }
+  .ms-thread-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  .ms-feedback .ms-ticket > footer {
+    position: static;
+  }
+  .ms-feedback .ms-ticket > header {
+    padding-top: var(--inset);
+  }
+  .ms-ticket .feedback-detail-title {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 3px;
+  }
+  .ms-ticket .feedback-detail-title span {
+    color: var(--muted);
+  }
+  .ms-ticket .feedback-detail-icon {
+    border-radius: 12px;
+    background: var(--background);
+    color: var(--option-ink);
+  }
 }
 .ms-ticket .feedback-thread {
   padding-bottom: var(--inset);
   gap: 20px;
 }
 .ms-ticket > footer {
-  padding-block: 14px;
+  padding: 12px var(--inset);
   border-top: 1px solid var(--border);
   margin-top: auto;
   background: var(--card);
@@ -102,19 +187,8 @@
   .ms-ticket .feedback-detail-facts {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .ms-ticket .feedback-thread {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
-  .ms-ticket .feedback-thread > * {
-    grid-column: 1/-1;
-  }
-  .ms-ticket .feedback-thread:has(.feedback-history) .feedback-description {
-    grid-column: 1;
-  }
-  .ms-ticket .feedback-thread .feedback-history {
-    grid-column: 2;
+  .ms-ticket .feedback-detail-facts .is-award {
+    order: 1;
   }
 }
 @media (max-width: 1099px) {

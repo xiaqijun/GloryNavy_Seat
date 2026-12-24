@@ -1,0 +1,204 @@
+/* The directory filter and its count stay in place as the results scroll. */
+#member-main .ms-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+  padding: 12px var(--inset);
+  border-bottom: var(--line);
+}
+#member-main .ms-filter-row .mn-search {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+}
+.ms-filter-row small {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+#member-main .lm-account-grid {
+  min-width: 0;
+}
+.lm-account-grid :is(.lm-profile, .lm-roster) h2,
+.lm-esi-summary h3,
+.lm-account-help,
+.lm-mail-summary > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lm-account-grid :is(.lm-profile, .lm-roster) h2 > svg,
+.lm-esi-summary h3,
+.lm-account-help,
+.lm-account-grid :is(.lm-profile, .lm-roster) small {
+  color: var(--muted);
+}
+.lm-account-grid .lm-profile .reminder-config,
+.lm-account-grid .community-content {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+}
+.lm-account-grid .lm-profile :is(.community-content, .reminder-config) > * {
+  min-width: 0;
+  padding: 14px var(--inset);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.lm-account-grid
+  .lm-profile
+  :is(.community-content > .account-section-heading, .reminder-title),
+#member-main .lm-profile .mt-roles h2 {
+  border-bottom: var(--line);
+  padding: 12px var(--inset);
+  min-height: 68px;
+  font-size: var(--title);
+  justify-content: space-between;
+}
+#member-main .lm-profile .mt-roles h2 {
+  width: 100%;
+  justify-content: flex-start;
+  margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 6px;
+  flex-basis: calc(100% + 2 * var(--inset));
+}
+.lm-mail-summary {
+  display: grid;
+  gap: 7px;
+}
+.lm-mail-summary span {
+  color: var(--success);
+}
+.lm-mail-summary button {
+  margin-left: auto;
+  color: var(--option-ink);
+}
+#member-main .lm-roster .lm-main-badge {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--option-ink);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.lm-roster button[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--option-ink);
+  background: var(--option-bg);
+}
+#member-main .lm-roster button[aria-pressed="true"] > svg {
+  color: var(--option-ink);
+}
+.lm-roster button[aria-pressed]:focus-visible {
+  outline-offset: -3px;
+}
+.lm-esi-summary {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.lm-esi-summary small {
+  color: var(--muted);
+}
+.lm-account-help {
+  min-height: 44px;
+  justify-content: flex-end;
+  font-size: 13px;
+}
+.lm-account-help:hover {
+  color: var(--option-ink);
+}
+.lm-character .lm-sync-details {
+  margin-top: var(--space);
+  padding-block: 0;
+}
+.lm-sync-details summary {
+  display: list-item;
+  cursor: pointer;
+  padding-block: 14px;
+  font-weight: 600;
+}
+.lm-sync-details[open] > :last-child {
+  padding-bottom: var(--inset);
+}
+.lm-character .account-detail-footer:has(.lm-esi-summary:only-child) {
+  grid-template-columns: 1fr;
+}
+@container (min-width: 780px) {
+  .lm-character .account-character-detail:has(.lm-esi-summary) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+  }
+  #member-main .lm-character .lm-character-title {
+    grid-column: 1 / -1;
+    padding: var(--inset);
+  }
+  .lm-character
+    .account-character-detail:has(.lm-esi-summary)
+    > :is(.account-card-content, .account-detail-footer) {
+    display: block;
+    padding: var(--inset);
+    border-top: 0;
+    min-width: 0;
+  }
+  .lm-character .account-detail-footer:has(.lm-esi-summary) {
+    border-left: var(--line);
+  }
+}
+@media (min-width: 1111px) {
+  #member-main .lm-account-grid {
+    grid-template-columns: clamp(295px, 26%, 680px) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  #member-main .lm-account-grid .lm-roster > div[role="group"] {
+    --roster-row: clamp(64px, 6.85vh, 88px);
+    min-height: min(
+      calc(var(--roster-row) * 5 + 48px),
+      max(240px, var(--room) - 450px)
+    );
+    max-height: max(300px, var(--room) - 425px);
+  }
+  #member-main .lm-roster div[role="group"] button {
+    min-height: var(--roster-row);
+  }
+  #member-main .lm-roster div[role="group"] button > span:nth-child(2) {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+@media (min-width: 2240px) {
+  #member-main .lm-account .lm-account-grid {
+    grid-template-columns: clamp(320px, 23%, 680px) minmax(0, 1.5fr) minmax(
+        0,
+        1fr
+      );
+    grid-template-rows: auto;
+  }
+  #member-main .lm-account .lm-account-grid:not(:has(.lm-profile > *)) {
+    grid-template-columns: 0 minmax(0, 1.5fr) minmax(0, 1fr);
+    column-gap: var(--space);
+  }
+  #member-main .lm-account-grid > .lm-profile {
+    grid-area: 1 / 1;
+  }
+  #member-main .lm-account-grid > .lm-character {
+    grid-area: 1 / 3;
+  }
+  #member-main .lm-account .lm-roster > div[role="group"] {
+    min-height: calc(var(--roster-row) * 5 + 48px);
+    max-height: calc(var(--room) - 92px);
+  }
+}
+@media (max-width: 1110px) {
+  #member-main .lm-account .lm-profile {
+    order: 3;
+  }
+  #member-main .lm-account .lm-character {
+    order: 2;
+  }
+}

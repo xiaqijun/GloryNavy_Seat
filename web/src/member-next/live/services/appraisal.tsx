@@ -8,6 +8,7 @@ import {
   Scale,
   Settings2,
   FileText,
+  MapPin,
   Truck,
   Copy,
 } from "lucide-react";
@@ -159,7 +160,9 @@ export default function Appraisal({
         >
           <header className="sv-bar">
             <h2>
-              <label htmlFor="sv-items">{msg("物品清单")}</label>
+              <label htmlFor="sv-items">
+                {source ? msg("合同物品") : msg("物品清单")}
+              </label>
             </h2>
             {contracts && (
               <Button
@@ -213,7 +216,10 @@ export default function Appraisal({
         </form>
         <section className="mn-card sv-panel" aria-busy={busy}>
           <header className="sv-bar">
-            <h2>{msg("吉他 4-4")}</h2>
+            <h2>
+              <MapPin size={17} aria-hidden />
+              {msg("吉他 4-4")} <small>ISK</small>
+            </h2>
             <div className="sv-tools">
               {msg("折算比例")} {ratio / 100}%
               {q.data.administrator && (
@@ -252,15 +258,15 @@ export default function Appraisal({
                   {msg("部分物品报价不完整，以下为已知小计。")}
                 </p>
               ) : null}
-              {times.length > 0 && (
-                <small>
-                  {msg("行情")} ·{" "}
-                  {new Date(Math.min(...times)).toLocaleString(getLocale(), {
-                    hour12: false,
-                  })}
-                </small>
-              )}
               <div className="sv-tools">
+                {times.length > 0 && (
+                  <small>
+                    {msg("行情")} ·{" "}
+                    {new Date(Math.min(...times)).toLocaleString(getLocale(), {
+                      hour12: false,
+                    })}
+                  </small>
+                )}
                 <Button
                   variant="outline"
                   disabled={!complete}
@@ -293,29 +299,36 @@ export default function Appraisal({
         </section>
       </div>
       <section className="mn-table sv-price-table">
-        <RecordGrid
-          label={msg("物品估价")}
-          rows={result?.lines.map((line, index) => ({ ...line, index })) ?? []}
-          rowKey={(row) => row.index}
-          columns={priceColumns}
-          minWidth={720}
-          mobileRow={(l) => (
-            <div className="sv-price-entry">
-              {item(l)}
-              <span>{quantity(l)}</span>
-              {prices.map(([key, label]) => (
-                <span key={key}>
-                  <small>{label}</small>
-                  {amount(l[key])}
-                </span>
-              ))}
-            </div>
-          )}
-        />
-        {!result?.lines.length && (
+        <header className="sv-bar">
+          <h2>
+            {msg("物品明细")} <small>{result?.lines.length ?? 0}</small>
+          </h2>
+          <span className="sv-hint">{source || msg("物品清单")} · ISK</span>
+        </header>
+        {result?.lines.length ? (
+          <RecordGrid
+            label={msg("物品估价")}
+            rows={result.lines.map((line, index) => ({ ...line, index }))}
+            rowKey={(row) => row.index}
+            columns={priceColumns}
+            minWidth={720}
+            mobileRow={(l) => (
+              <div className="sv-price-entry">
+                {item(l)}
+                <span>{quantity(l)}</span>
+                {prices.map(([key, label]) => (
+                  <span key={key}>
+                    <small>{label}</small>
+                    {amount(l[key])}
+                  </span>
+                ))}
+              </div>
+            )}
+          />
+        ) : (
           <StateBlock
             state="empty"
-            title={result ? msg("没有可估价的物品") : msg("请先完成物品估价")}
+            title={result ? msg("没有可估价的物品") : msg("暂无物品明细")}
           />
         )}
       </section>
