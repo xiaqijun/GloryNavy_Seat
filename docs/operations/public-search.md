@@ -1,6 +1,6 @@
 # 官网收录与站长验证
 
-公开站点为 [seat.glorynavy.com](https://seat.glorynavy.com/)。2026-12-24 已提交的 6 个网址包括中英文首页、入团指南和舰队活动与战绩。本轮待发布的「挑选华人军团」「FRT 军团招募」「新人首次出勤」三个双语专题将使[站点地图](https://seat.glorynavy.com/sitemap.xml)增至 12 个网址。保留原地图地址。不要提交登录、成员地址、搜索参数或章节锚点。
+公开站点为 [seat.glorynavy.com](https://seat.glorynavy.com/)。「挑选华人军团」「FRT 军团招募」「新人入团与出勤」与首页、入团指南和舰队战绩均提供中英文版。2026-12-24 上线后，[站点地图](https://seat.glorynavy.com/sitemap.xml)包含 12 个网址。不要提交登录、成员地址、搜索参数或章节锚点。
 
 ## 上线后检查
 
@@ -33,7 +33,7 @@ https://seat.glorynavy.com/en/recruitment/
 https://seat.glorynavy.com/en/fleet-activity/
 ```
 
-下方 6 个新增网址等公网检查通过后再提交。复查 Google 和 Bing 读取地图的时间及发现的网址数量。百度未开放地图配额时，按当日额度手动补交新增网址。
+下方 6 个新增网址已通过公网检查。Google 和 Bing 重新提交站点地图后均显示成功，发现数从 6 增至 12。百度普通收录提示今日链接提交量已达上限，独立 Sitemap 提交上限和余额均为 0。新增 6 个网址仍需补交。提交成功和发现网址均不能代替实际收录结果。
 
 ```text
 https://seat.glorynavy.com/chinese-corps/

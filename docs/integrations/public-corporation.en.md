@@ -26,7 +26,7 @@ This user-authorized aggregate is a narrow public projection, not a change to me
 
 Online cache lasts at most 30 seconds. Expired samples trigger a new aggregate on the next request; the browser checks earlier at expires_at (minimum one second) instead of waiting the full polling interval. Original sample freshness is never extended.
 
-## Default combat records (2026-12-24, pending release)
+## Default combat records (2026-12-24, deployed)
 
 The [release build](../development.md) extracts only the corporation ID, UTC update time, months, kill participation counts and estimated target values from the anonymous response. Both languages share one snapshot across the home and fleet activity pages. HTML excludes online statistics, member details and the raw response. The API, permissions and sampling checks stay unchanged.
 
