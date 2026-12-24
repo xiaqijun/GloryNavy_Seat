@@ -191,21 +191,31 @@ function Site({ session }: { session: Session }) {
     if (hasAccess) void management.access.refetch();
     if (hasApproval) void approval.refetch();
   };
+  // The host allows recovery, structures and QQ administration without
+  // a completed profile. Help is static. Keep the requested hash on save.
+  const needsProfile =
+    !ready &&
+    registered &&
+    ![
+      "eve.account",
+      "system.help",
+      "structures.overview",
+      "community.qq-admin",
+    ].includes(registered.id);
+
+  function pageTitle() {
+    if (directory) return msg("服务");
+    if (page) return page.label;
+    const check = needsProfile ? profile : checking ? accessCheck : null;
+    if (check?.isPending) return msg("正在加载");
+    if (check?.isError) return msg("读取失败");
+    return needsProfile ? msg("社区资料") : msg("无权限");
+  }
+
   function renderPage() {
     if (directory)
       return <ServiceDirectory nav={nav} query={query} onQuery={setQuery} />;
-    // The host allows recovery, structures and QQ administration without
-    // a completed profile. Help is static. Keep the requested hash on save.
-    if (
-      !ready &&
-      registered &&
-      ![
-        "eve.account",
-        "system.help",
-        "structures.overview",
-        "community.qq-admin",
-      ].includes(registered.id)
-    ) {
+    if (needsProfile) {
       if (profile.isPending) return waiting;
       if (profile.isError)
         return (
@@ -410,7 +420,7 @@ function Site({ session }: { session: Session }) {
   return (
     <MemberShell
       nav={nav}
-      title={directory ? msg("服务") : (page?.label ?? msg("无权限"))}
+      title={pageTitle()}
       user={{
         name: main.name,
         avatar:

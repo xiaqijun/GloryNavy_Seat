@@ -412,6 +412,7 @@
   color: var(--muted);
   font-size: .95em;
 }
+.sv-contract-head .sv-sort-action { display: none; }
 .sv-contract-head button,
 .sv-contract-row .contract-row-action button {
   display: inline-flex;
@@ -935,7 +936,15 @@
   }
   .sv-contracts .contract-toolbar .sv-clear { order: 2; }
   .sv-contracts .contract-refresh { margin: 0; }
-  .sv-contracts .sv-contract-head,
+  .sv-contracts .sv-contract-head {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 44px;
+    padding-inline: 13px;
+  }
+  .sv-contract-head button { min-height: 44px; }
+  .sv-contract-head .sv-sort-action { display: inline; }
+  .sv-contract-head .sv-sort-column,
+  .sv-contract-head > :not(:first-child),
   .sv-contract-row :is(.sv-kind, .sv-parties, .contract-row-action, .sv-subject small:first-of-type) {
     display: none;
   }

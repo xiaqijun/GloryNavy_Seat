@@ -20,7 +20,7 @@ export default function MemberEntry() {
   const session = useSession(eligible);
   const target =
     eligible && session.isSuccess && session.data.session && session.data.member_preview === true
-      ? routes.has(path)
+      ? path === "/services" || routes.has(path)
         ? `/member.html#${path}${search}`
         : "/member.html#/workspace"
       : null;

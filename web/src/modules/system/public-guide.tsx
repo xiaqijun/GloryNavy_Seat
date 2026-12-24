@@ -290,14 +290,18 @@ export function PublicGuide({ page }: { page: Exclude<PublicPage, "home"> }) {
           </nav>
           <div className="pg-preferences">
             <ThemeSwitch />
-            <a
-              href={publicPath(page, alternate)}
-              hrefLang={alternate}
-              lang={alternate}
-            >
-              <Languages size={17} aria-hidden />
-              {alternate === "en" ? "English" : "中文"}
-            </a>
+            {/* The fragment is only known to the browser, including in static HTML. */}
+            {(fleet ? ["", "#record"] : [""]).map((fragment) => (
+              <a
+                key={fragment}
+                href={publicPath(page, alternate) + fragment}
+                hrefLang={alternate}
+                lang={alternate}
+              >
+                <Languages size={17} aria-hidden />
+                {alternate === "en" ? "English" : "中文"}
+              </a>
+            ))}
           </div>
         </div>
       </header>

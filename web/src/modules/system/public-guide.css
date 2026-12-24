@@ -84,11 +84,25 @@ html[data-theme="dark"] .public-guide {
   justify-self: end;
   font-size: 0.9375rem;
 }
+.pg-preferences a {
+  min-width: 44px;
+  justify-content: center;
+}
+.pg-preferences a[href$="#record"],
+.public-guide:has(#record:target) .pg-preferences a:not([href$="#record"]) {
+  display: none;
+}
+.public-guide:has(#record:target) .pg-preferences a[href$="#record"] {
+  display: inline-flex;
+}
 .pg-preferences .theme-switch {
   color: inherit;
 }
 .pg-preferences .theme-switch:hover {
   background: rgb(255 255 255 / 12%);
+}
+@media (scripting: none) {
+  .pg-preferences .theme-switch { display: none; }
 }
 .pg-hero {
   background:

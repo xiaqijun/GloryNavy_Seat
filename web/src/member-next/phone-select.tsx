@@ -12,6 +12,7 @@ import { Check, ChevronDown } from "lucide-react";
 import type { SelectControlProps } from "@/components/ui/select-context";
 import { msg } from "@/lib/i18n";
 import { Action } from "./basic-controls";
+import { plainKey } from "./keyboard";
 import { SearchBox } from "./ui";
 import { filterOptions, groupOptions } from "./select-options";
 
@@ -89,8 +90,7 @@ function PhoneOptions({
   }, [active, search, wheel]);
 
   function move(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
-      return;
+    if (!plainKey(event) || event.nativeEvent.keyCode === 229) return;
     const input = event.target instanceof HTMLInputElement;
     if (!input && event.target !== list.current) return;
     const last = items.length - 1;

@@ -90,16 +90,11 @@ test("contracts group by local issue date within a cursor page and retain disclo
   await expect(records.first().locator(".sv-price")).toContainText("123,456,789,012,345.67");
   await expect(records.first().locator(".sv-goods small")).toHaveText("换取 三钛合金 × 50");
   const sort = button(page, "按本页签发时间排序");
-  if (await sort.isVisible()) {
+  const filters = button(page, "筛选合同");
+  if (!(await filters.isVisible())) {
     await expect(page.getByRole("combobox", { name: "查看角色" })).toHaveAttribute("aria-required", "true");
     await expect(page.locator(".sv-contract-head [role=columnheader]")).toHaveCount(8);
-    await sort.click();
-    await expect(titles.first()).toHaveText(items[2].title);
-    await sort.click();
-    await expect(titles.first()).toHaveText(items[1].title);
-    await sort.click();
   } else {
-    const filters = button(page, "筛选合同");
     const type = page.getByRole("combobox", { name: "合同类型" });
     await expect(type).toBeHidden();
     await filters.click();
@@ -107,6 +102,15 @@ test("contracts group by local issue date within a cursor page and retain disclo
     await fits(page.locator(".contract-toolbar"));
     await filters.click();
   }
+  const header = page.locator(".sv-contract-head [aria-sort]");
+  await sort.click();
+  await expect(header).toHaveAttribute("aria-sort", "descending");
+  await expect(titles.first()).toHaveText(items[2].title);
+  await sort.click();
+  await expect(header).toHaveAttribute("aria-sort", "ascending");
+  await expect(titles.first()).toHaveText(items[1].title);
+  await sort.click();
+  await expect(header).toHaveAttribute("aria-sort", "none");
   await expect(groups.last()).toContainText("日期未知");
   await expect(titles).toHaveText([items[0].title, items[2].title, items[1].title, items[3].title]);
   await fits(page.locator(".contract-table"));

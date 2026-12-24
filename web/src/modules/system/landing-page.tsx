@@ -397,6 +397,13 @@ export default function LandingPage() {
           <div className="landing-account">
             <ThemeSwitch />
             <LanguageSwitch />
+            <a
+              className="landing-static"
+              href={publicPath("home", getLocale() === "en" ? "zh-CN" : "en")}
+              lang={getLocale() === "en" ? "zh-CN" : "en"}
+            >
+              {getLocale() === "en" ? "中文" : "EN"}
+            </a>
             {session.data?.session ? (
               <Link className="landing-login" to="/workspace">
                 {msg("进入工作台")}

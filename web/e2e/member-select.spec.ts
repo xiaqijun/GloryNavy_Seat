@@ -89,6 +89,12 @@ test("English selection sheets discard drafts when changing layout", async ({
   await search.fill("not-a-type");
   await expect(sheet.getByRole("status")).toHaveText("No matching options");
   await search.fill("pvp");
+  await search.press("Shift+ArrowDown");
+  await expect(search).toBeFocused();
+  await search.press("Control+ArrowDown");
+  await expect(search).toBeFocused();
+  await search.press("ArrowDown");
+  await expect(sheet.getByRole("listbox")).toBeFocused();
   await sheet.getByRole("option", { name: "PVP reimbursement" }).click();
   await page.setViewportSize({ width: 1536, height: 720 });
   await expect(sheet).toBeHidden();

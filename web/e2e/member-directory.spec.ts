@@ -169,6 +169,30 @@ async function capture(page: Page, width: number) {
   });
 }
 
+test("member title distinguishes loading and access failure from denial", async ({ page }) => {
+  await directory(page);
+  const title = page.locator(".mn-bar h1");
+  await expect(title).toHaveText("成员");
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/access/me", async route => {
+    await pending;
+    await route.fulfill({ status: 503, json: { error: { code: "unavailable" } } });
+  });
+  await page.reload();
+  try {
+    await expect(title).toHaveText("正在加载");
+    await expect(page).toHaveTitle(/正在加载/);
+  } finally {
+    release();
+  }
+  await expect(title).toHaveText("读取失败");
+  await expect(page).toHaveTitle(/读取失败/);
+  await page.unroute("**/api/v1/access/me");
+  await page.getByRole("button", { name: "重试", exact: true }).first().click();
+  await expect(title).toHaveText("成员");
+});
+
 test("member directory keeps the selected account and handles filtering, search and cursors", async ({
   page,
   hasTouch,

@@ -105,7 +105,9 @@ export function ContractDays({ items, ...actions }: ContractRowsProps) {
               )
             }
           >
-            {msg("合同")} <Icon size={14} aria-hidden />
+            <span className="sv-sort-column">{msg("合同")}</span>
+            <span className="sv-sort-action">{msg("按本页签发时间排序")}</span>
+            <Icon size={14} aria-hidden />
           </button>
         </span>
         <span role="columnheader">{msg("类型 / 方向")}</span>

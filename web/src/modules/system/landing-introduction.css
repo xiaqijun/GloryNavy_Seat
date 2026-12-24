@@ -226,8 +226,27 @@ html[lang="en"] .landing-ship-id span { display: none; }
   font-weight: 620;
   margin-bottom: .35em;
 }
+.public-home .landing-static,
+.public-home .landing-operation-summary[data-selected="false"] { display: none; }
 @media (scripting: none) {
-  .landing-operation-summary[hidden] { display: block; margin-top: 1em; }
+  .public-home :is(.landing-choices, .landing-operation-art, .landing-briefing,
+    .landing-contact-buttons button, .theme-switch, .language-switch) { display: none; }
+  .public-home .landing-account .landing-static {
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    color: inherit;
+  }
+  .public-home .landing-hero-stage figcaption { width: min(100%, 48em); }
+  .public-home .landing-operation-summary[data-selected] {
+    display: block;
+    margin-top: 1em;
+  }
+  .public-home .landing-operation-summary .landing-static {
+    display: block;
+    color: var(--signal);
+  }
 }
 
 /* Three backlit scenes, no separate card surfaces or interactive affordances. */

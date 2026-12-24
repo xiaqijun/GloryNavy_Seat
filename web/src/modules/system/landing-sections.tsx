@@ -275,7 +275,8 @@ export function FleetChapters({
           </div>
           <figcaption aria-live="polite" aria-atomic="true">
             {operations.map(({ title, text }, index) => (
-              <p className="landing-operation-summary" key={title} hidden={selected !== index}>
+              <p className="landing-operation-summary" key={title} data-selected={selected === index}>
+                <strong className="landing-static">{msg(title)}</strong>
                 {msg(text)}
               </p>
             ))}

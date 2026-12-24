@@ -240,8 +240,34 @@ test("public introduction remains usable with JavaScript disabled", async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await page.goto(`${baseURL}/en/?activity=pve#fleet`);
+  await expect(page.locator(".landing-operation-summary:visible")).toHaveCount(3);
+  await expect(page.locator(".landing-operation-summary strong:visible")).toHaveCount(3);
+  await expect(page.locator(".landing-choices")).toBeHidden();
+  await expect(page.locator(".landing-briefing")).toBeHidden();
+  await expect(page.locator(".landing-contact-buttons button")).toBeHidden();
+  await expect(page.locator(".landing-account a:visible")).toHaveAttribute("href", "/");
   await context.close();
 });
+
+for (const scripts of [true, false]) {
+  test.describe(`guide language switch with scripting ${scripts}`, () => {
+    test.use({ javaScriptEnabled: scripts });
+    test("keeps a direct combat record link without moving ordinary visits", async ({ page }) => {
+      await publicAPI(page);
+      const language = page.locator(".pg-preferences a:visible");
+      await page.goto("/fleet-activity/");
+      await expect(language).toHaveAttribute("href", "/en/fleet-activity/");
+      await page.goto("/fleet-activity/#record");
+      await expect(language).toHaveAttribute("href", "/en/fleet-activity/#record");
+      await language.click();
+      await expect(page).toHaveURL(/\/en\/fleet-activity\/#record$/);
+      await expect(page.locator("#record-title")).toBeInViewport();
+      await expect(language).toHaveAttribute("href", "/fleet-activity/#record");
+      expect((await language.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    });
+  });
+}
 
 test("hydration keeps the document and metadata coherent, including English", async ({
   page,
