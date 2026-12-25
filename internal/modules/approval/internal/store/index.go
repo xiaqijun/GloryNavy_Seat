@@ -38,32 +38,70 @@ func (s Index) UpsertItem(ctx context.Context, item reviewqueue.Item) error {
 	if s.Pool == nil {
 		return ErrUnavailable
 	}
-	return upsert(ctx, s.Pool, item)
-}
-
-func (s Index) ReplaceSource(ctx context.Context, source string, items []reviewqueue.Item) error {
-	if s.Pool == nil {
-		return ErrUnavailable
-	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err = tx.Exec(ctx, "DELETE FROM approval_items WHERE source=$1", source); err != nil {
+	// Serialize publication with any other server. A scan that started
+	// before this write cannot know whether an absent item is a deletion.
+	_, err = tx.Exec(ctx, `INSERT INTO approval_projection_runs(source,state)
+		VALUES($1,'stale') ON CONFLICT(source) DO UPDATE SET state='stale'
+		WHERE approval_projection_runs.state='running'`, item.Source)
+	if err != nil {
 		return err
 	}
+	if err = upsert(ctx, tx, item); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// ReplaceSource installs an already materialized set. For a live scan, mark
+// the source before reading the snapshot and pass that token to PublishSource.
+func (s Index) ReplaceSource(ctx context.Context, source string, items []reviewqueue.Item) error {
+	started, err := s.MarkSource(ctx, source)
+	if err != nil {
+		return err
+	}
+	if err = s.PublishSource(ctx, source, started, items); err != nil {
+		_ = s.FailSource(ctx, source, started, err.Error())
+	}
+	return err
+}
+
+func (s Index) PublishSource(ctx context.Context, source string, started time.Time, items []reviewqueue.Item) error {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	// Claim this exact scan before touching any rows. The update and the
+	// new contents are committed together, including the empty-set case.
+	tag, err := tx.Exec(ctx, `UPDATE approval_projection_runs SET state='fresh',
+		last_completed_at=clock_timestamp(),last_error='',item_count=$3
+		WHERE source=$1 AND state='running' AND last_started_at=$2`, source, started, len(items))
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return errors.New("approval snapshot superseded")
+	}
+	ids := make([]int64, 0, len(items))
 	for _, item := range items {
-		if item.Source == "" {
-			item.Source = source
+		if item.Source != "" && item.Source != source {
+			return errors.New("approval snapshot source mismatch")
 		}
+		item.Source = source
 		if err = upsert(ctx, tx, item); err != nil {
 			return err
 		}
+		ids = append(ids, item.ID)
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO approval_projection_runs(source,state,last_completed_at,last_error,item_count)
-		VALUES($1,'fresh',now(),'',$2)
-		ON CONFLICT(source) DO UPDATE SET state='fresh',last_completed_at=now(),last_error='',item_count=EXCLUDED.item_count`, source, len(items)); err != nil {
+	// Keep the existing row for upsert's version check. Only remove IDs
+	// explicitly absent from this complete, still-current snapshot.
+	if _, err = tx.Exec(ctx, `DELETE FROM approval_items i WHERE i.source=$1 AND NOT EXISTS
+		(SELECT FROM unnest($2::bigint[]) AS kept(id) WHERE kept.id=i.source_id)`, source, ids); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -111,6 +149,14 @@ func upsert(ctx context.Context, db DBTX, item reviewqueue.Item) error {
 }
 
 func bucket(item reviewqueue.Item) string {
+	// Disbursement and repayment stay in lending. Only submitted corporation
+	// loans need a decision here while prior decisions remain in history.
+	if item.Source == "loan" {
+		if item.State == "submitted" {
+			return "pending"
+		}
+		return "history"
+	}
 	if item.State == "cancel_requested" {
 		return "pending"
 	}
@@ -291,12 +337,23 @@ func emptyCounts() map[string]int64 {
 	return map[string]int64{"pending": 0, "information": 0, "fulfillment": 0, "exceptions": 0, "history": 0}
 }
 
-func (s Index) MarkSource(ctx context.Context, source, state, message string) error {
+// MarkSource reserves a monotonic per-source token in the database. No
+// connection or transaction stays open while other modules load their rows.
+func (s Index) MarkSource(ctx context.Context, source string) (time.Time, error) {
 	if s.Pool == nil {
-		return ErrUnavailable
+		return time.Time{}, ErrUnavailable
 	}
-	_, err := s.Pool.Exec(ctx, `INSERT INTO approval_projection_runs(source,state,last_started_at,last_error)
-		VALUES($1,$2,now(),$3) ON CONFLICT(source) DO UPDATE SET state=EXCLUDED.state,last_started_at=now(),last_error=EXCLUDED.last_error`, source, state, strings.TrimSpace(message))
+	var started time.Time
+	err := s.Pool.QueryRow(ctx, `INSERT INTO approval_projection_runs(source,state,last_started_at,last_error)
+		VALUES($1,'running',clock_timestamp(),'') ON CONFLICT(source) DO UPDATE SET
+		state='running',last_started_at=greatest(clock_timestamp(),approval_projection_runs.last_started_at + interval '1 microsecond'),
+		last_error='' RETURNING last_started_at`, source).Scan(&started)
+	return started, err
+}
+
+func (s Index) FailSource(ctx context.Context, source string, started time.Time, message string) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE approval_projection_runs SET state='error', last_error=$3
+		WHERE source=$1 AND last_started_at=$2 AND state='running'`, source, started, strings.TrimSpace(message))
 	return err
 }
 
@@ -304,7 +361,7 @@ func (s Index) StaleSources(ctx context.Context, maxAge time.Duration) ([]string
 	if s.Pool == nil {
 		return nil, ErrUnavailable
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT source FROM approval_projection_runs WHERE last_completed_at IS NULL OR last_completed_at < now()-$1::interval OR state='error'`, fmt.Sprintf("%f seconds", maxAge.Seconds()))
+	rows, err := s.Pool.Query(ctx, `SELECT source FROM approval_projection_runs WHERE last_completed_at IS NULL OR last_completed_at < now()-$1::interval OR state IN ('error','stale')`, fmt.Sprintf("%f seconds", maxAge.Seconds()))
 	if err != nil {
 		return nil, err
 	}

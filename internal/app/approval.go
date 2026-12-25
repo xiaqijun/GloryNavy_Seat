@@ -31,6 +31,8 @@ func approvalHandler(pool *pgxpool.Pool, dualRead bool, indexAccounts []string, 
 		return approval.Handler{}, nil, err
 	}
 	projection := approval.NewProjection(pool)
+	s.UseIndex = pool != nil && slices.Contains(enabled, "approval")
+	s.IndexReady = projection.Ready
 	s.RefreshProjection = func(ctx context.Context, source reviewqueue.Source) error {
 		if pool == nil {
 			return nil

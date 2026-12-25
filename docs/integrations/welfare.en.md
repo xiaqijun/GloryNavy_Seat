@@ -1,5 +1,11 @@
 # Corporation welfare
 
+## Recovering legacy item-by-item settlement
+
+This applies only to historical batches without a merged settlement reference. Waiting for a game contract resets consecutive failures. Three consecutive verification failures still exhaust retries. Previously stranded pending items can be checked again, even at the old limit. Interrupted processing becomes reclaimable after five minutes. Only the current batch version may publish the result.
+
+Batches with a merged reference keep their existing settlement transaction. No migration, renumbering, bulk reset or contract reissue is required. Check the original contracts, permanent claims and old batch states before rollout. Stop old workers before switching versions.
+
 The administrator list `GET /api/v1/welfare/settlements` resolves distinct batch account IDs in one lookup. Each row's `applicant` contains the account nickname or an empty string when unavailable. The batch detail retains `recipient_names` for contract verification.
 
 ## Purchase evidence display (2026-10-19)

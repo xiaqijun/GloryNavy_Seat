@@ -1179,7 +1179,13 @@ bash /opt/glorynavy/releases/v0.1.0/deploy/bootstrap-app.sh
 bash /opt/glorynavy/releases/v0.1.0/deploy/activate-release.sh v0.1.0
 ```
 
-激活脚本验证校验和，安装并启动专用数据库与网络规则，停止旧 API，保存数据库 dump 和原配置，再切换活动链接。服务启动先执行 Goose 与 River 两条迁移；不跳过队列迁移。数据库镜像固定为已检查的 PostgreSQL 18.6 Alpine digest，独立 Compose project `glorynavy-production` 与 volume，避免复用其他业务库。
+[应用激活脚本](../deploy/activate-release.sh)验证校验和，安装并启动专用数据库与网络规则。切换时按以下阶段处理，发布失败即使恢复了旧 API 也会返回非零状态。数据库镜像固定为已检查的 PostgreSQL 18.6 Alpine digest，独立 Compose project `glorynavy-production` 与 volume，避免复用其他业务库。
+
+1. 停服前检查程序、工具、旧链接、服务状态、备份路径和空间。按数据库大小与最近一份完整备份的 dump 大小取较小值，再加上配置大小估算所需空间。没有历史备份时按数据库大小估算。估算不能保证导出成功。旧服务为 active 时还会核对其可执行文件。如果配置或服务单元从进程启动所在秒起有改动，脚本会提示禁用自动恢复，应事先准备兼容的人工恢复方案。服务单元安装与启动恰好同秒且内容与旧版本模板完全相同时可自动恢复。
+2. 只在原本运行时停旧 API。导出到临时文件，检查非空及 `pg_restore --list` 可读，复制配置和原版本元数据，最后生成正式 `.dump`。归档目录可读不能替代[隔离恢复演练](storage-retention.md)。若在切换前导出、备份或准备链接失败，或收到 HUP、INT、TERM，脚本仅在原服务运行过、旧链接仍指向原版本、配置及 API 服务单元仍匹配时尝试启动原服务并检查就绪。原服务启动仍执行原版本的两条迁移命令。未自动恢复、恢复失败或遭遇断电、强制终止时，先检查 `current`、单元和配置、备份、数据库版本及 `journalctl -u glorynavy.service`，核对兼容性再人工处置。
+3. 原子切换 `current` 后才安装新版 API 服务单元，启动时依次执行 Goose 和 River 迁移。此后任一阶段失败均不自动切回旧版本，不自动降级数据库。先核对两条迁移线和实际激活版本。首次安装或原先已停服时，备份失败不会启动旧服务。
+
+运行 `python3 -m unittest discover -s deploy -p test_activate_release.py -v` 进行[激活流程隔离测试](../deploy/test_activate_release.py)。需有 Bash，Windows 可用 `TEST_BASH` 指定 Git Bash。测试使用临时目录与模拟命令，未连接真实 systemd、Docker 或数据库。
 
 公网静态前端也使用同一产物来源门禁。在公网机解压后执行发布包内的 `deploy/activate-edge-release.sh`；脚本先校验 `release.json`、`SHA256SUMS` 和首页文件，原子切换 `current` 后再检查网关配置和公网首页 200。不要直接手工切换来自其他分支的静态目录。
 

@@ -205,6 +205,7 @@ npm --prefix web run preview:local
 | `npm run db:migrate` | 依次应用 Goose 与 River 自有迁移，可重复执行 |
 | `npm run db:generate` | 使用 sqlc 1.31.1 重新生成查询代码 |
 | `npm run check` | Go vet、Go 测试、前端 lint、单元测试与生产构建 |
+| `go test -count=1 -v -run '^TestOpenAPIRouteParity$' ./internal/app` | 设置专用测试库 `TEST_DATABASE_URL` 后，[核对全模块路由](../internal/app/openapi_routes_test.go)与 [OpenAPI](../api/openapi.yaml) 的 HTTP 方法和路径。缺少测试库时跳过。新增模块时同步维护测试宿主的 `stageModules`。该检查不会发起业务请求，不验证权限与响应字段 |
 | `npm --prefix web run test:e2e` | 桌面与手机浏览器测试（先迁移数据库） |
 | `npm run build` | 生成 `bin/server`（Windows 为 `.exe`）与 `web/dist` |
 

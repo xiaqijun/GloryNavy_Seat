@@ -187,31 +187,90 @@ func DueSettlementBatches(ctx context.Context, db DB) ([]int64, error) {
 	return out, rows.Err()
 }
 
-func ClaimSettlementBatch(ctx context.Context, db DB, id int64) (bool, error) {
-	result, err := db.Exec(ctx, `UPDATE welfare_contract_settlement_batches SET state='processing',started_at=COALESCE(started_at,now()),next_run_at=now()+interval '5 minutes',version=version+1 WHERE id=$1 AND state IN ('pending','processing','partial') AND next_run_at<=now()`, id)
-	return result.RowsAffected() == 1, err
+// A claim advances the batch version. Only that version may publish legacy
+// item results, even if a worker returns after a later scan reclaimed the batch.
+func ClaimSettlementBatch(ctx context.Context, db DB, id int64) (int64, error) {
+	var version int64
+	err := db.QueryRow(ctx, `UPDATE welfare_contract_settlement_batches
+		SET state='processing',started_at=COALESCE(started_at,now()),
+		    next_run_at=now()+interval '5 minutes',version=version+1
+		WHERE id=$1 AND state IN ('pending','processing','partial') AND next_run_at<=now()
+		RETURNING version`, id).Scan(&version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	return version, err
 }
 
-func ClaimSettlementItem(ctx context.Context, db DB, id int64) (SettlementItem, bool, error) {
+// Take the parent row lock only for the short item update. No transaction
+// stays open during verification by the owning module.
+const legacyClaimOwner = `WITH owner AS (
+	SELECT id FROM welfare_contract_settlement_batches
+	WHERE id=$2 AND version=$3 AND state='processing' AND coalesce(settlement_reference,'')=''
+	FOR UPDATE
+) `
+
+func ClaimSettlementItem(ctx context.Context, db DB, id, batchID, version int64) (SettlementItem, bool, error) {
 	var item SettlementItem
-	err := db.QueryRow(ctx, `UPDATE welfare_contract_settlement_items SET state='processing',attempts=attempts+1,updated_at=now() WHERE id=$1 AND state IN ('pending','failed') AND attempts<3 RETURNING id,batch_id,source,source_id,state,attempts,last_error,created_at,updated_at`, id).Scan(&item.ID, &item.BatchID, &item.Source, &item.SourceID, &item.State, &item.Attempts, &item.LastError, &item.CreatedAt, &item.UpdatedAt)
+	// Old workers counted waits and interruptions as attempts. Pending and
+	// abandoned items at the old limit are recoverable, exhausted failures are not.
+	err := db.QueryRow(ctx, legacyClaimOwner+`UPDATE welfare_contract_settlement_items AS i
+		SET state='processing',attempts=CASE WHEN i.attempts>=3 THEN 0 ELSE i.attempts END,updated_at=now()
+		FROM owner WHERE i.id=$1 AND i.batch_id=owner.id AND
+		  (i.state='pending' OR (i.state='failed' AND i.attempts<3) OR
+		   (i.state='processing' AND i.updated_at<=now()-interval '5 minutes'))
+		RETURNING i.id,i.batch_id,i.source,i.source_id,i.state,i.attempts,i.last_error,i.created_at,i.updated_at`,
+		id, batchID, version).Scan(&item.ID, &item.BatchID, &item.Source, &item.SourceID, &item.State, &item.Attempts, &item.LastError, &item.CreatedAt, &item.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SettlementItem{}, false, nil
 	}
 	return item, err == nil, err
 }
 
-func MarkSettlementItem(ctx context.Context, db DB, id int64, state, detail string) error {
+func settlementItemDetail(detail string) string {
 	detail = strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(detail, "\r", " "), "\n", " "))
 	if len([]rune(detail)) > 500 {
 		detail = string([]rune(detail)[:500])
 	}
-	_, err := db.Exec(ctx, `UPDATE welfare_contract_settlement_items SET state=$2,last_error=$3,updated_at=now() WHERE id=$1`, id, state, detail)
+	return detail
+}
+
+func FinishSettlementItem(ctx context.Context, db DB, item SettlementItem, version int64, state, detail string) error {
+	// Only consecutive verification failures exhaust the budget. A successful
+	// check that is still waiting for a contract is normal progress.
+	_, err := db.Exec(ctx, legacyClaimOwner+`UPDATE welfare_contract_settlement_items AS i
+		SET state=$4,attempts=CASE WHEN $4='failed' THEN i.attempts+1 ELSE 0 END,
+		    last_error=$5,updated_at=now()
+		FROM owner WHERE i.id=$1 AND i.batch_id=owner.id AND i.state='processing'`,
+		item.ID, item.BatchID, version, state, settlementItemDetail(detail))
+	return err
+}
+
+func MarkSettlementItem(ctx context.Context, db DB, id int64, state, detail string) error {
+	_, err := db.Exec(ctx, `UPDATE welfare_contract_settlement_items SET state=$2,last_error=$3,updated_at=now() WHERE id=$1`, id, state, settlementItemDetail(detail))
+	return err
+}
+
+const refreshSettlementSQL = `UPDATE welfare_contract_settlement_batches b
+	SET completed_count=x.completed,failed_count=x.failed,
+	    state=CASE WHEN x.completed=b.total_count THEN 'completed'
+	               WHEN x.completed+x.failed=b.total_count AND x.completed>0 THEN 'partial'
+	               WHEN x.completed+x.failed=b.total_count THEN 'failed' ELSE 'processing' END,
+	    finished_at=CASE WHEN x.completed+x.failed=b.total_count THEN now() ELSE NULL END,
+	    next_run_at=CASE WHEN x.completed+x.failed=b.total_count THEN now()+interval '365 days' ELSE now()+interval '1 minute' END,
+	    version=b.version+1
+	FROM (SELECT batch_id,count(*) FILTER (WHERE state='completed')::int AS completed,
+	             count(*) FILTER (WHERE state='failed' AND attempts>=3)::int AS failed
+	      FROM welfare_contract_settlement_items WHERE batch_id=$1 GROUP BY batch_id) x
+	WHERE b.id=$1`
+
+func RefreshClaimedSettlementBatch(ctx context.Context, db DB, id, version int64) error {
+	_, err := db.Exec(ctx, refreshSettlementSQL+" AND b.version=$2", id, version)
 	return err
 }
 
 func RefreshSettlementBatch(ctx context.Context, db DB, id int64) (SettlementBatch, error) {
-	_, err := db.Exec(ctx, `UPDATE welfare_contract_settlement_batches b SET completed_count=x.completed,failed_count=x.failed,state=CASE WHEN x.completed=b.total_count THEN 'completed' WHEN x.completed+x.failed=b.total_count AND x.completed>0 THEN 'partial' WHEN x.completed+x.failed=b.total_count THEN 'failed' ELSE 'processing' END,finished_at=CASE WHEN x.completed+x.failed=b.total_count THEN now() ELSE NULL END,next_run_at=CASE WHEN x.completed+x.failed=b.total_count THEN now()+interval '365 days' ELSE now()+interval '1 minute' END,version=b.version+1 FROM (SELECT batch_id,count(*) FILTER (WHERE state='completed')::int AS completed,count(*) FILTER (WHERE state='failed' AND attempts>=3)::int AS failed FROM welfare_contract_settlement_items WHERE batch_id=$1 GROUP BY batch_id) x WHERE b.id=$1`, id)
+	_, err := db.Exec(ctx, refreshSettlementSQL, id)
 	if err != nil {
 		return SettlementBatch{}, err
 	}

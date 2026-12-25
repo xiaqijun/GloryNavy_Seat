@@ -357,9 +357,8 @@ func (s *Service) RetrySettlementBatch(ctx context.Context, actor string, id int
 	return store.RetrySettlementBatch(ctx, s.Pool, id)
 }
 
-// ProcessSettlementBatch is deliberately item-by-item. A failed contract read
-// cannot mark other contracts as delivered, and a later retry only revisits
-// failed items that have not exhausted their attempts.
+// ProcessSettlementBatch keeps the original per-item verifiers for batches
+// without a merged reference. An interrupted scan can resume after its lease.
 func (s *Service) ProcessSettlementBatch(ctx context.Context, id int64) error {
 	b, e := store.SettlementBatchByID(ctx, s.Pool, id)
 	if e != nil {
@@ -368,8 +367,8 @@ func (s *Service) ProcessSettlementBatch(ctx context.Context, id int64) error {
 	if b.State == "completed" || b.State == "failed" {
 		return nil
 	}
-	claimed, e := store.ClaimSettlementBatch(ctx, s.Pool, id)
-	if e != nil || !claimed {
+	version, e := store.ClaimSettlementBatch(ctx, s.Pool, id)
+	if e != nil || version == 0 {
 		return e
 	}
 	items, e := store.SettlementItems(ctx, s.Pool, id)
@@ -383,7 +382,7 @@ func (s *Service) ProcessSettlementBatch(ctx context.Context, id int64) error {
 		if candidate.State == "completed" || (candidate.State == "failed" && candidate.Attempts >= 3) {
 			continue
 		}
-		item, ok, e := store.ClaimSettlementItem(ctx, s.Pool, candidate.ID)
+		item, ok, e := store.ClaimSettlementItem(ctx, s.Pool, candidate.ID, id, version)
 		if e != nil {
 			return e
 		}
@@ -410,18 +409,15 @@ func (s *Service) ProcessSettlementBatch(ctx context.Context, id int64) error {
 				}
 			}
 		}
+		state, detail := "pending", "合同尚未完成，等待下一轮核验"
 		if checkErr != nil {
-			if e = store.MarkSettlementItem(ctx, s.Pool, item.ID, "failed", checkErr.Error()); e != nil {
-				return e
-			}
+			state, detail = "failed", checkErr.Error()
 		} else if complete {
-			if e = store.MarkSettlementItem(ctx, s.Pool, item.ID, "completed", ""); e != nil {
-				return e
-			}
-		} else if e = store.MarkSettlementItem(ctx, s.Pool, item.ID, "pending", "合同尚未完成，等待下一轮核验"); e != nil {
+			state, detail = "completed", ""
+		}
+		if e = store.FinishSettlementItem(ctx, s.Pool, item, version, state, detail); e != nil {
 			return e
 		}
 	}
-	_, e = store.RefreshSettlementBatch(ctx, s.Pool, id)
-	return e
+	return store.RefreshClaimedSettlementBatch(ctx, s.Pool, id, version)
 }

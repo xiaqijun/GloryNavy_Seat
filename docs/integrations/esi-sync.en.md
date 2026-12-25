@@ -1,5 +1,7 @@
 # ESI synchronization operations
 
+With `eve` enabled and a database available, the shared River client continues processing enabled business jobs even when EVE SSO is unconfigured and `SDE_AUTO_UPDATE=false`. Character sync still requires authorization. The SDE switch still controls static data scheduling. Check job consumption separately from character sync `available` and HTTP readiness.
+
 Local fix pending release, 2026-12-16. When a character needs reauthorization, a public `profile` target can lag behind the new grant generation. An old job exits on the generation check and the next claim records the unfinished run as `worker_interrupted`. Before each due scan, the dispatcher aligns up to 100 unlocked, unblocked, due public targets with stale generations for characters in `reauthorize`. It advances the fence, detaches the old job and lease, and uses the normal queue. Cache deadlines, history and binding checks remain intact. Private resources still require the owner to reauthorize. After release, check the overdue backlog, last successes and new interruptions.
 
 > Status index (2026-09-23): this business capability is deployed; remaining extensions and live verification gaps are tracked in the [backlog](../backlog.md). See [current project status](../project-status.md) for versions. Dated/Goose introduction notes describe their historical stage, not today’s release state. Apply current repository migrations, not only the initial module version.

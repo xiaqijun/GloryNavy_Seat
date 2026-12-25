@@ -1,5 +1,5 @@
 import { msg } from "@/lib/i18n";
-import { apiFetch, getData } from "@/lib/http";
+import { apiFetch, APIError, getData } from "@/lib/http";
 
 export type Pool = { id: string; is_shared: boolean; lender_kind: "personal" | "corporation"; lender_user_id?: string; corporation_id?: string; name: string; state: string; config: Record<string, unknown>; version: number };
 export type PoolSummary = { pending_minor: number; funded_minor: number; disbursed_minor?: number; cash_minor: number; reserved_minor: number; available_minor: number };
@@ -38,14 +38,62 @@ const policyData = (v: unknown): v is { policy: CreditPolicy; can_manage: boolea
 export const policy = (signal?: AbortSignal) => getData("/api/v1/loan/settings/policy", policyData, signal);
 const evaluationsData = (v: unknown): v is { items: CreditEvaluation[] } => object(v) && Array.isArray(v.items);
 export const evaluations = (signal?: AbortSignal) => getData("/api/v1/loan/evaluations", evaluationsData, signal);
-export async function createApplication(csrf: string, body: Record<string, unknown>) { const r = await apiFetch("/api/v1/loan/applications", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) }); const p = await r.json().catch(() => null); if (!r.ok) throw new Error(p?.error?.message ?? "贷款申请失败"); return p.data as Case; }
-async function mutate<T>(csrf: string, path: string, method: "POST" | "PUT", body: Record<string, unknown>, fallback: string) { const r = await apiFetch(path, { method, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) }); const p = await r.json().catch(() => null); if (!r.ok) throw new Error(p?.error?.message ?? fallback); return p.data as T; }
-export const createContribution = (csrf: string, body: Record<string, unknown>) => mutate<Contribution>(csrf, "/api/v1/loan/contributions", "POST", body, "出借额度提交失败");
+export class LoanWriteError extends APIError {
+  readonly code?: string;
+
+  constructor(message: string, status: number, requestId?: string, code?: string) {
+    super(message, status, requestId);
+    this.code = code;
+  }
+}
+
+async function mutate<T>(
+  csrf: string,
+  path: string,
+  method: "POST" | "PUT",
+  body: Record<string, unknown>,
+  fallback: string,
+  response: "object" | "receipt" = "object",
+): Promise<T> {
+  const r = await apiFetch(path, {
+    method,
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+    body: JSON.stringify(body),
+  });
+  const payload = await r.json().catch(() => null);
+  const requestId = typeof payload?.request_id === "string"
+    ? payload.request_id
+    : r.headers.get("X-Request-ID") ?? undefined;
+  if (!r.ok) {
+    const error = payload?.error;
+    throw new LoanWriteError(
+      typeof error?.message === "string" && error.message ? error.message : fallback,
+      r.status,
+      requestId,
+      typeof error?.code === "string" ? error.code : undefined,
+    );
+  }
+  const data = payload?.data;
+  if (!object(data) || Array.isArray(data) ||
+      (response === "receipt" && (typeof data.id !== "string" || !/^[1-9]\d*$/.test(data.id)))) {
+    throw new LoanWriteError(msg("响应格式异常，请刷新核对结果"), r.status, requestId);
+  }
+  return data as T;
+}
+
+export async function createApplication(csrf: string, body: Record<string, unknown>) {
+  return mutate<Case>(csrf, "/api/v1/loan/applications", "POST", body, "贷款申请失败", "receipt");
+}
+export const createContribution = (csrf: string, body: Record<string, unknown>) =>
+  mutate<Contribution>(csrf, "/api/v1/loan/contributions", "POST", body, "出借额度提交失败", "receipt");
 export const cancelApplication = (csrf: string, id: string, version: number) => mutate<Case>(csrf, `/api/v1/loan/cases/${encodeURIComponent(id)}/cancel`, "POST", { version }, msg("撤销申请失败"));
 export const cancelContribution = (csrf: string, id: string, body: Record<string, unknown>) => mutate<Contribution>(csrf, `/api/v1/loan/contributions/${encodeURIComponent(id)}/cancel`, "POST", body, "出借额度取消失败");
 export const addAdminFunding = (csrf: string, body: Record<string, unknown>) => mutate<PoolSummary>(csrf, "/api/v1/loan/settings/funding", "POST", body, "管理员入池资金登记失败");
 export const updatePolicy = (csrf: string, body: Record<string, unknown>) => mutate<CreditPolicy>(csrf, "/api/v1/loan/settings/policy", "POST", body, "风控设置保存失败");
-export async function review(csrf: string, id: string, body: { state: "approved" | "rejected"; version: number; note?: string; risk_acknowledgement?: string }) { const r = await apiFetch(`/api/v1/loan/cases/${encodeURIComponent(id)}/review`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) }); const p = await r.json().catch(() => null); if (!r.ok) throw new Error(p?.error?.message ?? "贷款审核失败"); return p.data as Case; }
+export async function review(csrf: string, id: string, body: { state: "approved" | "rejected"; version: number; note?: string; risk_acknowledgement?: string }) {
+  return mutate<Case>(csrf, `/api/v1/loan/cases/${encodeURIComponent(id)}/review`, "POST", body, "贷款审核失败", "receipt");
+}
 export const revertReview = (csrf: string, id: string, body: {version: number; note: string; confirmed_not_disbursed: boolean}) => mutate<Case>(csrf, `/api/v1/loan/cases/${encodeURIComponent(id)}/revert-review`, "POST", body, "贷款审核失败");
 export const createGuarantee = (csrf: string, id: string, body: Record<string, unknown>) => mutate<Guarantee>(csrf, `/api/v1/loan/cases/${encodeURIComponent(id)}/guarantees`, "POST", body, "担保邀请失败");
 export const decideGuarantee = (csrf: string, id: string, body: Record<string, unknown>) => mutate<Guarantee>(csrf, `/api/v1/loan/guarantees/${encodeURIComponent(id)}/decision`, "POST", body, "担保决定失败");

@@ -30,6 +30,7 @@ type Service struct {
 	Index             *store.Index
 	index             approvalIndex
 	UseIndex          bool
+	IndexReady        func() bool
 	DualRead          bool
 	// AccessCacheTTL only caches the source scope used to filter the indexed
 	// candidate list. Detail and decision paths always reauthorize directly at
@@ -346,7 +347,7 @@ func (s *Service) scheduleDualRead(user string, f reviewqueue.Filter, token stri
 }
 
 func (s *Service) useIndexFor(user string) bool {
-	if !s.UseIndex || s.approvalIndex() == nil {
+	if !s.UseIndex || s.approvalIndex() == nil || (s.IndexReady != nil && !s.IndexReady()) {
 		return false
 	}
 	return len(s.IndexAccounts) == 0 || slices.Contains(s.IndexAccounts, user)
@@ -775,8 +776,14 @@ func (s *Service) Detail(ctx context.Context, user, source, id string) (reviewqu
 		// A source without private enrichment can use the central projection's
 		// single-row read. This deliberately avoids List's counted CTE and the
 		// legacy source queue fan-out.
-		if s.UseIndex && s.approvalIndex() != nil {
-			a, err := s.sourceAccess(ctx, user, p, true)
+		if s.useIndexFor(user) {
+			// A detail read must recheck the current scope, even if the list
+			// still has a cached grant for this account.
+			access := p.Access
+			if p.IndexAccess != nil {
+				access = p.IndexAccess
+			}
+			a, err := access(ctx, user)
 			if err != nil {
 				logSourceTiming(source, "detail_access", started, err, "path", "index")
 				return reviewqueue.Item{}, err

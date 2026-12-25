@@ -98,7 +98,9 @@ func (s *SyncService) SetUserAgent(value string) {
 }
 
 func (s *SyncService) Run(ctx context.Context) {
-	if s.auth == nil && s.sde == nil {
+	// The same River client also consumes business queues. Only EVE dispatch
+	// and the sync endpoints depend on the configured EVE capabilities.
+	if s.queue == nil {
 		return
 	}
 	for {
@@ -106,7 +108,7 @@ func (s *SyncService) Run(ctx context.Context) {
 			return
 		}
 		if err := s.queue.Start(ctx); err != nil {
-			s.logger.Error("ESI queue could not start; check database and River migrations; retrying")
+			s.logger.Error("River queues could not start; check database and River migrations; retrying")
 			select {
 			case <-ctx.Done():
 				return

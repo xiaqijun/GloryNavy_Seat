@@ -102,7 +102,7 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 	}
 	communityService.SetQQBotOfficial(auth.QQBotAppID, auth.QQBotAppSecret, auth.QQBotAPIBase)
 	communityService.SetQQBotGroups(auth.QQBotGroupOpenIDs)
-	if pool != nil {
+	if pool != nil && slices.Contains(enabled, "community") {
 		if err := communityService.LoadQQBotSettings(context.Background()); err != nil {
 			return nil, fmt.Errorf("load QQ Bot settings: %w", err)
 		}
@@ -909,13 +909,6 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 	reminderModule.Service.Names = identityService.MainCharacterNames
 	reminderModule.Service.CharacterNames = syncService.CachedLossNames
 	reminderModule.Service.Details = map[string]reminder.DetailSource{"approval_pending": approvalModule.Service.PendingNotificationDetails}
-	if pool != nil && len(approvalModule.Service.Sources) > 0 {
-		if err := approvalProjection.Reconcile(context.Background(), approvalModule.Service.Sources); err != nil {
-			logger.Warn("approval index initial reconcile failed; using source fallback", "error", err)
-		} else {
-			approvalModule.Service.UseIndex = true
-		}
-	}
 	feedbackService := &feedback.Service{Pool: pool, Administrator: accessService.IsAdministrator, LockAccounts: identityService.LockActiveAccounts, Credit: exchangeService.FeedbackGrantTx}
 	identityService.MergeParticipants["feedback"] = feedbackService.MergeAccountTx
 	feedbackHandler := feedback.Handler{Service: feedbackService, Actor: func(r *http.Request) feedback.Actor {
@@ -960,7 +953,7 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 	if esiSync != nil {
 		backgrounds = append(backgrounds, esiSync.Run)
 	}
-	if pool != nil && len(approvalModule.Service.Sources) > 0 {
+	if pool != nil && slices.Contains(enabled, "approval") && len(approvalModule.Service.Sources) > 0 {
 		backgrounds = append(backgrounds, func(ctx context.Context) { approvalProjection.Run(ctx, approvalModule.Service.Sources) })
 	}
 	if len(backgrounds) > 0 {

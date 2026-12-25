@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -20,29 +21,35 @@ type Projection struct {
 	Index    store.Index
 	Interval time.Duration
 	mu       sync.Mutex
+	ready    atomic.Bool
 }
 
 func NewProjection(pool *pgxpool.Pool) *Projection {
 	return &Projection{Index: store.Index{Pool: pool}, Interval: 2 * time.Minute}
 }
 
+// Ready becomes true only after a complete pass. A manual, one-source
+// refresh cannot turn on indexed reads for the other sources.
+func (p *Projection) Ready() bool { return p.ready.Load() }
+
 func (p *Projection) Run(ctx context.Context, sources []reviewqueue.Source) {
 	if p == nil || p.Index.Pool == nil {
 		return
 	}
-	if err := p.Reconcile(ctx, sources); err != nil {
-		slog.Warn("approval projection reconcile failed", "error", err)
-	}
 	ticker := time.NewTicker(p.Interval)
 	defer ticker.Stop()
 	for {
+		if err := p.Reconcile(ctx, sources); err != nil {
+			if ctx.Err() == nil {
+				slog.Warn("approval projection reconcile failed", "error", err)
+			}
+		} else {
+			p.ready.Store(true)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := p.Reconcile(ctx, sources); err != nil {
-				slog.Warn("approval projection reconcile failed", "error", err)
-			}
 		}
 	}
 }
@@ -57,18 +64,19 @@ func (p *Projection) Reconcile(ctx context.Context, sources []reviewqueue.Source
 		if source.Snapshot == nil {
 			continue
 		}
-		if err := p.Index.MarkSource(ctx, source.ID, "running", ""); err != nil {
+		started, err := p.Index.MarkSource(ctx, source.ID)
+		if err != nil {
 			failures = append(failures, err)
 			continue
 		}
 		items, err := source.Snapshot(ctx)
 		if err != nil {
-			_ = p.Index.MarkSource(ctx, source.ID, "error", err.Error())
+			_ = p.Index.FailSource(ctx, source.ID, started, err.Error())
 			failures = append(failures, fmt.Errorf("%s snapshot: %w", source.ID, err))
 			continue
 		}
-		if err = p.Index.ReplaceSource(ctx, source.ID, items); err != nil {
-			_ = p.Index.MarkSource(ctx, source.ID, "error", err.Error())
+		if err = p.Index.PublishSource(ctx, source.ID, started, items); err != nil {
+			_ = p.Index.FailSource(ctx, source.ID, started, err.Error())
 			failures = append(failures, fmt.Errorf("%s replace: %w", source.ID, err))
 		}
 	}

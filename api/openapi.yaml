@@ -5,6 +5,11 @@ info:
   description: Operational endpoints, EVE SSO and SeAT-style corporation authorization. EVE credentials and tokens are never returned to the browser. Business endpoints accept the optional Accept-Language header (zh-CN or en; regional variants and q weights supported; default zh-CN) and return Content-Language plus Vary Accept-Language. This selects registered messages, generated summaries and local SDE display names only. User content, IDs, exact amounts, audit evidence, content tokens and ESI cache keys do not change. Private responses remain no-store.
 servers:
   - url: /
+x-retired-paths: |
+  Commit bd79643 removed prepaid alert grants. Billing now uses authenticated client usage.
+  POST /api/v1/sentry/alert-grants (sentryCreateAlertGrant) and
+  DELETE /api/v1/sentry/alert-grants/{id} (sentryRevokeAlertGrant) are historical only.
+  SentryAlertGrantCreate and SentryAlertGrant describe the former payloads.
 paths:
   /api/v1/eve/solar-systems/search:
     get:
@@ -570,6 +575,50 @@ paths:
     {"get":{"operationId":"walletRecords","summary":"Read authorized wallet observations with stable 50-row keyset pagination","description":"Corporation reads require category and division capabilities. Personal reads check active owner binding/scopes and current administrator when reading other members. Repeated journal IDs with different payloads remain separate observations; do not infer a sum or a payment completion. Public participant names may use a bounded ESI batch; wallet records are local.","security":[{"SessionCookie":[]}],"parameters":[{"name":"owner_kind","in":"query","required":true,"schema":{"type":"string","enum":["character","corporation"]}},{"name":"owner_id","in":"query","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]*$"}},{"name":"division","in":"query","required":false,"schema":{"type":"integer","minimum":0,"maximum":7},"description":"Required 1–7 for corporation; 0 for character"},{"name":"part","in":"query","required":true,"schema":{"type":"string","enum":["balance","journal","transactions","divisions"]}},{"name":"before","in":"query","required":false,"schema":{"type":"string","pattern":"^[1-9][0-9]*(\\.[a-f0-9]{32})?$"},"description":"Opaque next_cursor from previous page; journal cursor includes payload fingerprint"},{"name":"id","in":"query","required":false,"schema":{"type":"string","pattern":"^[1-9][0-9]*$"}},{"name":"party_id","in":"query","required":false,"schema":{"type":"string","pattern":"^[1-9][0-9]*$"},"description":"Participant or client ID; personal journals also match tax_receiver_id"},{"name":"from","in":"query","required":false,"schema":{"type":"string","format":"date-time"},"description":"Inclusive"},{"name":"until","in":"query","required":false,"schema":{"type":"string","format":"date-time"},"description":"Exclusive"},{"name":"search","in":"query","required":false,"schema":{"type":"string","maxLength":200},"description":"Case-insensitive AND search across up to 10 whitespace-separated keywords (200 Unicode characters after whitespace normalization): description/reason or partial record ID, cached participant/client/tax-corporation names or exact IDs, and transaction item names in active bilingual SDE/public cache or exact type ID. Numeric tokens may start with #; % and _ are literal. NUL rejected. Authorization and filters apply before pagination; no additional ESI requests."},{"name":"ref_type","in":"query","required":false,"schema":{"type":"string","maxLength":100},"description":"Exact official ESI journal reference type"},{"name":"direction","in":"query","required":false,"schema":{"type":"string","enum":["in","out","tax","buy","sell"]},"description":"in/out for journal; personal in selects amount plus positive tax greater than zero (including fully withheld income). Personal out includes negative amounts or positive attached tax. tax is personal-journal-only and selects positive attached tax. Original amount and tax are unchanged; do not subtract withholding twice. buy/sell for market transactions"}],"responses":{"200":{"description":"Local observations; no game payment or reimbursement mutation","content":{"application/json":{"schema":{"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["items","names","next_cursor"],"properties":{"items":{"type":"array","maxItems":50,"items":{"$ref":"#/components/schemas/WalletRecord"}},"names":{"type":"object","additionalProperties":{"type":"string"}},"next_cursor":{"type":"string"}}}}}}}},"400":{"description":"Invalid query"},"401":{"description":"No active session"},"403":{"description":"Profile or capability denied"},"404":{"description":"Owner, binding, scope or division unavailable"},"503":{"description":"Storage unavailable"}}}}
   /api/v1/welfare/losses:
     {"get":{"operationId":"welfareLosses","summary":"Local synchronized victim records; own active bound character or current site administrator. No ESI network read.","security":[{"SessionCookie":[]}],"parameters":[{"name":"corporation_id","in":"query","required":true,"schema":{"type":"string","pattern":"^[0-9]+$"}},{"name":"character_id","in":"query","required":true,"schema":{"type":"string","pattern":"^[0-9]+$"}},{"name":"before","in":"query","required":false,"schema":{"type":"string","pattern":"^[0-9]+$"}},{"name":"killmail_id","in":"query","required":false,"schema":{"type":"string","pattern":"^[0-9]+$"}}],"responses":{"200":{"description":"30-row killmail ID cursor. Items are empty in list summaries; killmail_id selects one record with items. Hashes are never returned.","content":{"application/json":{"schema":{"type":"object","properties":{"data":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/WelfareLoss"}},"next_cursor":{"type":"string"}},"required":["items","next_cursor"]}},"required":["data"]}}}},"400":{"description":"Invalid IDs"},"401":{"description":"No session"},"403":{"description":"Profile or capability required"},"404":{"description":"Invalid binding, owner or corporation scope"},"503":{"description":"Storage unavailable"}}}}
+  /api/v1/welfare/losses/prices:
+    get:
+      operationId: welfareLossPrices
+      summary: Quote visible killmail items at current market midpoints
+      description: Requires welfare.self and access to the matching corporation, character and killmail. The response follows the original item order. These prices do not change the loss evidence or approved amount.
+      security: [{SessionCookie: []}]
+      parameters:
+        - {name: corporation_id, in: query, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
+        - {name: character_id, in: query, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
+        - {name: killmail_id, in: query, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
+      responses:
+        '200':
+          description: One quote per loss item, including nulls for zero-quantity lines or unavailable prices
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  request_id: {type: string}
+                  data:
+                    type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 2000
+                        items:
+                          type: object
+                          required: [mid, observed_at]
+                          properties:
+                            mid: {type: string, nullable: true, description: Total ISK for the line quantity at the midpoint.}
+                            observed_at: {type: string, format: date-time, nullable: true}
+        '400':
+          description: Invalid identifier or unsupported loss item count, type or quantity
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: No matching visible loss for this character and corporation
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: Market quote unavailable or inconsistent with the original item lines
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /api/v1/welfare/items:
     {"get":{"operationId":"welfareRewardItems","summary":"Administrator-only local SDE reward item search within an authorized corporation","security":[{"SessionCookie":[]}],"parameters":[{"in":"query","name":"corporation_id","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]*$"}},{"in":"query","name":"q","required":true,"schema":{"type":"string","minLength":2,"maxLength":80}}],"responses":{"200":{"description":"At most 30 local items; no ESI requests","content":{"application/json":{"schema":{"type":"object","properties":{"data":{"type":"object","properties":{"items":{"type":"array","maxItems":30,"items":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]*$"},"name":{"type":"string"}}}}}}}}}}},"400":{"description":"Invalid query"},"401":{"description":"No session"},"404":{"description":"Not administrator or corporation scope unavailable"},"503":{"description":"Storage unavailable"}}}}
   /api/v1/welfare/growth/check:
@@ -3422,6 +3471,38 @@ paths:
     {"get":{"operationId":"attendanceAlliancePAPFulfillment","summary":"Current-month alliance PAP fulfillment for site administrators","description":"Aggregates the latest complete WinterCo snapshot by distinct bound site account. All bound characters for an account are summed before checking the configured monthly target. Partial or failed snapshots return available=false and never count missing rows as failures.","security":[{"SessionCookie":[]}],"responses":{"200":{"description":"Alliance PAP fulfillment summary","content":{"application/json":{"schema":{"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["source","month","target","eligible_accounts","achieved_accounts","rate_bps","available","state","version"],"properties":{"source":{"type":"string","enum":["alliance"]},"month":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}$"},"target":{"type":"integer","minimum":1},"eligible_accounts":{"type":"integer","minimum":0},"achieved_accounts":{"type":"integer","minimum":0},"rate_bps":{"type":"integer","minimum":0,"maximum":10000},"available":{"type":"boolean"},"state":{"type":"string","enum":["idle","syncing","ready","error"]},"last_synced_at":{"type":["string","null"],"format":"date-time"},"version":{"type":"string","pattern":"^[1-9][0-9]*$"}}}}}}}},"401":{"description":"Session required"},"404":{"description":"Site administrator required"},"503":{"description":"Unavailable"}}}}
   /api/v1/attendance/alliance-pap/members:
     {"get":{"operationId":"attendanceAlliancePAPMembers","summary":"Alliance PAP points grouped by member for site administrators","description":"Returns the selected complete alliance PAP snapshot grouped by currently bound site account. Multiple bound characters are summed per account; rows whose binding is no longer current are omitted. The endpoint is administrator-only and the optional month uses YYYY-MM.","security":[{"SessionCookie":[]}],"parameters":[{"name":"month","in":"query","required":false,"schema":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}$"}}],"responses":{"200":{"description":"Alliance PAP points by member","content":{"application/json":{"schema":{"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/AlliancePAPMembersReport"}}}}}},"401":{"description":"Session required"},"404":{"description":"Site administrator required"},"503":{"description":"Unavailable"}}}}
+  /api/v1/attendance/alliance-pap/member-months:
+    get:
+      operationId: attendanceAlliancePAPMemberMonths
+      summary: List selectable alliance PAP months for the member report
+      description: Requires attendance.self and current site administrator access. The current snapshot is included when complete or when a failed refresh retained records. Complete historical snapshots follow in descending month order, without duplicates.
+      security: [{SessionCookie: []}]
+      responses:
+        '200':
+          description: Selectable snapshot months, possibly empty
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  request_id: {type: string}
+                  data:
+                    type: object
+                    required: [months]
+                    properties:
+                      months:
+                        type: array
+                        uniqueItems: true
+                        items: {type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: Administrator access or snapshot reader unavailable
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: Attendance storage unavailable
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /api/v1/attendance/alliance-pap/conversions:
     {"get":{"operationId":"listAlliancePAPConversions","summary":"Current site administrator: list retained alliance PAP months with unconverted points","description":"Returns complete retained monthly snapshots with pending conversion balances. The list is administrator-only and excludes months with no pending points.","security":[{"SessionCookie":[]}],"responses":{"200":{"description":"Alliance PAP conversion months","content":{"application/json":{"schema":{"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["months"],"properties":{"months":{"type":"array","items":{"$ref":"#/components/schemas/AlliancePAPConversionMonth"}}}}}}}}},"401":{"description":"Session required"},"404":{"description":"Site administrator required"},"503":{"description":"Unavailable"}}}}
   /api/v1/attendance/alliance-pap/conversion:
@@ -8429,6 +8510,41 @@ paths:
         '404': {description: Key not found or not owned by the current account}
         '409': {description: Key is already revoked or another operation is active}
         '503': {description: Remote Sentry integration is unavailable}
+  /api/v1/sentry/keys/{id}/rotate:
+    post:
+      operationId: sentryRotateKey
+      summary: Rotate an active EVE Sentry key owned by the current account
+      description: Requires sentry.self. No request body. Preserves the local key ID and permissions, replaces the remote key and returns the new secret only to its owner. If the result is unknown, check key status before another rotation.
+      security: [{SessionCookie: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/MutationOrigin'}
+        - {$ref: '#/components/parameters/CSRFToken'}
+      responses:
+        '200':
+          description: Replacement credentials for the same local key
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  request_id: {type: string}
+                  data: {$ref: '#/components/schemas/SentryRotatedKey'}
+        '400':
+          description: Invalid key identifier
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: Key not found or not owned by this account
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: Key is not active or has no linked remote key
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: Key storage or Sentry synchronization unavailable
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /api/v1/sentry/alert-usage:
     get:
       operationId: sentryReadAlertUsage
@@ -8482,6 +8598,28 @@ paths:
         '400': {description: Invalid cursor, state, time range, or limit}
         '401': {description: No active session}
         '503': {description: Alert usage projection unavailable}
+  /api/v1/sentry/monitor-rewards:
+    get:
+      operationId: sentryMonitorRewards
+      summary: Read the current account monitoring rewards
+      description: Requires sentry.self. Groups adjacent rewarded intervals in the same system with gaps up to five minutes. Returns at most 50 positive groups, newest first. Totals cover raw credited history before grouping and limiting.
+      security: [{SessionCookie: []}]
+      responses:
+        '200':
+          description: Recent credited monitoring intervals and account totals
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  request_id: {type: string}
+                  data: {$ref: '#/components/schemas/SentryMonitorRewards'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503':
+          description: Monitoring reward history unavailable
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /api/v1/sentry/alert-pricing:
     get:
       operationId: sentryReadAlertPricing
@@ -8570,72 +8708,6 @@ paths:
         '401': {description: No active session}
         '403': {description: Site administrator required}
         '409': {description: Pricing version conflict}
-  /api/v1/sentry/alert-grants:
-    post:
-      operationId: sentryCreateAlertGrant
-      summary: Reserve a prepaid time allowance for alert delivery
-      description: Uses Seat's server-frozen price policy, reserves coins in exchange, and projects a v2 seconds-only grant to EVE Sentry. Pricing remains local to Seat; the request key is also the stable grant identifier for safe retry.
-      security: [{SessionCookie: []}]
-      parameters:
-        - {$ref: '#/components/parameters/CSRFToken'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/SentryAlertGrantCreate'}
-      responses:
-        '201':
-          description: Time allowance created and projected to Sentry
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data]
-                properties: {data: {$ref: '#/components/schemas/SentryAlertGrant'}}
-        '400': {description: Invalid key, duration, or request key}
-        '401': {description: No active session}
-        '404': {description: Key not found or not owned by the current account}
-        '409': {description: Key state or idempotency conflict}
-        '503': {description: Alert charging is disabled or Sentry is unavailable}
-  /api/v1/sentry/alert-grants/{id}:
-    delete:
-      operationId: sentryRevokeAlertGrant
-      summary: Revoke an alert time allowance and release unused coins
-      security: [{SessionCookie: []}]
-      parameters:
-        - {$ref: '#/components/parameters/CSRFToken'}
-        - name: id
-          in: path
-          required: true
-          schema: {type: string, format: uuid}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [request_key]
-              properties: {request_key: {type: string, format: uuid}}
-      responses:
-        '200':
-          description: Allowance revoked and unused reservation released
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data]
-                properties:
-                  data:
-                    type: object
-                    required: [revoked]
-                    properties: {revoked: {type: boolean, enum: [true]}}
-        '400': {description: Invalid grant or request key}
-        '401': {description: No active session}
-        '404': {description: Grant not found or not owned by the current account}
-        '409': {description: Grant has unresolved reserved intervals}
-        '503': {description: Alert charging is disabled or Sentry is unavailable}
-
   /api/v1/structures/structures:
     get:
       operationId: structuresOverview
@@ -8731,6 +8803,28 @@ paths:
       description: total_limit_minor is the single personal credit limit. Existing loans and guarantees consume it; only new principal above the remainder requires accepted guarantees or approved collateral. Legacy unsecured_limit_minor and asset_support_limit_minor remain evidence components, not separate borrowing thresholds.
       responses:
         '200': {description: Shared pool, balances, credit and loan_officers (string id/name/is_main; explicit scoped role members only; no account profile)}
+  /api/v1/loan/credit:
+    get:
+      operationId: loanCredit
+      summary: Read the current account credit assessment
+      description: Requires loan.self. Uses the latest stored assessment. Missing or stale active assessments return provisional status with zero credit limits. The single personal limit is total_limit_minor.
+      security: [{SessionCookie: []}]
+      responses:
+        '200':
+          description: Own assessment and supporting signals
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  request_id: {type: string}
+                  data: {$ref: '#/components/schemas/LoanCredit'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503':
+          description: Credit or policy storage unavailable
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /api/v1/loan/evaluations:
     get:
       operationId: loanCreditEvaluations
@@ -8848,6 +8942,46 @@ paths:
         '403': {description: Missing permission or self-review}
         '404': {description: Case or pool not found}
         '409': {description: State/version conflict, stale or inactive credit, insufficient pool cash, or insufficient effective coverage}
+  /api/v1/loan/cases/{id}/payments:
+    post:
+      operationId: loanVerifyPayment
+      summary: Verify a completed cash-only contract against a shared-pool loan
+      description: Requires loan.self. Only a pool manager other than the borrower may disburse an approved loan. The borrower or a pool manager may record repayment of an active or defaulted loan. The service checks the borrower, loan officer, contract parties, direction and amount, claims the contract and records the payment in one transaction.
+      security: [{SessionCookie: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
+        - {$ref: '#/components/parameters/MutationOrigin'}
+        - {$ref: '#/components/parameters/CSRFToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LoanPaymentInput'}
+      responses:
+        '200':
+          description: Verified payment and frozen contract evidence
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  request_id: {type: string}
+                  data: {$ref: '#/components/schemas/LoanVerifiedPayment'}
+        '400':
+          description: Invalid case, version, contract identifiers, payment kind or amount
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: Loan or contract not found or outside the current scope
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: Version or state conflict, insufficient pool funds, officer unavailable, invalid or previously claimed contract, or excess repayment
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: Contract verification or loan storage unavailable
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /api/v1/loan/cases/{id}/cancel:
     post:
       operationId: loanApplicationCancel
@@ -8894,6 +9028,44 @@ paths:
       summary: List guarantees invited to the caller
       responses:
         '200': {description: Guarantee invitations and states}
+  /api/v1/loan/guarantees/candidates:
+    get:
+      operationId: loanGuaranteeCandidates
+      summary: List characters available for a guarantee invitation
+      description: Requires loan.self. Excludes the current member’s characters and duplicates. Account IDs and nicknames are omitted. The invitation rechecks the selected character and its owner.
+      security: [{SessionCookie: []}]
+      responses:
+        '200':
+          description: Candidate characters, possibly empty
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  request_id: {type: string}
+                  data:
+                    type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [id, name]
+                          properties:
+                            id: {type: string, pattern: '^[1-9][0-9]*$'}
+                            name: {type: string}
+                            is_main: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: Character directory or binding checks not configured
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: Character lookup unavailable
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /api/v1/loan/cases/{id}/guarantees:
     post:
       operationId: loanGuaranteeCreate
@@ -9223,6 +9395,122 @@ components:
       properties:
         pool_id: {type: string, pattern: '^[1-9][0-9]*$'}
         amount_minor: {type: integer, format: int64, minimum: 100, description: Whole-ISK amount in hundredths; written directly to the loan-pool ledger without a game contract}
+    LoanCredit:
+      type: object
+      description: Amounts are in hundredths of ISK. The unsecured and asset support fields describe the assessment and do not grant extra borrowing capacity.
+      required:
+        - guarantee_limit_minor
+        - asset_support_limit_minor
+        - monthly_income_minor
+        - monthly_expense_minor
+        - income_available
+        - policy_version
+        - account_id
+        - score
+        - total_limit_minor
+        - unsecured_limit_minor
+        - state
+        - rule_version
+        - reason
+        - version
+        - evaluated_at
+        - evidence_cutoff
+        - settled_loans
+        - active_loans
+        - defaulted_loans
+        - paid_installments
+        - total_installments
+        - overdue_installments
+        - repayment_points
+        - leverage_points
+        - security_points
+        - pap_points
+        - corporation_attendance_points
+        - alliance_fulfillment_points
+        - corporation_attendance_bps
+        - corporation_eligible_events
+        - corporation_attended_events
+        - alliance_fulfillment_bps
+        - alliance_eligible_months
+        - alliance_fulfilled_months
+        - asset_points
+        - asset_value_minor
+        - evidence
+      properties:
+        guarantee_limit_minor: {type: integer, format: int64}
+        asset_support_limit_minor: {type: integer, format: int64}
+        monthly_income_minor: {type: integer, format: int64}
+        monthly_expense_minor: {type: integer, format: int64}
+        income_available: {type: boolean}
+        policy_version: {type: integer, format: int64}
+        account_id: {type: string, format: uuid}
+        score: {type: integer, nullable: true}
+        total_limit_minor: {type: integer, format: int64}
+        unsecured_limit_minor: {type: integer, format: int64}
+        state: {type: string}
+        rule_version: {type: string}
+        reason: {type: string}
+        version: {type: integer, format: int64}
+        evaluated_at: {type: string, format: date-time}
+        evidence_cutoff: {type: string, format: date-time}
+        settled_loans: {type: integer}
+        active_loans: {type: integer}
+        defaulted_loans: {type: integer}
+        paid_installments: {type: integer}
+        total_installments: {type: integer}
+        overdue_installments: {type: integer}
+        repayment_points: {type: integer}
+        leverage_points: {type: integer}
+        security_points: {type: integer}
+        pap_points: {type: integer}
+        corporation_attendance_points: {type: integer}
+        alliance_fulfillment_points: {type: integer}
+        corporation_attendance_bps: {type: integer, format: int32}
+        corporation_eligible_events: {type: integer, format: int64}
+        corporation_attended_events: {type: integer, format: int64}
+        alliance_fulfillment_bps: {type: integer, format: int32}
+        alliance_eligible_months: {type: integer, format: int64}
+        alliance_fulfilled_months: {type: integer, format: int64}
+        asset_points: {type: integer}
+        asset_value_minor: {type: integer, format: int64}
+        evidence: {type: string}
+    LoanPaymentInput:
+      type: object
+      additionalProperties: false
+      required: [kind, version, contract_kind, contract_owner_id, contract_id]
+      properties:
+        kind: {type: string, enum: [disbursement, repayment]}
+        version: {type: integer, format: int64, minimum: 1, description: Current case version.}
+        contract_kind: {type: string, enum: [character, corporation]}
+        contract_owner_id: {type: integer, format: int64, minimum: 1}
+        contract_id: {type: integer, format: int64, minimum: 1}
+        recipient_character_id: {type: integer, format: int64, description: Legacy input ignored. The server resolves the recipient from the verified parties.}
+        expected_minor: {type: integer, format: int64, description: Required repayment amount in hundredths of ISK. Disbursement uses the approved principal regardless of this field.}
+      oneOf:
+        - properties:
+            kind: {enum: [disbursement]}
+        - required: [expected_minor]
+          properties:
+            kind: {enum: [repayment]}
+            expected_minor: {type: integer, format: int64, minimum: 1, maximum: 9007199254740900}
+    LoanVerifiedPayment:
+      type: object
+      required: [id, public_id, case_id, kind, payer_account_id, recipient_account_id, recipient_character_id, expected_minor, contract_kind, contract_owner_id, contract_id, state, evidence, version]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        public_id: {type: string}
+        case_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        kind: {type: string, enum: [disbursement, repayment]}
+        payer_account_id: {type: string, format: uuid, nullable: true}
+        recipient_account_id: {type: string, format: uuid, nullable: true}
+        recipient_character_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        expected_minor: {type: integer, format: int64, minimum: 1, description: Verified amount in hundredths of ISK.}
+        contract_kind: {type: string, enum: [character, corporation]}
+        contract_owner_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        contract_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        state: {type: string, enum: [verified]}
+        evidence: {type: object, description: Frozen loan contract evidence with original field names.}
+        version: {type: integer, format: int64, minimum: 1}
     LoanCreditPolicy:
       type: object
       additionalProperties: false
@@ -9367,6 +9655,42 @@ components:
         revoked_at: {type: string, format: date-time}
         last_error: {type: string}
         secret: {type: string, readOnly: true, description: Full secret is returned to the owning account by create, rotate and protected list responses when encrypted plaintext is available. Legacy hash-only keys require one manual rotation.}
+    SentryRotatedKey:
+      type: object
+      required: [id, name, prefix, permissions, status, remote_key_id, version, created_at, updated_at, secret]
+      properties:
+        id: {$ref: '#/components/schemas/SentryKey/properties/id'}
+        name: {$ref: '#/components/schemas/SentryKey/properties/name'}
+        prefix: {$ref: '#/components/schemas/SentryKey/properties/prefix'}
+        permissions: {$ref: '#/components/schemas/SentryKey/properties/permissions'}
+        status: {type: string, enum: [active]}
+        remote_key_id: {$ref: '#/components/schemas/SentryKey/properties/remote_key_id'}
+        version: {$ref: '#/components/schemas/SentryKey/properties/version'}
+        created_at: {type: string, description: Empty in the rotation response. Use the protected key list for timestamps.}
+        updated_at: {type: string, description: Empty in the rotation response.}
+        secret: {$ref: '#/components/schemas/SentryKey/properties/secret'}
+    SentryMonitorRewards:
+      type: object
+      required: [items, total_minor, total_count, as_of]
+      properties:
+        total_minor: {type: integer, format: int64, description: Total credited amount in hundredths of a coin.}
+        total_count: {type: integer, format: int64, minimum: 0, description: Count of positive raw credits before grouping.}
+        as_of: {type: string, format: date-time}
+        items:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [contribution_id, started_at, ended_at, duration_seconds, coins_minor, system_name]
+            properties:
+              contribution_id: {type: string, description: May be a synthetic identifier for merged intervals.}
+              client_id: {type: string}
+              started_at: {type: string, format: date-time}
+              ended_at: {type: string, format: date-time}
+              duration_seconds: {type: integer, format: int64}
+              coins_minor: {type: integer, format: int64, minimum: 1}
+              system_id: {type: string}
+              system_name: {type: string}
     SentryKeyList:
       type: object
       additionalProperties: false
