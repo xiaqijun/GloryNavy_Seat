@@ -6,6 +6,8 @@
 
 发布前在仓库根目录运行 `node scripts/check-public-search.mjs http://127.0.0.1:5173`，端口按本地双入口预览服务调整。静态包和网关都切换后再运行 `node scripts/check-public-search.mjs` 检查公网。脚本只发匿名 GET，检查 12 个规范网址、语言互链、结构化数据、公开战绩、[抓取规则](https://seat.glorynavy.com/robots.txt)、[公开摘要](https://seat.glorynavy.com/llms.txt)及 4 个禁止收录的入口。
 
+检查脚本还会逐页核对预渲染图片的 `alt` 是否非空、语言是否匹配。新增图片时按[首页说明](../ui/homepage.md)核对描述与画面，保留装饰图的读屏隐藏设置。
+
 关闭 JavaScript 核对中英文战绩页，确认能读到六行月份、参与击毁次数、UTC 更新时间和 zKillboard 来源。对照[构建脚本](../../web/tooling/build-public-home.mjs)输出的快照时间，区分静态内容与浏览器刷新后的统计。
 
 站点地图完整地址可直接复制。

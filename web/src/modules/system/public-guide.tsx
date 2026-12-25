@@ -269,7 +269,8 @@ export function PublicGuide({ page }: { page: Exclude<PublicPage, "home"> }) {
               src="/images/glory-navy-logo.png"
               width="40"
               height="40"
-              alt=""
+              alt={msg("荣耀海军军团徽标")}
+              aria-hidden="true"
             />
             <span lang="en">Glory Navy</span>
           </a>

@@ -35,6 +35,14 @@ for (const path of pages) {
     assert(!/noindex/i.test((headers.get("x-robots-tag") ?? "") + html.slice(0, html.indexOf("</head>"))), uri);
     assert(html.includes('<html lang="' + lang + '"') && html.includes('data-prerendered="' + lang + '"'), uri);
     assert.equal((html.match(/<h1\b/g) ?? []).length, 1, uri);
+    const images = html.match(/<img\b[^>]*>/gi) ?? [];
+    assert(images.length > 0, uri + " missing public images");
+    for (const image of images) {
+      const src = image.match(/\ssrc="([^"]+)"/)?.[1];
+      const alt = image.match(/\salt="([^"]*)"/)?.[1]?.trim();
+      assert(alt, uri + " missing image description: " + src);
+      assert.equal(/\p{Script=Han}/u.test(alt), lang === "zh-CN", uri + " image language: " + src);
+    }
     const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
     assert(title && !titles.has(title), uri + " missing or duplicate title");
     titles.add(title);

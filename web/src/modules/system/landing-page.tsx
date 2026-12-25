@@ -377,7 +377,8 @@ export default function LandingPage() {
           >
             <img
               src="/images/glory-navy-logo.png"
-              alt=""
+              alt={msg("荣耀海军军团徽标")}
+              aria-hidden="true"
               width="42"
               height="42"
             />
@@ -498,10 +499,10 @@ export default function LandingPage() {
           aria-labelledby="join-title"
         >
           <div className="landing-rally" aria-hidden="true">
-            <img src="/images/home-avatar.png" loading="lazy" alt="" />
-            <img src="/images/home-machariel.png" loading="lazy" alt="" />
-            <img src="/images/home-machariel.png" loading="lazy" alt="" />
-            <img src="/images/home-machariel.png" loading="lazy" alt="" />
+            <img src="/images/home-avatar.png" loading="lazy" alt={msg("EVE Online 神使级泰坦")} />
+            {[1, 2, 3].map((position) => (
+              <img key={position} src="/images/home-machariel.png" loading="lazy" alt={msg("为神使级泰坦护航的马克瑞级战列舰")} />
+            ))}
           </div>
           <div className="landing-width landing-page-content">
             <div className="landing-join-inner">
