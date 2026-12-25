@@ -1,6 +1,6 @@
 # Approval center
 
-## Local changes to lists, details and refresh
+## Lists, details and refresh
 
 - Only `submitted` corporation loans need review. Approved loans appear in history. Funding and repayments stay in lending. A reversed loan can return to review while retaining its history. The processed-by-me filter uses the latest reviewer or reversal actor. The full audit trail remains intact.
 - The background scan runs only when approval is enabled. Reads use the sources until the first complete scan succeeds. A later successful pass recovers from a startup failure without a restart. After that, a failed scan retains the last published data and reports the source status. Refreshing one source cannot enable the index for all sources.

@@ -1,5 +1,7 @@
 # 项目文档
 
+[申请中心与审批、结算修复上线](history/application-center-release-20261225.md)记录部署版本、验证结果和回退目标。
+
 [11.3 申请中心业务接入](ui/application-center.md#113-正式业务接入)说明九类申请入口、本人待办、来源权限、合并领取及本地验证方式。
 
 [11.1 申请流程盘点](plans/application-flows-11-1.zh-CN.md)梳理 7 类需审批申请、2 类免审批业务、独立工单和入群流程，列出发起入口、经办权限、合同交付、撤销回退及[下一阶段验收项](backlog.md#application-center-112)。
