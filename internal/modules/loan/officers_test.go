@@ -40,11 +40,11 @@ func TestOfficerSelectionAndCashContracts(t *testing.T) {
 	if _, e := s.chooseOfficer(ctx, p, 999); !errors.Is(e, ErrOfficer) {
 		t.Fatal("legacy target admitted", e)
 	}
-	c := Contract{Type: "item_exchange", Status: "finished", Completed: time.Now().UTC().Format(time.RFC3339), ItemsReady: true, Items: json.RawMessage(`[]`), IssuerID: 11, AcceptorID: 22, Price: "100", Reward: "0"}
+	c := Contract{Type: "item_exchange", Status: "finished", Completed: time.Now().UTC().Format(time.RFC3339), ItemsReady: true, Items: json.RawMessage(`[]`), IssuerID: 11, AcceptorID: 22, Price: "0", Reward: "100"}
 	if got, e := s.cashOfficer(ctx, p, c, cashParty{"character", 11}, 10000, false); e != nil || got.ID != 22 {
 		t.Fatal(got, e)
 	}
-	for _, mutate := range []func(*Contract){func(c *Contract) { c.AcceptorID = 999 }, func(c *Contract) { c.Price = "99" }, func(c *Contract) { c.Status = "outstanding" }, func(c *Contract) { c.AcceptorID = 11 }} {
+	for _, mutate := range []func(*Contract){func(c *Contract) { c.AcceptorID = 999 }, func(c *Contract) { c.Reward = "99" }, func(c *Contract) { c.Status = "outstanding" }, func(c *Contract) { c.AcceptorID = 11 }} {
 		bad := c
 		mutate(&bad)
 		if _, e := s.cashOfficer(ctx, p, bad, cashParty{"character", 11}, 10000, false); e == nil {
@@ -103,7 +103,7 @@ func TestContributionOfficerRevocationRollbackAndAlt(t *testing.T) {
 	if _, err := db.Exec(ctx, `CREATE TABLE officer_claims(id bigint PRIMARY KEY)`); err != nil {
 		t.Fatal(err)
 	}
-	contract := Contract{ID: 9001, OwnerKind: "character", OwnerID: 111, Type: "item_exchange", Status: "finished", ItemsReady: true, Items: json.RawMessage(`[]`), IssuerID: 111, AcceptorID: 334, Price: "100", Reward: "0", Completed: time.Now().UTC().Format(time.RFC3339)}
+	contract := Contract{ID: 9001, OwnerKind: "character", OwnerID: 111, Type: "item_exchange", Status: "finished", ItemsReady: true, Items: json.RawMessage(`[]`), IssuerID: 111, AcceptorID: 334, Price: "0", Reward: "100", Completed: time.Now().UTC().Format(time.RFC3339)}
 	s := &Service{Pool: db, Characters: func(context.Context, string) ([]Character, error) { return []Character{{ID: 111}}, nil }, LockAccounts: func(context.Context, pgx.Tx, []string) error { return nil }, ReadContractTx: func(context.Context, pgx.Tx, string, string, int64, int64) (Contract, error) { return contract, nil }, Contracts: ContractAdapter{ClaimFunc: func(ctx context.Context, tx pgx.Tx, id int64, _ string, _ int64) error {
 		_, err := tx.Exec(ctx, `INSERT INTO officer_claims VALUES($1)`, id)
 		return err
@@ -114,6 +114,21 @@ func TestContributionOfficerRevocationRollbackAndAlt(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := DepositInput{Version: c.Version, ContractKind: "character", ContractOwnerID: 111, ContractID: 9001}
+	contract.Completed = c.CreatedAt.Add(-time.Hour).UTC().Format(time.RFC3339Nano)
+	candidate := contract
+	adapter := s.Contracts.(ContractAdapter)
+	adapter.FindCashFunc = func(context.Context, string, time.Time) ([]Contract, error) {
+		return []Contract{candidate}, nil
+	}
+	s.Contracts = adapter
+	if _, err = s.AutoVerifyContribution(ctx, lender, c.ID, c.Version); !errors.Is(err, ErrContract) {
+		t.Fatal("auto-approved a payment from before the contribution", err)
+	}
+	candidate.Completed = c.CreatedAt.Add(time.Minute).UTC().Format(time.RFC3339Nano)
+	if _, err = s.AutoVerifyContribution(ctx, lender, c.ID, c.Version); !errors.Is(err, ErrContract) {
+		t.Fatal("failed to recheck payment time in the transaction", err)
+	}
+	contract.Completed = candidate.Completed
 	s.GuardLoanOfficer = func(context.Context, pgx.Tx, int64, int64) error { return ErrOfficer }
 	if _, err = s.VerifyContribution(ctx, lender, c.ID, input); !errors.Is(err, ErrOfficer) {
 		t.Fatal(err)
@@ -128,7 +143,7 @@ func TestContributionOfficerRevocationRollbackAndAlt(t *testing.T) {
 		t.Fatal("legacy target accepted", err)
 	}
 	contract.AcceptorID = 334
-	if out, err := s.VerifyContribution(ctx, lender, c.ID, input); err != nil || out.State != "funded" {
+	if out, err := s.AutoVerifyContribution(ctx, lender, c.ID, c.Version); err != nil || out.State != "funded" {
 		t.Fatal(out, err)
 	}
 	if _, err = s.VerifyContribution(ctx, lender, c.ID, input); !errors.Is(err, ErrConflict) {

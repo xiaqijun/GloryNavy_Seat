@@ -31,7 +31,7 @@ func TestSharedPoolInstallmentLifecycle(t *testing.T) {
 		return nil, ErrForbidden
 	}
 	setTestOfficers(f.s, Character{ID: 333, AccountID: f.manager, IsMain: true})
-	contract := Contract{ID: 7101, OwnerKind: "character", OwnerID: 333, IssuerID: 444, AcceptorID: 333, Type: "item_exchange", Status: "finished", Completed: time.Now().UTC().Format(time.RFC3339), Items: []byte("[]"), ItemsReady: true, Price: "5000000", Reward: "0"}
+	contract := Contract{ID: 7101, OwnerKind: "character", OwnerID: 333, IssuerID: 444, AcceptorID: 333, Type: "item_exchange", Status: "finished", Completed: time.Now().UTC().Format(time.RFC3339), Items: []byte("[]"), ItemsReady: true, Price: "0", Reward: "5000000"}
 	f.s.ReadContractTx = func(context.Context, pgx.Tx, string, string, int64, int64) (Contract, error) { return contract, nil }
 	f.s.Contracts = ContractAdapter{ClaimFunc: func(ctx context.Context, tx pgx.Tx, id int64, _ string, _ int64) error {
 		_, err := tx.Exec(ctx, `INSERT INTO test_claims VALUES($1)`, id)
@@ -89,7 +89,7 @@ func TestSharedPoolInstallmentLifecycle(t *testing.T) {
 			contract.IssuerID, contract.AcceptorID = 333, 111
 		}
 		contract.Completed = time.Now().UTC().Format(time.RFC3339)
-		contract.Price = fmt.Sprintf("%d.%02d", amount/100, amount%100)
+		contract.Reward = fmt.Sprintf("%d.%02d", amount/100, amount%100)
 		_, err := f.s.createSharedPayment(f.ctx, actor, c.ID, PaymentInput{Version: c.Version, Kind: kind, ContractKind: contract.OwnerKind, ContractOwnerID: contract.OwnerID, ContractID: id, ExpectedMinor: amount})
 		return err
 	}

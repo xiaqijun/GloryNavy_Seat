@@ -65,7 +65,7 @@ func TestSinglePaymentContractSettlesExactInterest(t *testing.T) {
 	if _, err := db.Exec(ctx, `CREATE TABLE test_loan_claims(contract_id bigint PRIMARY KEY)`); err != nil {
 		t.Fatal(err)
 	}
-	contract := Contract{ID: 9001, OwnerKind: "character", OwnerID: 222, Type: "item_exchange", Status: "finished", Price: "1000000", Reward: "0", IssuerID: 222, AcceptorID: 111, Items: []byte(`[]`), ItemsReady: true}
+	contract := Contract{ID: 9001, OwnerKind: "character", OwnerID: 222, Type: "item_exchange", Status: "finished", Price: "0", Reward: "1000000", IssuerID: 222, AcceptorID: 111, Items: []byte(`[]`), ItemsReady: true}
 	s := &Service{Pool: db, Characters: func(context.Context, string) ([]Character, error) { return []Character{{ID: 111}}, nil }, IsAdministrator: func(context.Context, string) (bool, error) { return true, nil }, AccountForCharacter: func(context.Context, int64) (string, error) { return manager, nil }, LockAccounts: func(context.Context, pgx.Tx, []string) error { return nil }, ReadContractTx: func(context.Context, pgx.Tx, string, string, int64, int64) (Contract, error) { return contract, nil }, Contracts: ContractAdapter{ClaimFunc: func(ctx context.Context, tx pgx.Tx, id int64, _ string, _ int64) error {
 		_, err := tx.Exec(ctx, `INSERT INTO test_loan_claims VALUES($1)`, id)
 		return err
@@ -103,7 +103,7 @@ func TestSinglePaymentContractSettlesExactInterest(t *testing.T) {
 	contract.ID = 9002
 	contract.IssuerID = 111
 	contract.AcceptorID = 222
-	contract.Price = fmt.Sprintf("%d.%02d", c.TotalDueMinor/100, c.TotalDueMinor%100)
+	contract.Reward = fmt.Sprintf("%d.%02d", c.TotalDueMinor/100, c.TotalDueMinor%100)
 	repay := PaymentInput{Kind: "repayment", Version: c.Version, ContractKind: "character", ContractOwnerID: 222, ContractID: contract.ID, ExpectedMinor: c.TotalDueMinor}
 	if _, err = s.createSharedPayment(ctx, borrower, c.ID, repay); err != nil {
 		t.Fatal("repay:", err)

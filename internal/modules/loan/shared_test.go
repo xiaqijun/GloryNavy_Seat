@@ -221,13 +221,15 @@ func TestCashMatchesCustodyDirections(t *testing.T) {
 		payer, receiver cashParty
 		want            bool
 	}{
-		{"price paid to custodian", func() Contract { c := base; c.Price = "125"; c.Reward = "0"; return c }(), cashParty{"character", 101}, cashParty{"character", 202}, true},
-		{"reward paid by custodian", func() Contract { c := base; c.Price = "0"; c.Reward = "125"; return c }(), cashParty{"character", 202}, cashParty{"character", 101}, true},
-		{"wrong direction", func() Contract { c := base; c.Price = "125"; c.Reward = "0"; return c }(), cashParty{"character", 202}, cashParty{"character", 101}, false},
+		{"price paid to issuer", func() Contract { c := base; c.Price = "125"; c.Reward = "0"; return c }(), cashParty{"character", 202}, cashParty{"character", 101}, true},
+		{"reward paid by issuer", func() Contract { c := base; c.Price = "0"; c.Reward = "125"; return c }(), cashParty{"character", 101}, cashParty{"character", 202}, true},
+		{"reversed price", func() Contract { c := base; c.Price = "125"; c.Reward = "0"; return c }(), cashParty{"character", 101}, cashParty{"character", 202}, false},
+		{"reversed reward", func() Contract { c := base; c.Price = "0"; c.Reward = "125"; return c }(), cashParty{"character", 202}, cashParty{"character", 101}, false},
+		{"both directions", func() Contract { c := base; c.Price = "125"; c.Reward = "125"; return c }(), cashParty{"character", 101}, cashParty{"character", 202}, false},
 		{"items are not cash only", func() Contract {
 			c := base
-			c.Price = "125"
-			c.Reward = "0"
+			c.Price = "0"
+			c.Reward = "125"
 			c.Items = []byte(`[{"type_id":34}]`)
 			return c
 		}(), cashParty{"character", 101}, cashParty{"character", 202}, false},

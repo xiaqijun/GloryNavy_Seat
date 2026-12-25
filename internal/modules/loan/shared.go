@@ -58,10 +58,10 @@ func cashMatches(c Contract, payer, receiver cashParty, amount int64) bool {
 	if c.ForCorporation {
 		issuer = cashParty{"corporation", c.IssuerCorporationID}
 	}
-	if exactAmount(c.Price, amount) && exactAmount(c.Reward, 0) {
+	if exactAmount(c.Reward, amount) && exactAmount(c.Price, 0) {
 		return partyEqual(issuer, payer) && c.AcceptorID == receiver.id && c.AcceptorID > 0
 	}
-	if exactAmount(c.Reward, amount) && exactAmount(c.Price, 0) {
+	if exactAmount(c.Price, amount) && exactAmount(c.Reward, 0) {
 		return partyEqual(issuer, receiver) && c.AcceptorID == payer.id && c.AcceptorID > 0
 	}
 	return false
@@ -292,6 +292,10 @@ func (s *Service) CancelContribution(ctx context.Context, actor string, id int64
 	return out, tx.Commit(ctx)
 }
 func (s *Service) VerifyContribution(ctx context.Context, actor string, id int64, in DepositInput) (store.Contribution, error) {
+	return s.verifyContributionContract(ctx, actor, id, in, false)
+}
+
+func (s *Service) verifyContributionContract(ctx context.Context, actor string, id int64, in DepositInput, automatic bool) (store.Contribution, error) {
 	if id <= 0 || in.Version <= 0 || in.ContractID <= 0 || in.ContractOwnerID <= 0 || in.ContractKind != "character" && in.ContractKind != "corporation" || s.Contracts == nil || s.ReadContractTx == nil {
 		return store.Contribution{}, ErrInvalid
 	}
@@ -332,6 +336,9 @@ func (s *Service) VerifyContribution(ctx context.Context, actor string, id int64
 	if contract.ID != in.ContractID || contract.OwnerKind != in.ContractKind || contract.OwnerID != in.ContractOwnerID {
 		return c, ErrContract
 	}
+	if automatic && !eligibleDepositTime(c.CreatedAt, contract.Completed) {
+		return c, ErrContract
+	}
 	officer, e := s.cashOfficer(ctx, p, contract, contributionParty(c), c.AmountMinor, false)
 	if e != nil {
 		return c, e
@@ -354,6 +361,12 @@ func (s *Service) VerifyContribution(ctx context.Context, actor string, id int64
 		return c, e
 	}
 	return out, tx.Commit(ctx)
+}
+
+// A recently refreshed ESI snapshot can contain a much older payment.
+func eligibleDepositTime(created time.Time, completed string) bool {
+	when, err := time.Parse(time.RFC3339Nano, completed)
+	return err == nil && !created.IsZero() && !when.Before(created)
 }
 
 // AutoVerifyContribution searches the current account's recent synchronised
@@ -382,12 +395,15 @@ func (s *Service) AutoVerifyContribution(ctx context.Context, actor string, id, 
 		return c, err
 	}
 	for _, candidate := range candidates {
+		if !eligibleDepositTime(c.CreatedAt, candidate.Completed) {
+			continue
+		}
 		_, matchErr := s.cashOfficer(ctx, p, candidate, contributionParty(c), c.AmountMinor, false)
 		if matchErr != nil && !errors.Is(matchErr, ErrContract) {
 			return c, matchErr
 		}
 		if matchErr == nil {
-			return s.VerifyContribution(ctx, actor, id, DepositInput{Version: version, ContractKind: candidate.OwnerKind, ContractOwnerID: candidate.OwnerID, ContractID: candidate.ID})
+			return s.verifyContributionContract(ctx, actor, id, DepositInput{Version: version, ContractKind: candidate.OwnerKind, ContractOwnerID: candidate.OwnerID, ContractID: candidate.ID}, true)
 		}
 	}
 	return c, ErrContract
