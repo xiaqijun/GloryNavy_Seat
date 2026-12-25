@@ -117,7 +117,7 @@ Batch creation freezes item type IDs, quantities and display names. Details for 
 
 ## Batch recipient display (released 2026-10-03)
 
-Batch settlement details display the current main character's name as the contract recipient. The backend still verifies the in-game contract by the main character ID; multiple character IDs retained in a legacy snapshot remain internal and are not shown as the recipient.
+Before a contract is verified, the current main is the recipient. Once a single-recipient batch is verified and awaiting acceptance, the verified recipient is used for display and settlement. If the name is unavailable after unlinking, the ID is retained. Legacy multi-character lists still resolve to the current main.
 
 When the game contract is synchronized but still awaits acceptance by the main character, the batch uses `delivery_status=awaiting_acceptance` and moves to Processed like a single contract; it is not counted as completed until the contract finishes.
 
@@ -125,7 +125,15 @@ EVE stores at most 50 characters in a contract title, while a `BATCH-YYYYMMDD-UU
 
 ## Contract batch settlement (released 2026-09-30, Goose 57)
 
-Administrators can select welfare and exchange records in the approval center's fulfillment view and create a contract-settlement batch. The server accepts only the `welfare` or `exchange` source and business record ID, and uses a `request_key` for idempotency. Goose 57 freezes the aggregate ISK/item snapshot and candidate recipient characters and generates a `BATCH-YYYYMMDD-UUID` reference. The administrator creates one in-game item-exchange contract for the account's current main character with that reference. River scans and verifies only the main character's contract, issuer, whole-ISK amount, item multiset and completion state, then updates all batch entries in one transaction. Legacy batches that stored multiple character IDs are resolved against the current main character at settlement time. Records containing Guoke coins remain on the original single-record flow; old batches keep their per-item compatibility path.
+Administrators can combine welfare and exchange entries for one account using an idempotent `request_key`. The administrator creates one item-exchange contract for the frozen amount and items with the settlement reference in its title. New references look like `BATCH-YYYYMMDD-000001`. Legacy references and recorded aliases remain valid. Guoke coin rewards remain separate. Batches without a merged reference still use item-by-item verification.
+
+## Rechecking the original batch contract
+
+Unreleased. A single-recipient batch pins the verified payee only when all entries are awaiting acceptance. An ID alone, a mismatch or a cancelled contract is insufficient. If the pilot remains bound, the worker uses that pilot's personal contract even after a main change.
+
+After unlinking, the worker can verify the issuer's own synchronized contract only if the batch creator is still a site administrator and owns the issuing pilot. Conflicting ownership, ambiguous contracts, a different ID, an invalid reference or alias, issuance before batch creation, a different acceptor, incorrect amounts or items, or missing completion evidence block settlement. Missing evidence never triggers another payment.
+
+One transaction claims the contract, closes the source records and batch items, and writes the audit. Stale workers, other contracts and retries cannot replace a completed receipt. Approved amounts retain their precision. The contract uses the whole-ISK floor of the batch total.
 
 Each item records `pending`, `processing`, `completed` or `failed` plus its attempt count. A failed item does not roll back other completed items; the batch reports `completed`, `partial` or `failed`. Failed items with attempts remaining are retried up to three times, and an administrator can manually requeue them. Create, read and retry are administrator-only; the approval center remains a read-only aggregate and writes go through the welfare batch API. Goose 57 is active in production as `v0.1.0-contract-batch-merged-20260930`; real administrator mixed-batch, contract-claim and audit-closure checks remain a live acceptance task.
 

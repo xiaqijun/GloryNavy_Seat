@@ -85,11 +85,26 @@ func settlementContractMatches(b store.SettlementBatch, c eve.DeliveryContract, 
 	return true
 }
 
-// settlementRecipients returns the only character that may receive a merged
-// settlement. Older batches may still contain every selected character in
-// recipient_ids; resolving the current main character here keeps those
-// batches from scanning and potentially claiming contracts for an alt.
+// The selected character at creation is only a candidate. Pin the recipient
+// after verification, never from a mismatch or a cancelled contract. Legacy
+// multi-character snapshots still follow the account's current main.
+func frozenSettlementRecipient(b store.SettlementBatch) int64 {
+	if b.AccountID == "" || b.SettlementReference == "" || b.ContractID == nil || *b.ContractID <= 0 ||
+		b.ContractRecipientID == nil || *b.ContractRecipientID <= 0 ||
+		(b.State != "completed" && b.DeliveryStatus != store.SettlementAwaitingAcceptance) {
+		return 0
+	}
+	var ids []int64
+	if json.Unmarshal(b.RecipientIDs, &ids) != nil || len(ids) != 1 || ids[0] <= 0 {
+		return 0
+	}
+	return *b.ContractRecipientID
+}
+
 func (s *Service) settlementRecipients(ctx context.Context, b store.SettlementBatch) ([]int64, error) {
+	if id := frozenSettlementRecipient(b); id != 0 {
+		return []int64{id}, nil
+	}
 	if s.MainCharacterID == nil || b.AccountID == "" {
 		return nil, ErrSettlementUnsupported
 	}
@@ -107,6 +122,7 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 	if b.SettlementReference == "" {
 		return false, nil
 	}
+	b.DeliveryStatus = store.SettlementDeliveryStatus(b.TotalCount, items)
 	recipientIDs, err := s.settlementRecipients(ctx, b)
 	if err != nil {
 		return true, err
@@ -119,6 +135,15 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 		return true, err
 	}
 	references := append([]string{b.SettlementReference}, aliases...)
+	if id := frozenSettlementRecipient(b); id != 0 {
+		bound, err := s.settlementRecipientBound(ctx, b.AccountID, id)
+		if err != nil {
+			return true, err
+		}
+		if !bound {
+			return true, s.reconcileIssuedSettlement(ctx, b, items, id, references)
+		}
+	}
 	contracts := map[int64]eve.DeliveryContract{}
 	var retired *eve.DeliveryContract
 	for _, recipient := range recipientIDs {
@@ -155,7 +180,8 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 	for _, c := range contracts {
 		contract = c
 	}
-	if !settlementMatchesAnyReference(b, contract, recipientIDs, references) {
+	if !settlementMatchesAnyReference(b, contract, recipientIDs, references) ||
+		(contract.Status == "finished" && contract.AcceptorID != contract.AssigneeID) {
 		return true, s.recordSettlementProgress(ctx, b, &contract, store.SettlementMismatchError)
 	}
 	bindings, err := s.PaymentBindings(ctx, nil, []int64{contract.IssuerID})
@@ -166,7 +192,7 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 	if issuer == "" {
 		return true, s.recordSettlementProgress(ctx, b, &contract, "发放方身份尚未同步")
 	}
-	if err := s.admin(ctx, issuer); err != nil {
+	if issuer == b.AccountID || s.admin(ctx, issuer) != nil {
 		return true, s.recordSettlementProgress(ctx, b, &contract, "发放方不是本站管理员")
 	}
 	if contract.Status != "finished" {
@@ -181,32 +207,7 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 		return true, err
 	}
 	defer tx.Rollback(context.Background())
-	if err = s.ClaimDelivery(ctx, tx, contract.ID, "welfare", b.ID); err != nil {
-		return true, err
-	}
-	if err = store.SetSettlementContract(ctx, tx, b.ID, contract.ID, contract.AssigneeID); err != nil {
-		return true, err
-	}
-	for _, item := range items {
-		if item.State == "completed" {
-			continue
-		}
-		if item.Source == "welfare" {
-			err = s.SettlementCompleteTx(ctx, tx, item.SourceID, contract, issuer)
-		} else {
-			err = s.ExchangeSettlementCompleteTx(ctx, tx, item.SourceID, contract, issuer)
-		}
-		if err != nil {
-			return true, err
-		}
-		if err = store.MarkSettlementItem(ctx, tx, item.ID, "completed", ""); err != nil {
-			return true, err
-		}
-	}
-	if _, err = store.RefreshSettlementBatch(ctx, tx, b.ID); err != nil {
-		return true, err
-	}
-	return true, tx.Commit(ctx)
+	return true, s.finishAggregateSettlement(ctx, tx, b, items, contract, issuer)
 }
 
 type SettlementReward struct {

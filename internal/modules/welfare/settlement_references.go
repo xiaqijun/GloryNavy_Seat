@@ -21,7 +21,18 @@ func (s *Service) recordSettlementProgress(ctx context.Context, b store.Settleme
 	if contract != nil {
 		id, recipient = &contract.ID, &contract.AssigneeID
 	}
-	return store.RecordSettlementProgress(ctx, s.Pool, b.ID, id, recipient, detail)
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(context.Background())
+	if err = store.LockSettlementLease(ctx, tx, b); err != nil {
+		return err
+	}
+	if err = store.RecordSettlementProgress(ctx, tx, b.ID, id, recipient, detail); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func settlementDeadMessage(status string) string {

@@ -196,7 +196,18 @@ func (s *Service) CompleteMergedDeliveryTx(ctx context.Context, tx pgx.Tx, id in
 		return err
 	}
 	if row.State == "fulfilled" {
-		return nil
+		old, err := store.ReadDelivery(ctx, tx, row.ID)
+		if err != nil {
+			return err
+		}
+		var evidence []eve.DeliveryContract
+		if err := json.Unmarshal(old.Evidence, &evidence); err != nil {
+			return err
+		}
+		if len(evidence) == 1 && c.ID > 0 && evidence[0].ID == c.ID {
+			return nil
+		}
+		return ErrConflict
 	}
 	if row.State != "pending" && row.State != "cancel_requested" {
 		return ErrConflict

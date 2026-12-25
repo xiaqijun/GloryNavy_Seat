@@ -281,20 +281,26 @@ func (s *Service) CompleteMergedDeliveryTx(ctx context.Context, tx pgx.Tx, id in
 	if err != nil {
 		return err
 	}
-	if row.State == "completed" {
+	var detail Detail
+	if err := json.Unmarshal(row.Detail, &detail); err != nil {
+		return err
+	}
+	if row.State == "completed" && detail.Delivery != nil && detail.Delivery.Contract.ID == c.ID && c.ID > 0 {
 		return nil
 	}
 	if row.State != "approved" && row.State != "executing" && row.State != "cancel_requested" {
 		return ErrConflict
 	}
-	var detail Detail
-	if err := json.Unmarshal(row.Detail, &detail); err != nil {
-		return err
-	}
 	now := time.Now().UTC()
 	detail.Delivery = &Delivery{Automatic: true, Contract: c, ConfirmedBy: actor, ConfirmedAt: now, VerifiedAt: &now}
 	detail.Executor = actor
 	detail.Receipt = fmt.Sprintf("ESI 合并合同 #%d 已完成", c.ID)
+	detail.PaymentStatus = "finished"
 	row.Detail = raw(detail)
-	return store.CompleteMergedCaseTx(ctx, tx, actor, row)
+	row.State = "completed"
+	row, err = store.Save(ctx, tx, row)
+	if err != nil {
+		return err
+	}
+	return store.DeliveryAudit(ctx, tx, actor, row)
 }

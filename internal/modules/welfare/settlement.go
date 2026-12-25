@@ -30,16 +30,39 @@ type SettlementBatchView struct {
 	Items []store.SettlementItem `json:"items"`
 }
 
-// settlementBatchForRead keeps legacy aggregate batches from exposing the
-// old multi-character recipient snapshot. The stored snapshot remains
-// untouched for audit purposes; the current main character is the only
-// recipient shown and used for a merged contract.
+// Never pair the frozen recipient ID with a replacement main's name.
 func (s *Service) settlementBatchForRead(ctx context.Context, b store.SettlementBatch) (store.SettlementBatch, error) {
 	if err := s.decorateSettlementItems(ctx, &b); err != nil {
 		return b, err
 	}
 	if b.SettlementReference == "" || b.AccountID == "" {
 		return b, nil
+	}
+	if id := frozenSettlementRecipient(b); id != 0 {
+		b.RecipientIDs, _ = json.Marshal([]int64{id})
+		b.RecipientNames = nil
+		if s.MainCharacterID == nil {
+			return b, nil
+		}
+		main, err := s.MainCharacterID(ctx, b.AccountID)
+		if err != nil {
+			return b, err
+		}
+		if main != id {
+			if s.Characters != nil {
+				rows, err := s.Characters(ctx, b.AccountID)
+				if err != nil {
+					return b, err
+				}
+				for _, row := range rows {
+					if row.ID == id && strings.TrimSpace(row.Name) != "" {
+						b.RecipientNames, err = json.Marshal([]string{row.Name})
+						return b, err
+					}
+				}
+			}
+			return b, nil
+		}
 	}
 	if s.MainCharacterID != nil {
 		recipients, err := s.settlementRecipients(ctx, b)
@@ -224,12 +247,7 @@ func (s *Service) CreateSettlementBatch(ctx context.Context, actor string, input
 	}
 	// Replays return the original batch and never enqueue a second settlement.
 	if existing, e := store.SettlementBatchByRequestKey(ctx, s.Pool, actor, input.RequestKey); e == nil {
-		existing, e = s.settlementBatchForRead(ctx, existing)
-		if e != nil {
-			return out, e
-		}
-		items, itemErr := store.SettlementItems(ctx, s.Pool, existing.ID)
-		return SettlementBatchView{Batch: existing, Items: items}, itemErr
+		return s.settlementView(ctx, existing)
 	} else if !errors.Is(e, pgx.ErrNoRows) {
 		return out, e
 	}
@@ -281,12 +299,7 @@ func (s *Service) CreateSettlementBatch(ctx context.Context, actor string, input
 	if e = tx.Commit(ctx); e != nil {
 		return out, e
 	}
-	b, e = s.settlementBatchForRead(ctx, b)
-	if e != nil {
-		return out, e
-	}
-	items, e := store.SettlementItems(ctx, s.Pool, b.ID)
-	return SettlementBatchView{Batch: b, Items: items}, e
+	return s.settlementView(ctx, b)
 }
 
 // SettlementBatchSummary adds the account nickname to the authorized list
@@ -339,22 +352,36 @@ func (s *Service) SettlementBatch(ctx context.Context, actor string, id int64) (
 	if e != nil {
 		return SettlementBatchView{}, e
 	}
-	b, e = s.settlementBatchForRead(ctx, b)
-	if e != nil {
-		return SettlementBatchView{}, e
+	return s.settlementView(ctx, b)
+}
+
+func (s *Service) settlementView(ctx context.Context, b store.SettlementBatch) (SettlementBatchView, error) {
+	items, err := store.SettlementItems(ctx, s.Pool, b.ID)
+	if err != nil {
+		return SettlementBatchView{}, err
 	}
-	items, e := store.SettlementItems(ctx, s.Pool, id)
-	if e == nil {
-		b.DeliveryStatus = store.SettlementDeliveryStatus(b.TotalCount, items)
-	}
-	return SettlementBatchView{Batch: b, Items: items}, e
+	b.DeliveryStatus = store.SettlementDeliveryStatus(b.TotalCount, items)
+	b, err = s.settlementBatchForRead(ctx, b)
+	return SettlementBatchView{Batch: b, Items: items}, err
 }
 
 func (s *Service) RetrySettlementBatch(ctx context.Context, actor string, id int64) error {
 	if e := s.admin(ctx, actor); e != nil {
 		return e
 	}
-	return store.RetrySettlementBatch(ctx, s.Pool, id)
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(context.Background())
+	state, err := store.LockSettlementState(ctx, tx, id)
+	if err != nil || state == "completed" {
+		return err
+	}
+	if err = store.RetrySettlementBatch(ctx, tx, id); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // ProcessSettlementBatch keeps the original per-item verifiers for batches
@@ -371,6 +398,10 @@ func (s *Service) ProcessSettlementBatch(ctx context.Context, id int64) error {
 	if e != nil || version == 0 {
 		return e
 	}
+	if version != b.Version+1 {
+		return ErrConflict
+	}
+	b.Version = version
 	items, e := store.SettlementItems(ctx, s.Pool, id)
 	if e != nil {
 		return e
