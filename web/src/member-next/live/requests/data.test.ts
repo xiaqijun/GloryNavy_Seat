@@ -1,0 +1,265 @@
+import { describe, it, expect } from "vitest";
+import type { Case as Welfare } from "@/modules/welfare/api";
+import type { Order } from "@/modules/exchange/rewards-api";
+import {
+  loanState,
+  pages,
+  project,
+  validLoans,
+  validBenefits,
+  type Loan,
+  type Invitation,
+} from "./data";
+import { mine, tasks } from "./model";
+
+const now = "2026-12-25T01:00:00Z";
+const base = { id: "152", created_at: now, updated_at: now, version: "2" };
+const user = "owner";
+const benefit = {
+  ...base,
+  kind: "solo",
+  account_id: user,
+  corporation_id: "10",
+  state: "approved",
+  award_minor: 20000,
+  detail: {
+    character_name: "A",
+    ship_type_id: "621",
+    description: "",
+    evidence: "",
+    payment_status: "awaiting_acceptance",
+  },
+} as Welfare;
+const order = {
+  ...base,
+  type_id: "621",
+  coins_minor: 2000,
+  isk_per_coin: 100,
+  isk_value: 2000,
+  note: "",
+  recipient_id: "1",
+  recipient_name: "B",
+  state: "pending",
+  quantity: 2,
+  name: "Hulls",
+  delivery: { status: "awaiting_acceptance", checked_at: now, contracts: [] },
+} satisfies Order;
+const loan = {
+  ...base,
+  version: 2,
+  state: "submitted",
+  borrower_account_id: user,
+  borrower_character_id: "22",
+  principal_minor: 30000,
+  public_id: "LN",
+  security_gap_minor: 1200,
+  security_pending: false,
+  collateral_pending: false,
+} as Loan;
+const invitation = {
+  ...base,
+  version: 1,
+  case_id: "23",
+  state: "invited",
+  guarantor_account_id: user,
+  amount_minor: 2500,
+} as Invitation;
+const loans = {
+  cases: [loan],
+  guarantees: [invitation],
+  contributions: [],
+  available_credit_minor: null,
+  lender_corporations: [],
+  next_before: "",
+};
+const snapshot = {
+  items: [benefit],
+  batches: [],
+  history: [],
+  next_cursor: "",
+};
+describe("personal request projection", () => {
+  it("displays ordered packs separately from their total item count", () => {
+    const rows = project(
+      [],
+      [
+        { ...order, quantity: 20, units: 2 },
+        { ...order, id: "153" },
+      ],
+      [],
+    );
+    expect(rows.map((r) => r.item)).toEqual(["Hulls × 2", "Hulls × 1"]);
+  });
+  it("only restores a pending invitation after the loan is reopened", () => {
+    const read = (case_state: string, state = "invited") => {
+      const guarantees = [
+        { ...invitation, case_state, state, guarantor_character_id: "0" },
+      ];
+      return project([], [], [{ ...loans, cases: [], guarantees }]);
+    };
+    for (const state of ["rejected", "cancelled", "settled"]) {
+      expect(tasks(read(state))).toHaveLength(0);
+      expect(read(state, "accepted")[0].state).toBe(state);
+    }
+    expect(read("submitted")[0].pilot).toBe("—");
+    expect(tasks(read("submitted"))).toHaveLength(1);
+    expect(tasks(read("awaiting_acceptance"))).toHaveLength(1);
+    expect(tasks(read("active"))).toHaveLength(0);
+    expect(read("cancelled", "released")[0].state).toBe("released");
+    expect(
+      validLoans(user)({
+        ...loans,
+        guarantees: [{ ...invitation, case_state: 123 }],
+      }),
+    ).toBe(false);
+  });
+  it.each([
+    "contract_mismatch",
+    "contract_cancelled",
+    "contract_rejected",
+    "contract_failed",
+    "contract_deleted",
+  ])("presents %s in both sources without inventing a claim", (status) => {
+    const batches = (["welfare", "exchange"] as const).map((source) => ({
+      source,
+      id: order.id,
+      reference: "BATCH",
+      status,
+    }));
+    const history = ["finished", "awaiting_acceptance", status].map(
+      (payment_status) => ({
+        case_id: benefit.id,
+        action: "delivery_check",
+        created_at: now,
+        note: "",
+        mine: false,
+        payment_status,
+      }),
+    );
+    const page = { ...snapshot, history, batches };
+    expect(validBenefits(user)(page)).toBe(true);
+    const rows = project([page], [order], []);
+    expect(rows.map((r) => r.state)).toEqual(["blocked", "blocked"]);
+    expect(rows[0].logs.map((l) => l.title)).toEqual([
+      "已完成",
+      "待领取",
+      "核验异常",
+    ]);
+    expect(tasks(rows)).toHaveLength(0);
+  });
+  it("keeps source IDs distinct and merges only the collection task", () => {
+    const batches = (["welfare", "exchange"] as const).map((source) => ({
+      source,
+      id: order.id,
+      reference: "BATCH",
+      status: "awaiting_acceptance",
+    }));
+    const rows = project([{ ...snapshot, batches }], [order], [loans]);
+    expect(rows.map((r) => r.key)).toEqual([
+      "welfare-152",
+      "exchange-152",
+      "loan-152",
+      "guarantee-152",
+    ]);
+    expect(rows.filter(mine)).toHaveLength(3);
+    expect(tasks(rows).map((r) => r.state)).toEqual([
+      "claim",
+      "secure",
+      "invite",
+    ]);
+    expect(tasks(rows.filter((r) => r.pilot === "B"))[0].batch).toBe("BATCH");
+    expect(rows[0].amount).toBe(200);
+    expect(rows[2].amount).toBe(300);
+  });
+  it("does not prompt for completed, reversed or rejected claims", () => {
+    const items = [
+      "completed",
+      "reversed",
+      "rejected",
+      "cancelled",
+      "cancel_requested",
+    ].map((state, i) => ({ ...benefit, state, id: String(i + 1) }));
+    const rows = project(
+      [{ ...snapshot, items }],
+      [{ ...order, state: "fulfilled" }],
+      [],
+    );
+    expect(tasks(rows)).toHaveLength(0);
+    expect(rows.map((r) => r.state)).toEqual([
+      "closed",
+      "reversed",
+      "rejected",
+      "cancelled",
+      "cancel",
+      "closed",
+    ]);
+  });
+  it("preserves ordered evidence and legacy cases without a rule snapshot", () => {
+    const history = ["resubmit", "apply"].map((action) => ({
+      case_id: benefit.id,
+      mine: true,
+      action,
+      created_at: now,
+      note: action,
+    }));
+    const [row] = project(
+      [
+        {
+          ...snapshot,
+          items: [{ ...benefit, kind: "titan", award_minor: 0 }],
+          history,
+        },
+      ],
+      [],
+      [],
+    );
+    expect(row.amount).toBe(0);
+    expect(row.logs.map((h) => h.note)).toEqual(["resubmit", "apply"]);
+  });
+  it("does not infer available credit when an evaluation is missing", () => {
+    expect(loanState({ ...loan, security_gap_minor: null })).toBe("unknown");
+    expect(loanState({ ...loan, collateral_pending: true })).toBe("pledge");
+    expect(
+      loanState({ ...loan, security_gap_minor: 0, security_pending: true }),
+    ).toBe("securing");
+    expect(loanState({ ...loan, security_gap_minor: 0 })).toBe("review");
+    expect(loanState({ ...loan, state: "approved" })).toBe("funding");
+  });
+  it("rejects records outside the authenticated member and malformed responses", () => {
+    expect(validLoans(user)(loans)).toBe(true);
+    expect(validLoans("other")(loans)).toBe(false);
+    expect(
+      validLoans(user)({
+        ...loans,
+        guarantees: [{ ...invitation, guarantor_account_id: "other" }],
+      }),
+    ).toBe(false);
+    expect(validBenefits(user)(snapshot)).toBe(true);
+    expect(validBenefits("other")(snapshot)).toBe(false);
+    expect(validBenefits(user)({ ...snapshot, history: [{}] })).toBe(false);
+  });
+  it("exhausts cursors, fails closed on cycles and stops on abort", async () => {
+    const signal = new AbortController().signal;
+    expect(
+      await pages(
+        async (v) => (v ? "" : "150"),
+        (v) => v,
+        signal,
+      ),
+    ).toEqual(["150", ""]);
+    await expect(
+      pages(
+        async () => "100",
+        (v) => v,
+        signal,
+      ),
+    ).rejects.toThrow();
+    await expect(
+      pages(
+        async () => "",
+        (v) => v,
+        AbortSignal.abort(),
+      ),
+    ).rejects.toThrow();
+  });
+});

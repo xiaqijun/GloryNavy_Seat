@@ -413,7 +413,7 @@ func (s *Service) Execute(ctx context.Context, actor string, c Command) (out jso
 			}
 		}
 		if purchase != nil {
-			d = Detail{CharacterID: ch.ID, CharacterName: ch.Name, ShipTypeID: c.Detail.ShipTypeID, ContractID: purchase.ID, Purchase: purchase, BaseMinor: purchasePrice, PolicyVersion: p.Version, Rule: cfg}
+			d = Detail{CharacterID: ch.ID, CharacterName: ch.Name, ShipTypeID: c.Detail.ShipTypeID, ContractID: purchase.ID, Purchase: purchase, Description: d.Description, BaseMinor: purchasePrice, PolicyVersion: p.Version, Rule: cfg}
 		}
 		if isLoss(c.Kind) && s.Losses != nil && d.KillmailID > 0 {
 			losses, e := s.Losses(ctx, actor, c.CorporationID, charID, 0, d.KillmailID)
@@ -808,6 +808,9 @@ func (s *Service) Execute(ctx context.Context, actor string, c Command) (out jso
 			d.Description = c.Note
 			v.State = "submitted"
 		case "information", "external", "reject":
+			if actor == owner {
+				return nil, ErrConflict
+			}
 			if !slices.Contains([]string{"submitted", "information", "external"}, v.State) {
 				return nil, ErrConflict
 			}

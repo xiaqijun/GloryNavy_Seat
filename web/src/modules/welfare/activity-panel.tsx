@@ -36,7 +36,9 @@ export function ActivityPanel({
   characters,
   administrator,
   done,
+  onRequest,
 }: {
+  onRequest?: (project: string) => void;
   corp: string;
   csrf: string;
   policies: api.Policy[];
@@ -80,7 +82,7 @@ export function ActivityPanel({
               <RewardSummary rewards={p.config.rewards} compact />
               <Button
                 disabled={!p.config.enabled || !characters.length}
-                onClick={() => setApplying(p)}
+                onClick={() => onRequest ? onRequest(p.kind) : setApplying(p)}
               >
                 {msg("申请")}
               </Button>

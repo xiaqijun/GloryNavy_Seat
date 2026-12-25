@@ -68,6 +68,7 @@ async function visit(p, path) {
 
 const screens = {
   workspace: "当前分类暂无待办",
+  requests: "待我处理",
   wallet: "收支构成",
   account: "生成入群绑定码",
   approvals: "暂无符合条件的记录",
@@ -569,7 +570,12 @@ async function desktop(admin) {
   );
 }
 async function mobile(p) {
-  await check(p, "workspace", "1.24M ISK");
+  const [summary] = await Promise.all([
+    p.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/welfare/requests"),
+    check(p, "workspace", "1.24M ISK"),
+  ]);
+  expect(new URL(summary.url()).searchParams.get("summary")).toBe("1");
+  expect(summary.status()).toBe(200);
   const balance = p.locator(".lm-pocket-summary strong span");
   await expect(balance).toHaveText("1.24M ISK");
   await expect(balance).toHaveAttribute("title", "1,244,568 ISK");
@@ -977,10 +983,14 @@ async function exchange(member, admin) {
   await expect(balance).toContainText(/可用果壳币\s*12\.34/);
   await button(member, "兑换 QA 补给").click();
   const dialog = member.getByRole("dialog");
-  await dialog.locator('input[type="number"]').fill("2");
-  await expect(dialog).toContainText("10.34");
+  await expect(member).toHaveURL(/requests\?new=exchange&reward=/);
+  await dialog.getByLabel("兑换份数").fill("2");
+  await expect(dialog).toContainText(/扣除果壳币\s*2/);
   await button(dialog, "确认兑换").click();
   await expect(dialog).toHaveCount(0);
+  const order = member.locator(".ac-mobile-row").filter({ hasText: "QA 补给" });
+  await expect(order).toContainText("待发放");
+  await check(member, "exchange", "QA 补给");
   await expect(balance).toContainText(/可用果壳币\s*10\.34/);
   await expect(main(member)).toContainText("库存 1");
   await button(member, "兑换记录").click();
@@ -1014,14 +1024,19 @@ async function exchange(member, admin) {
   await expect(line).toBeVisible();
   await expect(selected).not.toBeChecked();
   await batchSelection();
-  await button(member, "撤销兑换").click();
-  await button(member, "确认撤销").click();
+  await check(member, "requests", "QA 补给");
+  await order.click();
+  await button(dialog, "撤销兑换").click();
+  await button(dialog, "确认撤销").click();
   await expect(dialog).toHaveCount(0);
   await expect(main(member)).toContainText("已取消");
-  await expect(balance).toContainText(/可用果壳币\s*12\.34/);
-  await expect(button(member, "撤销兑换")).toHaveCount(0);
   await member.reload();
   await expect(main(member)).toContainText("已取消");
+  await check(member, "exchange", "QA 补给");
+  await expect(balance).toContainText(/可用果壳币\s*12\.34/);
+  await button(member, "兑换记录").click();
+  await expect(main(member)).toContainText("已取消");
+  await expect(button(member, "撤销兑换")).toHaveCount(0);
   await button(member, "兑换商店").click();
   await expect(main(member)).toContainText("库存 3");
   await admin.reload();
@@ -1030,6 +1045,66 @@ async function exchange(member, admin) {
   console.log(
     "PASS redemption, fulfillment list, withdrawal, balance and stock recovery",
   );
+}
+async function requests(member) {
+  const dialog = member.getByRole("dialog");
+  const row = (text) => member.locator(".ac-mobile-row").filter({ hasText: text });
+  const open = async (kind) => {
+    await visit(member, "requests?new=" + kind);
+    await expect(dialog).toBeVisible();
+    await expect(main(member)).not.toContainText("记录暂不可用");
+  };
+  for (const kind of ["srp", "solo", "growth", "supercarrier", "titan"]) {
+    await open(kind);
+    const field = kind === "growth" ? "福利项目"
+      : kind === "srp" || kind === "solo" ? "选择损失" : "已完成的购舰合同";
+    await expect(dialog, kind).toContainText(field);
+    await expect(dialog).not.toContainText(/服务响应格式异常|读取失败/);
+    await expect(button(dialog, "提交申请")).toBeDisabled();
+  }
+  await open("activity&project=activity_4");
+  const pilots = dialog.getByRole("checkbox");
+  await expect(pilots).toHaveCount(2);
+  await expect(pilots.first()).toBeChecked();
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "participation.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  });
+  await dialog.getByLabel("申请说明", { exact: true }).fill("QA participation");
+  await button(dialog, "提交申请").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row("待审批")).toHaveCount(1);
+  await row("待审批").click();
+  await button(dialog, "撤回申请").click();
+  await button(dialog, "确认撤销").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row("已撤销")).toHaveCount(1);
+  console.log("PASS welfare evidence gates, activity upload, application and withdrawal");
+
+  await open("contribution");
+  await dialog.getByLabel("出借金额（ISK）").fill("123456");
+  await button(dialog, "提交出借").click();
+  await expect(dialog).toContainText(/GNV-LOAN-DEPOSIT-\d+/);
+  await button(dialog, "取消出借").click();
+  await button(dialog, "确认取消").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row("出借")).toContainText("已取消");
+
+  await open("loan");
+  await dialog.getByLabel("借款金额（ISK）").fill("250000");
+  await button(dialog, "提交申请").click();
+  await button(dialog, "撤回申请").click();
+  await button(dialog, "确认撤销").click();
+  await expect(dialog).toHaveCount(0);
+  await member.reload();
+  await expect(row("已撤销")).toHaveCount(2);
+  await expect(row("已取消")).toHaveCount(2);
+  await expect(main(member)).not.toContainText("记录暂不可用");
+  console.log("PASS personal deposit, loan, withdrawal and combined request history");
 }
 async function accessScopes() {
   const p = await pageFor("admin", 1536, 720);
@@ -1281,6 +1356,15 @@ async function run() {
       console.error(name, String(e).slice(0, 520));
     }
   }
+  if (process.env.SEAT_MEMBER_REQUESTS_ONLY === "1") {
+    // The feedback acceptance funds the test member’s redemption balance.
+    await scenario("feedback", () => feedback(member, admin));
+    await scenario("exchange", () => exchange(member, admin));
+    await scenario("requests", () => requests(member));
+    expect(errors).toEqual([]);
+    expect(failed).toEqual([]);
+    return;
+  }
   await scenario("entries", entryPoints);
   await scenario("preview switch", previewSwitch);
   await Promise.all([
@@ -1294,6 +1378,7 @@ async function run() {
   await scenario("scope picker", accessScopes);
   await scenario("roles", () => roles(admin, officer));
   await scenario("exchange", () => exchange(member, admin));
+  await scenario("requests", () => requests(member));
   await scenario("characters", () => characters(member));
   await scenario("disabled", reducedCatalog);
   await scenario("logout", async () => {

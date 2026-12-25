@@ -9,7 +9,7 @@ const enabled = frontendModules.map((m) => ({
   api_version: m.apiVersion,
 }));
 const pages = selectPages(frontendModules, enabled).filter(
-  (p) => p.path !== "/" && p.layout !== "standalone",
+  (p) => p.path !== "/" && p.path !== "/requests" && p.layout !== "standalone",
 );
 // Simulates three catalog responses. Never use these identities for real requests.
 export function inSample(

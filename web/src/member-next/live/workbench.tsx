@@ -27,13 +27,15 @@ import {
   getAlliancePAP,
   getPAPRequirement,
 } from "@/modules/attendance/alliance-pap-api";
-import { getShop, getOrders, type Order } from "@/modules/exchange/rewards-api";
+import { getShop, type Order } from "@/modules/exchange/rewards-api";
 import * as welfare from "@/modules/welfare/api";
 import { summary } from "@/modules/wallet/api";
 import { monthlyWallet } from "./wallet-month";
 import { Recent } from "./history";
 import type { MemberNavigation } from "../navigation";
-import { DetailDrawer, Facts, Panel, Segments, Select, StateBlock, Status, type Tone } from "../ui";
+import { memberOrdersFirstPage, useRequestData } from "./requests/data";
+import { caption, mine, phase } from "./requests/model";
+import { DetailDrawer, Facts, Panel, Segments, StateBlock, Status, type Tone } from "../ui";
 import { Loading, Failure, Period, Privacy, Pair } from "./shared";
 import { formatNumber, award, useQueue } from "./queue";
 import { personal, useWalletContext, useLedger } from "./funds";
@@ -298,69 +300,29 @@ function Review({ user, hidden }: { user: string; hidden: boolean }) {
     </Panel>
   );
 }
-function Requests({ user }: { user: string }) {
-  const root = useQuery({
-    queryKey: ["welfare", "home", "context", user],
-    queryFn: ({ signal }) => welfare.context("", signal),
-  });
-  const [chosen, set] = useState("");
-  const corps = root.isSuccess ? root.data.corporations : [];
-  const id = corps.find((c) => c.id === chosen)?.id ?? corps[0]?.id ?? "";
-  const cases = useQuery({
-    queryKey: ["welfare", "cases", user, id, false, "", ""],
-    queryFn: ({ signal }) => welfare.list(id, false, "", "", signal),
-    enabled: !!id,
-    refetchInterval: 30000,
-  });
-  const items = cases.isSuccess
-    ? cases.data.items.filter((i) => i.account_id === user)
-    : [];
+function Requests({ user, nav }: Pick<HomeProps, "user" | "nav">) {
+  const { rows, busy, failures } = useRequestData(user, nav, undefined, true);
+  const items = rows.filter(mine).sort((a,b)=>b.created-a.created).slice(0,8);
   return (
-    <Panel
-      className="lm-inbox"
-      title={msg("我的申请")}
-      actions={
-        <More to={"/welfare?view=mine&corp=" + encodeURIComponent(id)} />
-      }
-    >
-      {corps.length > 1 && (
-        <Select
-          label={msg("军团")}
-          value={id}
-          onValueChange={set}
-          options={corps.map((c) => ({ label: c.name, value: c.id }))}
-        />
-      )}
-      {root.isError ? (
-        <Failure error={root.error} retry={root.refetch} />
-      ) : cases.isError ? (
-        <Failure error={cases.error} retry={cases.refetch} />
-      ) : root.isPending || (id && cases.isPending) ? (
-        <Loading />
-      ) : !items.length ? (
-        <StateBlock state="empty" title={msg("暂无记录")} />
-      ) : (
+    <Panel className="lm-inbox" title={msg("我的申请")} actions={<More to="/requests" />}>
+      {busy ? <Loading /> : (
         <div className="lm-inbox-rows">
+          {failures.map(({path,label,q}) => (
+            <button key={path} type="button" className="mn-link" onClick={()=>void q.refetch()}>
+              {msg("{0}记录暂不可用，未计入列表",label)} · {msg("重试")}
+            </button>
+          ))}
+          {!items.length && !failures.length && <StateBlock state="empty" title={msg("暂无记录")} />}
           {items.map((item) => (
-            <Link
-              to={
-                (["solo", "srp"].includes(item.kind) ? "/losses" : "/welfare") +
-                "?" +
-                new URLSearchParams({ view: "mine", corp: id, case: item.id })
-              }
-              key={item.id}
-              className="lm-brief"
-            >
-              <Mark icon={Gift} tone="iris" />
+            <Link to={"/requests?detail=" + item.key} key={item.key} className="lm-brief">
+              <Mark icon={caption(item).icon} tone={caption(item).tone} />
               <span>
-                <b>{welfare.caseLabel(item)}</b>
-                <small>
-                  {item.detail.character_name} · #{item.id}
-                </small>
+                <b>{caption(item).label}</b>
+                <small>{item.pilot} · #{item.id}</small>
               </span>
               <span>
-                <b>{welfare.states[item.state] || item.state}</b>
-                <small>{stamp(item.created_at)}</small>
+                <b>{phase[item.state][0]}</b>
+                <small>{stamp(new Date(item.created).toISOString())}</small>
               </span>
               <ChevronRight size={16} />
             </Link>
@@ -378,8 +340,7 @@ const states = {
 };
 function Orders({ user, hidden }: { user: string; hidden: boolean }) {
   const q = useQuery({
-    queryKey: ["exchange", "orders", user, false, ""],
-    queryFn: ({ signal }) => getOrders(false, "", signal),
+    ...memberOrdersFirstPage(user),
     refetchInterval: 30000,
   });
   return (
@@ -399,7 +360,7 @@ function Orders({ user, hidden }: { user: string; hidden: boolean }) {
           <Link
             key={r.id}
             className="lm-brief"
-            to={"/exchange?view=orders&order=" + encodeURIComponent(r.id)}
+            to={"/requests?detail=exchange-" + encodeURIComponent(r.id)}
           >
             {r.type_id && r.type_id !== "0" ? (
               <EveImage className="lm-mark" kind="type" id={r.type_id} />
@@ -595,6 +556,7 @@ export default function Workbench(props: HomeProps) {
   const { nav, user, money, resolving } = props;
   const has = (path: string) => nav.byPath.has(path);
   const quick = [
+    "/requests",
     "/contracts",
     "/losses",
     "/exchange",
@@ -614,8 +576,8 @@ export default function Workbench(props: HomeProps) {
         </Panel>
       ) : has("/approvals") ? (
         <Review user={user} hidden={money.hidden} />
-      ) : has("/welfare") ? (
-        <Requests user={user} />
+      ) : has("/requests") ? (
+        <Requests user={user} nav={nav} />
       ) : null}
       {has("/wallet") && <Pocket user={user} money={money} />}
       {!!quick.length && (

@@ -1,0 +1,30 @@
+.ac-compose .ac-welfare-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.ac-compose .ac-welfare-link {
+  justify-self: start;
+  padding-inline: 0;
+}
+.ac-compose .ac-compose-field :is(input, textarea),
+.ac-compose .ac-compose-form [role="alert"] {
+  scroll-margin-block: 20px;
+}
+.ac-compose .welfare-growth-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ac-compose .ac-compose-choices label {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ac-compose .ac-field-title small {
+  text-align: end;
+}
+.ac-compose .ac-conflict {
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,6 @@
 import { Distribution } from "../distribution";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronRight, MapPin, RefreshCw } from "lucide-react";
 import { apiFetch, getData } from "@/lib/http";
 import { msg } from "@/lib/i18n";
@@ -8,7 +8,7 @@ import { EveImage } from "@/components/eve-image";
 import { IconAction } from "@/components/ui/icon-action";
 import { useToast } from "@/components/ui/toast-context";
 import { LossStatus, LossEvidence } from "@/modules/welfare/loss-browser";
-import { Apply } from "@/modules/welfare/page";
+import { Link } from "react-router-dom";
 import * as api from "@/modules/welfare/api";
 import { Button, Select, SearchBox, StateBlock, DetailDrawer } from "../../ui";
 import { DataTable, type Column } from "../../table";
@@ -296,22 +296,16 @@ function Log(props: Scope & { pilot: api.Character; pilots: api.Character[] }) {
 function Evidence({
   corp,
   user,
-  csrf,
-  context,
   pilot,
   id,
   close,
 }: Scope & { pilot: api.Character; id: string; close: () => void }) {
   const [kind, choose] = useState("");
-  const [claim, setClaim] = useState("");
-  const client = useQueryClient();
-  const toast = useToast();
   const q = useQuery({
     queryKey: ["welfare", "losses", user, corp, pilot.id, "detail", id],
     queryFn: ({ signal }) => fetchLoss(corp, pilot.id, "", id, signal),
     enabled: /^[1-9]\d*$/.test(id),
-    refetchInterval: claim ? false : 15000,
-    refetchOnWindowFocus: !claim,
+    refetchInterval: 15000,
   });
   const loss = q.isSuccess
     ? q.data.items.find((l) => matchesLoss(l, corp, pilot.id, id))
@@ -347,23 +341,6 @@ function Evidence({
   });
   const kinds = loss ? eligible(loss) : [];
   const active = kinds.includes(kind) ? kind : kinds[0];
-  if (loss && claim && kinds.includes(claim))
-    return (
-      <Apply
-        initialLoss={loss}
-        corp={corp}
-        csrf={csrf}
-        kind={claim}
-        context={context}
-        close={() => setClaim("")}
-        done={() => {
-          toast.success(msg("补损申请已提交"));
-          close();
-          void client.invalidateQueries({ queryKey: ["welfare"] });
-          void client.invalidateQueries({ queryKey: ["approval"] });
-        }}
-      />
-    );
   return (
     <DetailDrawer
       wide
@@ -378,7 +355,11 @@ function Evidence({
               options={kinds.map((k) => ({ value: k, label: api.kinds[k] }))}
               onValueChange={choose}
             />
-            <Button onClick={() => setClaim(active)}>{msg("申请补损")}</Button>
+            <Button asChild>
+              <Link to={"/requests?" + new URLSearchParams({ new: active, corp, pilot: pilot.id, km: id })}>
+                {msg("申请补损")}
+              </Link>
+            </Button>
           </>
         ) : undefined
       }

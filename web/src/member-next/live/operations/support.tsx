@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpRight,
@@ -61,6 +61,7 @@ function SupportBoard({
 }: Options & { corp: string; root: api.Context }) {
   const { user_id: user, csrf_token: csrf } = session;
   const { params, patch } = useBusinessParams();
+  const navigate = useNavigate();
   const records = params.get("view") === "mine";
   const context = useQuery({
     queryKey: ["welfare", "context", user, corp],
@@ -139,6 +140,16 @@ function SupportBoard({
             corp={corp}
             user={user}
             csrf={csrf}
+            onRequest={(kind, project, character) => {
+              const query = new URLSearchParams({ new: kind, corp });
+              if (project) query.set("project", project);
+              const pilot = character || params.get("pilot");
+              if (pilot) query.set("pilot", pilot);
+              const contract = params.get("contract");
+              if (contract && (kind === "supercarrier" || kind === "titan"))
+                query.set("contract", contract);
+              navigate("/requests?" + query);
+            }}
             memberActions={(group) =>
               group === "loss" ? (
                 <Link

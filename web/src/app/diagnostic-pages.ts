@@ -3,6 +3,7 @@ export const diagnosticPages = new Set([
   "/",
   "/login",
   "/workspace",
+  "/requests",
   "/help",
   "/account",
   "/operations",

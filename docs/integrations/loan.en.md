@@ -2,7 +2,19 @@
 
 Corporation loans follow the [approval center](approval.en.md) source rules. Approval does not add a loan to welfare fulfillment. Reversal retains the audit trail. The processed-by-me filter matches the latest reviewer or reversal actor.
 
-Loan writes preserve the HTTP status, business error code and request ID. An invalid success response is reported as an error. Check the records before resubmitting.
+Loan writes preserve the HTTP status, business error code and request ID. For new borrowing and lending requests, the application center treats a 4xx response with a business code as a definite rejection, except for 408. Timeouts, disconnects, 5xx responses and missing or invalid receipt IDs leave the outcome unknown. Check existing records before resubmitting. A 401 triggers a session check without replaying the write.
+
+## Personal records in the request centre
+
+`GET /api/v1/loan/requests` requires a session and `loan.self`. It lists only the caller's borrowing, contributions they registered and guarantee invitations they received. This scope also applies to administrators and loan officers. Do not preload or poll the old `GET /api/v1/loan/contributions` endpoint in the request centre. That endpoint can automatically verify deposits for non-administrators.
+
+Each page uses one read-only transaction. The combined page size across `cases`, `contributions` and `guarantees` defaults to 100 and accepts `limit` from 1 to 100. Sort order is descending creation time, source and ID. Omit `before` initially, then pass the preceding non-empty `data.next_before` unchanged. An empty string ends pagination. `GET /api/v1/loan/cases/{id}` still authorizes each detail read. An invitation does not grant access to the entire loan.
+
+Listing does not fund deposits, discover contracts, recompute credit or fetch market prices. Amounts use 0.01 ISK units. `available_credit_minor` deducts outstanding responsibility and is null without a current active evaluation. `security_gap_minor` reports the amount still unallocated on an application after counting both effective and pending allocations. It is null outside review, when credit is unavailable or when a legacy pledge lacks an amount. `security_pending` marks pending invitations or collateral reviews and `collateral_pending` marks undelivered items. Approval still rechecks effective coverage.
+
+Each guarantee includes its original `state` and the parent loan’s `case_state`. Show an `invited` guarantee as actionable only while the loan is `submitted` or `awaiting_acceptance`. A rejected loan retains its invitation for possible review reversal. Recheck the parent state after a reversal. For outstanding invitations and accepted or active guarantees, `updated_at` reflects updates to the loan too. Pagination continues to use creation time.
+
+Pass up to 20 repeated `lender_corporation_id` candidates. `lender_corporations` includes only the supplied IDs that pass the caller's `corporation.loan` check. Omitting the candidates yields an empty array. Submission independently rechecks the funding character and corporation permission.
 
 After authorizing access to a case, `GET /api/v1/loan/cases/{id}` may return `borrower_character_name`. The service resolves borrower and guarantor names together. Approval details retain the borrower character ID if the lookup fails.
 

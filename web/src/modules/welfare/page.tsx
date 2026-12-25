@@ -139,7 +139,9 @@ export function Board({
   user,
   csrf,
   memberActions,
+  onRequest,
 }: {
+  onRequest?: (kind: string, project?: string, pilot?: string) => void;
   corp: string;
   user: string;
   csrf: string;
@@ -321,6 +323,7 @@ export function Board({
                     <Button
                       disabled={!kind}
                       onClick={() => {
+                        if (group === "capital" && onRequest) return onRequest(kind);
                         setModal(group === "grant" ? "grant" : "apply");
                       }}
                     >
@@ -345,6 +348,7 @@ export function Board({
                     characters={growthChars}
                     admin={!!c.data?.administrator}
                     apply={(character) => {
+                      if (onRequest) return onRequest("growth", policy.kind, character);
                       setKind(policy.kind);
                       setGrowthCharacter(character);
                       setModal("apply");
@@ -358,7 +362,7 @@ export function Board({
                 {c.data && !growthPolicies.length && <p>{msg("暂无成长项目")}</p>}
               </div>
             )}
-            {group === "activity" && c.data && <ActivityPanel corp={corp} csrf={csrf} policies={c.data.policies} characters={growthChars} administrator={c.data.administrator} done={done} />}
+            {group === "activity" && c.data && <ActivityPanel onRequest={onRequest && ((project) => onRequest("activity", project))} corp={corp} csrf={csrf} policies={c.data.policies} characters={growthChars} administrator={c.data.administrator} done={done} />}
           </section>
         )}
         <section className="welfare-records" aria-labelledby="welfare-records-title">

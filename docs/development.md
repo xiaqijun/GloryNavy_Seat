@@ -50,13 +50,15 @@ Windows 下在 PowerShell 7 设置好测试用的 `TEST_DATABASE_URL` 后，可�
 ```powershell
 $env:SEAT_MEMBER_BROWSER = "1"
 try {
-  go test ./internal/app -run '^TestMemberBrowser$' -count=1 -v -timeout 7m
+  go test ./internal/app -run '^TestMemberBrowser$' -count=1 -v -timeout 12m
 } finally {
   Remove-Item Env:SEAT_MEMBER_BROWSER
 }
 ```
 
 [测试宿主](../internal/app/member_browser_test.go)通过项目的数据库测试工具创建随机 schema，执行实际迁移和登录服务，仅监听回环地址。[浏览器用例](../web/tooling/member-browser.mjs)在临时目录构建 `member.html`，通过同源 HTTP 调用 Go 接口。测试使用合成账号和单据，不启动队列、机器人或真实同步。浏览器退出后由 Go 测试回收临时站点和测试 schema。未开启环境变量时此测试跳过。
+
+默认运行整站。只复测申请中心时，可在同一 PowerShell 进程里额外设置 `$env:SEAT_MEMBER_REQUESTS_ONLY = "1"`，完成后用 `Remove-Item Env:SEAT_MEMBER_REQUESTS_ONLY` 清除。这个子集先通过测试反馈奖励建立余额，然后复测兑换、福利及借贷，仍要求 `SEAT_MEMBER_BROWSER=1` 和隔离数据库。
 
 多个数据库测试同时迁移或回收 schema 时，若测试库出现 SQLSTATE 53200，先串行运行（`go test -p 1`），或在专用测试实例提高 `max_locks_per_transaction`。
 

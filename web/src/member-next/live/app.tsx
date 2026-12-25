@@ -29,6 +29,7 @@ const Approvals = lazy(() =>
     default: module.Workspace,
   })),
 );
+const Requests = lazy(() => import("./requests"));
 const Workbench = lazy(() => import("./workbench"));
 const Wallet = lazy(() => import("./wallet"));
 const Account = lazy(() => import("./account"));
@@ -379,6 +380,8 @@ function Site({ session }: { session: Session }) {
             <Exchange session={session} canReview={allowed} />
           </div>
         );
+      case "system.requests":
+        return <Requests member={{ session, nav, access: rules }} />;
       case "system.home":
         return (
           <Workbench

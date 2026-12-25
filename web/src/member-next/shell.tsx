@@ -424,8 +424,12 @@ export function ServiceDirectory({
   const match = (p: MemberPage) =>
     p.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
   const sections = [
-    ...nav.sections,
-    { id: "more", label: msg("更多"), items: nav.footer },
+    ...nav.sections.map((group) => {
+      const requests = nav.byPath.get("/requests");
+      return group.id === "benefits" && requests && !group.items.some(p=>p.path===requests.path)
+        ? {...group,items:[requests,...group.items]} : group;
+    }),
+    { id: "more", label: msg("更多"), items: nav.sections.some(g=>g.id==="benefits") ? nav.footer : [...nav.top.filter(p=>p.path==="/requests"),...nav.footer] },
   ]
     .map((g) => ({ ...g, items: g.items.filter(match) }))
     .filter((g) => g.items.length);

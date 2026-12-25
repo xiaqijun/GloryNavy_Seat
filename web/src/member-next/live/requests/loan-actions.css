@@ -1,0 +1,139 @@
+.ac-loan-actions:empty {
+  display: none;
+}
+.ac-loan-actions,
+.ac-loan-link,
+.ac-loan-pair,
+.ac-loan-handoff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 12px;
+}
+.ac-loan-actions {
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.ac-loan-actions .ac-security,
+.ac-loan-actions dl {
+  margin: 0;
+}
+.ac-loan-actions .ac-decision {
+  scroll-margin-block: 16px;
+}
+.ac-loan-actions .ac-decision .ac-loan-buttons {
+  margin-top: 12px;
+}
+.ac-loan-actions .ac-required {
+  color: var(--destructive);
+  margin-inline-start: 3px;
+}
+.ac-loan-actions
+  :is(input, select, label, .mn-select, .mn-button, dd, details) {
+  min-width: 0;
+  max-width: 100%;
+}
+.ac-loan-actions .mn-button {
+  height: auto;
+  min-height: var(--hit);
+  white-space: normal;
+}
+.ac-loan-actions summary {
+  cursor: pointer;
+  color: var(--option-ink);
+  font-size: var(--text-small);
+}
+.ac-loan-actions :is(.loan-installment, .ac-loan-handoff) {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin-top: 6px;
+}
+.ac-loan-actions .loan-installment > div,
+.ac-loan-actions .loan-collateral-items > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ac-loan-actions .loan-collateral-items {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 4px;
+}
+.ac-loan-actions .ac-security .mn-segments {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.ac-loan-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.ac-loan-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+.ac-loan-assets {
+  overflow: auto;
+  max-height: min(32dvh, 275px);
+  scrollbar-width: thin;
+}
+.ac-loan-assets > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+  padding-block: 6px;
+}
+.ac-loan-assets > div > label {
+  flex: 1 1 130px;
+  min-width: 0;
+  gap: 8px;
+}
+.ac-loan-assets small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.ac-loan-assets > div > :is(input, .mn-input) {
+  width: 92px;
+  flex: 0 0 92px;
+}
+.ac-loan-assets details {
+  width: 100%;
+}
+.ac-loan-assets .mn-button {
+  margin-block: 4px;
+}
+.ac-loan-actions .ac-contract-note code {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.ac-loan-actions .ac-assets legend {
+  font-size: var(--text-small);
+  color: var(--muted);
+  padding: 0;
+}
+@media (max-width: 540px) {
+  .ac-loan-assets > div > :is(input, .mn-input) {
+    width: 74px;
+    flex-basis: 74px;
+  }
+  .ac-loan-actions .ac-loan-buttons button {
+    white-space: normal;
+    height: auto;
+    min-height: var(--hit);
+    max-width: 100%;
+  }
+  .ac-loan-actions .ac-contract-note button {
+    white-space: normal;
+    height: auto;
+    min-height: var(--hit);
+  }
+}

@@ -1,6 +1,7 @@
 import { msg } from "@/lib/i18n";
 import {
   Activity,
+  ClipboardList,
   BookOpen,
   ChartNoAxesCombined,
   LayoutDashboard,
@@ -12,6 +13,14 @@ export const systemModule: FrontendModule = {
   apiVersion: 1,
   required: true,
   pages: [
+    {
+      id: "system.requests",
+      navigationOrder: 15,
+      path: "/requests",
+      label: msg("申请中心"),
+      icon: ClipboardList,
+      load: () => import("@/member-next/live/requests"),
+    },
     {
       id: "system.help",
       path: "/help",

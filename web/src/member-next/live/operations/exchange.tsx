@@ -1,6 +1,6 @@
 import { FormChoice } from "@/components/ui/form-choice";
 import { useState, type ComponentProps } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Coins, Gift, ReceiptText, ScrollText, Settings2 } from "lucide-react";
 import { msg } from "@/lib/i18n";
@@ -17,7 +17,6 @@ import {
 } from "@/modules/exchange/rewards-api";
 import { maxRewardUnits } from "@/modules/exchange/reward-quantity";
 import {
-  ClaimForm,
   DecisionForm,
   DeliveryInfo,
 } from "@/modules/exchange/rewards-panel";
@@ -106,7 +105,7 @@ export default function Exchange(props: BusinessProps) {
   );
 }
 function Store({ session, shop }: BusinessProps & { shop: Shop }) {
-  const { user_id: user, csrf_token: csrf } = session;
+  const { user_id: user } = session;
   const ctx = useQuery({
     queryKey: ["exchange", "context", user],
     queryFn: ({ signal }) => getContext(signal),
@@ -115,9 +114,7 @@ function Store({ session, shop }: BusinessProps & { shop: Shop }) {
   const [search, filter] = useState("");
   const [category, setCategory] = useState("");
   const [available, toggle] = useState(false);
-  const [quote, select] = useState<{ reward: Reward; shop: Shop } | null>(null);
-  const toast = useToast();
-  const client = useQueryClient();
+  const navigate = useNavigate();
   if (ctx.isError) return <Failure error={ctx.error} retry={ctx.refetch} />;
   if (ctx.isPending) return <Loading />;
   const chars = ctx.data.characters;
@@ -217,7 +214,7 @@ function Store({ session, shop }: BusinessProps & { shop: Shop }) {
                   <Button
                     disabled={!possible || !chars.length}
                     aria-label={msg("兑换 {0}", name)}
-                    onClick={() => select({ reward: r, shop })}
+                    onClick={() => navigate("/requests?new=exchange&reward=" + encodeURIComponent(r.id))}
                   >
                     {!r.stock
                       ? msg("库存不足")
@@ -243,21 +240,6 @@ function Store({ session, shop }: BusinessProps & { shop: Shop }) {
             filter("");
             setCategory("");
             toggle(false);
-          }}
-        />
-      )}
-      {quote && (
-        <ClaimForm
-          showBalance
-          quote={quote}
-          csrf={csrf}
-          characters={chars}
-          close={() => select(null)}
-          done={() => {
-            select(null);
-            toast.success(msg("兑换已提交，等待发放"));
-            void client.invalidateQueries({ queryKey: ["exchange"] });
-            void client.invalidateQueries({ queryKey: ["approval"] });
           }}
         />
       )}

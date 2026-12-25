@@ -1,7 +1,7 @@
 import { Distribution } from "../distribution";
 import { useEffect, useState } from "react";
 import { usePhoneControls } from "../../use-phone-controls";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -14,27 +14,13 @@ import {
   Wallet,
 } from "lucide-react";
 import { Dropdown } from "antd";
-import {
-  AccountCharacterSelect,
-  type AccountCharacterOption,
-} from "@/components/account-character-select";
-import { FormDialog } from "@/components/ui/form-dialog";
-import { useToast } from "@/components/ui/toast-context";
+import type { AccountCharacterOption } from "@/components/account-character-select";
 import { msg, getLocale } from "@/lib/i18n";
 import { getCharacters } from "@/modules/identity";
 import type { Session } from "@/modules/identity/api";
 import * as api from "@/modules/loan/api";
 import { LoanAmount } from "@/modules/loan/amount";
-import { RepaymentFields } from "@/modules/loan/repayment";
-import {
-  initialRepayment,
-  repaymentInput,
-} from "@/modules/loan/repayment-model";
-import {
-  parseSecurityAmount,
-  parseWholeISK,
-  securityMoney,
-} from "@/modules/loan/security-format";
+import { securityMoney } from "@/modules/loan/security-format";
 import {
   ContributionRow,
   GuaranteeInvite,
@@ -45,8 +31,6 @@ import {
   Button,
   Panel,
   StateBlock,
-  TextField,
-  Select,
   Segments,
 } from "../../ui";
 import { useBusinessParams } from "../operations/params";
@@ -73,132 +57,7 @@ function dueDate(item: api.Case) {
   );
   return item.installment_count > 1 ? msg("首期还款时间") + " · " + day : day;
 }
-type Request = "borrow" | "lend";
-function RequestForm({
-  kind,
-  csrf,
-  characters,
-  pool,
-  close,
-  saved,
-}: {
-  kind: Request;
-  csrf: string;
-  characters: AccountCharacterOption[];
-  pool: api.Pool;
-  close: () => void;
-  saved: () => void;
-}) {
-  const borrowing = kind === "borrow";
-  const [amount, setAmount] = useState(""),
-    [person, setPerson] = useState(characters[0]?.id ?? ""),
-    [source, setSource] = useState("personal"),
-    [corp, setCorp] = useState("");
-  const [repayment, setRepayment] = useState(initialRepayment);
-  const minor = borrowing ? parseSecurityAmount(amount) : parseWholeISK(amount);
-  const valid =
-    minor !== null &&
-    characters.some((c) => c.id === person) &&
-    (borrowing ||
-      source === "personal" ||
-      (/^[1-9]\d*$/.test(corp) && Number.isSafeInteger(Number(corp))));
-  const action = useMutation({
-    mutationFn: async () => {
-      if (!valid) return;
-      if (borrowing)
-        await api.createApplication(csrf, {
-          pool_id: Number(pool.id),
-          borrower_character_id: Number(person),
-          principal_minor: minor,
-          ...repaymentInput(repayment),
-        });
-      else
-        await api.createContribution(csrf, {
-          lender_kind: source,
-          source_character_id: Number(person),
-          corporation_id: source === "corporation" ? Number(corp) : 0,
-          amount_minor: minor,
-        });
-    },
-    onSuccess: saved,
-    retry: false,
-  });
-  return (
-    <FormDialog
-      title={borrowing ? msg("申请借款") : msg("出借资金")}
-      size="form"
-      className="loan-form ms-request"
-      busy={action.isPending}
-      close={close}
-      submitLabel={borrowing ? msg("提交申请") : msg("提交出借")}
-      disabled={!valid || action.isPending}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (valid && !action.isPending) action.mutate();
-      }}
-    >
-      <AccountCharacterSelect
-        label={borrowing ? msg("收款角色") : msg("出借角色")}
-        characters={characters}
-        value={person}
-        onChange={setPerson}
-        autoFocus
-      />
-      <TextField
-        label={borrowing ? msg("本金（ISK）") : msg("出借额度（ISK）")}
-        inputMode={borrowing ? "decimal" : "numeric"}
-        required
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
-        error={
-          amount && minor === null
-            ? borrowing
-              ? msg("请输入大于零的金额，最多两位小数")
-              : msg("请输入正整数 ISK")
-            : undefined
-        }
-      />
-      {borrowing ? (
-        <div className="loan-repayment-fields">
-          <RepaymentFields value={repayment} onChange={setRepayment} />
-        </div>
-      ) : (
-        <>
-          <Select
-            label={msg("出借类型")}
-            value={source}
-            options={[
-              { value: "personal", label: msg("个人") },
-              { value: "corporation", label: msg("军团") },
-            ]}
-            onValueChange={setSource}
-          />
-          {source === "corporation" && (
-            <TextField
-              label={msg("出借军团 ID")}
-              inputMode="numeric"
-              required
-              value={corp}
-              onChange={(e) => setCorp(e.target.value)}
-              error={
-                corp &&
-                (!/^[1-9]\d*$/.test(corp) ||
-                  !Number.isSafeInteger(Number(corp)))
-                  ? msg("请输入有效的军团 ID")
-                  : undefined
-              }
-            />
-          )}
-        </>
-      )}
-      {action.isError && (
-        <p role="alert" className="loan-form-message">
-          {action.error.message}
-        </p>
-      )}
-    </FormDialog>
-  );
-}
+
 export default function Lending({
   session,
   path,
@@ -208,8 +67,7 @@ export default function Lending({
 }) {
   const { user_id: user, csrf_token: csrf } = session;
   const client = useQueryClient(),
-    navigate = useNavigate(),
-    toast = useToast();
+    navigate = useNavigate();
   const { params } = useBusinessParams();
   const view = loanView(path, params.get("view"));
   const business = view === "business",
@@ -226,8 +84,7 @@ export default function Lending({
     tall.addEventListener("change", update);
     return () => tall.removeEventListener("change", update);
   }, []);
-  const [form, setForm] = useState<Request>(),
-    [scope, setScope] = useState("mine");
+  const [scope, setScope] = useState("mine");
   const history = useQuery({
     queryKey: ["loan", "evaluations", user],
     queryFn: ({ signal }) => api.evaluations(signal),
@@ -529,7 +386,7 @@ export default function Lending({
                           key: "lend",
                           label: msg("出借资金"),
                           disabled: !open || !chars.length,
-                          onClick: () => setForm("lend"),
+                          onClick: () => navigate("/requests?new=contribution"),
                         },
                         {
                           key: "refresh",
@@ -580,14 +437,14 @@ export default function Lending({
                 <Button
                   variant="outline"
                   disabled={!open || !chars.length}
-                  onClick={() => setForm("lend")}
+                  onClick={() => navigate("/requests?new=contribution")}
                 >
                   {msg("出借资金")}
                 </Button>
               )}
               <Button
                 disabled={!open || !chars.length}
-                onClick={() => setForm("borrow")}
+                onClick={() => navigate("/requests?new=loan")}
               >
                 <Plus size={17} aria-hidden /> {msg("申请借款")}
               </Button>
@@ -634,28 +491,6 @@ export default function Lending({
         <EvaluationHistory />
       ) : (
         <>
-          {form && open && (
-            <RequestForm
-              kind={form}
-              csrf={csrf}
-              characters={chars}
-              pool={pools[0]}
-              close={() => setForm(undefined)}
-              saved={() => {
-                toast.success(
-                  form === "borrow"
-                    ? msg("贷款申请已提交")
-                    : msg("出借额度已提交，请完成入金合同"),
-                );
-                setForm(undefined);
-                setScope("mine");
-                selectLedger(form === "borrow" ? "cases" : "lending");
-                refresh();
-                if (!business) choose("business");
-              }}
-            />
-          )}
-
           <div className="ms-ledger" data-side={business}>
             {summary &&
               (history.isError ? (

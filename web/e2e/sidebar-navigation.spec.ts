@@ -152,7 +152,9 @@ for (const language of ["zh-CN", "en"]) {
         : ["军团事务", "作战训练", "资产服务", "福利兑换", "系统管理"],
     );
     await expect(nav.locator(".navigation-primary > a")).toHaveText(
-      english ? ["Dashboard", "Approval center"] : ["工作台", "审批中心"],
+      english
+        ? ["Dashboard", "Request center", "Approval center"]
+        : ["工作台", "申请中心", "审批中心"],
     );
     await expect(nav.locator(".navigation-footer a")).toHaveText(
       english ? ["Feedback", "User guide"] : ["意见反馈", "使用帮助"],
@@ -262,6 +264,7 @@ for (const language of ["zh-CN", "en"]) {
       await expect(nav.locator('a[href="/approvals"]')).toHaveCount(
         role === "officer" ? 1 : 0,
       );
+      await expect(nav.locator('a[href="/requests"]')).toHaveCount(1);
       await expect(nav.locator("#navigation-corporation a")).toHaveCount(2);
       await expect(nav.locator("#navigation-benefits a")).toHaveCount(2);
     });
@@ -278,7 +281,8 @@ for (const language of ["zh-CN", "en"]) {
     await expect(
       nav.locator('.navigation-footer a[href="/help"]'),
     ).toBeVisible();
-    await expect(nav.locator("a")).toHaveCount(3);
+    await expect(nav.locator("a")).toHaveCount(4);
+    await expect(nav.locator('a[href="/requests"]')).toBeVisible();
     await expect(nav.locator('a[href="/wallet"]')).toBeVisible();
   });
 }

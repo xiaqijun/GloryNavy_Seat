@@ -74,6 +74,7 @@ test("活动福利合同材料保留已加载记录，按游标重试并隔离�
       ],
     },
     "welfare/cases": { items: [], next_cursor: "" },
+    "welfare/requests": { items: [], history: [], batches: [], next_cursor: "" },
   };
 
   const nobody = { id: "0", name: "", category: "character" };
@@ -148,11 +149,29 @@ test("活动福利合同材料保留已加载记录，按游标重试并隔离�
   await page.goto("/member.html#/welfare");
   await page.getByRole("button", { name: "活动福利", exact: true }).click();
   await page.getByRole("button", { name: "申请", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: /舰队摄影赛/ });
+  await expect(page).toHaveURL(/#\/requests\?.*new=activity/);
+  const dialog = page.getByRole("dialog", { name: "活动福利", exact: true });
+  await expect(dialog).toContainText("舰队摄影赛");
   await dialog.getByRole("button", { name: /合同材料/ }).click();
-  const list = dialog.locator(".act-options");
-  const options = list.locator("button");
+  const label = "合同材料（选填）";
+  const field = dialog.getByRole("combobox", { name: label });
+  const chosen = dialog.locator(".mn-select").filter({ hasText: /#\d+/ });
+  const list = page.getByRole("listbox");
+  const options = list.getByRole("option").filter({ hasText: /#\d+/ });
   const more = dialog.getByRole("button", { name: "加载更多", exact: true });
+  const closeList = async (commit: boolean) => {
+    if (hasTouch) {
+      await page
+        .getByRole("dialog", { name: label })
+        .getByRole("button", { name: commit ? "确定" : "取消" })
+        .click();
+    } else if (!commit) {
+      await page.keyboard.press("Escape");
+    }
+    await expect(list).toBeHidden();
+  };
+
+  await field.click();
   await expect(options).toHaveCount(25);
   await expect(options.first()).toContainText("23,456,789 ISK");
   await expect(options.last()).toContainText("#9001");
@@ -168,34 +187,44 @@ test("活动福利合同材料保留已加载记录，按游标重试并隔离�
     .toBeLessThanOrEqual(1);
 
   await options.last().click();
+  await closeList(true);
   await more.click();
   const retry = dialog.getByRole("button", { name: "重试", exact: true });
   await expect(retry).toBeVisible();
+  await expect(chosen).toContainText("#9001");
+  await field.click();
   await expect(options).toHaveCount(25);
-  await expect(options.last()).toHaveAttribute("aria-pressed", "true");
+  await expect(options.last()).toHaveAttribute("aria-selected", "true");
+  await closeList(false);
   expect(requests.at(-1)).toEqual({ pilot: "123", before: "9001", q: "" });
   failNextPage = false;
   await retry.click();
+  await expect(retry).toBeHidden();
+  await expect(more).toBeHidden();
+  await field.click();
   await expect(options).toHaveCount(26);
   await expect(options.last()).toContainText("#9000");
-  await expect(more).toBeHidden();
+  await closeList(false);
   expect(requests.at(-1)).toEqual({ pilot: "123", before: "9001", q: "" });
 
-  const search = dialog.getByRole("textbox", { name: "搜索合同" });
+  const search = dialog.getByRole("searchbox", { name: "搜索合同" });
   await search.fill("9005");
   await search.press("Enter");
+  await field.click();
   await expect(options).toHaveCount(1);
   await expect(options.first()).toContainText("#9005");
   expect(requests.at(-1)).toEqual({ pilot: "123", before: "", q: "9005" });
   await options.first().click();
-  const chosen = dialog.getByRole("button", { name: "移除合同 #9005" });
-  await expect(chosen).toBeVisible();
-  const people = dialog.locator(".act-people");
-  await people.getByText("测试副角色").click();
-  await people.getByText("测试主角色").click();
+  await closeList(true);
+  await expect(chosen).toContainText("#9005");
+  await dialog.getByRole("checkbox", { name: "测试副角色" }).check();
+  await dialog.getByRole("checkbox", { name: "测试主角色" }).uncheck();
   await expect(chosen).toHaveCount(0);
+  await expect(search).toHaveValue("");
+  await field.click();
   await expect(options).toHaveCount(1);
   await expect(options.first()).toContainText("#7000");
-  expect(requests.at(-1)?.pilot).toBe("456");
+  await closeList(false);
+  expect(requests.at(-1)).toEqual({ pilot: "456", before: "", q: "" });
   expect(writes).toEqual([]);
 });

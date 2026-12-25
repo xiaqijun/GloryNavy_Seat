@@ -700,6 +700,65 @@ paths:
         '404': {description: Image absent or case not authorized}
   /api/v1/welfare/context:
     {"get":{"operationId":"welfareContext","summary":"Available corporations, own characters, admin flag and selected corporation policy versions","security":[{"SessionCookie":[]}],"parameters":[{"name":"corporation_id","in":"query","required":false,"schema":{"type":"string","pattern":"^[0-9]+$"}}],"responses":{"200":{"description":"Success; no game payment is performed","content":{"application/json":{"schema":{"type":"object","properties":{"data":{"$ref":"#/components/schemas/WelfareContext"}},"required":["data"]}}}},"400":{"description":"Malformed request or invalid fields"},"401":{"description":"No active site session"},"403":{"description":"CSRF, profile or capability rejected"},"404":{"description":"Object absent, unbound or outside authorized scope"},"409":{"description":"Rule/history incomplete, qualification occupied, version conflict or illegal state transition"},"503":{"description":"Service unavailable"}}}}
+  /api/v1/welfare/requests:
+    get:
+      operationId: welfarePersonalRequests
+      security: [{SessionCookie: []}]
+      summary: Read my welfare and loss applications across corporations
+      description: Requires welfare.self. Excludes administrative grants. Returns up to 50 original cases by descending ID for the current account only. Reading this list never starts delivery. The apply event retains the original description when available. Capital subsidy submissions preserve the description. Reviewers cannot approve their own cases or use reject, information or legacy external actions on them.
+      parameters:
+        - name: summary
+          in: query
+          description: Set to 1 to return only direct cancellation events in history. Can be combined with before. Omit for the full timeline.
+          schema: {type: string, enum: ['1']}
+        - name: before
+          in: query
+          description: Exclusive case ID cursor. Omit on the first page.
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+      responses:
+        '200':
+          description: Member cases with their history and the caller's batch links
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [items, history, batches, next_cursor]
+                    properties:
+                      items: {type: array, maxItems: 50, items: {type: object, description: Personal welfare case.}}
+                      history:
+                        type: array
+                        description: Events for this page in reverse chronological order. In summary mode only cancel events are returned. Only the first identical consecutive delivery check is shown. Manual events and status changes are retained. No audit snapshots or reviewer IDs.
+                        items:
+                          type: object
+                          required: [case_id, action, note, mine, created_at]
+                          properties:
+                            case_id: {type: string}
+                            action: {type: string}
+                            note: {type: string}
+                            mine: {type: boolean}
+                            state: {type: string}
+                            payment_status: {type: string}
+                            created_at: {type: string, format: date-time}
+                      batches:
+                        type: array
+                        description: Personal batch links across all pages on the first response only. One current link per source record or its completed reference. Exhausted failures are excluded. Empty on subsequent pages.
+                        items:
+                          type: object
+                          required: [reference, status, source, id]
+                          properties:
+                            reference: {type: string}
+                            status: {type: string}
+                            source: {type: string}
+                            id: {type: string}
+                      next_cursor: {type: string, description: Pass as before unless the string is empty.}
+        '400': {description: Invalid cursor or summary parameter}
+        '401': {description: No active session}
+        '403': {description: Missing permission}
+        '503': {description: Welfare data unavailable}
   /api/v1/welfare/cases:
     {"get":{"operationId":"welfareCases","summary":"Own records or scoped management list; cursor pagination, 30 rows","security":[{"SessionCookie":[]}],"parameters":[{"name":"corporation_id","in":"query","required":true,"schema":{"type":"string","pattern":"^[0-9]+$"}},{"name":"kind","description":"Exact project kind, or growth/activity to include all matching projects before pagination.","in":"query","required":false,"schema":{"oneOf":[{"type":"string","enum":["srp","alliance","solo","growth_gila","growth_ishtar","growth_loki","growth_absolution","capital","supercarrier","titan","grant","growth","activity"]},{"type":"string","pattern":"^growth_fitting_[1-9][0-9]*$"},{"type":"string","pattern":"^activity_[1-9][0-9]*$"}]}},{"name":"scope","in":"query","required":false,"schema":{"type":"string","enum":["mine","all"]}},{"name":"before","in":"query","required":false,"schema":{"type":"string","pattern":"^[0-9]+$"}}],"responses":{"200":{"description":"Success; no game payment is performed","content":{"application/json":{"schema":{"type":"object","properties":{"data":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/WelfareCase"}},"next_cursor":{"type":"string"}},"required":["items","next_cursor"]}},"required":["data"]}}}},"400":{"description":"Malformed request or invalid fields"},"401":{"description":"No active site session"},"403":{"description":"CSRF, profile or capability rejected"},"404":{"description":"Object absent, unbound or outside authorized scope"},"409":{"description":"Rule/history incomplete, qualification occupied, version conflict or illegal state transition"},"503":{"description":"Service unavailable"}}}}
   /api/v1/welfare/cases/{id}:
@@ -8743,11 +8802,72 @@ paths:
         '401': {description: No active session}
         '404': {description: Corporation is outside the current object scope}
         '503': {description: ESI authorization or upstream data unavailable}
+  /api/v1/loan/requests:
+    get:
+      operationId: loanPersonalRequests
+      security: [{SessionCookie: []}]
+      summary: Read my loans, contributions and guarantee invitations
+      description: Requires loan.self. Always scoped to the authenticated member, including administrators. Read-only snapshot with no automatic deposit matching. The limit applies to the combined results, newest first. IDs are strings and amounts use 0.01 ISK.
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+        - {name: before, in: query, description: Pass the previous non-empty next_before unchanged., schema: {type: string, minLength: 1}}
+        - name: lender_corporation_id
+          in: query
+          description: Optional candidate IDs checked for corporation.loan. Submission rechecks permission.
+          style: form
+          explode: true
+          schema: {type: array, maxItems: 20, items: {type: string, pattern: '^[1-9][0-9]*$'}}
+      responses:
+        '200':
+          description: Personal application snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [cases, contributions, guarantees, available_credit_minor, lender_corporations, next_before]
+                    properties:
+                      cases:
+                        type: array
+                        items:
+                          type: object
+                          description: Original loan case plus the borrower's name and current security status.
+                          properties:
+                            borrower_character_name: {type: string}
+                            updated_at: {type: string, format: date-time}
+                            security_gap_minor: {type: integer, format: int64, nullable: true, description: Unallocated amount after pending commitments. Null if unavailable.}
+                            security_pending: {type: boolean}
+                            collateral_pending: {type: boolean}
+                      contributions: {type: array, items: {type: object, description: Contribution including updated_at and optional source_character_name.}}
+                      guarantees:
+                        type: array
+                        items:
+                          type: object
+                          description: Original invitation with its current parent loan state. Only invited guarantees on submitted or awaiting_acceptance loans are actionable.
+                          required: [state, case_state, created_at, updated_at]
+                          properties:
+                            state: {type: string}
+                            case_state: {type: string}
+                            created_at: {type: string, format: date-time}
+                            updated_at: {type: string, format: date-time}
+                            borrower_character_name: {type: string}
+                            guarantor_character_name: {type: string}
+                      available_credit_minor: {type: integer, format: int64, nullable: true, description: Remaining credit or null without a fresh active assessment.}
+                      lender_corporations: {type: array, items: {type: string}}
+                      next_before: {type: string, description: Opaque cursor or an empty string for the last page.}
+        '400': {description: "Invalid cursor, page size or candidate IDs"}
+        '401': {description: No active session}
+        '403': {description: Missing permission}
+        '503': {description: Lending data unavailable}
   /api/v1/loan/contributions:
     get:
       operationId: loanContributions
       security: [{SessionCookie: []}]
-      summary: List the caller's shared-pool contributions
+      summary: List shared-pool contributions for loan operations
+      description: Non-administrator reads can automatically verify pending contributions. The request centre uses GET /api/v1/loan/requests.
       responses:
         '200': {description: Contributions and states}
         '401': {description: No active session}

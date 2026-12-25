@@ -6,6 +6,16 @@ This applies only to historical batches without a merged settlement reference. W
 
 Batches with a merged reference keep their existing settlement transaction. No migration, renumbering, bulk reset or contract reissue is required. Check the original contracts, permanent claims and old batch states before rollout. Stop old workers before switching versions.
 
+## Personal records in the request centre
+
+`GET /api/v1/welfare/requests` requires a session and `welfare.self`. It lists the caller’s welfare and loss applications across corporations, excluding administrative `grant` records. Administrators and reviewers also see only their own applications. Pages contain up to 50 cases in descending ID order. Omit `before` initially. Pass each non-empty `data.next_cursor` as the next `before` until the cursor is empty.
+
+- `items` contains the current page. `history` contains only those cases’ events, newest first. Each event includes `case_id`, `action`, `note`, `mine` and `created_at`. An `apply` event uses the original submitted description if available, falling back to its own note. Supplements have separate entries. History excludes full audit snapshots, reviewer IDs and idempotency keys.
+- Each page uses one read-only transaction. Events include `state` and `payment_status` when present in the snapshot. Consecutive `delivery_check` events for a case retain the first observation and any change to the case status, payment status, contract ID or contract status. Manual actions and review reversals are always retained. The underlying audit stays intact.
+- The dashboard can send `summary=1` to read only direct withdrawal events (`cancel`) in `history`, distinguishing them from reviewed cancellations. This skips audit snapshots, preserves cases, batch links and pagination, and works with `before`. Omit `summary` for the full timeline. Duplicate or unknown parameters and other summary values return 400.
+- Only the first page supplies `batches` for the caller’s settlement references. Subsequent pages return an empty array. Join welfare and redemption orders on `source` and original `id`. Each original record prefers its active batch, skips exhausted failures and retains a completed reference for history. Group claims by `reference` and read the delivery state from `status`. Reading this endpoint does not start fulfillment.
+- Constructing a capital subsidy case from a purchase contract preserves the submitted `description`. Even administrators cannot approve, reject, request more information on or send their own applications to legacy alliance review (`external`). Applicants can still supplement or withdraw their cases when the state permits.
+
 The administrator list `GET /api/v1/welfare/settlements` resolves distinct batch account IDs in one lookup. Each row's `applicant` contains the account nickname or an empty string when unavailable. The batch detail retains `recipient_names` for contract verification.
 
 ## Purchase evidence display (2026-10-19)

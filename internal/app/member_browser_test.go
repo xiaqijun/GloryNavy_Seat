@@ -36,7 +36,7 @@ func TestMemberBrowser(t *testing.T) {
 		t.Fatal("use a dedicated test database on 127.0.0.1")
 	}
 	f := newCleanupFixture(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 9*time.Minute)
 	defer cancel()
 	adminToken, admin := f.sign(t, 101)
 	memberToken, member := f.sign(t, 202)
@@ -85,9 +85,32 @@ func TestMemberBrowser(t *testing.T) {
  jsonb_build_array(jsonb_build_object('corporation_id','10','corporation_name','Corporation','kind','upwell','id','7001',
  'name','QA 空间站','type_id','35832','solar_system_id','30000142','state','shield_vulnerable','fuel_expires',now()+interval '8 hours',
  'observed_at',now(),'source_character_id','101')) FROM eve_credentials WHERE character_id=101`)
-	f.exec(t, `UPDATE exchange_shop_settings SET isk_per_coin=1000 WHERE singleton`)
+	// Exercise the production policy shapes without importing any accounts,
+	// grant data, contracts or payment records from a live installation.
+	f.exec(t, `INSERT INTO loan_pools(lender_kind,corporation_id,name,state,config,created_by,is_shared)
+	SELECT 'corporation',10,'QA 统一贷款池','open',
+	'{"min_principal_minor":100,"max_principal_minor":9007199254740900,"max_installments":120,"collateral_haircut_bps":7000}', $1, true
+	WHERE NOT EXISTS (SELECT 1 FROM loan_pools WHERE is_shared)`, admin.UserID)
+	f.exec(t, `UPDATE loan_credit_policy SET income_window_days=180, debt_ratio_bps=3000, term_months=6,
+	hard_cap_minor=10000000000, annual_rate_bps=1200, income_weight_bps=7000, borrower_limit_bps=0,
+	min_income_samples=1, insufficient_income_policy='zero', asset_credit_ltv_bps=1000 WHERE singleton`)
+	f.exec(t, `INSERT INTO welfare_policies (corporation_id,kind,config) VALUES
+	(10,'srp','{"enabled":false,"loss_application_days":30,"loss_rate_bps":6000,"loss_daily_cap_minor":20000000000,"loss_weekly_cap_minor":100000000000,"loss_monthly_cap_minor":300000000000}'),
+	(10,'solo','{"enabled":false,"loss_rate_bps":6000,"loss_daily_cap_minor":20000000000}'),
+	(10,'growth_fitting_1','{"enabled":true,"fitting_id":"1","ship_type_id":"22428","skill_plan_id":"1","reward_id":"1","reward_version":"1","effective_at":"2026-09-19T17:37:00.000Z"}'),
+	(10,'growth_fitting_5','{"enabled":true,"fitting_id":"5","ship_type_id":"12005","skill_plan_id":"5","reward_id":"4","reward_version":"1","effective_at":"2026-09-21T02:32:00.000Z"}'),
+	(10,'growth_fitting_6','{"enabled":true,"fitting_id":"6","ship_type_id":"17715","skill_plan_id":"6","reward_id":"3","reward_version":"1","effective_at":"2026-09-21T02:31:00.000Z"}'),
+	(10,'growth_fitting_7','{"enabled":true,"fitting_id":"7","ship_type_id":"29990","skill_plan_id":"7","reward_id":"2","reward_version":"1","effective_at":"2026-09-21T02:29:00.000Z"}'),
+	(10,'activity_1','{"enabled":true,"project_name":"QA 活动 1","rewards":{"coins_minor":0,"items":[],"fittings":[{"fitting_id":"1","quantity":1,"name":"QA Fit 1"}]}}'),
+	(10,'activity_2','{"enabled":true,"project_name":"QA 活动 2","rewards":{"coins_minor":0,"items":[],"fittings":[{"fitting_id":"2","quantity":1,"name":"QA Fit 2"}]}}'),
+	(10,'activity_3','{"enabled":true,"project_name":"QA 活动 3","rewards":{"coins_minor":0,"items":[{"type_id":"34","quantity":1,"name":"QA Ore"}],"fittings":[]}}'),
+	(10,'activity_5','{"enabled":true,"project_name":"QA 活动 5","rewards":{"coins_minor":0,"items":[{"type_id":"34","quantity":1,"name":"QA Ore"}],"fittings":[]}}'),
+	(10,'activity_4','{"enabled":true,"project_name":"QA 活动","claim_limit":1,"rewards":{"coins_minor":200,"items":[],"fittings":[]}}'),
+	(10,'supercarrier','{"enabled":true,"subsidy_rate_bps":1000}'),
+	(10,'titan','{"enabled":true,"subsidy_rate_bps":1000}')`)
+	f.exec(t, `UPDATE exchange_shop_settings SET isk_per_coin=1000000 WHERE singleton`)
 	f.exec(t, `INSERT INTO exchange_rewards(type_id,quantity,isk_value,stock,enabled,name,content)
-	 VALUES(34,1,1000,3,true,'QA 补给','{"fittings":[],"items":[{"type_id":"34","quantity":1}]}')`)
+	 VALUES(34,1,1000000,3,true,'QA 补给','{"fittings":[],"items":[{"type_id":"34","quantity":1}]}')`)
 	f.exec(t, `INSERT INTO eve_contracts(owner_kind,owner_id,contract_id,source_character_id,source_generation,contract_type,status,payload)
  VALUES('character',202,9001,202,1,'item_exchange','outstanding','{"title":"QA 运输物资","price":50000}')`)
 	f.exec(t, `INSERT INTO attendance_events(corporation_id,title,starts_at,created_by,request_key) VALUES

@@ -1,9 +1,17 @@
+import { requestsEnglish } from "./requests-en";
+import { loanEnglish } from "@/member-next/live/requests/loan-en";
+import { welfareEnglish } from "@/member-next/live/requests/welfare-en";
+import { exchangeEnglish } from "@/member-next/live/requests/exchange-en";
 import { publicGuideEnglish } from "./public-guide-en";
 import { guideTopicsEnglish } from "./guide-topics-en";
 import { recruitingTopicsEn } from "./recruiting-topics-en";
 
 // Chinese source text is the stable message key. Keep interpolation placeholders intact.
 export const english: Record<string, string> = {
+  ...requestsEnglish,
+  ...loanEnglish,
+  ...welfareEnglish,
+  ...exchangeEnglish,
   ...guideTopicsEnglish,
   ...recruitingTopicsEn,
   ...publicGuideEnglish,
