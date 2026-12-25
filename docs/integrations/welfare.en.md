@@ -129,7 +129,7 @@ Administrators can combine welfare and exchange entries for one account using an
 
 ## Rechecking the original batch contract
 
-Unreleased. A single-recipient batch pins the verified payee only when all entries are awaiting acceptance. An ID alone, a mismatch or a cancelled contract is insufficient. If the pilot remains bound, the worker uses that pilot's personal contract even after a main change.
+[Released](../history/settlement-recheck-20261225.md). A single-recipient batch pins the verified payee only when all entries are awaiting acceptance. An ID alone, a mismatch or a cancelled contract is insufficient. If the pilot remains bound, the worker uses that pilot's personal contract even after a main change.
 
 After unlinking, the worker can verify the issuer's own synchronized contract only if the batch creator is still a site administrator and owns the issuing pilot. Conflicting ownership, ambiguous contracts, a different ID, an invalid reference or alias, issuance before batch creation, a different acceptor, incorrect amounts or items, or missing completion evidence block settlement. Missing evidence never triggers another payment.
 

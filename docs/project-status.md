@@ -1,6 +1,6 @@
 # 项目状态
 
-合并发放的[原合同复核](integrations/welfare.zh-CN.md#合并发放的原合同复核)已通过本地数据库测试，尚未发布。生产已按原合同补记一批两笔补损，已核对审批历史、交付审计与合同唯一占用。该次数据修复与新版后台发布分开记录。
+2026-12-25 · [合并发放原合同复核](history/settlement-recheck-20261225.md)已发布到后端 `v0.1.0-settlement-recheck-20261225.2`，前端沿用 `v0.1.0-app-center-20261225.1`。已完成的两笔补损仍在审批历史中。现场自动核验见[待办](backlog.md#batch-recheck)。
 
 2026-12-25 · [11.3 申请中心和审批修复已发布](history/application-center-release-20261225.md)。前后端均为 `v0.1.0-app-center-20261225.1`，源提交 `2a78cb4`。九类申请、本人查询、工作台摘要、贷款方向和结算恢复已上线。生产只做只读核对，真实交付见[待办](backlog.md#application-center-112)。
 

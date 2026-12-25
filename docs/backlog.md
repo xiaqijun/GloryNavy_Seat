@@ -1,6 +1,7 @@
 # 待办清单
 
-- 待发布[合并发放原合同复核](integrations/welfare.zh-CN.md#合并发放的原合同复核)。上线后随首笔符合条件的真实合同检查自动闭环，确认仅一次合同占用、每笔一条完成审计、审批历史刷新。缺少证据时保留待核验，不重新发放。
+<a id="batch-recheck"></a>
+- [合并发放原合同复核](history/settlement-recheck-20261225.md)已发布。随首笔符合条件的真实合同核对解绑后的自动结案、合同唯一占用、每笔一条完成审计和审批历史。缺少证据时保留待核验，不重新发放。
 
 <a id="application-center-112"></a>
 **11.3 申请中心真实业务验收（已发布）**　[交互设计与业务入口](ui/application-center.md)基于[11.1 申请流程盘点](plans/application-flows-11-1.zh-CN.md)。已按生产业务参数做隔离联调，现网只读复核不会创建申请或交付。[发布记录](history/application-center-release-20261225.md)包含两个新接口和工作台摘要的匿名校验。以下场景仍需用授权账号和真实业务数据验收。

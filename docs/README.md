@@ -1,5 +1,7 @@
 # 项目文档
 
+[合并发放的原合同复核](history/settlement-recheck-20261225.md)记录后台发布、生产数据核对和回退目标。
+
 [申请中心与审批、结算修复上线](history/application-center-release-20261225.md)记录部署版本、验证结果和回退目标。
 
 [11.3 申请中心业务接入](ui/application-center.md#113-正式业务接入)说明九类申请入口、本人待办、来源权限、合并领取及本地验证方式。
