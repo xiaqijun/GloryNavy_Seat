@@ -1,6 +1,6 @@
 # 项目状态
 
-2026-12-26 · [合并合同核验状态](integrations/welfare.zh-CN.md#merged-contract-check)已在本地细分，尚未发布。使用现有核验任务写入进度，审批和成员页面只读。上线核对见[待办](backlog.md#batch-recheck)。
+2026-12-26 · [合并合同核验状态](integrations/welfare.zh-CN.md#merged-contract-check)已发布至前后端 `v0.1.0-contract-check-20261226.1`。定时复核已将同步正常且未命中的两项更新为「尚未找到合同」，已结案批次保持完成。见[发布记录](history/contract-check-20261226.md)和[待办](backlog.md#batch-recheck)。
 
 2026-12-25 · [合并发放原合同复核](history/settlement-recheck-20261225.md)已发布到后端 `v0.1.0-settlement-recheck-20261225.2`，前端沿用 `v0.1.0-app-center-20261225.1`。已完成的两笔补损仍在审批历史中。现场自动核验见[待办](backlog.md#batch-recheck)。
 

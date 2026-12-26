@@ -1,5 +1,7 @@
 # 项目文档
 
+[合并合同核验状态](history/contract-check-20261226.md)记录四种核验结果的发布、定时复查和回退版本。
+
 [合并发放的原合同复核](history/settlement-recheck-20261225.md)记录后台发布、生产数据核对和回退目标。
 
 [申请中心与审批、结算修复上线](history/application-center-release-20261225.md)记录部署版本、验证结果和回退目标。
