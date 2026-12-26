@@ -17,6 +17,11 @@ for (const delivery_status of ["awaiting_acceptance", "waiting_contract", "contr
     expect(fetcher.mock.calls[2][1].method).toBe("POST");
   });
 }
+it("rejects unsupported merged contract check values", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ data: { batch: { ...batch, delivery_status: "waiting_contract", contract_check: "paid" }, items: [] } })));
+  await expect(detail("14")).rejects.toThrow();
+});
+
 it("rejects unknown delivery statuses", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ data: { batch: { ...batch, delivery_status: "paid_without_verification" }, items: [] } })));
   await expect(detail("14")).rejects.toThrow();

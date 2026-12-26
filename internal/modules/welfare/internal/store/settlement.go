@@ -31,6 +31,7 @@ type SettlementBatch struct {
 	RecipientIDs        json.RawMessage  `json:"recipient_ids"`
 	RecipientNames      json.RawMessage  `json:"recipient_names,omitempty"`
 	DeliveryStatus      string           `json:"delivery_status,omitempty"`
+	ContractCheck       string           `json:"contract_check,omitempty"`
 	ContractID          *int64           `json:"contract_id,omitempty"`
 	ContractRecipientID *int64           `json:"contract_recipient_id,omitempty"`
 	Entries             []SettlementItem `json:"entries,omitempty"`
@@ -60,16 +61,8 @@ const SettlementAwaitingAcceptanceError = "等待接收角色完成合同"
 // Aggregate batches are processed together; only unanimous item evidence is
 // projected as a batch status. Completion remains a separate persisted state.
 func SettlementDeliveryStatus(total int, entries []SettlementItem) string {
-	if total <= 0 || len(entries) != total {
-		return ""
-	}
-	message := entries[0].LastError
-	for _, entry := range entries {
-		if entry.LastError != message {
-			return ""
-		}
-	}
-	return settlementProgressCodes[message]
+	status, _ := SettlementProgress(total, entries)
+	return status
 }
 
 type SettlementSelection struct {
@@ -148,7 +141,7 @@ func ListSettlementBatches(ctx context.Context, db DB, limit int) ([]SettlementB
 		if out[i].Entries == nil {
 			out[i].Entries = []SettlementItem{}
 		}
-		out[i].DeliveryStatus = SettlementDeliveryStatus(out[i].TotalCount, out[i].Entries)
+		out[i].DeliveryStatus, out[i].ContractCheck = SettlementProgress(out[i].TotalCount, out[i].Entries)
 	}
 	return out, nil
 }

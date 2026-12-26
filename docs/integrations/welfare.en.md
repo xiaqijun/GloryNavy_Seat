@@ -1,5 +1,16 @@
 # Corporation welfare
 
+## Merged contract checks
+
+When neither the reference nor its audited aliases match a contract in the recipient’s personal cache, the batch list, detail and member links retain `waiting_contract`. The optional `contract_check` indicates the latest check.
+
+- `not_found` means a full sync under the current grant succeeded after batch creation within the last two hours. No match was found. This does not prove nonpayment or justify issuing another contract.
+- `sync_pending` covers an incomplete first sync, pagination or a rate limit delay.
+- `sync_error` covers a failed sync, a stale snapshot or an error reading sync health.
+- `reauthorize` means the recipient needs to renew EVE access or grant personal contract access.
+
+The issuer’s authorization does not determine this diagnostic. Verified contracts still use the original checks, including `awaiting_acceptance`. Legacy rows gain a diagnostic on the next eligible check. No migration, change to settlement amounts or new payment is required.
+
 ## Recovering legacy item-by-item settlement
 
 This applies only to historical batches without a merged settlement reference. Waiting for a game contract resets consecutive failures. Three consecutive verification failures still exhaust retries. Previously stranded pending items can be checked again, even at the old limit. Interrupted processing becomes reclaimable after five minutes. Only the current batch version may publish the result.

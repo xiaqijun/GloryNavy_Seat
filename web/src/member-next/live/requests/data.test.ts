@@ -10,7 +10,7 @@ import {
   type Loan,
   type Invitation,
 } from "./data";
-import { mine, tasks } from "./model";
+import { mine, tasks, ticketPhase } from "./model";
 
 const now = "2026-12-25T01:00:00Z";
 const base = { id: "152", created_at: now, updated_at: now, version: "2" };
@@ -78,6 +78,24 @@ const snapshot = {
   history: [],
   next_cursor: "",
 };
+it.each([
+  ["sync_pending", "等待合同同步"],
+  ["not_found", "尚未找到合同"],
+  ["reauthorize", "授权已失效"],
+  ["sync_error", "合同同步异常"],
+] as const)("shows the %s check for both merged sources without adding a claim", (contract_check, label) => {
+  const batches = (["welfare", "exchange"] as const).map((source) => ({
+    source, id: order.id, reference: "BATCH", status: "waiting_contract", contract_check,
+  }));
+  const page = { ...snapshot, batches };
+  expect(validBenefits(user)(page)).toBe(true);
+  const rows = project([page], [order], []);
+  expect(rows.map((row) => ticketPhase(row)[0])).toEqual([label, label]);
+  expect(tasks(rows)).toHaveLength(0);
+  expect(ticketPhase({ ...rows[0], state: "closed" })[0]).toBe("已完成");
+  expect(validBenefits(user)({ ...page, batches: [{ ...batches[0], contract_check: "paid" }] })).toBe(false);
+});
+
 describe("personal request projection", () => {
   it("displays ordered packs separately from their total item count", () => {
     const rows = project(

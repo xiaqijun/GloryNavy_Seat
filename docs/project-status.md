@@ -1,5 +1,7 @@
 # 项目状态
 
+2026-12-26 · [合并合同核验状态](integrations/welfare.zh-CN.md#merged-contract-check)已在本地细分，尚未发布。使用现有核验任务写入进度，审批和成员页面只读。上线核对见[待办](backlog.md#batch-recheck)。
+
 2026-12-25 · [合并发放原合同复核](history/settlement-recheck-20261225.md)已发布到后端 `v0.1.0-settlement-recheck-20261225.2`，前端沿用 `v0.1.0-app-center-20261225.1`。已完成的两笔补损仍在审批历史中。现场自动核验见[待办](backlog.md#batch-recheck)。
 
 2026-12-25 · [11.3 申请中心和审批修复已发布](history/application-center-release-20261225.md)。前后端均为 `v0.1.0-app-center-20261225.1`，源提交 `2a78cb4`。九类申请、本人查询、工作台摘要、贷款方向和结算恢复已上线。生产只做只读核对，真实交付见[待办](backlog.md#application-center-112)。

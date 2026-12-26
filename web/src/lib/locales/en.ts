@@ -1713,6 +1713,10 @@ export const english: Record<string, string> = {
   "上限为 0 表示不限制；仅影响之后批准的申请。":
     "A cap of 0 means unlimited. Only future approvals use these settings.",
   等待合同同步: "Waiting for contract sync",
+  尚未找到合同: "No matching contract",
+  合同同步异常: "Contract sync error",
+  "请接收角色在「我的角色」中更新 EVE 授权。": "Ask the recipient to renew EVE access in My Characters.",
+  "请在「我的角色」中更新接收角色的 EVE 授权。": "Renew the recipient’s EVE access in My Characters.",
   "存在多个同编号合同，请核对":
     "Multiple contracts share this reference; review required",
   "合同信息不符，请核对": "Contract details do not match; review required",

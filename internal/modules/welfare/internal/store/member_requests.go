@@ -113,10 +113,11 @@ func MemberEvents(ctx context.Context, db DB, actor string, ids []int64) ([]Memb
 }
 
 type MemberBatch struct {
-	Reference string `json:"reference"`
-	Status    string `json:"status"`
-	Source    string `json:"source"`
-	ID        int64  `json:"id,string"`
+	ContractCheck string `json:"contract_check,omitempty"`
+	Reference     string `json:"reference"`
+	Status        string `json:"status"`
+	Source        string `json:"source"`
+	ID            int64  `json:"id,string"`
 }
 
 // Read the owner's frozen account group only, without the internal settlement
@@ -159,9 +160,9 @@ func MemberBatches(ctx context.Context, db DB, actor string) ([]MemberBatch, err
 		if err = json.Unmarshal(raw, &entries); err != nil {
 			return nil, err
 		}
-		status := SettlementDeliveryStatus(count, entries)
+		status, check := SettlementProgress(count, entries)
 		for _, i := range entries {
-			out = append(out, MemberBatch{Reference: ref, Status: status, Source: i.Source, ID: i.SourceID})
+			out = append(out, MemberBatch{Reference: ref, Status: status, ContractCheck: check, Source: i.Source, ID: i.SourceID})
 		}
 	}
 	return out, rows.Err()

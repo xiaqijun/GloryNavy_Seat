@@ -12,7 +12,7 @@ import { post, isCase } from "@/modules/welfare/api";
 import { detail } from "@/modules/loan/api";
 import { cancelAction } from "../operations/records";
 import { LoanActions } from "./loan-detail";
-import { caption, money, phase, stamp, type Ticket } from "./model";
+import { caption, money, stamp, ticketPhase, type Ticket } from "./model";
 type Props = {
   row: Ticket;
   rows: Ticket[];
@@ -221,7 +221,7 @@ export function Detail(props: Props) {
   const lock = useRef(false);
   const retry = useRef<{ body: string; key: string } | null>(null);
   const toast = useToast();
-  const [stateLabel, tone] = phase[r.state];
+  const [stateLabel, tone] = ticketPhase(r);
   const [steps, stage] = route(r);
   const stop = [
     "withdrawn",
@@ -473,6 +473,12 @@ export function Detail(props: Props) {
             </ol>
           ) : (
             <>
+              {r.state === "payout" && r.contractCheck === "reauthorize" && (
+                <p className="ac-message">
+                  <CircleAlert size={16} />
+                  {msg("请在「我的角色」中更新接收角色的 EVE 授权。")}
+                </p>
+              )}
               {r.state === "blocked" && (
                 <p className="ac-message">
                   <CircleAlert size={16} />

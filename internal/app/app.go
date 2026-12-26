@@ -652,6 +652,7 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 		exchangeService.ClaimDelivery = eve.ClaimDeliveryTx
 		welfareModule.Service.ClaimDelivery = eve.ClaimDeliveryTx
 		welfareModule.Service.PaymentContracts = eveHandler.Contracts.RedemptionContracts
+		welfareModule.Service.PaymentSync = eveHandler.Contracts.PersonalContractSync
 		welfareModule.Service.PaymentBindings = func(ctx context.Context, tx pgx.Tx, ids []int64) (map[int64]string, error) {
 			rows, err := identityService.Bindings(ctx, tx, ids)
 			out := map[int64]string{}

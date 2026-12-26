@@ -3,6 +3,7 @@ import { getData } from "@/lib/http";
 import { msg } from "@/lib/i18n";
 import { caseLabel, isCase, type Case as Welfare } from "@/modules/welfare/api";
 import { capitalAmount } from "@/modules/welfare/capital-api";
+import { isContractCheck, type ContractCheck } from "@/modules/welfare/contract-check";
 import { getOrders, type Order } from "@/modules/exchange/rewards-api";
 import type { Case, Guarantee, Contribution } from "@/modules/loan/api";
 import type { MemberNavigation } from "../../navigation";
@@ -50,6 +51,7 @@ type History = {
   created_at: string;
 };
 type Batch = {
+  contract_check?: ContractCheck;
   id: string;
   source: "exchange" | "welfare";
   reference: string;
@@ -145,6 +147,7 @@ export const validBenefits =
         id(b.id) &&
         (b.source === "welfare" || b.source === "exchange") &&
         typeof b.reference === "string" &&
+        (b.contract_check === undefined || isContractCheck(b.contract_check)) &&
         typeof b.status === "string",
     ) &&
     (v.next_cursor === "" || id(v.next_cursor));
@@ -282,6 +285,7 @@ function benefit(v: Welfare, logs: Entry[], group?: Batch): Ticket {
     pilot: d.character_name || d.character_id || "—",
     reference: v.reference,
     batch: group?.reference,
+    contractCheck: group?.status === "waiting_contract" ? group.contract_check : undefined,
     item:
       d.loss_evidence?.ship_name ||
       items.join(" · ") ||
@@ -322,6 +326,7 @@ function order(v: Order, group?: Batch): Ticket {
     kind: "exchange",
     reference: v.reference,
     batch: group?.reference,
+    contractCheck: group?.status === "waiting_contract" ? group.contract_check : undefined,
     state,
     created,
     updated,

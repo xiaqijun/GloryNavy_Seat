@@ -23,6 +23,7 @@ type Service struct {
 	BattleReports    *BattleReportClient
 	MatchReward      func(json.RawMessage, eve.DeliveryContract) (bool, error)
 	PaymentContracts func(context.Context, pgx.Tx, string, int64, string, time.Time) ([]eve.DeliveryContract, error)
+	PaymentSync      func(context.Context, string, int64, time.Time) (eve.ContractSyncHealth, error)
 	PaymentBindings  func(context.Context, pgx.Tx, []int64) (map[int64]string, error)
 	GrowthCheck      func(context.Context, string, int64, int64, Config) (json.RawMessage, json.RawMessage, error)
 	GuardGrowth      func(context.Context, pgx.Tx, int64, Config, json.RawMessage, json.RawMessage) error

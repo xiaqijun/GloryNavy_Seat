@@ -752,6 +752,7 @@ paths:
                           properties:
                             reference: {type: string}
                             status: {type: string}
+                            contract_check: {type: string, enum: [not_found, sync_pending, sync_error, reauthorize], description: Optional reason for waiting_contract on the recipient's merged batch.}
                             source: {type: string}
                             id: {type: string}
                       next_cursor: {type: string, description: Pass as before unless the string is empty.}
@@ -777,7 +778,16 @@ paths:
     get:
       operationId: listWelfareContractSettlementBatches
       summary: List administrator contract settlement batches
-      description: Each batch includes applicant, the account nickname or an empty string if unavailable. Batch delivery_status may be awaiting_acceptance, waiting_contract, contract_deleted, contract_cancelled, contract_rejected, contract_failed, contract_mismatch or multiple_contracts; omitted for mixed or unclassified evidence. Optional numeric contract_id/contract_recipient_id report the observed game contract, including unaccepted or deleted evidence, and never prove payment. Only completed state and completed_count record settlement. Explicit audited legacy repairs preserve old references as aliases; no renumbering API is exposed.
+      description: >-
+        Each batch includes applicant, the account nickname or an empty string if unavailable.
+        Batch delivery_status may be awaiting_acceptance, waiting_contract, contract_deleted, contract_cancelled,
+        contract_rejected, contract_failed, contract_mismatch or multiple_contracts. Mixed or unclassified evidence omits this field.
+        For waiting_contract, optional contract_check describes the last check against the recipient's personal cache.
+        Values are not_found (no matching contract after a recent complete sync), sync_pending (waiting for sync),
+        sync_error (failed, stale or unavailable sync) and reauthorize (recipient authorization required).
+        Absence of a match never proves nonpayment.
+        Optional numeric contract_id/contract_recipient_id report the observed game contract, including unaccepted or deleted evidence, and never prove payment.
+        Only completed state and completed_count record settlement. Explicit audited legacy repairs preserve old references as aliases. No renumbering API is exposed.
       security: [{SessionCookie: []}]
       responses:
         '200': {description: Batch summaries in newest-first order}
@@ -820,7 +830,7 @@ paths:
     get:
       operationId: getWelfareContractSettlementBatch
       summary: Read one contract settlement batch and its item states
-      description: Uses the same delivery_status and observed numeric contract ID semantics as the list. settlement_reference is the current canonical reference; historical repair aliases are retained server-side. isk_minor remains frozen hundredths; the game payment copy value is floor(isk_minor / 100).
+      description: Uses the same delivery_status, contract_check and observed numeric contract ID semantics as the list. settlement_reference is the current canonical reference. Historical repair aliases are retained server-side. isk_minor remains frozen hundredths. The game payment copy value is floor(isk_minor / 100).
       security: [{SessionCookie: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}

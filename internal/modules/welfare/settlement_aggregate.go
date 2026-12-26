@@ -150,6 +150,11 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 		for _, reference := range references {
 			rows, err := s.PaymentContracts(ctx, nil, b.AccountID, recipient, reference, b.CreatedAt)
 			if err != nil {
+				// A failed cache read invalidates an earlier empty search. Never
+				// clear observed evidence, including a duplicate without an ID.
+				if b.ContractID == nil && (b.StartedAt == nil || b.DeliveryStatus == "waiting_contract") {
+					return true, errors.Join(err, s.recordSettlementProgress(ctx, b, nil, store.SettlementSyncError))
+				}
 				return true, err
 			}
 			for _, c := range rows {
@@ -171,7 +176,10 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 		if retired != nil {
 			return true, s.recordSettlementProgress(ctx, b, retired, settlementDeadMessage(retired.Status))
 		}
-		return true, s.recordSettlementProgress(ctx, b, nil, store.SettlementWaitingContractError)
+		// Only an empty search needs sync diagnostics. A matched contract always
+		// follows the existing verifier, even if synchronization later stalls.
+		progress := s.missingSettlementContract(ctx, b, recipientIDs[0])
+		return true, s.recordSettlementProgress(ctx, b, nil, progress)
 	}
 	if len(contracts) != 1 {
 		return true, s.recordSettlementProgress(ctx, b, nil, store.SettlementMultipleError)

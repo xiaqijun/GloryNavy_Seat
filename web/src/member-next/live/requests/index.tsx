@@ -40,6 +40,7 @@ import {
   mine,
   money,
   phase,
+  ticketPhase,
   stamp,
   tasks,
   type Kind,
@@ -152,7 +153,7 @@ function Actions({
   );
 }
 function Tag({ r }: { r: Ticket }) {
-  const [txt, tone] = phase[r.state];
+  const [txt, tone] = ticketPhase(r);
   return <Status tone={tone}>{txt}</Status>;
 }
 function Center({ session, nav, access }: Member) {
@@ -220,6 +221,7 @@ function Center({ session, nav, access }: Member) {
         r.batch,
         r.reference,
         phase[r.state][0],
+        ticketPhase(r)[0],
         r.amount || "",
         log ? event.title : "",
         log ? event.by : "",

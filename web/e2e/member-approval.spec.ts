@@ -675,6 +675,36 @@ test("settlement details reuse only the matching batch nickname and keep the con
   expect(writes).toEqual([]);
 });
 
+test("merged contract checks distinguish missing evidence from sync and authorization failures", async ({ page, hasTouch }) => {
+  const writes = await mockQueue(page);
+  for (const [contract_check, text] of [
+    ["not_found", "尚未找到合同"],
+    ["sync_pending", "等待合同同步"],
+    ["sync_error", "合同同步异常"],
+    ["reauthorize", "授权已失效"],
+  ]) {
+    const current = { ...batch, state: "pending", contract_check, completed_count: 0, settlement_reference: "BATCH-20261226-000021" };
+    await page.route("**/api/v1/welfare/settlements", route =>
+      route.fulfill({ json: { data: { items: [current] } } }),
+    );
+    await page.route("**/api/v1/welfare/settlements/7", route =>
+      route.fulfill({ json: { data: { batch: current, items: [] } } }),
+    );
+    await page.setViewportSize(hasTouch ? { width: contract_check === "reauthorize" ? 320 : 375, height: 812 } : { width: 1920, height: 1080 });
+    await page.goto("/member.html?lang=zh-CN&test=" + contract_check + "#/approvals?view=fulfillment&batch=7");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator(".approval-status")).toHaveText(text);
+    await expect(dialog.getByRole("progressbar")).toHaveAttribute("value", "0");
+    await expect(dialog).not.toContainText("等待领取合同");
+    if (contract_check === "reauthorize") await expect(dialog).toContainText("更新 EVE 授权");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
+  }
+  expect(writes).toEqual([]);
+});
+
 test("duplicate contracts keep the discrepancy and the related requests without a redundant prompt", async ({ page, hasTouch }, info) => {
   const writes = await mockQueue(page);
   const duplicate = { ...batch, delivery_status: "multiple_contracts", settlement_reference: "BATCH-20261223-000007" };

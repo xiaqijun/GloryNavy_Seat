@@ -35,6 +35,10 @@ func RecordSettlementProgress(ctx context.Context, db DB, id int64, contractID, 
 
 const (
 	SettlementWaitingContractError = "等待合并合同同步"
+	SettlementNotFound             = "尚未找到合同"
+	SettlementSyncPending          = "等待合同同步"
+	SettlementSyncError            = "合同同步异常"
+	SettlementReauthorize          = "接收角色授权已失效"
 	SettlementDeletedError         = "合同已删除"
 	SettlementCancelledError       = "合同已取消"
 	SettlementRejectedError        = "合同已拒绝"
@@ -52,4 +56,29 @@ var settlementProgressCodes = map[string]string{
 	SettlementFailedError:             "contract_failed",
 	SettlementMismatchError:           "contract_mismatch",
 	SettlementMultipleError:           "multiple_contracts",
+}
+
+// Keep delivery_status compatible with strict clients. Mixed evidence and the
+// legacy generic message must not be interpreted as a healthy empty search.
+var settlementChecks = map[string]string{
+	SettlementNotFound:    "not_found",
+	SettlementSyncPending: "sync_pending",
+	SettlementSyncError:   "sync_error",
+	SettlementReauthorize: "reauthorize",
+}
+
+func SettlementProgress(total int, entries []SettlementItem) (status, check string) {
+	if total <= 0 || len(entries) != total {
+		return "", ""
+	}
+	message := entries[0].LastError
+	for _, entry := range entries[1:] {
+		if entry.LastError != message {
+			return "", ""
+		}
+	}
+	if reason := settlementChecks[message]; reason != "" {
+		return "waiting_contract", reason
+	}
+	return settlementProgressCodes[message], ""
 }

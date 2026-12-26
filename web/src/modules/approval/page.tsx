@@ -41,6 +41,7 @@ import { getContext, getQueue, getItem, refreshSource, lossQueueAmount, type Que
 import { capitalAmount } from "@/modules/welfare/capital-api";
 import { settlementContractTitle } from "@/modules/welfare/contract-title";
 import * as settlement from "@/modules/welfare/settlement-api";
+import { contractCheckLabel } from "@/modules/welfare/contract-check";
 import { useToast } from "@/components/ui/toast-context";
 import "./approval.css";
 import "@/components/review-detail.css";
@@ -115,8 +116,11 @@ const settlementProgress: Record<string, string> = {
   contract_mismatch: msg("合同内容不匹配"),
   multiple_contracts: msg("合同重复"),
 };
-const settlementStatusLabel = (batch: settlement.SettlementBatch) =>
-  (batch.state === "completed" ? settlementStates.completed : settlementProgress[batch.delivery_status || ""]) || settlementStates[batch.state] || batch.state;
+const settlementStatusLabel = (batch: settlement.SettlementBatch) => {
+  if (batch.state === "completed") return settlementStates.completed;
+  return contractCheckLabel(batch.delivery_status, batch.contract_check)
+    || settlementProgress[batch.delivery_status || ""] || settlementStates[batch.state] || batch.state;
+};
 const settlementIsProcessed = (batch: settlement.SettlementBatch) =>
   batch.state === "completed" || batch.delivery_status === "awaiting_acceptance";
 function settlementApplicant(batch: settlement.SettlementBatch, items: QueueItem[]) {
@@ -1533,6 +1537,9 @@ function SettlementDetail({
           { id: "contract", icon: ClipboardCheck, label: msg("发放合同"), content: (
             <div className="approval-settlement-detail">
               <div className="rv-line"><strong>{msg("合同状态")}</strong><span className="approval-status">{settlementStatusLabel(batch)}</span></div>
+              {batch.state !== "completed" && batch.delivery_status === "waiting_contract" && batch.contract_check === "reauthorize" && (
+                <p>{msg("请接收角色在「我的角色」中更新 EVE 授权。")}</p>
+              )}
               {batch.contract_id && (batch.state === "completed" || batch.delivery_status === "awaiting_acceptance") && (
                 <div className="rv-line">{msg("游戏合同 ID")}<strong>{String(batch.contract_id)}</strong></div>
               )}

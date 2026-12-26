@@ -360,7 +360,7 @@ func (s *Service) settlementView(ctx context.Context, b store.SettlementBatch) (
 	if err != nil {
 		return SettlementBatchView{}, err
 	}
-	b.DeliveryStatus = store.SettlementDeliveryStatus(b.TotalCount, items)
+	b.DeliveryStatus, b.ContractCheck = store.SettlementProgress(b.TotalCount, items)
 	b, err = s.settlementBatchForRead(ctx, b)
 	return SettlementBatchView{Batch: b, Items: items}, err
 }

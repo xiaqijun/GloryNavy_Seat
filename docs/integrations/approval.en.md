@@ -1,5 +1,7 @@
 # Approval center
 
+The batch list and details use the [merged contract check](welfare.en.md#merged-contract-checks) supplied by welfare. An optional `contract_check` explains `waiting_contract` without changing queue membership. Awaiting acceptance remains in history. Only completed batches count as settled.
+
 ## Lists, details and refresh
 
 - Only `submitted` corporation loans need review. Approved loans appear in history. Funding and repayments stay in lending. A reversed loan can return to review while retaining its history. The processed-by-me filter uses the latest reviewer or reversal actor. The full audit trail remains intact.

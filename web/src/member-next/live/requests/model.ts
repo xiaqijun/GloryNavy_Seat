@@ -1,3 +1,4 @@
+import { contractCheckLabel, type ContractCheck } from "@/modules/welfare/contract-check";
 import {
   Crosshair,
   Gift,
@@ -113,9 +114,20 @@ export type Ticket = Original & {
   created: number;
   updated: number;
   batch?: string;
+  contractCheck?: ContractCheck;
   author?: string;
   hint?: string;
 };
+export function ticketPhase(r: Ticket): readonly [string, Tone] {
+  if (r.state === "payout" && r.batch && r.contractCheck) {
+    const check = r.contractCheck;
+    const label = contractCheckLabel("waiting_contract", check);
+    if (label)
+      return [label, check === "sync_error" || check === "reauthorize" ? "rose" : phase.payout[1]];
+  }
+  return phase[r.state];
+}
+
 export function caption(r: Ticket): Style {
   if (r.source === "guarantee")
     return { label: msg("担保邀请"), icon: UserCheck, tone: "blue" };
