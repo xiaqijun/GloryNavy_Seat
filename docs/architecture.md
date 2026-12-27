@@ -1,5 +1,7 @@
 # 模块架构与扩展边界
 
+[12.2.2 审批一致性](integrations/approval.zh-CN.md)在现有来源接口上按军团传递单据类型限制。索引的列表、分组数量和单笔查询复用对象范围条件。业务动作、有效绑定、交付凭证和审计归来源所有。查询时的接收角色名称不能替代授权使用的角色 ID。
+
 12.2 [重复发放排查](integrations/welfare.zh-CN.md#duplicate-check)由 welfare 生成管理员详情投影。宿主注入 EVE 的 `PersonalPaymentCandidates` 和 exchange 的 `SettlementSources`，按接收角色和来源账号隔离数据。候选不进入审批索引、成员接口、合同占用或后台结案逻辑。
 
 合并发放通过宿主注入的 EVE `PersonalContractSync` 读取接收角色的个人合同同步状态。EVE 复核角色访问范围，仅返回同步分类。福利负责结合实际合同匹配结果记录[核验进度](integrations/welfare.zh-CN.md#merged-contract-check)，审批和成员查询不触发 ESI 或付款。

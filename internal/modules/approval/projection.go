@@ -127,7 +127,13 @@ func scopes(access map[string]reviewqueue.Access) []store.Scope {
 			if a.AccountsByCorporation != nil {
 				accounts = a.AccountsByCorporation[corp.ID]
 			}
-			out = append(out, store.Scope{Source: source, Corporation: corp.ID, Accounts: accounts, RestrictAccounts: a.AccountsByCorporation != nil, Bindings: bindings, RestrictBindings: a.RestrictBindings})
+			kinds, restricted := a.KindsByCorporation[corp.ID]
+			out = append(out, store.Scope{
+				Source: source, Corporation: corp.ID,
+				Accounts: accounts, RestrictAccounts: a.AccountsByCorporation != nil,
+				Bindings: bindings, RestrictBindings: a.RestrictBindings,
+				Kinds: kinds, RestrictKinds: restricted,
+			})
 		}
 	}
 	return out

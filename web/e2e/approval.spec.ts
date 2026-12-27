@@ -313,6 +313,7 @@ async function setup(
       data = structuredClone(
         (loss ? [lossRow] : rows).find((v) => p.endsWith(`/${v.source}/${v.id}`)),
       );
+    else if (p === "/api/v1/welfare/settlements") data = { items: [] };
     else if (p === "/api/v1/welfare/context")
       data = {
         administrator: allowed,

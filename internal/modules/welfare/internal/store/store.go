@@ -88,19 +88,33 @@ func List(ctx context.Context, db DB, corp int64, owner, kind string, before int
 	return out, rows.Err()
 }
 
+const approvalRows = `SELECT ` + cols + `,
+ coalesce((SELECT array_agg(DISTINCT actor_id::text) FROM welfare_audit WHERE case_id=c.id AND ` + approvalHandler + `),'{}'::text[]),
+ ` + approvalHistory + `,` + approvalMoment + `,coalesce(t.action,'')
+ FROM welfare_cases c ` + latestApprovalEvent + ` WHERE c.kind<>'grant'`
+
+func scanApproval(r pgx.Row) (c ApprovalSnapshotRow, err error) {
+	err = r.Scan(&c.ID, &c.AccountID, &c.CorporationID, &c.Kind, &c.State, &c.Version, &c.Detail, &c.Award, &c.Keys, &c.CreatedAt, &c.UpdatedAt, &c.Reference, &c.ProcessedBy, &c.History, &c.OccurredAt, &c.Action)
+	return
+}
+
+func ReadApproval(ctx context.Context, db DB, id int64) (ApprovalSnapshotRow, error) {
+	return scanApproval(db.QueryRow(ctx, approvalRows+" AND c.id=$1", id))
+}
+
 // Snapshot returns the compact source-owned rows used by the approval index.
 // Authorization is deliberately absent here; the approval service applies the
 // actor's corporation scope when reading the central index.
 func Snapshot(ctx context.Context, db DB) ([]ApprovalSnapshotRow, error) {
-	rows, e := db.Query(ctx, "SELECT "+cols+",coalesce((SELECT array_agg(DISTINCT actor_id::text) FROM welfare_audit WHERE case_id=c.id AND action IN ('approve','reject','information','approve_cancel','reject_cancel','complete','release_coins','cancel','void','revert_approval','revert_cancel_review')),'{}'::text[]),coalesce((a.actor_id IS NOT NULL OR c.state IN ('completed','cancelled','rejected','reversed') OR c.detail->>'payment_status'='awaiting_acceptance'),false),CASE WHEN a.actor_id IS NOT NULL OR c.state IN ('completed','cancelled','rejected','reversed') OR c.detail->>'payment_status'='awaiting_acceptance' THEN coalesce(a.audit_at,c.updated_at,c.created_at) ELSE coalesce((SELECT max(created_at) FROM welfare_audit WHERE case_id=c.id AND action IN ('apply','resubmit')),c.created_at) END,coalesce(a.action,'') FROM welfare_cases c LEFT JOIN LATERAL (SELECT actor_id,created_at AS audit_at,action FROM welfare_audit WHERE case_id=c.id AND (action IN ('approve','reject','information','approve_cancel','reject_cancel','complete','release_coins','cancel','void','revert_approval','revert_cancel_review') OR action='delivery_check' AND result->>'state'='completed') ORDER BY created_at DESC,id DESC LIMIT 1) a ON true WHERE c.kind<>'grant' ORDER BY c.id")
+	rows, e := db.Query(ctx, approvalRows+" ORDER BY c.id")
 	if e != nil {
 		return nil, e
 	}
 	defer rows.Close()
 	out := []ApprovalSnapshotRow{}
 	for rows.Next() {
-		var c ApprovalSnapshotRow
-		if e := rows.Scan(&c.ID, &c.AccountID, &c.CorporationID, &c.Kind, &c.State, &c.Version, &c.Detail, &c.Award, &c.Keys, &c.CreatedAt, &c.UpdatedAt, &c.Reference, &c.ProcessedBy, &c.History, &c.OccurredAt, &c.Action); e != nil {
+		c, e := scanApproval(rows)
+		if e != nil {
 			return nil, e
 		}
 		out = append(out, c)

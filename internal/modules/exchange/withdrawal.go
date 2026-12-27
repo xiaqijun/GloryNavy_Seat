@@ -86,7 +86,7 @@ func (s *Service) StartDelivery(ctx context.Context, actor string, id, version i
 	if err = s.startDeliveryTx(ctx, tx, actor, "", id, version); err != nil {
 		return Handoff{}, err
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = s.commitOrder(ctx, tx, id); err != nil {
 		return Handoff{}, err
 	}
 	return s.Handoff(ctx, actor, id)

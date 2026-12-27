@@ -3,10 +3,11 @@ package welfare
 import (
 	"context"
 	"encoding/json"
+	"strconv"
+
 	"github.com/jackc/pgx/v5"
 	"glorynavy.local/seat/internal/modules/welfare/internal/store"
 	"glorynavy.local/seat/internal/platform/reviewqueue"
-	"strconv"
 )
 
 // ApprovalSnapshot is the source-owned compact projection consumed by the
@@ -29,7 +30,7 @@ func (s *Service) ApprovalSnapshot(ctx context.Context) ([]reviewqueue.Item, err
 		// Keep the source contract's empty payment status. The UI already
 		// falls back to state for presentation, while the legacy approval
 		// query exposes an empty status when no payment status exists.
-		status := d.PaymentStatus
+		status := approvalPaymentStatus(c.State, d.PaymentStatus)
 		title := d.Rule.ProjectName
 		if title == "" && d.LossEvidence != nil {
 			title = d.LossEvidence.ShipName
@@ -47,38 +48,63 @@ func (s *Service) ApprovalSnapshot(ctx context.Context) ([]reviewqueue.Item, err
 // path called ApprovalQueue with an ID filter, which still built the complete
 // member scope and counted every queue bucket before returning one row.
 func (s *Service) ApprovalDetail(ctx context.Context, user string, id int64) (reviewqueue.Item, error) {
-	c, err := s.Read(ctx, user, id)
+	row, err := store.ReadApproval(ctx, s.Pool, id)
 	if err != nil {
 		return reviewqueue.Item{}, err
 	}
-	c = s.presentCases(ctx, []Case{c})[0]
+	// Personal case access does not imply authority over this corporation
+	// or type of application in the approval center.
+	// The approval queue grants compensation officers only SRP and solo
+	// losses. Legacy alliance cases still require full welfare management.
+	if cashLoss(row.Kind) {
+		err = s.allowedLoss(ctx, user, row.CorporationID, true)
+	} else {
+		err = s.allowed(ctx, user, row.CorporationID, true)
+	}
+	if err != nil {
+		return reviewqueue.Item{}, err
+	}
+	if err = s.member(ctx, user, row.CorporationID, row.AccountID); err != nil {
+		return reviewqueue.Item{}, err
+	}
+	c := s.presentCases(ctx, []Case{row.Case})[0]
 	var d Detail
 	if err := json.Unmarshal(c.Detail, &d); err != nil {
 		return reviewqueue.Item{}, err
 	}
-	when := c.UpdatedAt
-	if when.IsZero() {
-		when = c.CreatedAt
-	}
-	status := d.PaymentStatus
 	item := reviewqueue.Item{
 		Source: "welfare", ID: c.ID, Version: c.Version, Account: c.AccountID,
 		Corporation: strconv.FormatInt(c.CorporationID, 10), Kind: c.Kind,
-		State: c.State, Status: status, Recipient: d.CharacterName,
+		State: c.State, Status: approvalPaymentStatus(c.State, d.PaymentStatus), Recipient: d.CharacterName,
 		Title: d.Rule.ProjectName, Reference: c.Reference, Amount: c.Award,
-		Unit: "ISK", Time: when, History: c.State == "completed" || c.State == "cancelled" || c.State == "rejected" || c.State == "reversed",
+		Unit: "ISK", Time: row.OccurredAt, History: row.History, Action: row.Action, ProcessedBy: row.ProcessedBy,
 		Payload: rawJSON(c),
 	}
 	if isGrowth(c.Kind) || isActivity(c.Kind) {
 		item.Amount, item.Unit = 0, "reward"
 	}
-	if d.LossEvidence != nil {
-		item.Title = d.LossEvidence.ShipName
-	}
-	if err := s.ApprovalDecorate(ctx, user, &item); err != nil {
-		return reviewqueue.Item{}, err
-	}
+	decorateApproval(user, &item, d)
 	return item, nil
+}
+
+// The original payment evidence remains part of the case. A closed case
+// cannot be waiting for a new contract, even when its legacy detail says so.
+func approvalPaymentStatus(state, status string) string {
+	if status == "waiting_contract" {
+		switch state {
+		case "completed", "cancelled", "rejected", "reversed":
+			return ""
+		}
+	}
+	return status
+}
+
+type approvalSummaryPayload struct {
+	Case
+	EstimatedAward int64 `json:"estimated_award_minor,omitempty"`
+	// Only the decision is required to decorate actions. Notes, people and
+	// payment evidence stay out of the shared index.
+	CancellationDecision string `json:"cancellation_decision,omitempty"`
 }
 
 func approvalSummary(c Case, d Detail) json.RawMessage {
@@ -117,10 +143,11 @@ func approvalSummary(c Case, d Detail) json.RawMessage {
 	if isSuper(c.Kind) && d.Purchase != nil && (c.State == "submitted" || c.State == "information" || c.State == "external") {
 		estimate, _ = capitalAward(c.Kind, d.BaseMinor, d.Rule)
 	}
-	return rawJSON(struct {
-		Case
-		EstimatedAward int64 `json:"estimated_award_minor,omitempty"`
-	}{Case: c, EstimatedAward: estimate})
+	summary := approvalSummaryPayload{Case: c, EstimatedAward: estimate}
+	if d.Cancellation != nil {
+		summary.CancellationDecision = d.Cancellation.Decision
+	}
+	return rawJSON(summary)
 }
 
 // ApprovalDecorate restores only actor-specific presentation and actions
@@ -129,7 +156,7 @@ func (s *Service) ApprovalDecorate(ctx context.Context, user string, item *revie
 	if item == nil {
 		return nil
 	}
-	var c Case
+	var c approvalSummaryPayload
 	if err := json.Unmarshal(item.Payload, &c); err != nil {
 		return err
 	}
@@ -137,11 +164,20 @@ func (s *Service) ApprovalDecorate(ctx context.Context, user string, item *revie
 	if err := json.Unmarshal(c.Detail, &d); err != nil {
 		return err
 	}
+	if d.Cancellation == nil && c.CancellationDecision != "" {
+		d.Cancellation = &Cancellation{Decision: c.CancellationDecision}
+	}
+	decorateApproval(user, item, d)
+	return nil
+}
+
+func decorateApproval(user string, item *reviewqueue.Item, d Detail) {
 	if d.LossEvidence != nil {
 		item.Title = d.LossEvidence.ShipName
 	}
+	item.Actions = []string{}
 	if item.Account != user {
-		switch c.State {
+		switch item.State {
 		case "submitted", "information", "external":
 			item.Actions = []string{"approve", "reject", "information"}
 		case "cancel_requested":
@@ -151,7 +187,7 @@ func (s *Service) ApprovalDecorate(ctx context.Context, user string, item *revie
 			if d.Cancellation != nil && d.Cancellation.Decision == "rejected" {
 				item.Actions = append(item.Actions, "revert_cancel_review")
 			}
-			if coinOnly(d) {
+			if isGrowth(item.Kind) && coinOnly(d) {
 				item.Actions = append(item.Actions, "release_coins")
 			}
 		case "rejected":
@@ -162,7 +198,6 @@ func (s *Service) ApprovalDecorate(ctx context.Context, user string, item *revie
 			}
 		}
 	}
-	return nil
 }
 
 func (s *Service) ApprovalAccess(ctx context.Context, user string) (reviewqueue.Access, error) {
@@ -203,7 +238,14 @@ func (s *Service) ApprovalContextAccess(ctx context.Context, user string) (revie
 	for _, c := range corps {
 		if c.Manage || c.Compensate {
 			out.Allowed = true
-			out.Corporations = append(out.Corporations, reviewqueue.Option{ID: strconv.FormatInt(c.ID, 10), Name: c.Name})
+			id := strconv.FormatInt(c.ID, 10)
+			out.Corporations = append(out.Corporations, reviewqueue.Option{ID: id, Name: c.Name})
+			if !c.Manage {
+				if out.KindsByCorporation == nil {
+					out.KindsByCorporation = make(map[string][]string)
+				}
+				out.KindsByCorporation[id] = []string{"srp", "solo"}
+			}
 		}
 	}
 	return out, nil
@@ -243,6 +285,9 @@ func (s *Service) approvalQueue(ctx context.Context, user string, f reviewqueue.
 			if e != nil {
 				return reviewqueue.Page{}, e
 			}
+		}
+		if !full && !lossOnly {
+			continue
 		}
 		members, e := s.Members(ctx, user, id)
 		if e != nil {
@@ -284,31 +329,7 @@ func (s *Service) approvalQueue(ctx context.Context, user string, f reviewqueue.
 			v.Unit = "reward"
 			v.Amount = 0
 		}
-		if d.LossEvidence != nil {
-			v.Title = d.LossEvidence.ShipName
-		}
-		if c.AccountID != user {
-			switch c.State {
-			case "submitted", "information", "external":
-				v.Actions = []string{"approve", "reject", "information"}
-			case "cancel_requested":
-				v.Actions = []string{"approve_cancel", "reject_cancel"}
-			case "approved", "executing":
-				v.Actions = []string{"revert_approval"}
-				if d.Cancellation != nil && d.Cancellation.Decision == "rejected" {
-					v.Actions = append(v.Actions, "revert_cancel_review")
-				}
-				if coinOnly(d) {
-					v.Actions = append(v.Actions, "release_coins")
-				}
-			case "rejected":
-				v.Actions = []string{"revert_approval"}
-			case "cancelled":
-				if d.Cancellation != nil && d.Cancellation.Decision == "approved" {
-					v.Actions = []string{"revert_cancel_review"}
-				}
-			}
-		}
+		decorateApproval(user, v, d)
 	}
 	return page, nil
 }

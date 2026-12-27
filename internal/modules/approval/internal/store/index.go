@@ -25,6 +25,8 @@ type Scope struct {
 	RestrictAccounts bool      `json:"restrict_accounts,omitempty"`
 	Bindings         []Binding `json:"bindings,omitempty"`
 	RestrictBindings bool      `json:"restrict_bindings,omitempty"`
+	Kinds            []string  `json:"kinds,omitempty"`
+	RestrictKinds    bool      `json:"restrict_kinds,omitempty"`
 }
 
 type Binding struct {
@@ -157,8 +159,11 @@ func bucket(item reviewqueue.Item) string {
 		}
 		return "history"
 	}
-	if item.State == "cancel_requested" {
+	if item.State == "cancel_requested" || item.State == "submitted" || item.State == "external" {
 		return "pending"
+	}
+	if item.State == "reversed" {
+		return "history"
 	}
 	if item.Status == "information" || item.State == "information" {
 		return "information"
@@ -172,9 +177,6 @@ func bucket(item reviewqueue.Item) string {
 	if item.Status == "mismatch" || item.Status == "multiple_contracts" || item.Status == "issuer_unverified" || item.Status == "contract_claimed" || item.Status == "contract_unavailable" || item.Status == "evidence_unavailable" || item.Status == "snapshot_required" {
 		return "exceptions"
 	}
-	if item.State == "submitted" || item.State == "external" {
-		return "pending"
-	}
 	return "fulfillment"
 }
 
@@ -186,11 +188,25 @@ type Result struct {
 	Unavailable []string
 }
 
+// The same predicate gates detail, rows and all badge counts. Recipient IDs
+// are authorization data even when the search label is a character name.
+const authorizedItem = `EXISTS (
+	SELECT 1 FROM jsonb_array_elements($1::jsonb) scope
+	WHERE scope->>'source'=i.source
+	AND (scope->>'all'='true' OR scope->>'corporation'=coalesce(i.corporation_id::text,''))
+	AND (coalesce(scope->>'restrict_accounts','false') <> 'true' OR scope->'accounts' ? i.account_id::text)
+	AND (coalesce(scope->>'restrict_kinds','false') <> 'true' OR scope->'kinds' ? i.kind)
+	AND (coalesce(scope->>'restrict_bindings','false') <> 'true' OR EXISTS (
+		SELECT 1 FROM jsonb_array_elements(coalesce(scope->'bindings','[]'::jsonb)) binding
+		WHERE binding->>'account'=i.account_id::text AND binding->>'recipient'=i.recipient
+	))
+)`
+
 // Get reads one already-projected item without calculating queue counts. It is
 // used by the detail path when a source does not need private enrichment.
 // The scope predicate is the same object/account boundary as List, so the
 // central projection never becomes a second authorization store.
-func (s Index) Get(ctx context.Context, scopes []Scope, actor, source string, id int64) (reviewqueue.Item, error) {
+func (s Index) Get(ctx context.Context, scopes []Scope, _ string, source string, id int64) (reviewqueue.Item, error) {
 	if s.Pool == nil {
 		return reviewqueue.Item{}, ErrUnavailable
 	}
@@ -205,14 +221,7 @@ func (s Index) Get(ctx context.Context, scopes []Scope, actor, source string, id
 	var processedBy, actions []byte
 	err = s.Pool.QueryRow(ctx, `SELECT coalesce(i.source,''),coalesce(i.source_id,0),coalesce(i.source_version,0),coalesce(i.account_id::text,''),coalesce(i.processed_by,'[]'::jsonb),coalesce(i.history,false),coalesce(i.corporation_id::text,''),coalesce(i.kind,''),coalesce(i.state,''),coalesce(i.status,''),coalesce(i.applicant,''),coalesce(i.recipient,''),coalesce(i.title,''),coalesce(i.reference,''),coalesce(i.amount_minor,0),coalesce(i.unit,''),coalesce(i.occurred_at,'epoch'::timestamptz),coalesce(i.payload,'{}'::jsonb),coalesce(i.actions,'[]'::jsonb),coalesce(i.action,'')
 		FROM approval_items i
-		WHERE i.source=$3 AND i.source_id=$4
-		AND EXISTS (SELECT 1 FROM jsonb_array_elements($1::jsonb) scope
-			WHERE scope->>'source'=i.source AND (scope->>'all'='true' OR
-			(scope->>'corporation'=coalesce(i.corporation_id::text,'') AND
-			(coalesce(scope->>'restrict_accounts','false') <> 'true' OR scope->'accounts' ? i.account_id::text) AND
-			(coalesce(scope->>'restrict_bindings','false') <> 'true' OR EXISTS (
-				SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(scope->'bindings')='array' THEN scope->'bindings' ELSE '[]'::jsonb END) binding
-				WHERE binding->>'account'=i.account_id::text AND binding->>'recipient'=i.recipient))))`, scopeJSON, actor, source, id).Scan(
+		WHERE i.source=$2 AND i.source_id=$3 AND `+authorizedItem, scopeJSON, source, id).Scan(
 		&item.Source, &item.ID, &item.Version, &item.Account, &processedBy, &item.History, &item.Corporation, &item.Kind, &item.State, &item.Status, &item.Applicant, &item.Recipient, &item.Title, &item.Reference, &item.Amount, &item.Unit, &item.Time, &item.Payload, &actions, &item.Action,
 	)
 	if err != nil {
@@ -245,12 +254,13 @@ func (s Index) List(ctx context.Context, scopes []Scope, actor string, f reviewq
 		order = "source_id " + direction + ", source " + direction
 	}
 	args := []any{scopeJSON, actor, f.Kind, f.Corporation, f.Account, f.Search, f.Status, f.From, f.Until, f.Mine, f.View}
-	where := `EXISTS (SELECT 1 FROM jsonb_array_elements($1::jsonb) scope
-		WHERE scope->>'source'=i.source AND (scope->>'all'='true' OR (scope->>'corporation'=coalesce(i.corporation_id::text,'') AND (coalesce(scope->>'restrict_accounts','false') <> 'true' OR scope->'accounts' ? i.account_id::text) AND (coalesce(scope->>'restrict_bindings','false') <> 'true' OR EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(scope->'bindings')='array' THEN scope->'bindings' ELSE '[]'::jsonb END) binding WHERE binding->>'account'=i.account_id::text AND binding->>'recipient'=i.recipient)))))
+	where := authorizedItem + `
 		AND ($3='' OR i.kind=$3 OR ($3='growth' AND starts_with(i.kind,'growth_')) OR ($3='activity' AND starts_with(i.kind,'activity_')))
 		AND ($4='' OR i.corporation_id::text=$4)
 		AND ($5='' OR i.account_id::text=$5)
-		AND ($6='' OR strpos(lower(concat(i.source_id,' ',i.reference,' ',i.recipient,' ',i.title)),lower($6))>0)
+		AND ($6='' OR strpos(lower(concat(i.source_id,' ',i.reference,' ',
+			CASE WHEN i.source='exchange' THEN coalesce(i.payload->>'recipient_name',i.recipient) ELSE i.recipient END,
+			' ',i.title)),lower($6))>0)
 		AND ($7='' OR i.state=$7 OR i.status=$7)
 		AND ($8='' OR i.occurred_at >= $8::timestamptz)
 		AND ($9='' OR i.occurred_at < $9::timestamptz)

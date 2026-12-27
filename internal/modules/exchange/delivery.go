@@ -183,6 +183,11 @@ func (s *Service) CheckDelivery(ctx context.Context, id int64) error {
 			return e
 		}
 	}
+	// Do not invalidate the approval cache for every unchanged River poll.
+	// A change in evidence presence can disable a revert even at equal status.
+	if status == "fulfilled" || old.Status != status || (len(previous) == 0) != (len(evidence) == 0) {
+		return s.commitOrder(ctx, tx, id)
+	}
 	return tx.Commit(ctx)
 }
 
@@ -234,6 +239,9 @@ func (s *Service) deliveryReadFailure(ctx context.Context, id int64, cause error
 	e := store.MarkDeliveryUnavailable(ctx, s.Pool, id)
 	if e != nil {
 		return e
+	}
+	if s.AfterOrderChange != nil {
+		s.AfterOrderChange(ctx, id)
 	}
 	return cause
 }

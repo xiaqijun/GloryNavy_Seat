@@ -855,3 +855,123 @@ test("merged payment review redirects a batched source and clears incomplete-che
   await expect(confirm).not.toBeChecked();
   expect(writes).toEqual([]);
 });
+
+test("review parity keeps the workbench category and redirects merged fulfillment before loading a single handoff", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const entry = { id: "1", batch_id: "7", source: "welfare", source_id: "152", state: "pending", attempts: 0, created_at: time, updated_at: time };
+  let singles = 0;
+  page.on("request", req => { if (req.url().endsWith("/approval/items/welfare/152")) singles++; });
+  await page.route("**/api/v1/welfare/settlements", route => route.fulfill({
+    json: { data: { items: [{ ...pendingBatch, entries: [entry] }] } },
+  }));
+  await page.goto("/member.html?lang=zh-CN#/workspace");
+  const desk = page.locator(".lm-review");
+  for (const [label, view] of [["待补充", "information"], ["异常", "exceptions"], ["待发放", "fulfillment"]]) {
+    await desk.getByRole("button", { name: new RegExp("^" + label) }).click();
+    await expect(desk.locator(".lm-review-row").first()).toHaveAttribute("href", new RegExp("view=" + view));
+  }
+  await desk.locator(".lm-review-row").first().click();
+  await expect(page.getByRole("dialog").getByLabel("合同接收角色", { exact: true })).toHaveValue("秋叶");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/view=fulfillment$/);
+  await expect(page.locator('[data-row-key="batch:7"]')).toBeVisible();
+  expect(singles).toBe(0);
+  expect(writes).toEqual([]);
+});
+
+test("review parity excludes unrelated batch summaries from filtered and paginated results and refreshes the batch list", async ({ page }) => {
+  const writes = await mockQueue(page);
+  let reads = 0;
+  await page.route("**/api/v1/welfare/settlements", route => route.fulfill({
+    json: { data: { items: ++reads === 1 ? [pendingBatch] : [] } },
+  }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment");
+  const merged = page.locator('[data-row-key="batch:7"]');
+  await expect(merged).toBeVisible();
+  await page.getByRole("button", { name: "下一页", exact: true }).click();
+  await expect(page).toHaveURL(/cursor=next/);
+  await expect(page.locator('[data-row-key="welfare:153"]')).toBeVisible();
+  await expect(merged).toHaveCount(0);
+  await page.getByRole("button", { name: "返回首页", exact: true }).click();
+  await expect(merged).toBeVisible();
+  await page.getByRole("textbox", { name: "搜索编号或角色" }).fill("153");
+  await page.getByRole("textbox", { name: "搜索编号或角色" }).press("Enter");
+  await expect(page).toHaveURL(/q=153/);
+  await expect(merged).toHaveCount(0);
+  await page.goBack();
+  await expect(merged).toBeVisible();
+  await page.getByRole("button", {name: "筛选", exact: true}).click();
+  await page.locator(".approval-refresh").click();
+  await expect(merged).toHaveCount(0);
+  expect(reads).toBeGreaterThan(1);
+  expect(writes).toEqual([]);
+});
+
+test("review parity hides administrator-only settlement controls from specialists", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const batches: string[] = [];
+  page.on("request", req => { if (req.url().includes("/welfare/settlements")) batches.push(req.url()); });
+  await page.route("**/api/v1/access/me", route => route.fulfill({json:{data:{
+    administrator: false, can_manage: false, can_manage_sync: false, site_roles: [], characters: [],
+  }}}));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment");
+  const item = page.locator('[data-row-key="welfare:152"]');
+  await expect(item).toBeVisible();
+  await expect(item.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("button", {name: "批量结算"})).toHaveCount(0);
+  expect(batches).toEqual([]);
+  expect(writes).toEqual([]);
+});
+
+test("review parity blocks the single handoff until failed settlement checks recover", async ({ page }) => {
+  const writes = await mockQueue(page);
+  let failed = true;
+  let singles = 0;
+  const entry = { id: "1", batch_id: "7", source: "welfare", source_id: "152", state: "pending", attempts: 0, created_at: time, updated_at: time };
+  page.on("request", req => { if (req.url().endsWith("/approval/items/welfare/152")) singles++; });
+  await page.route("**/api/v1/welfare/settlements", route => failed
+    ? route.fulfill({ status: 503, json: { error: { message: "暂不可用" } } })
+    : route.fulfill({ json: { data: { items: [{ ...pendingBatch, entries: [entry] }] } } }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment&source=welfare&id=152");
+  const message = page.getByRole("alert").filter({ hasText: "无法核对当前批次" });
+  await expect(message).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".approval-batch-toolbar")).toHaveCount(0);
+  failed = false;
+  await message.getByRole("button").click();
+  await expect(page.getByRole("dialog").getByLabel("合同接收角色", { exact: true })).toHaveValue("秋叶");
+  expect(singles).toBe(0);
+  expect(writes).toEqual([]);
+});
+
+test("review parity shows a linked batch on its source page or by exact settlement reference", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const entry = { id: "1", batch_id: "7", source: "welfare", source_id: "154", state: "pending", attempts: 0, created_at: time, updated_at: time };
+  await page.route("**/api/v1/welfare/settlements", route => route.fulfill({
+    json: { data: { items: [{ ...pendingBatch, entries: [entry] }] } },
+  }));
+  await page.route("**/api/v1/approval/items?**", route => {
+    const params = new URL(route.request().url()).searchParams;
+    const found = !params.has("q") && params.get("view") === "fulfillment";
+    const second = params.has("cursor");
+    const items = found ? [{ ...row, id: second ? "154" : "152", actions: [], state: "approved", status: "waiting_contract" }] : [];
+    return route.fulfill({ json: { data: {
+      items, counts: { fulfillment: found ? 2 : 0 }, next_cursor: found && !second ? "p2" : "", unavailable: [],
+    } } });
+  });
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment");
+  const merged = page.locator('[data-row-key="batch:7"]');
+  await expect(page.locator('[data-row-key="welfare:152"]')).toBeVisible();
+  await expect(merged).toHaveCount(0);
+  await page.getByRole("button", { name: "下一页", exact: true }).click();
+  await expect(merged).toBeVisible();
+  await expect(page.locator('[data-row-key="welfare:154"]')).toHaveCount(0);
+  const search = page.getByRole("textbox", { name: "搜索编号或角色" });
+  await search.fill("BATCH-20261226");
+  await search.press("Enter");
+  await expect(merged).toHaveCount(0);
+  await search.fill(pendingBatch.settlement_reference);
+  await search.press("Enter");
+  await expect(merged).toBeVisible();
+  expect(writes).toEqual([]);
+});

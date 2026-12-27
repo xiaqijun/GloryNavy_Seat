@@ -1,5 +1,7 @@
 # 项目文档
 
+[12.2.2 审批一致性联调](history/approval-consistency-1222.md)记录生产只读对照、隔离回放、权限差异和剩余验收。
+
 [12.2 合并发放防重](integrations/welfare.zh-CN.md#duplicate-check)说明候选合同范围、管理员核对与单笔交付保护。见[上线与回退记录](history/duplicate-check-20261227.md)。
 
 [合并合同核验状态](history/contract-check-20261226.md)记录四种核验结果的发布、定时复查和回退版本。

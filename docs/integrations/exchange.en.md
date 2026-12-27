@@ -1,5 +1,7 @@
 # Nutshell Coins and unified redemption
 
+Approval search uses recipient names. Access checks require an active account and character ID pair. Order and handling timestamps are distinct. Self-withdrawal does not count as a review. Delivery start and verification changes refresh the approval record. Cancelled orders retain their evidence. See [approval consistency](approval.en.md).
+
 [Merged delivery checks](welfare.en.md#duplicate-check) read frozen amounts and conflict flags scoped to the account and order IDs. Preparation and completion recheck individual delivery evidence under the order lock to protect pending or uncertain contracts.
 
 ## Direct withdrawal before delivery starts (2026-10-19, Goose 103)

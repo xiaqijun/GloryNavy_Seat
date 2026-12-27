@@ -21,7 +21,7 @@ import { getLocale, msg } from "@/lib/i18n";
 import { formatCompactISK } from "@/modules/loan/amount-format";
 import { EveImage } from "@/components/eve-image";
 import { getCharacters } from "@/modules/identity";
-import { approvalLink, type QueueItem } from "@/modules/approval/api";
+import { approvalLink, getContext, type QueueItem } from "@/modules/approval/api";
 import { getPAP } from "@/modules/attendance/pap-api";
 import {
   getAlliancePAP,
@@ -198,7 +198,7 @@ const views = [
   { id: "information", label: msg("待补充") },
   { id: "exceptions", label: msg("异常") },
 ];
-function ReviewSummary({ item, hidden }: { item: QueueItem; hidden: boolean }) {
+function ReviewSummary({ item, hidden, view }: { item: QueueItem; hidden: boolean; view: string }) {
   const detail = item.source === "welfare" ? (item.payload as Partial<welfare.Case>)?.detail : undefined;
   const ship = detail?.ship_type_id || detail?.rewards?.fittings?.[0]?.ship_type_id;
   const type = item.source === "exchange"
@@ -209,7 +209,7 @@ function ReviewSummary({ item, hidden }: { item: QueueItem; hidden: boolean }) {
     : item.source !== "welfare" ? item.title
     : ["capital", "supercarrier", "titan"].includes(item.kind) ? msg("旗舰补贴")
     : welfare.kinds[item.kind] || msg("军团福利");
-  const person = item.applicant || item.recipient || "—";
+  const person = item.applicant?.trim() || "—";
   const subject = item.title !== label ? item.title : "";
   const value = hidden ? mask : award(item);
   const date = stamp(item.time);
@@ -217,7 +217,7 @@ function ReviewSummary({ item, hidden }: { item: QueueItem; hidden: boolean }) {
   return (
     <Link
       className="lm-brief lm-review-row"
-      to={approvalLink(item.source, item.id)}
+      to={approvalLink(item.source, item.id) + (view === "pending" ? "" : "&view=" + view)}
       aria-label={description}
       title={description}
     >
@@ -248,9 +248,15 @@ function Review({ user, hidden }: { user: string; hidden: boolean }) {
   const [view, set] = useState("pending");
   const [previous, setPrevious] = useState<{ user: string; counts: Record<string, number> }>();
   const q = useQueue(user, view, true);
-  const partial = !!q.data?.unavailable.length;
+  // The shell owns the access query. Follow its partial results without a second poll.
+  const context = useQuery({
+    queryKey: ["approval", "context", user],
+    queryFn: ({ signal }) => getContext(signal),
+    enabled: false,
+  });
+  const partial = !!context.data?.unavailable.length || !!q.data?.unavailable.length;
   // Counts cover every tab. Never carry rows, errors or another account's counts across views.
-  const counts = q.isSuccess && !partial ? q.data.counts
+  const counts = partial ? undefined : q.isSuccess ? q.data.counts
     : q.isPending && previous?.user === user ? previous.counts : undefined;
   return (
     <Panel
@@ -271,7 +277,10 @@ function Review({ user, hidden }: { user: string; hidden: boolean }) {
         {partial && (
           <div role="alert" className="lm-notice">
             {msg("部分审批来源暂不可用")}{" "}
-            <Button variant="link" className="mn-link" onClick={() => void q.refetch()}>
+            <Button variant="link" className="mn-link" onClick={() => {
+              if (context.data?.unavailable.length) void context.refetch();
+              void q.refetch();
+            }}>
               {msg("重试")}
             </Button>
           </div>
@@ -291,6 +300,7 @@ function Review({ user, hidden }: { user: string; hidden: boolean }) {
               <ReviewSummary
                 key={item.source + ":" + item.id}
                 item={item}
+                view={view}
                 hidden={hidden}
               />
             ))}

@@ -1,5 +1,13 @@
 # Approval center
 
+## 12.2.2 Approval consistency
+
+- Identify a request by source and ID. Lists, counts and detail reads respect the current account, corporation, membership and case kind. A compensation-only grant allows only corporation and PvP loss cases for that corporation. Other corporations retain their own scopes. A personal request alone grants no management access.
+- Badges count matching source requests. A batch can represent multiple requests in one row. An approved welfare request awaiting delivery may also have a review history. Reversal changes the active queue without erasing the audit trail.
+- Redemption search uses the recipient's character name. Authorization still checks the account and recipient ID. Order creation and the latest processing action use separate timestamps. Closed requests no longer match an obsolete waiting-contract status. Delivery evidence is retained.
+- The personal history filter uses manual processing events for welfare and redemption, and the latest review or reversal for corporation loans. Withdrawing one's own request does not count as a review. Automatic checks remain in the timeline.
+- Startup and account rollout rules still apply. Current queue, history, processing attribution and actions are evaluated separately. The source modules authorize and perform all writes.
+
 Administrators review [possible duplicate payments](welfare.en.md#duplicate-check) in the merged contract detail. Candidates stay out of the approval index. Copying rechecks the welfare source and requires another review if the evidence changes.
 
 The batch list and details use the [merged contract check](welfare.en.md#merged-contract-checks) supplied by welfare. An optional `contract_check` explains `waiting_contract` without changing queue membership. Awaiting acceptance remains in history. Only completed batches count as settled.

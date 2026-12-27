@@ -35,6 +35,10 @@ export function FulfillmentSummary({
   const paying = ["approved", "executing", "cancel_requested"].includes(
     v.state,
   );
+  // An old contract can outlive its original workflow. Keep that evidence
+  // visible without turning a closed or reverted case back into a payment.
+  const settled = v.state === "completed" &&
+    (d.payment_status === "finished" || d.payment_status === "coins_credited");
   const growth = v.kind.startsWith("growth_") || v.kind.startsWith("activity_");
   const coinsOnly =
     growth &&
@@ -57,27 +61,27 @@ export function FulfillmentSummary({
           <p>{msg("取消审核期间继续核对发放合同。")}</p>
         </section>
       )}
-      {(paying || d.delivery || d.payment_status === "coins_credited") && (
+      {(paying || d.delivery || settled) && (
         <section className="welfare-loss-contract">
           <h3>{msg(coinsOnly ? "果壳币" : "合同信息")}</h3>
           {d.delivery ? (
             <DeliverySummary
               contract={d.delivery.contract}
               recipient={d.character_name}
-              historical={d.payment_status === "contract_unavailable"}
+              historical={d.payment_status === "contract_unavailable" || (!paying && !settled)}
               isk={!growth || !!d.rewards?.isk_minor}
             />
           ) : canCreate && manage && user !== v.account_id ? (
             <ContractHandoff item={v} />
           ) : null}
-          <p role="status" aria-atomic="true">
+          {(paying || settled) && <p role="status" aria-atomic="true">
             {duplicate ? msg("合同重复") : msg(
               labels[
                 d.payment_status ||
                   (coinsOnly ? "coins_review_required" : "waiting_contract")
               ] || "等待核对",
             )}
-          </p>
+          </p>}
           {canCreate && !duplicate && manage && user !== v.account_id && (
             <p>{msg("将结算 ID 原样填入游戏合同描述。")}</p>
           )}

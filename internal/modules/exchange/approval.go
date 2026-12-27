@@ -40,7 +40,7 @@ func (s *Service) approvalItems(ctx context.Context, id int64) ([]reviewqueue.It
 		if when.IsZero() {
 			when = r.CreatedAt.Time
 		}
-		order := RewardOrder{ID: r.ID, Version: r.Version, TypeID: r.TypeID, Name: r.RewardName, Quantity: r.Quantity, Units: r.Units, RecipientID: r.RecipientID, RecipientName: r.RecipientName, CoinsMinor: r.CoinsMinor, Rate: r.IskPerCoin, Value: r.IskValue, State: r.State, Note: r.Note, CreatedAt: when, Reference: r.SettlementReference}
+		order := RewardOrder{ID: r.ID, Version: r.Version, TypeID: r.TypeID, Name: r.RewardName, Quantity: r.Quantity, Units: r.Units, RecipientID: r.RecipientID, RecipientName: r.RecipientName, CoinsMinor: r.CoinsMinor, Rate: r.IskPerCoin, Value: r.IskValue, State: r.State, Note: r.Note, CreatedAt: r.CreatedAt.Time, Reference: r.SettlementReference}
 		if len(r.RewardContent) > 0 {
 			var content PhysicalReward
 			if json.Unmarshal(r.RewardContent, &content) == nil {
@@ -50,14 +50,27 @@ func (s *Service) approvalItems(ctx context.Context, id int64) ([]reviewqueue.It
 				order.Content = &content
 			}
 		}
-		payload, _ := json.Marshal(order)
-		status := r.DeliveryStatus
-		if status == "" {
-			status = "waiting_contract"
+		// The compact index omits the contract evidence. Only a confirmed
+		// empty array can authorize the revert action in a list summary.
+		order.Delivery = store.Delivery{Started: r.DeliveryStarted, Status: r.DeliveryStatus}
+		if r.EmptyEvidence {
+			order.Delivery.Evidence = json.RawMessage("[]")
 		}
+		payload, _ := json.Marshal(order)
+		status := redemptionApprovalStatus(r.State, r.DeliveryStatus)
 		out = append(out, reviewqueue.Item{Source: "exchange", ID: r.ID, Version: r.Version, Account: r.AccountID.String(), ProcessedBy: r.ProcessedBy, History: r.History, Action: r.Action, Kind: "exchange", State: r.State, Status: status, Recipient: strconv.FormatInt(r.RecipientID, 10), Title: r.RewardName, Reference: r.SettlementReference, Amount: r.CoinsMinor, Unit: "coin", Time: when, Payload: payload})
 	}
 	return out, nil
+}
+
+func redemptionApprovalStatus(state, delivery string) string {
+	if state == "cancelled" {
+		return state
+	}
+	if delivery == "" {
+		return "waiting_contract"
+	}
+	return delivery
 }
 
 // ApprovalDetail performs the exchange-specific single-record read used by
@@ -71,10 +84,19 @@ func (s *Service) ApprovalDetail(ctx context.Context, user string, id int64) (re
 		}
 		return reviewqueue.Item{}, pgx.ErrNoRows
 	}
-	r, err := store.New(s.Pool).Redemption(ctx, id)
+	if id <= 0 {
+		return reviewqueue.Item{}, pgx.ErrNoRows
+	}
+	// Match the list's latest processing event. A claim or request for
+	// cancellation belongs in the timeline, not in the reviewer's action.
+	rows, err := store.SnapshotRows(ctx, s.Pool, id)
 	if err != nil {
 		return reviewqueue.Item{}, err
 	}
+	if len(rows) != 1 {
+		return reviewqueue.Item{}, pgx.ErrNoRows
+	}
+	r := rows[0]
 	visible := false
 	for _, binding := range a.Bindings {
 		if binding.Account == r.AccountID.String() && binding.Recipient == strconv.FormatInt(r.RecipientID, 10) {
@@ -108,25 +130,15 @@ func (s *Service) ApprovalDetail(ctx context.Context, user string, id int64) (re
 	}
 	order := RewardOrder{Reference: r.SettlementReference, Delivery: delivery, Content: &content, ID: r.ID, Version: r.Version, TypeID: r.TypeID, Name: name, Quantity: r.Quantity, Units: r.Units, RecipientID: r.RecipientID, RecipientName: r.RecipientName, CoinsMinor: r.CoinsMinor, Rate: r.IskPerCoin, Value: r.IskValue, State: r.State, Note: r.Note, CreatedAt: r.CreatedAt.Time}
 	payload, _ := json.Marshal(order)
-	var action string
 	if len(history) > 0 {
-		var latest struct {
-			Action string `json:"action"`
-		}
-		if json.Unmarshal(history[len(history)-1], &latest) == nil {
-			action = latest.Action
-		}
 		var raw map[string]json.RawMessage
 		if json.Unmarshal(payload, &raw) == nil {
 			raw["history"], _ = json.Marshal(history)
 			payload, _ = json.Marshal(raw)
 		}
 	}
-	status := delivery.Status
-	if status == "" {
-		status = "waiting_contract"
-	}
-	item := reviewqueue.Item{Source: "exchange", ID: r.ID, Version: r.Version, Account: r.AccountID.String(), Kind: "exchange", State: r.State, Status: status, Recipient: r.RecipientName, Title: name, Reference: r.SettlementReference, Amount: r.CoinsMinor, Unit: "coin", Time: r.CreatedAt.Time, Action: action, History: r.State == "fulfilled" || r.State == "cancelled" || status == "awaiting_acceptance", Payload: payload}
+	status := redemptionApprovalStatus(r.State, delivery.Status)
+	item := reviewqueue.Item{Source: "exchange", ID: r.ID, Version: r.Version, Account: r.AccountID.String(), Kind: "exchange", State: r.State, Status: status, Recipient: r.RecipientName, Title: name, Reference: r.SettlementReference, Amount: r.CoinsMinor, Unit: "coin", Time: r.OccurredAt, Action: r.Action, History: r.History, Payload: payload}
 	if err := s.ApprovalDecorate(ctx, user, &item); err != nil {
 		return reviewqueue.Item{}, err
 	}
@@ -145,12 +157,20 @@ func (s *Service) ApprovalDecorate(_ context.Context, user string, item *reviewq
 	// hook actor-specific: resolving SDE names here would turn every indexed
 	// list row back into a source fan-out and make optional presentation data
 	// capable of delaying the approval page.
+	decorateRedemptionApproval(item, user, order)
+	return nil
+}
+
+func decorateRedemptionApproval(item *reviewqueue.Item, user string, order RewardOrder) {
+	// The persisted recipient is the binding key. Only replace it with the
+	// frozen display name after checking the account/character scope.
+	item.Recipient = order.RecipientName
+	item.Actions = []string{}
 	if item.Account != user && item.State == "cancel_requested" {
 		item.Actions = []string{"cancelled", "pending"}
-	} else if item.Account != user && item.State == "pending" && item.Action == "pending" {
+	} else if item.Account != user && item.State == "pending" && item.Action == "pending" && withdrawable(order.Delivery) {
 		item.Actions = []string{"revert_cancel_review"}
 	}
-	return nil
 }
 
 func (s *Service) ApprovalAccess(ctx context.Context, user string) (reviewqueue.Access, error) {
@@ -243,11 +263,7 @@ func (s *Service) approvalQueue(ctx context.Context, user string, f reviewqueue.
 			payload["history"], _ = json.Marshal(history)
 			v.Payload, _ = json.Marshal(payload)
 		}
-		if v.Account != user && v.State == "cancel_requested" {
-			v.Actions = []string{"cancelled", "pending"}
-		} else if v.Account != user && v.State == "pending" && v.Action == "pending" {
-			v.Actions = []string{"revert_cancel_review"}
-		}
+		decorateRedemptionApproval(v, user, order)
 	}
 	return page, nil
 }

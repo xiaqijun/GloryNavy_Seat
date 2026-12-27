@@ -1,5 +1,7 @@
 # 新增模块开发约定
 
+审批来源在 `reviewqueue.Access.KindsByCorporation` 中按军团声明额外的单据类型限制。未列出的军团沿用其他授权条件，显式空列表不匹配任何类型。授权范围不序列化到浏览器。接入时同时验证源查询、共享索引和详情的成员、军团、类型及操作边界，见[审批一致性](integrations/approval.zh-CN.md)。
+
 合并发放的[防重检查](integrations/welfare.zh-CN.md#duplicate-check)仅由管理员详情调用。新增来源应经宿主注入按账号和单据 ID 批量查询的只读接口，返回冻结金额、申请时间及发放冲突标记。来源模块自行在准备和结案事务中复查交付证据，不能仅依赖页面警告。
 
 合并发放的同步诊断由宿主将 EVE `PersonalContractSync` 注入福利 `PaymentSync`。只用于解释空匹配，不得用同步时间或授权状态代替合同证据。对外字段见[福利指南](integrations/welfare.zh-CN.md#merged-contract-check)。

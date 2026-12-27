@@ -1,5 +1,7 @@
 # Corporation welfare
 
+Approval access is corporation-specific. Compensation-only officers handle `srp` and `solo` cases. Direct grants are excluded. Details require current management and membership checks. Cancellation and reversal retain the original audit. Closed cases do not match obsolete waiting-contract filters. See [approval consistency](approval.en.md).
+
 <a id="duplicate-check"></a>
 ## 12.2 Duplicate checks for merged deliveries
 

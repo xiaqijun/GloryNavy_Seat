@@ -417,7 +417,7 @@ function Site({ session }: { session: Session }) {
     }
   }
   const counts =
-    allowed && queue.isSuccess && queue.data.unavailable.length === 0
+    allowed && !approval.data.unavailable.length && queue.isSuccess && queue.data.unavailable.length === 0
       ? queue.data.counts
       : undefined;
   return (

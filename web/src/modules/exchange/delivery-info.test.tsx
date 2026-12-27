@@ -19,6 +19,20 @@ function renderDelivery(contracts: unknown) {
   );
 }
 
+it("never announces a cancelled redemption as waiting for delivery", () => {
+  const order = {
+    id: "8", state: "cancelled", reference: "EX-8",
+    delivery: { status: "waiting_contract", contracts: [{ id: "981" }] },
+  } as Order;
+  const html = renderToStaticMarkup(
+    <ToastProvider>
+      <DeliveryInfo order={order} copyReference={false} />
+    </ToastProvider>,
+  );
+  expect(html).toContain("#981");
+  expect(html).not.toContain("等待交付合同");
+});
+
 describe("exchange delivery in the approval queue", () => {
   it.each([null, undefined, []])("keeps the reference and status without contracts (%j)", contracts => {
     const html = renderDelivery(contracts);

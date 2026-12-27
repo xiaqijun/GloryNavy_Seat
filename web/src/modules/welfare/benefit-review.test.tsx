@@ -29,6 +29,31 @@ function render(item: Case, user = "reviewer") {
   );
 }
 
+it.each(["completed", "cancelled", "rejected", "submitted"])(
+  "preserves contract evidence without prompting payment after transitioning to %s",
+  state => {
+    const item: Case = { ...sample, state, detail: {
+      ...sample.detail,
+      payment_status: "waiting_contract",
+      delivery: {
+        confirmed_at: sample.created_at, confirmed_by: "operator",
+        contract: {
+          id: "728", issued: sample.created_at, checked_at: sample.created_at,
+          owner_kind: "character", owner_id: "20", type: "item_exchange",
+          status: "cancelled", title: sample.reference ?? "", completed: "",
+          issuer_id: "10", issuer_corporation_id: "1", for_corporation: false,
+          assignee_id: "20", acceptor_id: "0", price: "0", reward: "0",
+          items_ready: true, content_token: "", items: [],
+        },
+      },
+    } };
+    const html = renderToStaticMarkup(<FulfillmentSummary item={item} user="operator" manage />);
+    expect(html).toContain("合同 #728");
+    expect(html).not.toContain("等待合同同步");
+    expect(html).not.toContain("复制");
+  },
+);
+
 describe("welfare review tabs", () => {
   it("keeps currency in the summary and shows each item once when the list is the only tab", () => {
     const html = render({ ...sample, detail: {

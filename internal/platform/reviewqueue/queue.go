@@ -68,8 +68,10 @@ type Access struct {
 	Corporations          []Option            `json:"corporations"`
 	Accounts              []string            `json:"-"`
 	AccountsByCorporation map[string][]string `json:"-"`
-	Bindings              []Binding           `json:"-"`
-	RestrictBindings      bool                `json:"-"`
+	// Only listed corporations have a kind restriction. An explicit empty list denies all kinds.
+	KindsByCorporation map[string][]string `json:"-"`
+	Bindings           []Binding           `json:"-"`
+	RestrictBindings   bool                `json:"-"`
 }
 
 // Capabilities describes the operations and list filters a source can expose
@@ -110,11 +112,11 @@ type Source struct {
 	// QueryAuthorized receives the access result already collected by the
 	// approval aggregator. Sources may use it to avoid repeating the same
 	// permission and scope reads before building their projection.
-	QueryAuthorized  func(context.Context, string, Filter, Position, int, Access) (Page, error)
+	QueryAuthorized func(context.Context, string, Filter, Position, int, Access) (Page, error)
 	// Detail is an optional source-owned single-record read. It avoids routing
 	// a detail request through the source's full queue query while keeping
 	// object authorization and presentation in the owning module.
-	Detail         func(context.Context, string, int64) (Item, error)
+	Detail           func(context.Context, string, int64) (Item, error)
 	People           func(context.Context, string) ([]string, error)
 	PeopleAuthorized func(context.Context, string, Access) ([]string, error)
 	// Snapshot returns the source-owned list projection for the central approval
