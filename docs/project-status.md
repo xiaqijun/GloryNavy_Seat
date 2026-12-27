@@ -1,6 +1,6 @@
 # 项目状态
 
-2026-12-27 · [12.2.2 审批一致性](history/approval-consistency-1222.md)已在本地修复并按生产审批配置做隔离联调，尚未发布。补损专员的授权范围、兑换检索、已关闭单据、贷款详情与工作台分类已纳入验证。见[待办](backlog.md#batch-recheck)。
+2026-12-27 · [12.2.2 审批一致性](history/approval-consistency-1222.md)前后端已发布。福利、兑换、军团贷款共 206 条记录与原单一致。已关闭单据误匹配等待合同、本人撤销误计经办的数量均已归零。真实角色的页面抽查见[待办](backlog.md#batch-recheck)。
 
 2026-12-27 · [合并合同智能排查与防重复发放](integrations/welfare.zh-CN.md#duplicate-check)已发布至前后端 `v0.1.0-duplicate-check-20261227.1`。管理员查看批次或复制发放字段时复查疑似合同。线索不自动触发结算。见[上线记录](history/duplicate-check-20261227.md)及[实单验收](backlog.md#batch-recheck)。
 
