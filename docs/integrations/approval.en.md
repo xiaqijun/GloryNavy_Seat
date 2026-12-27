@@ -1,5 +1,7 @@
 # Approval center
 
+Administrators review [possible duplicate payments](welfare.en.md#duplicate-check) in the merged contract detail. Candidates stay out of the approval index. Copying rechecks the welfare source and requires another review if the evidence changes.
+
 The batch list and details use the [merged contract check](welfare.en.md#merged-contract-checks) supplied by welfare. An optional `contract_check` explains `waiting_contract` without changing queue membership. Awaiting acceptance remains in history. Only completed batches count as settled.
 
 ## Lists, details and refresh

@@ -288,6 +288,11 @@ func (s *Service) CompleteMergedDeliveryTx(ctx context.Context, tx pgx.Tx, id in
 	if row.State == "completed" && detail.Delivery != nil && detail.Delivery.Contract.ID == c.ID && c.ID > 0 {
 		return nil
 	}
+	// A single-case contract may have been verified after batch preparation.
+	// Never replace that evidence while closing a merged payment.
+	if sourceHasDelivery(detail) {
+		return ErrConflict
+	}
 	if row.State != "approved" && row.State != "executing" && row.State != "cancel_requested" {
 		return ErrConflict
 	}

@@ -1,5 +1,7 @@
 # 果壳币与统一兑换
 
+[合并发放防重](welfare.zh-CN.md#duplicate-check)按账号和订单批量读取冻结额度及证据冲突标记。准备与结案时在订单锁内复核个人交付凭证，阻止以合并合同覆盖尚在领取或无法确认失效的单笔合同。
+
 ## 未开始发放的订单直接撤销（2026-10-19，Goose 103）
 
 本节覆盖下文旧“所有取消均需管理员审核”的限制。订单仍使用 pending/cancel_requested/fulfilled/cancelled 四种持久状态。本人 POST `/api/v1/exchange/rewards/orders/{id}` 的 `state=withdrawn` 是撤销命令：pending 或历史 cancel_requested、未开始发放、当前和历史均无有效交付证据时，保存 cancelled 并同事务退回全部 `coins_minor`；奖励内容版本未变才返还完整 `units` 库存。需当前 version 和 UUID request_key；note 可空，服务端记为“撤销兑换”。本人包括管理员本人可撤销自己的未处理单，不等于审核自己的取消申请。不同账号不可代撤销。账本、库存、审计失败整笔回滚，同键重试不重复退款。

@@ -26,8 +26,9 @@ type SettlementInputItem struct {
 }
 
 type SettlementBatchView struct {
-	Batch store.SettlementBatch  `json:"batch"`
-	Items []store.SettlementItem `json:"items"`
+	Batch          store.SettlementBatch     `json:"batch"`
+	Items          []store.SettlementItem    `json:"items"`
+	DuplicateCheck *SettlementDuplicateCheck `json:"duplicate_check,omitempty"`
 }
 
 // Never pair the frozen recipient ID with a replacement main's name.
@@ -282,6 +283,10 @@ func (s *Service) CreateSettlementBatch(ctx context.Context, actor string, input
 			if current.Version != version || current.AccountID != accountGroup || (current.State != "approved" && current.State != "executing" && current.State != "cancel_requested") {
 				return out, ErrConflict
 			}
+			var detail Detail
+			if json.Unmarshal(current.Detail, &detail) != nil || sourceHasDelivery(detail) {
+				return out, ErrConflict
+			}
 		}
 	}
 	reference, e := settlementReference(ctx, tx)
@@ -361,8 +366,12 @@ func (s *Service) settlementView(ctx context.Context, b store.SettlementBatch) (
 		return SettlementBatchView{}, err
 	}
 	b.DeliveryStatus, b.ContractCheck = store.SettlementProgress(b.TotalCount, items)
+	original := b.RecipientIDs
 	b, err = s.settlementBatchForRead(ctx, b)
-	return SettlementBatchView{Batch: b, Items: items}, err
+	if err != nil {
+		return SettlementBatchView{}, err
+	}
+	return SettlementBatchView{Batch: b, Items: items, DuplicateCheck: s.settlementDuplicateCheck(ctx, b, original, items)}, nil
 }
 
 func (s *Service) RetrySettlementBatch(ctx context.Context, actor string, id int64) error {

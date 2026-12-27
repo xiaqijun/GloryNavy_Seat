@@ -1,5 +1,7 @@
 # Nutshell Coins and unified redemption
 
+[Merged delivery checks](welfare.en.md#duplicate-check) read frozen amounts and conflict flags scoped to the account and order IDs. Preparation and completion recheck individual delivery evidence under the order lock to protect pending or uncertain contracts.
+
 ## Direct withdrawal before delivery starts (2026-10-19, Goose 103)
 
 This overrides the old requirement to review every cancellation. The owner may POST `state=withdrawn` to `/api/v1/exchange/rewards/orders/{id}` with current version and UUID request_key. Only pending or previously cancel_requested orders without a dispatch marker or delivery evidence qualify. The command persists cancelled and atomically refunds the entire frozen coins_minor; all units return to stock only when catalog content versions still match. Blank note defaults to the withdrawal label. Owner administrators can withdraw their own unstarted orders, but cannot review their own cancellation. Other accounts cannot withdraw. Replay is idempotent and any ledger, stock or audit error rolls back everything.

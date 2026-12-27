@@ -20,6 +20,9 @@ import (
 )
 
 type Service struct {
+	PaymentCandidates         func(context.Context, string, int64, time.Time, []int64) ([]eve.DeliveryContract, bool, error)
+	ExchangeSettlementSources func(context.Context, string, []int64) ([]SettlementSource, error)
+
 	BattleReports    *BattleReportClient
 	MatchReward      func(json.RawMessage, eve.DeliveryContract) (bool, error)
 	PaymentContracts func(context.Context, pgx.Tx, string, int64, string, time.Time) ([]eve.DeliveryContract, error)

@@ -63,12 +63,16 @@ func settlementContractMatches(b store.SettlementBatch, c eve.DeliveryContract, 
 			return false
 		}
 	}
+	return settlementItemsMatch(b.Items, c.Items)
+}
+
+func settlementItemsMatch(snapshot json.RawMessage, items []eve.DeliveryItem) bool {
 	var want []SettlementItemSummary
-	if len(b.Items) > 0 && json.Unmarshal(b.Items, &want) != nil {
+	if len(snapshot) > 0 && json.Unmarshal(snapshot, &want) != nil {
 		return false
 	}
 	counts := map[int64]int64{}
-	for _, item := range c.Items {
+	for _, item := range items {
 		if !item.Included || item.TypeID <= 0 || item.Quantity <= 0 || item.RawQuantity != nil && *item.RawQuantity == -2 {
 			return false
 		}

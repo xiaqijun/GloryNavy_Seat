@@ -653,6 +653,7 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 		welfareModule.Service.ClaimDelivery = eve.ClaimDeliveryTx
 		welfareModule.Service.PaymentContracts = eveHandler.Contracts.RedemptionContracts
 		welfareModule.Service.PaymentSync = eveHandler.Contracts.PersonalContractSync
+		welfareModule.Service.PaymentCandidates = eveHandler.Contracts.PersonalPaymentCandidates
 		welfareModule.Service.PaymentBindings = func(ctx context.Context, tx pgx.Tx, ids []int64) (map[int64]string, error) {
 			rows, err := identityService.Bindings(ctx, tx, ids)
 			out := map[int64]string{}
@@ -672,6 +673,17 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 	welfareModule.Service.ExchangeSettlementAccount = exchangeService.SettlementAccount
 	welfareModule.Service.ExchangeSettlementEligible = exchangeService.SettlementEligible
 	welfareModule.Service.ExchangeSettlementStartTx = exchangeService.StartSettlementTx
+	welfareModule.Service.ExchangeSettlementSources = func(ctx context.Context, account string, ids []int64) ([]welfare.SettlementSource, error) {
+		rows, err := exchangeService.SettlementSources(ctx, account, ids)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]welfare.SettlementSource, len(rows))
+		for i, row := range rows {
+			out[i] = welfare.SettlementSource{ISKMinor: row.ISKMinor, CreatedAt: row.CreatedAt, Conflict: row.Conflict}
+		}
+		return out, nil
+	}
 	welfareModule.Service.ExchangeSettlementCompleteTx = exchangeService.CompleteMergedDeliveryTx
 	welfareModule.Service.SettlementCompleteTx = welfareModule.Service.CompleteMergedDeliveryTx
 	welfareModule.Service.ExchangeSettlementReward = func(ctx context.Context, id int64) (welfare.SettlementReward, error) {

@@ -820,7 +820,11 @@ paths:
                       source: {type: string, enum: [welfare, exchange]}
                       id: {type: string, pattern: '^[1-9][0-9]*$'}
       responses:
-        '200': {description: Created batch and item states; repeated request_key returns the original batch}
+        '200':
+          description: Created batch and item states; repeated request_key returns the original batch
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MergedSettlementDetail'}
         '400': {description: Invalid batch or item selection}
         '401': {description: Login required}
         '403': {description: CSRF rejected}
@@ -835,7 +839,11 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
       responses:
-        '200': {description: Batch details}
+        '200':
+          description: Batch details
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MergedSettlementDetail'}
         '401': {description: Login required}
         '404': {description: Batch absent or administrator access required}
   /api/v1/welfare/settlements/{id}/retry:
@@ -9467,6 +9475,41 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    MergedSettlementDetail:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [batch, items]
+          properties:
+            batch: {type: object}
+            items: {type: array, items: {type: object}}
+            duplicate_check:
+              type: object
+              description: >-
+                Admin-only, read-only projection for open merged batches. Never links or claims a contract.
+                Recheck before copying. A reference hit or source conflict blocks another handoff.
+                Suspected or incomplete results require manual review. Clear is not proof of nonpayment.
+              required: [state, candidates, truncated]
+              properties:
+                state: {type: string, enum: [clear, suspected, incomplete, source_conflict]}
+                truncated: {type: boolean}
+                candidates:
+                  type: array
+                  maxItems: 5
+                  items:
+                    type: object
+                    required: [contract_id, recipient_id, issuer_id, issued_at, status, title, reward, match]
+                    properties:
+                      contract_id: {type: string, pattern: '^[1-9][0-9]*$'}
+                      recipient_id: {type: string, pattern: '^[1-9][0-9]*$'}
+                      issuer_id: {type: string, pattern: '^[1-9][0-9]*$'}
+                      issued_at: {type: string, format: date-time}
+                      status: {type: string}
+                      title: {type: string}
+                      reward: {type: string, description: Decimal ISK as reported by the game}
+                      match: {type: string, enum: [reference, total, partial, items]}
     CleanupCorporationIDs:
       type: array
       maxItems: 50

@@ -42,6 +42,8 @@ import { capitalAmount } from "@/modules/welfare/capital-api";
 import { settlementContractTitle } from "@/modules/welfare/contract-title";
 import * as settlement from "@/modules/welfare/settlement-api";
 import { contractCheckLabel } from "@/modules/welfare/contract-check";
+import { copyPolicy, handoffKey } from "@/modules/welfare/settlement-safety";
+import { SettlementWarning } from "./settlement-warning";
 import { useToast } from "@/components/ui/toast-context";
 import "./approval.css";
 import "@/components/review-detail.css";
@@ -329,6 +331,19 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
       (batch.entries ?? []).map((entry) => `${entry.source}:${entry.source_id}`),
     ),
   );
+  const source = params.get("source");
+  const sourceID = params.get("id");
+  const checkBatch = tab === "fulfillment" && (source === "welfare" || source === "exchange") && !!sourceID;
+  const batchID = params.get("batch") || (checkBatch ? batchedSourceBatches.find(b =>
+    b.entries?.some(row => row.source === source && row.source_id === sourceID),
+  )?.id : undefined);
+  const openBatch = (id: string) => {
+    const next = new URLSearchParams(params);
+    next.delete("source");
+    next.delete("id");
+    next.set("batch", id);
+    setParams(next);
+  };
   const selectable =
     tab === "fulfillment"
       ? (q.data?.items ?? [])
@@ -347,12 +362,13 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
     if (!selectedItems.length || settling) return;
     setSettling(true);
     try {
-      await settlement.create(
+      const created = await settlement.create(
         csrf,
         selectedItems.map((item) => ({ source: item.source, id: item.id })),
       );
       setSelected(new Set());
-      toast.success(msg("已创建批次，请按合同编号合并发放"));
+      toast.success(msg("已创建合并批次"));
+      openBatch(created.batch.id);
       void client.invalidateQueries({ queryKey: ["approval", "queue", user] });
       void client.invalidateQueries({ queryKey: ["welfare", "settlements", user] });
     } catch (e) {
@@ -714,13 +730,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
                     next.set("id", item.id);
                     setParams(next);
                   }}
-                  openBatch={id => {
-                    const next = new URLSearchParams(params);
-                    next.delete("source");
-                    next.delete("id");
-                    next.set("batch", id);
-                    setParams(next);
-                  }}
+                  openBatch={openBatch}
                 />
               {!(tab === "fulfillment" ? selectable.length : q.data.items.length) && !visibleBatches.length && (
                 <div className="approval-empty">
@@ -751,16 +761,16 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
           )}
         </div>
       </div>
-      {params.get("source") && params.get("id") && (
+      {!batchID && source && sourceID && !(checkBatch && batches.isPending) && (
         <Suspense
           fallback={
             <p role="status">{msg("正在读取")}</p>
           }
         >
           <Detail
-            key={`${params.get("source")}:${params.get("id")}`}
-            source={params.get("source")!}
-            id={params.get("id")!}
+            key={`${source}:${sourceID}`}
+            source={source}
+            id={sourceID}
             entries={tab === "fulfillment" ? selectable : q.data?.items ?? []}
             select={(row) => {
               const next = new URLSearchParams(params);
@@ -776,10 +786,11 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
           />
         </Suspense>
       )}
-      {params.get("batch") && (
+      {batchID && (
         <SettlementDetail
-          id={params.get("batch")!}
-          listedBatch={visibleBatches.find((batch) => batch.id === params.get("batch"))}
+          key={batchID}
+          id={batchID}
+          listedBatch={batches.data?.items.find(b => b.id === batchID)}
           items={q.data?.items ?? []}
           user={user}
           close={close}
@@ -1433,21 +1444,33 @@ function SettlementTableRow({
   };
 }
 
-function BatchCopyField({ label, value }: { label: string; value: string }) {
+function BatchCopyField({ label, value, disabled, beforeCopy }: {
+  label: string;
+  value: string;
+  disabled: boolean;
+  beforeCopy?: () => Promise<boolean>;
+}) {
   const toast = useToast();
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   return (
     <div className="approval-batch-copy-field">
       <label>
         {label}
-        <FormInput readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
+        <FormInput readOnly value={value} disabled={disabled} onFocus={(e) => e.currentTarget.select()} />
       </label>
-      <Button
+      {beforeCopy && <Button
         variant="outline"
         aria-label={msg("复制 {0}", label)}
         title={msg("复制 {0}", label)}
-        disabled={!value}
-        onClick={async () => {
+        disabled={disabled || !value}
+        onClick={async (event) => {
+          const button = event.currentTarget;
+          const current = await beforeCopy();
+          if (!button.isConnected || button.closest("[hidden], [inert]")) return;
+          if (!current) {
+            toast.error(msg("合同信息已变化，请重新核对"));
+            return;
+          }
           try {
             await navigator.clipboard.writeText(value);
             setStatus("copied");
@@ -1458,9 +1481,45 @@ function BatchCopyField({ label, value }: { label: string; value: string }) {
         }}
       >
         {status === "copied" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-      </Button>
-      {status === "failed" && <small role="alert">{msg("复制失败，请手动复制")}</small>}
+      </Button>}
+      {!disabled && status === "failed" && <small role="alert">{msg("复制失败，请手动复制")}</small>}
     </div>
+  );
+}
+
+function SettlementFields({ view, busy, refresh }: {
+  view: settlement.SettlementView;
+  busy: boolean;
+  refresh: () => Promise<settlement.SettlementView | undefined>;
+}) {
+  const [checked, setChecked] = useState(false);
+  const { batch, duplicate_check: check } = view;
+  const policy = copyPolicy(view);
+  const allowed = policy === "ready" || (policy === "confirm" && checked);
+  const controls = {
+    disabled: busy || !allowed,
+    beforeCopy: policy === "blocked" ? undefined : async () => {
+      if (busy || !allowed) return false;
+      const latest = await refresh();
+      return !!latest && handoffKey(latest) === handoffKey(view);
+    },
+  };
+  return (
+    <>
+      {(policy === "confirm" || check?.state === "source_conflict" || !!check?.candidates.length) && (
+        <SettlementWarning
+          check={check} busy={busy} refresh={() => void refresh()}
+          confirmable={policy === "confirm"} checked={checked} onChange={setChecked}
+        />
+      )}
+      <div className="approval-settlement-copy-grid">
+        <BatchCopyField {...controls} label={msg("合同接收角色")} value={batch.recipient_names?.join(", ") || ""} />
+        {batch.isk_minor > 0 && (
+          <BatchCopyField {...controls} label={msg("支付金额 / ISK")} value={String(Math.floor(batch.isk_minor / 100))} />
+        )}
+        <BatchCopyField {...controls} label={msg("合同结算 ID")} value={settlementContractTitle(batch.settlement_reference || "")} />
+      </div>
+    </>
   );
 }
 
@@ -1481,7 +1540,12 @@ function SettlementDetail({
 }) {
   const q = useQuery({
     queryKey: ["welfare", "settlement", user, id],
-    queryFn: ({ signal }) => settlement.detail(id, signal),
+    queryFn: async ({ signal }) => {
+      const result = await settlement.detail(id, signal);
+      if (result.batch.id !== id) throw new Error(msg("无法核对当前批次，请重试"));
+      return result;
+    },
+    gcTime: 0,
     refetchInterval: 10000,
   });
   if (q.isError || !q.data) {
@@ -1499,8 +1563,6 @@ function SettlementDetail({
     );
   }
   const batch = q.data.batch;
-  const amount = batch.isk_minor > 0 ? String(Math.floor(batch.isk_minor / 100)) : "";
-  const recipients = batch.recipient_names?.join(", ") || "—";
   return (
     <ReviewDialog
       title={msg("批量结算")}
@@ -1540,14 +1602,16 @@ function SettlementDetail({
               {batch.state !== "completed" && batch.delivery_status === "waiting_contract" && batch.contract_check === "reauthorize" && (
                 <p>{msg("请接收角色在「我的角色」中更新 EVE 授权。")}</p>
               )}
-              {batch.contract_id && (batch.state === "completed" || batch.delivery_status === "awaiting_acceptance") && (
+              {batch.contract_id && copyPolicy(q.data) === "blocked" && !q.data.duplicate_check?.candidates.some(c => c.contract_id === String(batch.contract_id)) && (
                 <div className="rv-line">{msg("游戏合同 ID")}<strong>{String(batch.contract_id)}</strong></div>
               )}
-              <div className="approval-settlement-copy-grid">
-                <BatchCopyField label={msg("合同接收角色")} value={recipients === "—" ? "" : recipients} />
-                {amount && <BatchCopyField label={msg("支付金额 / ISK")} value={amount} />}
-                <BatchCopyField label={msg("合同结算 ID")} value={settlementContractTitle(batch.settlement_reference || "")} />
-              </div>
+              <SettlementFields
+                key={handoffKey(q.data)} view={q.data} busy={q.isFetching}
+                refresh={async () => {
+                  const latest = await q.refetch({ cancelRefetch: false });
+                  return latest.isSuccess && !latest.isFetching ? latest.data : undefined;
+                }}
+              />
             </div>
           ) },
           ...(batch.items.length ? [{ id: "items", label: msg("发放清单"), icon: PackageCheck, content: (

@@ -1,5 +1,7 @@
 # 新增模块开发约定
 
+合并发放的[防重检查](integrations/welfare.zh-CN.md#duplicate-check)仅由管理员详情调用。新增来源应经宿主注入按账号和单据 ID 批量查询的只读接口，返回冻结金额、申请时间及发放冲突标记。来源模块自行在准备和结案事务中复查交付证据，不能仅依赖页面警告。
+
 合并发放的同步诊断由宿主将 EVE `PersonalContractSync` 注入福利 `PaymentSync`。只用于解释空匹配，不得用同步时间或授权状态代替合同证据。对外字段见[福利指南](integrations/welfare.zh-CN.md#merged-contract-check)。
 
 只读工具示例 `lp`：会话／资料门禁的 `lp.self`，无可委派管理权限。共享 ESI 经宿主注入，参考数据按活动 SDE 版本读取；前端声明 `navigationGroup: "tools"`。见 [LP 查询](integrations/lp.zh-CN.md)。

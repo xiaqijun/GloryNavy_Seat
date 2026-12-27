@@ -212,6 +212,10 @@ func (s *Service) CompleteMergedDeliveryTx(ctx context.Context, tx pgx.Tx, id in
 	if row.State != "pending" && row.State != "cancel_requested" {
 		return ErrConflict
 	}
+	// A standalone contract may have appeared after the batch was prepared.
+	if err := guardSettlementDelivery(ctx, tx, id); err != nil {
+		return err
+	}
 	if err := store.SaveDelivery(ctx, tx, id, "fulfilled", []eve.DeliveryContract{c}); err != nil {
 		return err
 	}

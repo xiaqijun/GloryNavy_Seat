@@ -1,5 +1,7 @@
 # 审批中心
 
+管理员在合并合同详情查看[重复发放排查](welfare.zh-CN.md#duplicate-check)。仅详情展示候选，不进入通用审批索引。复制前重新读取福利来源，证据变化后重新核对。
+
 合并发放的列表与详情读取福利批次的[合同核验结果](welfare.zh-CN.md#merged-contract-check)。`waiting_contract` 可附带 `contract_check`，仅细分待发放原因，不改变审批分组。等待领取仍归入已处理，已完成以批次结案为准。
 
 ## 列表、详情与刷新

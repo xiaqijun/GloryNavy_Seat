@@ -1,5 +1,7 @@
 # 项目状态
 
+2026-12-26 · 12.2 [合并合同智能排查与防重复发放](integrations/welfare.zh-CN.md#duplicate-check)已在本地实现，尚未发布。管理员详情提示疑似合同，复制前复核，准备和结案时保护已有单笔证据。[上线验收](backlog.md#batch-recheck)单独跟踪。
+
 2026-12-26 · [合并合同核验状态](integrations/welfare.zh-CN.md#merged-contract-check)已发布至前后端 `v0.1.0-contract-check-20261226.1`。定时复核已将同步正常且未命中的两项更新为「尚未找到合同」，已结案批次保持完成。见[发布记录](history/contract-check-20261226.md)和[待办](backlog.md#batch-recheck)。
 
 2026-12-25 · [合并发放原合同复核](history/settlement-recheck-20261225.md)已发布到后端 `v0.1.0-settlement-recheck-20261225.2`，前端沿用 `v0.1.0-app-center-20261225.1`。已完成的两笔补损仍在审批历史中。现场自动核验见[待办](backlog.md#batch-recheck)。

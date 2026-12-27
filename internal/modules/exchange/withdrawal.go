@@ -64,6 +64,13 @@ func (s *Service) startDeliveryTx(ctx context.Context, tx pgx.Tx, actor, account
 	if err = s.shopAdmin(ctx, actor); err != nil {
 		return err
 	}
+	// Only batch preparation supplies the owning account. Preserve individual
+	// handoff semantics, including reopening an already started order.
+	if account != "" {
+		if err := guardSettlementDelivery(ctx, tx, id); err != nil {
+			return err
+		}
+	}
 	return store.StartDelivery(ctx, tx, id, actor)
 }
 

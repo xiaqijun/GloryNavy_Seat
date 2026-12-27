@@ -782,3 +782,76 @@ test("leaving loan reversal clears the reason and the undisbursed confirmation",
   await expect(submit).toBeDisabled();
   expect(writes).toEqual([]);
 });
+
+const pendingBatch = {
+  ...batch, state: "pending", completed_count: 0, settlement_reference: "BATCH-20261226-000007",
+};
+const possibleContract = {
+  contract_id: "237000001", recipient_id: "105", issuer_id: "106", issued_at: time,
+  status: "finished", title: "", reward: "20000000", match: "total",
+};
+const suspectedPayment = { state: "suspected", candidates: [possibleContract], truncated: false };
+
+test("merged payment review resets on evidence changes and rechecks before copying", async ({ page, hasTouch }) => {
+  const writes = await mockQueue(page);
+  await page.setViewportSize(hasTouch ? { width: 320, height: 812 } : { width: 1920, height: 1080 });
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { writeText: async (text: string) => { document.documentElement.dataset.copied = text; } },
+  }));
+  let duplicate_check = suspectedPayment;
+  await page.route("**/api/v1/welfare/settlements/7", route => route.fulfill({
+    json: { data: { batch: pendingBatch, items: [], duplicate_check } },
+  }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment&batch=7");
+  const dialog = page.getByRole("dialog");
+  const copies = dialog.locator(".approval-batch-copy-field button");
+  const confirm = dialog.getByRole("checkbox", { name: /确认本批次尚未发放/ });
+  const refresh = dialog.getByRole("button", { name: "重新排查" });
+  await expect(dialog).toContainText("未填合同描述");
+  await expect(dialog).toContainText("#237000001");
+  await expect(dialog).toContainText("20,000,000 ISK");
+  await expect(copies).toHaveCount(3);
+  for (const button of await copies.all()) await expect(button).toBeDisabled();
+  await confirm.check();
+  await expect(copies.last()).toBeEnabled();
+  duplicate_check = { ...suspectedPayment, candidates: [{ ...possibleContract, title: "BATCH-".repeat(8) }] };
+  await copies.last().click();
+  await expect(confirm).not.toBeChecked();
+  await expect(page.locator("html")).not.toHaveAttribute("data-copied");
+  expect(await dialog.locator(".rv-tab-panel:visible").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await confirm.check();
+  await copies.last().click();
+  await expect(page.locator("html")).toHaveAttribute("data-copied", pendingBatch.settlement_reference);
+  duplicate_check = { ...suspectedPayment, candidates: [{ ...possibleContract, match: "reference", title: pendingBatch.settlement_reference }] };
+  await refresh.click();
+  await expect(dialog).toContainText("请勿重复发放");
+  await expect(confirm).toHaveCount(0);
+  await expect(copies).toHaveCount(0);
+  duplicate_check = { ...suspectedPayment, state: "source_conflict", candidates: [] };
+  await refresh.click();
+  await expect(dialog).toContainText("关联单据已有发放记录");
+  await expect(copies).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test("merged payment review redirects a batched source and clears incomplete-check approval on close", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const entry = { id: "1", batch_id: "7", source: "welfare", source_id: "152", state: "pending", attempts: 0, created_at: time, updated_at: time };
+  await page.route("**/api/v1/welfare/settlements", route => route.fulfill({
+    json: { data: { items: [{ ...pendingBatch, entries: [entry] }] } },
+  }));
+  await page.route("**/api/v1/welfare/settlements/7", route => route.fulfill({
+    json: { data: { batch: pendingBatch, items: [entry], duplicate_check: { state: "incomplete", candidates: [], truncated: false } } },
+  }));
+  await page.goto("/member.html?lang=en#/approvals?view=fulfillment&source=welfare&id=152");
+  const dialog = page.getByRole("dialog");
+  const confirm = dialog.getByRole("checkbox");
+  await expect(dialog).toContainText("Contract check incomplete");
+  await expect(dialog.locator(".approval-batch-copy-field button").last()).toBeDisabled();
+  await confirm.check();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.locator('[data-row-key="batch:7"] .op-record-title').click();
+  await expect(confirm).not.toBeChecked();
+  expect(writes).toEqual([]);
+});

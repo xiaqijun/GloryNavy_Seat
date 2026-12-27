@@ -1,5 +1,17 @@
 # Corporation welfare
 
+<a id="duplicate-check"></a>
+## 12.2 Duplicate checks for merged deliveries
+
+Administrator batch creation, replay and detail reads check the current recipient's personal contract cache. A previous sole recipient is also checked after a main character change if access remains valid. No ESI refresh runs. Candidates are private to the administrator detail response.
+
+- Active contracts bearing the batch reference or a recorded alias take priority. Existing delivery, pending acceptance and conflicting references block the copy controls.
+- Starting at the earliest source application, compare item exchanges assigned to the recipient with zero price. Exclude retired contracts, wrong acceptors and contracts already claimed by a delivery. Search the total and individual amounts using exact, floored and rounded ISK. Individual matches start at the corresponding application date. Item-only batches compare the complete outgoing item types and quantities.
+- The optional `duplicate_check` reports `clear`, `suspected`, `incomplete` or `source_conflict`. Inspect up to 100 matching contracts per character and show at most five, flagging truncation. Missing authorization, stale data and incomplete evidence cannot establish a clean result.
+- Check receipt and payment in the game before continuing. A lead never links a contract or settles an application. The [original checks](#merged-contract-checks) still apply. Rounding alone does not verify payment.
+
+Batch preparation and completion reject conflicting individual welfare or exchange evidence transactionally. Replaying the same completed contract stays idempotent. Existing claims are retained. The site cannot prevent manual payments made in the game.
+
 ## Merged contract checks
 
 When neither the reference nor its audited aliases match a contract in the recipient’s personal cache, the batch list, detail and member links retain `waiting_contract`. The optional `contract_check` indicates the latest check.

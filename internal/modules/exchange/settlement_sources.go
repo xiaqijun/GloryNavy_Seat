@@ -1,0 +1,80 @@
+package exchange
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"glorynavy.local/seat/internal/modules/eve"
+	"glorynavy.local/seat/internal/modules/exchange/internal/store"
+)
+
+// SettlementSource exposes only the immutable order amount and the risk of
+// paying twice. Individual contract evidence remains private to exchange.
+type SettlementSource struct {
+	ID        int64
+	ISKMinor  int64
+	CreatedAt time.Time
+	Conflict  bool
+}
+
+// SettlementSources is scoped to the authorized batch's owner and exact IDs.
+// A missing or foreign order invalidates the entire read.
+func (s *Service) SettlementSources(ctx context.Context, account string, ids []int64) ([]SettlementSource, error) {
+	if _, err := uuid(account); err != nil || len(ids) > 100 {
+		return nil, ErrInvalid
+	}
+	if len(ids) == 0 {
+		return []SettlementSource{}, nil
+	}
+	rows, err := store.SettlementSourceRows(ctx, s.Pool, account, ids)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) != len(ids) {
+		return nil, pgx.ErrNoRows
+	}
+	out := make([]SettlementSource, 0, len(rows))
+	for _, row := range rows {
+		var reward PhysicalReward
+		if json.Unmarshal(row.Reward, &reward) != nil || !physicalSnapshotValid(reward) {
+			return nil, ErrConflict
+		}
+		out = append(out, SettlementSource{
+			ID: row.ID, ISKMinor: reward.ISKMinor, CreatedAt: row.CreatedAt,
+			Conflict: (row.State != "pending" && row.State != "cancel_requested") || settlementDeliveryConflict(row.Delivery),
+		})
+	}
+	return out, nil
+}
+
+// An order can still be pending while its own contract awaits acceptance.
+// Allow only an empty check or conclusively retired evidence. Started alone
+// is not evidence: the batch preparation itself sets that marker.
+func settlementDeliveryConflict(d store.Delivery) bool {
+	if d.Status != "waiting_contract" {
+		return true
+	}
+	var evidence []eve.DeliveryContract
+	if json.Unmarshal(d.Evidence, &evidence) != nil {
+		return true
+	}
+	for _, c := range evidence {
+		if !deadContract(c) {
+			return true
+		}
+	}
+	return false
+}
+
+func guardSettlementDelivery(ctx context.Context, tx pgx.Tx, id int64) error {
+	d, err := store.LockSettlementDelivery(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if settlementDeliveryConflict(d) {
+		return ErrConflict
+	}
+	return nil
+}

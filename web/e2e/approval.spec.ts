@@ -956,7 +956,8 @@ for (const language of ["zh-CN", "en"]) {
       await setup(page, { language });
       await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { document.documentElement.dataset.copied = text; } } }));
       const batch = { id: "1", request_key: admin, actor_id: admin, note: "", state: "pending", total_count: 1, completed_count: 0, failed_count: 0, created_at: "2026-10-18T00:00:00Z", next_run_at: "2026-10-18T00:00:00Z", version: "1", settlement_reference: reference, account_id: member, isk_minor: 10000, items: [], recipient_ids: ["123"], recipient_names: ["Main Pilot"] };
-      await page.route("**/api/v1/welfare/settlements**", route => route.fulfill({ json: { data: new URL(route.request().url()).pathname.endsWith("/1") ? { batch, items: [] } : { items: [batch] } } }));
+      const duplicate_check = { state: "clear", candidates: [], truncated: false };
+      await page.route("**/api/v1/welfare/settlements**", route => route.fulfill({ json: { data: new URL(route.request().url()).pathname.endsWith("/1") ? { batch, items: [], duplicate_check } : { items: [batch] } } }));
       await page.goto("/approvals?view=fulfillment&batch=1");
       const dialog = page.getByRole("dialog");
       const label = language === "en" ? "Contract settlement ID" : "合同结算 ID";

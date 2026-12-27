@@ -1,5 +1,7 @@
 # 模块架构与扩展边界
 
+12.2 [重复发放排查](integrations/welfare.zh-CN.md#duplicate-check)由 welfare 生成管理员详情投影。宿主注入 EVE 的 `PersonalPaymentCandidates` 和 exchange 的 `SettlementSources`，按接收角色和来源账号隔离数据。候选不进入审批索引、成员接口、合同占用或后台结案逻辑。
+
 合并发放通过宿主注入的 EVE `PersonalContractSync` 读取接收角色的个人合同同步状态。EVE 复核角色访问范围，仅返回同步分类。福利负责结合实际合同匹配结果记录[核验进度](integrations/welfare.zh-CN.md#merged-contract-check)，审批和成员查询不触发 ESI 或付款。
 
 审批列表先从来源读取，后台完整重建成功后按账号选择索引，跨进程用来源刷新标识和行版本防止旧结果覆盖。受保护详情由来源即时复核权限。关闭审批后不再运行该投影。仅启用 community 才加载 QQ 机器人设置。

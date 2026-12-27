@@ -263,7 +263,42 @@
 }
 .approval-settlement-detail {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+}
+.approval-duplicate-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  & > div, & li > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  & > div { justify-content: space-between; }
+  & > div > strong {
+    color: var(--warning-text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  & svg { flex-shrink: 0; }
+  & ul { margin: 0; padding: 0; list-style: none; }
+  & li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding-block: 10px;
+    border-bottom: 1px solid var(--content-separator);
+  }
+  & li > div:first-child > strong:last-child { margin-inline-start: auto; }
+  & li > div + div, & p { color: var(--muted); font-size: 13px; }
+  & li time { margin-inline-start: auto; }
+  & label { min-height: 44px; display: flex; align-items: center; }
 }
 .approval-settlement-heading,
 .approval-settlement-summary {

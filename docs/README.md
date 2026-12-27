@@ -1,5 +1,7 @@
 # 项目文档
 
+[12.2 合并发放防重](integrations/welfare.zh-CN.md#duplicate-check)说明候选合同范围、管理员核对与单笔交付保护。
+
 [合并合同核验状态](history/contract-check-20261226.md)记录四种核验结果的发布、定时复查和回退版本。
 
 [合并发放的原合同复核](history/settlement-recheck-20261225.md)记录后台发布、生产数据核对和回退目标。
