@@ -1,5 +1,7 @@
 # 模块架构与扩展边界
 
+[12.2.3 合并发放](integrations/welfare.zh-CN.md#batch-lookup)以福利模块的批次和子项为依据。宿主向兑换服务注入合并占用查询，写入时使用订单锁所在事务。审批 HTTP 层收到已授权的来源结果后，按页调用宿主注入的动作限制函数，不在共享索引保存合批详情。前端按来源及原单 ID 定位，管理员详情与专员可见操作分开。
+
 [12.2.2 审批一致性](integrations/approval.zh-CN.md)在现有来源接口上按军团传递单据类型限制。索引的列表、分组数量和单笔查询复用对象范围条件。业务动作、有效绑定、交付凭证和审计归来源所有。查询时的接收角色名称不能替代授权使用的角色 ID。
 
 12.2 [重复发放排查](integrations/welfare.zh-CN.md#duplicate-check)由 welfare 生成管理员详情投影。宿主注入 EVE 的 `PersonalPaymentCandidates` 和 exchange 的 `SettlementSources`，按接收角色和来源账号隔离数据。候选不进入审批索引、成员接口、合同占用或后台结案逻辑。

@@ -222,6 +222,9 @@ func (s *Service) settlementDuplicateCheck(ctx context.Context, b store.Settleme
 				incomplete = true
 				continue
 			}
+			if len(rows) >= 11 {
+				result.Truncated = true
+			}
 			for _, c := range rows {
 				if settlementContractDead(c.Status) || !settlementContractTitleMatches(c.Title, ref) {
 					continue

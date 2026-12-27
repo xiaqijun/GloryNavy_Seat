@@ -294,6 +294,9 @@ func rewardTestService(t *testing.T) *Service {
 			if id == 1 || id == 2 {
 				out = append(out, Binding{ID: id, Name: "Lead", UserID: manager})
 			}
+			if id == 3 {
+				out = append(out, Binding{ID: id, Name: "Dispatcher", UserID: reviewer})
+			}
 			if id == 4 {
 				out = append(out, Binding{ID: id, Name: "Pilot", UserID: member})
 			}

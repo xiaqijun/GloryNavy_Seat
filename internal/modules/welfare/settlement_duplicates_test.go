@@ -237,7 +237,7 @@ func TestSettlementDuplicateAtomicRollback(t *testing.T) {
 	s.PaymentContracts = func(context.Context, pgx.Tx, string, int64, string, time.Time) ([]eve.DeliveryContract, error) {
 		return []eve.DeliveryContract{{ID: 888, Type: "item_exchange", Status: "finished", Title: view.Batch.SettlementReference,
 			AssigneeID: 123, AcceptorID: 123, IssuerID: 456, Price: "0", Reward: "300", ItemsReady: true,
-			Issued: view.Batch.CreatedAt, Completed: view.Batch.CreatedAt.Add(time.Second).Format(time.RFC3339Nano)}}, nil
+			Issued: view.Batch.CreatedAt, Completed: view.Batch.CreatedAt.Add(time.Second).Format(time.RFC3339Nano), ContentToken: "verified"}}, nil
 	}
 	if err = s.ProcessSettlementBatch(ctx, view.Batch.ID); !errors.Is(err, ErrConflict) || !slices.Equal(attempted, []int64{first, second}) {
 		t.Fatal("expected conflict on the second source", attempted, err)

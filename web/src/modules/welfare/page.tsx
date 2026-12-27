@@ -1800,6 +1800,7 @@ export function CaseView({
   close,
   done,
   personalActions = true,
+  cancellationActions,
   approvalEntry = false,
 }: {
   user: string;
@@ -1813,6 +1814,7 @@ export function CaseView({
   close: () => void;
   done: () => void;
   personalActions?: boolean;
+  cancellationActions?: string[];
   // The board links to approvals. The center already owns the current detail.
   approvalEntry?: boolean | "center";
 }) {
@@ -1883,11 +1885,12 @@ export function CaseView({
     manage &&
     user !== v.account_id &&
     v.state === "cancel_requested"
-  )
-    actions.push(
-      { value: "approve_cancel", label: msg("确认取消") },
-      { value: "reject_cancel", label: msg("驳回取消") },
-    );
+  ) {
+    if (!cancellationActions || cancellationActions.includes("approve_cancel"))
+      actions.push({ value: "approve_cancel", label: msg("确认取消") });
+    if (!cancellationActions || cancellationActions.includes("reject_cancel"))
+      actions.push({ value: "reject_cancel", label: msg("驳回取消") });
+  }
   if (
     personalActions &&
     user === v.account_id &&

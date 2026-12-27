@@ -72,8 +72,8 @@ func SettlementProgress(total int, entries []SettlementItem) (status, check stri
 		return "", ""
 	}
 	message := entries[0].LastError
-	for _, entry := range entries[1:] {
-		if entry.LastError != message {
+	for _, entry := range entries {
+		if entry.State == "completed" || entry.LastError != message {
 			return "", ""
 		}
 	}

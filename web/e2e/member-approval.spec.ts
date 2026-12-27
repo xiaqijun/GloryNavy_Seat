@@ -121,7 +121,7 @@ async function mockQueue(page: Page) {
         unavailable: [],
       };
     } else if (pathname.endsWith("/welfare/settlements")) {
-      data = { items: [batch] };
+      data = searchParams.size ? { resolved: true, items: [] } : { items: [batch] };
     } else if (pathname.endsWith("/welfare/settlements/7")) {
       data = { batch, items: [] };
     } else if (pathname.endsWith("/approval/items/welfare/152")) {
@@ -784,7 +784,7 @@ test("leaving loan reversal clears the reason and the undisbursed confirmation",
 });
 
 const pendingBatch = {
-  ...batch, state: "pending", completed_count: 0, settlement_reference: "BATCH-20261226-000007",
+  ...batch, state: "pending", total_count: 1, completed_count: 0, settlement_reference: "BATCH-20261226-000007",
 };
 const possibleContract = {
   contract_id: "237000001", recipient_id: "105", issuer_id: "106", issued_at: time,
@@ -837,8 +837,8 @@ test("merged payment review resets on evidence changes and rechecks before copyi
 test("merged payment review redirects a batched source and clears incomplete-check approval on close", async ({ page }) => {
   const writes = await mockQueue(page);
   const entry = { id: "1", batch_id: "7", source: "welfare", source_id: "152", state: "pending", attempts: 0, created_at: time, updated_at: time };
-  await page.route("**/api/v1/welfare/settlements", route => route.fulfill({
-    json: { data: { items: [{ ...pendingBatch, entries: [entry] }] } },
+  await page.route("**/api/v1/welfare/settlements?**", route => route.fulfill({
+    json: { data: { resolved: true, items: [{ ...pendingBatch, entries: [entry] }] } },
   }));
   await page.route("**/api/v1/welfare/settlements/7", route => route.fulfill({
     json: { data: { batch: pendingBatch, items: [entry], duplicate_check: { state: "incomplete", candidates: [], truncated: false } } },
@@ -861,8 +861,8 @@ test("review parity keeps the workbench category and redirects merged fulfillmen
   const entry = { id: "1", batch_id: "7", source: "welfare", source_id: "152", state: "pending", attempts: 0, created_at: time, updated_at: time };
   let singles = 0;
   page.on("request", req => { if (req.url().endsWith("/approval/items/welfare/152")) singles++; });
-  await page.route("**/api/v1/welfare/settlements", route => route.fulfill({
-    json: { data: { items: [{ ...pendingBatch, entries: [entry] }] } },
+  await page.route("**/api/v1/welfare/settlements?**", route => route.fulfill({
+    json: { data: { resolved: true, items: [{ ...pendingBatch, entries: [entry] }] } },
   }));
   await page.goto("/member.html?lang=zh-CN#/workspace");
   const desk = page.locator(".lm-review");
@@ -929,9 +929,9 @@ test("review parity blocks the single handoff until failed settlement checks rec
   let singles = 0;
   const entry = { id: "1", batch_id: "7", source: "welfare", source_id: "152", state: "pending", attempts: 0, created_at: time, updated_at: time };
   page.on("request", req => { if (req.url().endsWith("/approval/items/welfare/152")) singles++; });
-  await page.route("**/api/v1/welfare/settlements", route => failed
+  await page.route("**/api/v1/welfare/settlements?**", route => failed
     ? route.fulfill({ status: 503, json: { error: { message: "暂不可用" } } })
-    : route.fulfill({ json: { data: { items: [{ ...pendingBatch, entries: [entry] }] } } }));
+    : route.fulfill({ json: { data: { resolved: true, items: [{ ...pendingBatch, entries: [entry] }] } } }));
   await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment&source=welfare&id=152");
   const message = page.getByRole("alert").filter({ hasText: "无法核对当前批次" });
   await expect(message).toBeVisible();
@@ -950,6 +950,14 @@ test("review parity shows a linked batch on its source page or by exact settleme
   await page.route("**/api/v1/welfare/settlements", route => route.fulfill({
     json: { data: { items: [{ ...pendingBatch, entries: [entry] }] } },
   }));
+  await page.route("**/api/v1/welfare/settlements?**", route => {
+    const params = new URL(route.request().url()).searchParams;
+    const match = params.getAll("source").includes("welfare:154") ||
+      params.get("reference") === pendingBatch.settlement_reference;
+    return route.fulfill({ json: { data: { resolved: true,
+      items: match ? [{ ...pendingBatch, entries: [entry] }] : [],
+    } } });
+  });
   await page.route("**/api/v1/approval/items?**", route => {
     const params = new URL(route.request().url()).searchParams;
     const found = !params.has("q") && params.get("view") === "fulfillment";
@@ -973,5 +981,108 @@ test("review parity shows a linked batch on its source page or by exact settleme
   await search.fill(pendingBatch.settlement_reference);
   await search.press("Enter");
   await expect(merged).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+test("own fulfillment stays readable but cannot be selected individually or by group", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const order = {
+    id: "152", version: "1", name: "个人补给", type_id: "34", quantity: 1,
+    recipient_id: "10", recipient_name: "QA", coins_minor: 2500, isk_per_coin: 1,
+    isk_value: 25, state: "pending", note: "", reference: "EX-20261223-000152", created_at: time,
+    delivery: { status: "waiting_contract", checked_at: null, contracts: [] },
+  };
+  const own = { ...row, account_id: "admin", source: "exchange", kind: "exchange", state: order.state,
+    title: order.name, reference: order.reference, unit: "coins", actions: [], payload: order };
+  const peer = { ...row, state: "approved", status: "waiting_contract", actions: [] };
+  await page.route("**/api/v1/approval/items?**", route => {
+    const first = !new URL(route.request().url()).searchParams.has("cursor");
+    return route.fulfill({ json: { data: {
+      items: first ? [own, peer] : [{ ...peer, account_id: "admin" }],
+      counts: { fulfillment: 3 }, next_cursor: first ? "p2" : "", unavailable: [],
+    } } });
+  });
+  await page.route("**/api/v1/approval/items/exchange/152", route => route.fulfill({ json: { data: own } }));
+  await page.route("**/api/v1/welfare/settlements", route => route.fulfill({ json: { data: { items: [] } } }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment");
+  const mine = page.locator('[data-row-key="exchange:152"]');
+  const welfare = page.locator('[data-row-key="welfare:152"]');
+  const all = page.locator(".approval-batch-toolbar").getByRole("checkbox");
+  const submit = page.getByRole("button", { name: "批量结算", exact: true });
+  await expect(mine).toBeVisible();
+  await expect(mine.getByRole("checkbox")).toHaveCount(0);
+  await all.check();
+  await expect(welfare.getByRole("checkbox")).toBeChecked();
+  await expect(page.locator(".approval-batch-count")).toHaveText("已选 1 项");
+  await mine.locator(".op-record-title").click();
+  await expect(page.getByRole("dialog")).toContainText(order.name);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "下一页", exact: true }).click();
+  await expect(mine).toHaveCount(0);
+  await expect(welfare).toBeVisible();
+  await expect(welfare.getByRole("checkbox")).toHaveCount(0);
+  await expect(all).toBeDisabled();
+  await expect(submit).toBeDisabled();
+  await expect(page.locator(".approval-batch-count")).toHaveText("已选 0 项");
+  expect(writes).toEqual([]);
+});
+
+test("historical settlement resolves off-page links, aliases and same-number sources without paying twice", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const entry = { id: "1", batch_id: "7", source: "exchange", source_id: "152", state: "completed", attempts: 1, created_at: time, updated_at: time };
+  const completed = { ...pendingBatch, state: "completed", completed_count: 1, total_count: 1, entries: [entry] };
+  const alias = "BATCH-20260930-21DE0416-40ED-4E85-9424-5CB1E8687F39";
+  let singles = 0;
+  page.on("request", req => { if (req.url().endsWith("/approval/items/exchange/152")) singles++; });
+  // Neither the recent list nor the current source page includes exchange:152.
+  await page.route("**/api/v1/welfare/settlements", route => route.fulfill({ json: { data: { items: [] } } }));
+  await page.route("**/api/v1/welfare/settlements?**", route => {
+    const params = new URL(route.request().url()).searchParams;
+    const found = params.getAll("source").includes("exchange:152") || params.get("reference") === alias;
+    return route.fulfill({ json: { data: { resolved: true, items: found ? [completed] : [] } } });
+  });
+  await page.route("**/api/v1/welfare/settlements/7", route => route.fulfill({
+    json: { data: { batch: completed, items: [entry] } },
+  }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment&source=exchange&id=152");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".approval-status")).toHaveText("批次已完成");
+  await expect(dialog.locator(".approval-batch-copy-field button")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-row-key="welfare:152"]')).toBeVisible();
+  await expect(page.locator('[data-row-key="batch:7"]')).toHaveCount(0);
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=history&q=" + alias);
+  await expect(page.locator('[data-row-key="batch:7"]')).toBeVisible();
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=history&source=exchange&id=152");
+  await expect(dialog.locator(".approval-status")).toHaveText("批次已完成");
+  expect(singles).toBe(0);
+  expect(writes).toEqual([]);
+});
+
+test("historical settlement blocks an outdated server and keeps cancellation rejection available", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const entry = { id: "1", batch_id: "7", source: "exchange", source_id: "152", state: "pending", attempts: 0, created_at: time, updated_at: time };
+  const order = {
+    id: "152", version: "1", name: "舰队补给", type_id: "34", quantity: 2,
+    recipient_id: "105", recipient_name: "Pilot A", coins_minor: 2500, isk_per_coin: 1,
+    isk_value: 25, state: "cancel_requested", note: "", reference: "EX-20261223-000152", created_at: time,
+    delivery: { status: "waiting_contract", checked_at: null, contracts: null },
+  };
+  const item = { ...row, source: "exchange", detail_kind: "exchange", kind: "exchange", state: order.state,
+    title: order.name, reference: order.reference, unit: "coins", actions: ["pending"], payload: order };
+  let oldServer = true;
+  await page.route("**/api/v1/welfare/settlements?**", route => route.fulfill({
+    json: { data: oldServer ? { items: [] } : { resolved: true, items: [{ ...pendingBatch, entries: [entry] }] } },
+  }));
+  await page.route("**/api/v1/approval/items/exchange/152", route => route.fulfill({ json: { data: item } }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=pending&source=exchange&id=152");
+  const retry = page.getByRole("alert").filter({ hasText: "无法核对当前批次" });
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  oldServer = false;
+  await retry.getByRole("button").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "驳回取消" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "同意取消" })).toHaveCount(0);
   expect(writes).toEqual([]);
 });

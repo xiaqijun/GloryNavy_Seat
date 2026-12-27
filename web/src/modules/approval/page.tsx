@@ -232,15 +232,41 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
     staleTime: tab === "history" ? 30000 : 15000,
     refetchOnWindowFocus: false,
   });
-  const showSettlements = tab === "fulfillment" || tab === "history" || params.has("batch");
+  const source = params.get("source");
+  const sourceID = params.get("id");
+  const directKey = (source === "welfare" || source === "exchange") && sourceID ? source + ":" + sourceID : "";
+  const batchTab = tab === "fulfillment" || tab === "history";
+  const showSettlements = batchTab || !!directKey || params.has("batch");
   const { access } = useManagementAccess(showSettlements);
   const administer = showSettlements && access.isSuccess && access.data.administrator;
+  const restricted = ["kind", "corporation", "account", "status", "from", "until", "mine", "cursor"]
+    .some(key => !!params.get(key));
+  const term = params.get("q")?.trim().toUpperCase() || "";
+  const recent = batchTab && !restricted && !term;
+  const reference = batchTab && !restricted && /^BATCH-\d{8}-(?:\d{6,}|[A-F\d]{8}(?:-[A-F\d]{4}){3}-[A-F\d]{12})$/.test(term) ? term : "";
+  const pageKeys = new Set(batchTab ? q.data?.items
+    .filter(row => row.source === "welfare" || row.source === "exchange")
+    .map(row => row.source + ":" + row.id) : []);
+  const keys = new Set(pageKeys);
+  if (directKey) keys.add(directKey);
+  const sources = [...keys].sort();
+  const needLookup = sources.length > 0 || !!reference;
+  const loadBatches = context.data?.allowed === true && administer;
   const batches = useQuery({
     queryKey: ["welfare", "settlements", user],
     queryFn: ({ signal }) => settlement.list(signal),
-    enabled: context.data?.allowed === true && administer,
-    refetchInterval: tab === "fulfillment" || tab === "history" ? 30000 : false,
+    enabled: loadBatches && recent,
+    refetchInterval: 30000,
     staleTime: 15000,
+    refetchOnWindowFocus: false,
+  });
+  const resolved = useQuery({
+    queryKey: ["welfare", "settlements", user, "lookup", sources, reference],
+    queryFn: ({ signal }) => settlement.lookup(sources, reference, signal),
+    enabled: loadBatches && needLookup && !q.isPending,
+    refetchInterval: 30000,
+    gcTime: 0,
+    retry: false,
     refetchOnWindowFocus: false,
   });
   // The cursor is bound to the current filters and user. Start the next page
@@ -319,43 +345,40 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
     for (const key of ["approval", "welfare", "exchange", "loan", "requests"])
       void client.invalidateQueries({ queryKey: [key] });
   };
-  const batchList = administer && batches.isSuccess ? batches.data.items : [];
-  const checkingBatches = access.isPending || (administer && batches.isPending);
-  const batchError = showSettlements && (access.isError || (administer && batches.isError));
-  const blockHandoff = tab === "fulfillment" && (checkingBatches || batchError);
-  // The settlements API lists recent batches independently of the queue. Use
-  // source IDs from this server-filtered page, never guess a match by nickname.
-  const pageKeys = new Set(q.data?.items.map(row => row.source + ":" + row.id));
-  const restricted = ["kind", "corporation", "account", "status", "from", "until", "mine", "cursor"]
-    .some(key => !!params.get(key));
-  const term = params.get("q")?.trim().toLowerCase();
-  const visibleBatches = batchList.filter(batch => {
-    if (tab !== (settlementIsProcessed(batch) ? "history" : "fulfillment")) return false;
-    if (!restricted) {
-      if (term && batch.settlement_reference?.toLowerCase() === term) return true;
-      // Legacy batches can omit entries. A merged contract awaiting collection
-      // may also be the only history entry until its source orders complete.
-      if (!term && (!batch.entries?.length || batch.delivery_status === "awaiting_acceptance")) return true;
-    }
-    return batch.entries?.some(entry => pageKeys.has(entry.source + ":" + entry.source_id));
+  const checkingBatches = access.isPending || (administer &&
+    ((recent && batches.isPending) || (needLookup && resolved.isPending)));
+  const batchError = showSettlements && (access.isError || (administer &&
+    ((recent && batches.isError) || (needLookup && resolved.isError))));
+  const blockHandoff = showSettlements && (checkingBatches || batchError);
+  const lookup = administer && needLookup && resolved.isSuccess ? resolved.data : undefined;
+  // Recent batches only supplement the unrestricted first page (legacy rows
+  // and contracts awaiting collection). Only exact links can hide a source.
+  const shown = new Map<string, settlement.SettlementBatch>();
+  if (administer && recent && batches.isSuccess) {
+    for (const batch of batches.data.items)
+      if (!batch.entries?.length || batch.delivery_status === "awaiting_acceptance") shown.set(batch.id, batch);
+  }
+  for (const key of pageKeys) {
+    const batch = lookup?.bySource.get(key);
+    if (batch) shown.set(batch.id, batch);
+  }
+  for (const batch of lookup?.matches ?? []) shown.set(batch.id, batch);
+  const visibleBatches = [...shown.values()].filter(batch =>
+    tab === (settlementIsProcessed(batch) ? "history" : "fulfillment"));
+  const directBatch = lookup?.bySource.get(directKey);
+  // An occupied request can still have a cancellation to reject. Check a
+  // pending deep link even when its source is not on the first queue page.
+  const checkCancellation = !!directBatch && tab === "pending" && !params.has("batch");
+  const cancellation = useQuery({
+    queryKey: ["approval", "detail", user, source, sourceID],
+    queryFn: ({ signal }) => getItem(source ?? "", sourceID ?? "", signal),
+    enabled: checkCancellation,
+    retry: false,
   });
-  // Keep source records out of ordinary fulfillment rows for the whole batch
-  // lifetime, even after an awaiting-acceptance batch moves to Processed.
-  const batchedSourceBatches =
-    tab === "fulfillment"
-      ? batchList.filter((batch) => batch.state !== "completed")
-      : visibleBatches;
-  const batchedKeys = new Set(
-    batchedSourceBatches.flatMap((batch) =>
-      (batch.entries ?? []).map((entry) => `${entry.source}:${entry.source_id}`),
-    ),
-  );
-  const source = params.get("source");
-  const sourceID = params.get("id");
-  const checkBatch = tab === "fulfillment" && (source === "welfare" || source === "exchange") && !!sourceID;
-  const batchID = (administer && params.get("batch")) || (checkBatch ? batchedSourceBatches.find(b =>
-    b.entries?.some(row => row.source === source && row.source_id === sourceID),
-  )?.id : undefined);
+  const reviewingCancellation = checkCancellation && cancellation.isSuccess &&
+    cancellation.data.state === "cancel_requested";
+  const batchID = (administer && params.get("batch")) ||
+    (reviewingCancellation || (checkCancellation && cancellation.isPending) ? undefined : directBatch?.id);
   const openBatch = (id: string) => {
     const next = new URLSearchParams(params);
     next.delete("source");
@@ -363,12 +386,15 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
     next.set("batch", id);
     setParams(next);
   };
-  const selectable =
+  const standalone =
     tab === "fulfillment" && administer && !blockHandoff
       ? (q.data?.items ?? [])
-          .filter((item) => !batchedKeys.has(`${item.source}:${item.id}`))
-          .filter((item): item is QueueItem & { source: "welfare" | "exchange" } => item.source !== "loan")
+          .filter((item) => !lookup?.bySource.has(`${item.source}:${item.id}`))
+          .filter((item): item is QueueItem & { source: "welfare" | "exchange" } =>
+            item.source === "welfare" || item.source === "exchange")
       : [];
+  // Keep the operator's own requests readable but out of every selection path.
+  const selectable = standalone.filter(item => !!item.account_id && item.account_id !== user);
   const selectedItems = selectable.filter((v) => selected.has(`${v.source}:${v.id}`));
   const selectedAccount = selectedItems[0]?.account_id || "";
   const batchItems = selectedAccount
@@ -694,7 +720,10 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
           {batchError && (
             <p role="alert">
               {msg("无法核对当前批次，请重试")}
-              <Button onClick={() => void (access.isError ? access.refetch() : batches.refetch())}>{msg("重试")}</Button>
+              <Button onClick={() => {
+                if (access.isError) void access.refetch();
+                else void client.invalidateQueries({ queryKey: ["welfare", "settlements", user] });
+              }}>{msg("重试")}</Button>
             </p>
           )}
           {q.isError ? (
@@ -741,6 +770,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
                   sort={sort}
                   items={q.data.items}
                   batches={visibleBatches}
+                  standalone={standalone}
                   selectable={selectable}
                   selected={selected}
                   selectedAccount={selectedAccount}
@@ -762,7 +792,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
                   }}
                   openBatch={openBatch}
                 />
-              {!(tab === "fulfillment" && administer ? selectable.length : q.data.items.length) && !visibleBatches.length && (
+              {!(tab === "fulfillment" && administer ? standalone.length : q.data.items.length) && !visibleBatches.length && (
                 <div className="approval-empty">
                   <ClipboardCheck size={28} />
                   <p>{msg("暂无符合条件的记录")}</p>
@@ -791,7 +821,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
           )}
         </div>
       </div>
-      {!batchID && source && sourceID && !(checkBatch && blockHandoff) && (
+      {!batchID && source && sourceID && !(directKey && blockHandoff) && !(checkCancellation && cancellation.isPending) && (
         <Suspense
           fallback={
             <p role="status">{msg("正在读取")}</p>
@@ -801,7 +831,8 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
             key={`${source}:${sourceID}`}
             source={source}
             id={sourceID}
-            entries={tab === "fulfillment" && administer ? selectable : q.data?.items ?? []}
+            mergedCancellation={reviewingCancellation}
+            entries={tab === "fulfillment" && administer ? standalone : q.data?.items ?? []}
             select={(row) => {
               const next = new URLSearchParams(params);
               next.delete("batch");
@@ -820,7 +851,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
         <SettlementDetail
           key={batchID}
           id={batchID}
-          listedBatch={batches.data?.items.find(b => b.id === batchID)}
+          listedBatch={directBatch?.id === batchID ? directBatch : shown.get(batchID)}
           items={q.data?.items ?? []}
           user={user}
           close={close}
@@ -828,7 +859,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
             try {
               await settlement.retry(batchID, csrf);
               toast.success(msg("已加入重试队列"));
-              void batches.refetch();
+              void client.invalidateQueries({ queryKey: ["welfare", "settlements", user] });
             } catch (e) {
               toast.error(e instanceof Error ? e.message : msg("重试失败，请重试"));
             }
@@ -841,6 +872,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
 function Detail({
   source,
   id,
+  mergedCancellation,
   entries,
   select,
   user,
@@ -850,6 +882,7 @@ function Detail({
 }: {
   source: string;
   id: string;
+  mergedCancellation: boolean;
   entries: QueueItem[];
   select: (row: QueueItem) => void;
   user: string;
@@ -861,8 +894,8 @@ function Detail({
   const q = useQuery({
     queryKey: ["approval", "detail", user, source, id],
     queryFn: ({ signal }) => getItem(source, id, signal),
-    placeholderData: initialItem,
-    staleTime: 0,
+    placeholderData: initialItem?.state === "cancel_requested" ? undefined : initialItem,
+    staleTime: mergedCancellation ? 15000 : 0,
     refetchInterval: 30000,
   });
   if (q.isError || !q.data)
@@ -879,7 +912,9 @@ function Detail({
       </Modal>
     );
   const Renderer = approvalDetailRegistry[q.data.detail_kind || q.data.source] || GenericDetail;
-  const item = q.data;
+  const item = mergedCancellation
+    ? { ...q.data, actions: q.data.actions.filter(a => a !== "approve_cancel" && a !== "cancelled") }
+    : q.data;
   const group = entries.filter(row => row.source === source && row.kind === item.kind && row.state === item.state);
   const position = group.findIndex(row => row.id === id);
   const applicant = item.applicant?.trim() || initialItem?.applicant?.trim();
@@ -922,6 +957,7 @@ const approvalDetailRegistry: Record<string, ApprovalDetailRenderer> = {
   welfare: ({ item, user, csrf, close, done }) => (
     <WelfareDetail
       item={item.payload as welfare.Case}
+      cancellationActions={item.actions}
       user={user}
       csrf={csrf}
       close={close}
@@ -1113,12 +1149,14 @@ function LoanDetail({
 }
 function WelfareDetail({
   item,
+  cancellationActions,
   user,
   csrf,
   close,
   done,
 }: {
   item: welfare.Case;
+  cancellationActions: string[];
   user: string;
   csrf: string;
   close: () => void;
@@ -1146,6 +1184,7 @@ function WelfareDetail({
     <CaseView
       item={item}
       initialItem={item}
+      cancellationActions={cancellationActions}
       user={user}
       csrf={csrf}
       manage={
@@ -1184,6 +1223,7 @@ function ApprovalRows({
   sort,
   items,
   batches,
+  standalone,
   selectable,
   selected,
   selectedAccount,
@@ -1199,6 +1239,7 @@ function ApprovalRows({
   sort: string;
   items: QueueItem[];
   batches: settlement.SettlementBatch[];
+  standalone: QueueItem[];
   selectable: QueueItem[];
   selected: Set<string>;
   selectedAccount: string;
@@ -1293,7 +1334,8 @@ function ApprovalRows({
       onOpen: () => openBatch(batch.id),
     }),
   );
-  for (const item of fulfillment ? selectable : items) {
+  const eligible = new Set(selectable);
+  for (const item of fulfillment ? standalone : items) {
     const key = `${item.source}:${item.id}`;
     const type = typeLabel(item);
     const show = () => open(item);
@@ -1305,7 +1347,7 @@ function ApprovalRows({
     rows.push({
       key,
       routine: tab === "pending" && item.state === "submitted",
-      select: fulfillment && (
+      select: fulfillment && eligible.has(item) && (
         <FormChoice
           className="approval-row-check mn-row-choice"
           type="checkbox"

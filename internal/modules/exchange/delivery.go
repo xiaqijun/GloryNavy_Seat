@@ -128,7 +128,7 @@ func (s *Service) CheckDelivery(ctx context.Context, id int64) error {
 		if !slices.Contains(ids, c.IssuerID) {
 			return ErrConflict
 		}
-		if issuer == "" {
+		if issuer == "" || issuer == row.AccountID.String() {
 			status = "issuer_unverified"
 		} else if e = s.shopAdmin(ctx, issuer); e != nil {
 			if !errors.Is(e, pgx.ErrNoRows) {
@@ -249,6 +249,9 @@ func (s *Service) deliveryReadFailure(ctx context.Context, id int64, cause error
 // Under the same order lock as fulfillment, reject cancellation while any cached
 // contract can still deliver. The separate human attestation covers unsynced game state.
 func (s *Service) guardCancellation(ctx context.Context, tx pgx.Tx, row store.ExchangeRedemption) error {
+	if err := s.guardIndividualOrder(ctx, tx, row.ID, ErrDeliveryPending); err != nil {
+		return err
+	}
 	if s.Contracts == nil {
 		return ErrUnavailable
 	}

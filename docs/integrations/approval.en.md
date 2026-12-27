@@ -1,5 +1,11 @@
 # Approval center
 
+## 12.2.3 Merged settlements
+
+After authorizing the list or detail, the HTTP layer checks cancellation requests in one lookup keyed by source and ID. A merged welfare or exchange order can still have its cancellation refused. The action to approve a separate cancellation is removed. Lookup errors fail the request. No other batch items are exposed to specialists. The owner module repeats the check inside the transaction.
+
+Only a site administrator can [resolve batches](welfare.en.md#batch-lookup) for older items, other pages or direct links.
+
 ## 12.2.2 Approval consistency
 
 - Identify a request by source and ID. Lists, counts and detail reads respect the current account, corporation, membership and case kind. A compensation-only grant allows only corporation and PvP loss cases for that corporation. Other corporations retain their own scopes. A personal request alone grants no management access.

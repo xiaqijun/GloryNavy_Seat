@@ -779,6 +779,12 @@ paths:
       operationId: listWelfareContractSettlementBatches
       summary: List administrator contract settlement batches
       description: >-
+        With no filters, returns the latest 100 batches. Use repeated source parameters (welfare:ID or exchange:ID)
+        to find the current numbered batch of each order regardless of age. Prefer an active item to a completed
+        one and omit released attempts and unnumbered per-item runs. Alternatively pass one complete reference,
+        including a recorded previous reference valid for the current replacement. Results include all items of
+        each distinct matched batch, never duplicate_check. Successful filtered responses include data.resolved=true
+        even when data.items is empty. An absent marker is not proof of an unbatched order.
         Each batch includes applicant, the account nickname or an empty string if unavailable.
         Batch delivery_status may be awaiting_acceptance, waiting_contract, contract_deleted, contract_cancelled,
         contract_rejected, contract_failed, contract_mismatch or multiple_contracts. Mixed or unclassified evidence omits this field.
@@ -789,13 +795,28 @@ paths:
         Optional numeric contract_id/contract_recipient_id report the observed game contract, including unaccepted or deleted evidence, and never prove payment.
         Only completed state and completed_count record settlement. Explicit audited legacy repairs preserve old references as aliases. No renumbering API is exposed.
       security: [{SessionCookie: []}]
+      parameters:
+        - name: source
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: {type: string, pattern: '^(welfare|exchange):[1-9][0-9]{0,18}$'}
+        - name: reference
+          in: query
+          schema: {type: string, pattern: '^BATCH-[0-9]{8}-([0-9]{6,19}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$'}
       responses:
         '200': {description: Batch summaries in newest-first order}
+        '400': {description: Invalid, mixed or excessive lookup parameters}
         '401': {description: Login required}
         '404': {description: Administrator access required}
     post:
       operationId: createWelfareContractSettlementBatch
       summary: Create an idempotent administrator batch of welfare/exchange contract checks
+      description: The administrator cannot prepare a batch containing their own orders.
       security: [{SessionCookie: []}]
       parameters: [{'$ref': '#/components/parameters/CSRFToken'}]
       requestBody:
@@ -3204,7 +3225,7 @@ paths:
     {
       "get": {
         "operationId": "exchangeRewardHandoff",
-        "summary": "Current administrator recipient and settlement reference; no game writes or order mutation.",
+        "summary": "Administrator handoff details for standalone orders only. No game writes or order mutation.",
         "security": [
           {
             "SessionCookie": []
@@ -3292,6 +3313,9 @@ paths:
           "404": {
             "description": "Not a current site administrator or unknown order"
           },
+          "409": {
+            "description": "Order belongs to a numbered merged settlement. Use the batch details."
+          },
           "503": {
             "description": "Order data unavailable"
           }
@@ -3299,7 +3323,7 @@ paths:
       },
       "post": {
         "operationId": "exchangeStartDelivery",
-        "summary": "Start dispatch before creating a game contract; current different administrator only. Atomic with owner withdrawal; retries retain the first operator and time. Does not create a game contract.",
+        "summary": "Start standalone dispatch before creating a game contract. Requires a different administrator and rejects orders held by a merged batch. Atomic with withdrawal. Retries retain the first operator and time.",
         "security": [
           {
             "SessionCookie": []

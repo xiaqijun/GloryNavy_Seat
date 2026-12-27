@@ -163,7 +163,7 @@ func TestDeliveryDuplicateClaimAndCancelRace(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	c := installDelivery(t, s, id, 2, "finished")
+	c := installDelivery(t, s, id, 3, "finished")
 	tx, e := s.Pool.Begin(ctx)
 	if e != nil {
 		t.Fatal(e)
@@ -210,7 +210,7 @@ func TestDeliveryAmbiguousAndDeletedContracts(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	first := *installDelivery(t, s, id, 2, "outstanding")
+	first := *installDelivery(t, s, id, 3, "outstanding")
 	second := first
 	second.ID++
 	s.Contracts = func(context.Context, pgx.Tx, string, int64, string, time.Time) ([]eve.DeliveryContract, error) {

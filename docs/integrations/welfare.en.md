@@ -1,5 +1,15 @@
 # Corporation welfare
 
+<a id="batch-lookup"></a>
+## 12.2.3 Batch resolution and verification
+
+Site administrators can query `GET /api/v1/welfare/settlements`. Without parameters it returns the latest 100 batches. An exact search returns `data.resolved=true` and `data.items`, including an empty array for no matches. An error, missing marker or incomplete response must not enable standalone delivery.
+
+- Pass up to 100 repeated `source=welfare:123&source=exchange:123` parameters. Each source and positive ID pair is matched independently. Active items take priority over completed history. Unnumbered per-item runs and released attempts are excluded. Each matched batch includes all its items once, without contract candidates.
+- Alternatively pass a single complete `reference=BATCH-20261227-000001`. A previous reference requires an audit row for the same batch and its current replacement. Mixed, unknown or invalid parameters return 400. Non-administrators cannot access this endpoint.
+- Administrators cannot prepare their own batch. An order in a merged batch cannot be cancelled separately. A cancellation request can still be submitted or refused. Completed batches ignore stale acceptance messages.
+- For bound recipients the transaction rechecks both identities, every accepted title, the contract fingerprint, direction, payment and items. Eleven matches for one title reach the search cap and block settlement. Changed evidence cannot claim a contract or finish an order. Recovery for unbound recipients retains its existing checks.
+
 Approval access is corporation-specific. Compensation-only officers handle `srp` and `solo` cases. Direct grants are excluded. Details require current management and membership checks. Cancellation and reversal retain the original audit. Closed cases do not match obsolete waiting-contract filters. See [approval consistency](approval.en.md).
 
 <a id="duplicate-check"></a>

@@ -220,6 +220,9 @@ func (s *Service) CreateSettlementBatch(ctx context.Context, actor string, input
 		if account == "" {
 			return out, ErrSettlement
 		}
+		if strings.EqualFold(account, actor) {
+			return out, pgx.ErrNoRows
+		}
 		if accountGroup == "" {
 			accountGroup = account
 		} else if accountGroup != account {

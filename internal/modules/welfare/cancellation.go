@@ -100,6 +100,14 @@ func (s *Service) cancelLoss(ctx context.Context, tx pgx.Tx, actor string, v *Ca
 		if !c.ConfirmedNotDelivered {
 			return ErrInvalid
 		}
+		// A standalone title cannot rule out payment under the batch title.
+		merged, err := store.MergedSettlementExists(ctx, tx, "welfare", v.ID)
+		if err != nil {
+			return err
+		}
+		if merged {
+			return ErrCancellationPayment
+		}
 		rows, err := s.guardLossCancellation(ctx, tx, actor, *v, *d)
 		if err != nil {
 			return err

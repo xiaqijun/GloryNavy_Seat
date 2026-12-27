@@ -58,18 +58,18 @@ export function ApprovalOrder({
       footer={
         item.account_id !== user && item.actions.includes("revert_cancel_review") ? (
           <Button variant="outline" onClick={() => setReverting(true)}>{msg("回退审批")}</Button>
-        ) : item.account_id !== user && item.actions.includes("cancelled") ? (
+        ) : item.account_id !== user && item.state === "cancel_requested" ? (
           <>
-            <Button
+            {item.actions.includes("pending") && <Button
               variant="outline"
               data-action="reject"
               onClick={() => setDecision({ order, state: "pending" })}
             >
               {msg("驳回取消")}
-            </Button>
-            <Button onClick={() => setDecision({ order, state: "cancelled" })}>
+            </Button>}
+            {item.actions.includes("cancelled") && <Button onClick={() => setDecision({ order, state: "cancelled" })}>
               {msg("同意取消")}
-            </Button>
+            </Button>}
           </>
         ) : undefined
       }

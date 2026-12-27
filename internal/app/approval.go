@@ -39,5 +39,9 @@ func approvalHandler(pool *pgxpool.Pool, dualRead bool, indexAccounts []string, 
 		}
 		return projection.Reconcile(ctx, []reviewqueue.Source{source})
 	}
-	return approval.Handler{Service: s, User: func(r *http.Request) string { return identity.Principal(r.Context()).UserID }}, projection, nil
+	h := approval.Handler{Service: s, User: func(r *http.Request) string { return identity.Principal(r.Context()).UserID }}
+	if w != nil {
+		h.RestrictActions = w.RestrictMergedActions
+	}
+	return h, projection, nil
 }

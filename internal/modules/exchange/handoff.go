@@ -36,6 +36,9 @@ func (s *Service) Handoff(ctx context.Context, actor string, id int64) (Handoff,
 	if e != nil {
 		return out, e
 	}
+	if e = s.guardIndividualOrder(ctx, nil, id, ErrConflict); e != nil {
+		return out, e
+	}
 	out.Started = delivery.Started
 	out.CanStart = r.State == "pending" && r.AccountID.String() != actor
 	out.Reference = r.SettlementReference

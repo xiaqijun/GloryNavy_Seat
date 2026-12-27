@@ -100,15 +100,19 @@ func CreateSettlementBatch(ctx context.Context, db DB, actor, key, note, account
 }
 
 func ListSettlementBatches(ctx context.Context, db DB, limit int) ([]SettlementBatch, error) {
-	rows, err := db.Query(ctx, "SELECT "+settlementBatchColumns+" FROM welfare_contract_settlement_batches ORDER BY id DESC LIMIT $1", limit)
+	return querySettlementBatches(ctx, db, "SELECT "+settlementBatchColumns+" FROM welfare_contract_settlement_batches ORDER BY id DESC LIMIT $1", limit)
+}
+
+func querySettlementBatches(ctx context.Context, db DB, query string, args ...any) ([]SettlementBatch, error) {
+	rows, err := db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []SettlementBatch{}
 	for rows.Next() {
-		var b SettlementBatch
-		if err = rows.Scan(&b.ID, &b.RequestKey, &b.ActorID, &b.Note, &b.State, &b.TotalCount, &b.CompletedCount, &b.FailedCount, &b.CreatedAt, &b.StartedAt, &b.FinishedAt, &b.NextRunAt, &b.Version, &b.SettlementReference, &b.AccountID, &b.ISKMinor, &b.Items, &b.RecipientIDs, &b.ContractID, &b.ContractRecipientID); err != nil {
+		b, err := scanSettlementBatch(rows)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, b)

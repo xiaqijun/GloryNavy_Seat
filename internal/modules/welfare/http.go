@@ -46,7 +46,13 @@ func (h Handler) Module() module.Definition {
 }
 
 func (h Handler) settlementList(w http.ResponseWriter, r *http.Request) {
-	rows, e := h.Service.SettlementBatches(r.Context(), h.User(r))
+	actor := h.User(r)
+	if r.URL.RawQuery != "" {
+		rows, err := h.Service.resolveSettlements(r.Context(), actor, r.URL.RawQuery)
+		respond(w, r, map[string]any{"items": rows, "resolved": true}, err)
+		return
+	}
+	rows, e := h.Service.SettlementBatches(r.Context(), actor)
 	respond(w, r, map[string]any{"items": rows}, e)
 }
 

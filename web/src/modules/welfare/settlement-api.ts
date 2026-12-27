@@ -53,6 +53,55 @@ const isView = (v: unknown): v is SettlementView => obj(v) && isBatch(v.batch) &
   Array.isArray(v.items) && v.items.every(isItem) &&
   (v.duplicate_check === undefined || isDuplicateCheck(v.duplicate_check));
 export const list = (signal?: AbortSignal) => getData("/api/v1/welfare/settlements", (v): v is { items: SettlementBatch[] } => obj(v) && Array.isArray(v.items) && v.items.every(isBatch), signal);
+
+// An older server ignores query parameters and responds with the latest 100
+// batches. Never treat that response as proof a source is safe to pay singly.
+async function resolve(params: URLSearchParams, signal?: AbortSignal) {
+  const result = await getData(`/api/v1/welfare/settlements?${params}`,
+    (v): v is { items: SettlementBatch[] } => obj(v) && v.resolved === true &&
+      Array.isArray(v.items) && v.items.every(isBatch), signal);
+  return result.items;
+}
+
+export async function lookup(sources: string[], reference: string, signal?: AbortSignal) {
+  const requests: Promise<SettlementBatch[]>[] = [];
+  for (let offset = 0; offset < sources.length; offset += 100) {
+    const params = new URLSearchParams();
+    for (const source of sources.slice(offset, offset + 100)) params.append("source", source);
+    requests.push(resolve(params, signal));
+  }
+  const [groups, matches] = await Promise.all([
+    Promise.all(requests),
+    reference ? resolve(new URLSearchParams({ reference }), signal) : [],
+  ]);
+  const bySource = new Map<string, SettlementBatch>();
+  const invalid = () => new Error(msg("无法核对当前批次，请重试"));
+  for (const [index, batches] of groups.entries()) {
+    const requested = new Set(sources.slice(index * 100, index * 100 + 100));
+    for (const batch of batches) {
+      if (!batch.settlement_reference || batch.state === "failed" || !batch.entries?.length ||
+          batch.entries.length !== batch.total_count) throw invalid();
+      // The API returns every entry, including released attempts. Only the
+      // entries still held by this batch may hide a standalone order.
+      const seen = new Set<string>();
+      let found = false;
+      for (const entry of batch.entries) {
+        const key = entry.source + ":" + entry.source_id;
+        if (entry.batch_id !== batch.id || entry.attempts < 0 || seen.has(key)) throw invalid();
+        seen.add(key);
+        if (!requested.has(key)) continue;
+        if (entry.state !== "completed" &&
+            (batch.state === "completed" || (entry.state === "failed" && entry.attempts >= 3))) continue;
+        if (bySource.has(key) && bySource.get(key)?.id !== batch.id) throw invalid();
+        found = true;
+        bySource.set(key, batch);
+      }
+      if (!found) throw invalid();
+    }
+  }
+  return { bySource, matches };
+}
+
 export const detail = (id: string, signal?: AbortSignal) => getData(`/api/v1/welfare/settlements/${encodeURIComponent(id)}`, isView, signal);
 export async function create(csrf: string, items: { source: "welfare" | "exchange"; id: string }[], note = ""): Promise<SettlementView> {
   const res = await apiFetch("/api/v1/welfare/settlements", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ request_key: crypto.randomUUID(), note, items }) });

@@ -41,7 +41,8 @@ export function isDuplicateCheck(value: unknown): value is DuplicateCheck {
 export function copyPolicy({ batch, duplicate_check: check }: SettlementView) {
   const retired = ["contract_deleted", "contract_cancelled", "contract_rejected", "contract_failed"]
     .includes(batch.delivery_status ?? "");
-  if (batch.state === "completed" || batch.completed_count > 0 ||
+  if (batch.state === "completed" || batch.state === "failed" || batch.state === "partial" ||
+      !batch.settlement_reference || batch.completed_count > 0 ||
       (batch.contract_id && !retired) ||
       batch.delivery_status === "awaiting_acceptance" ||
       batch.delivery_status === "multiple_contracts" ||

@@ -1,5 +1,7 @@
 # Nutshell Coins and unified redemption
 
+While a [merged batch](welfare.en.md#batch-lookup) holds an order, reading or starting an individual handoff and approving a separate refund return 409. Lookup failures block these operations. Refusing cancellation and checking real individual evidence remain possible. An issuer belonging to the recipient's account cannot complete a delivery even if the issuer is an administrator using another character.
+
 Approval search uses recipient names. Access checks require an active account and character ID pair. Order and handling timestamps are distinct. Self-withdrawal does not count as a review. Delivery start and verification changes refresh the approval record. Cancelled orders retain their evidence. See [approval consistency](approval.en.md).
 
 [Merged delivery checks](welfare.en.md#duplicate-check) read frozen amounts and conflict flags scoped to the account and order IDs. Preparation and completion recheck individual delivery evidence under the order lock to protect pending or uncertain contracts.

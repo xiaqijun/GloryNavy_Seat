@@ -16,6 +16,23 @@ func withdrawable(d store.Delivery) bool {
 	return !d.Started && d.Status == "waiting_contract" && json.Unmarshal(d.Evidence, &evidence) == nil && len(evidence) == 0
 }
 
+// Standalone exchange installations have no merged contracts. The SeAT host
+// supplies the check even when the welfare UI is disabled. A read failure is
+// not evidence that the order is available for an individual handoff.
+func (s *Service) guardIndividualOrder(ctx context.Context, tx pgx.Tx, id int64, blocked error) error {
+	if s.MergedSettlement == nil {
+		return nil
+	}
+	merged, err := s.MergedSettlement(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if merged {
+		return blocked
+	}
+	return nil
+}
+
 // StartSettlementTx is the host-injected preparation boundary for a merged
 // contract. The batch and every order's start marker commit together.
 func (s *Service) StartSettlementTx(ctx context.Context, tx pgx.Tx, actor, account string, id int64) error {
@@ -70,6 +87,8 @@ func (s *Service) startDeliveryTx(ctx context.Context, tx pgx.Tx, actor, account
 		if err := guardSettlementDelivery(ctx, tx, id); err != nil {
 			return err
 		}
+	} else if err := s.guardIndividualOrder(ctx, tx, id, ErrConflict); err != nil {
+		return err
 	}
 	return store.StartDelivery(ctx, tx, id, actor)
 }

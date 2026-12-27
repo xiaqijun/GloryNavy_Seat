@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"glorynavy.local/seat/internal/contractamount"
 	"glorynavy.local/seat/internal/modules/eve"
 	"glorynavy.local/seat/internal/modules/fittings"
@@ -161,6 +162,11 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 				}
 				return true, err
 			}
+			if len(rows) >= 11 {
+				// The contract cache caps each title lookup at eleven rows.
+				// Even deleted rows may hide another live contract past that cap.
+				return true, s.recordSettlementProgress(ctx, b, nil, store.SettlementMultipleError)
+			}
 			for _, c := range rows {
 				if !settlementContractTitleMatches(c.Title, reference) {
 					continue
@@ -219,7 +225,49 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 		return true, err
 	}
 	defer tx.Rollback(context.Background())
-	return true, s.finishAggregateSettlement(ctx, tx, b, items, contract, issuer)
+	verified, err := s.lockedSettlementContract(ctx, tx, b, references, contract, issuer)
+	if err != nil {
+		return true, err
+	}
+	return true, s.finishAggregateSettlement(ctx, tx, b, items, verified, issuer)
+}
+
+// The first scan only determines which identities to lock. Recheck every
+// title, including repaired aliases, after fencing both character bindings.
+func (s *Service) lockedSettlementContract(ctx context.Context, tx pgx.Tx, b store.SettlementBatch, references []string, preview eve.DeliveryContract, issuer string) (eve.DeliveryContract, error) {
+	var verified eve.DeliveryContract
+	owners, err := s.PaymentBindings(ctx, tx, []int64{preview.AssigneeID, preview.IssuerID})
+	if err != nil {
+		return verified, err
+	}
+	if owners[preview.AssigneeID] != b.AccountID || owners[preview.IssuerID] != issuer {
+		return verified, ErrConflict
+	}
+	for _, ref := range references {
+		rows, err := s.PaymentContracts(ctx, tx, b.AccountID, preview.AssigneeID, ref, b.CreatedAt)
+		if err != nil {
+			return eve.DeliveryContract{}, err
+		}
+		if len(rows) >= 11 {
+			return eve.DeliveryContract{}, ErrConflict
+		}
+		for _, c := range rows {
+			if !settlementContractTitleMatches(c.Title, ref) || settlementContractDead(c.Status) {
+				continue
+			}
+			if c.ID != preview.ID || c.ContentToken == "" || c.ContentToken != preview.ContentToken ||
+				c.IssuerID != preview.IssuerID || c.Status != "finished" || c.AcceptorID != preview.AssigneeID ||
+				c.Completed != preview.Completed || !c.Issued.Equal(preview.Issued) || c.Issued.Before(b.CreatedAt) ||
+				!settlementMatchesAnyReference(b, c, []int64{preview.AssigneeID}, references) {
+				return eve.DeliveryContract{}, ErrConflict
+			}
+			verified = c
+		}
+	}
+	if verified.ID <= 0 {
+		return eve.DeliveryContract{}, ErrConflict
+	}
+	return verified, nil
 }
 
 type SettlementReward struct {

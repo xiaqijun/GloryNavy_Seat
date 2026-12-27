@@ -1,6 +1,7 @@
 package approval
 
 import (
+	"context"
 	"errors"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -15,6 +16,9 @@ import (
 type Handler struct {
 	Service *Service
 	User    func(*http.Request) string
+	// The host can remove actions after source authorization. No settlement
+	// information is persisted in the shared index or returned to reviewers.
+	RestrictActions func(context.Context, []reviewqueue.Item) error
 }
 
 func (h Handler) Module() module.Definition {
@@ -55,6 +59,9 @@ func (h Handler) list(w http.ResponseWriter, r *http.Request) {
 		view = "pending"
 	}
 	v, e := h.Service.List(r.Context(), h.User(r), reviewqueue.Filter{View: view, Sort: q.Get("sort"), Kind: q.Get("kind"), Corporation: q.Get("corporation"), Account: q.Get("account"), Search: q.Get("q"), Status: q.Get("status"), From: q.Get("from"), Until: q.Get("until"), Mine: q.Get("mine") == "true"}, q.Get("cursor"))
+	if e == nil && h.RestrictActions != nil {
+		e = h.RestrictActions(r.Context(), v.Items)
+	}
 	respond(w, r, v, e)
 }
 func (h Handler) detail(w http.ResponseWriter, r *http.Request) {
@@ -63,5 +70,10 @@ func (h Handler) detail(w http.ResponseWriter, r *http.Request) {
 		slog.Info("approval detail timing", "duration_ms", time.Since(started).Milliseconds(), "source", chi.URLParam(r, "source"), "id", chi.URLParam(r, "id"))
 	}()
 	v, e := h.Service.Detail(r.Context(), h.User(r), chi.URLParam(r, "source"), chi.URLParam(r, "id"))
+	if e == nil && h.RestrictActions != nil {
+		items := []reviewqueue.Item{v}
+		e = h.RestrictActions(r.Context(), items)
+		v = items[0]
+	}
 	respond(w, r, v, e)
 }

@@ -313,7 +313,7 @@ async function setup(
       data = structuredClone(
         (loss ? [lossRow] : rows).find((v) => p.endsWith(`/${v.source}/${v.id}`)),
       );
-    else if (p === "/api/v1/welfare/settlements") data = { items: [] };
+    else if (p === "/api/v1/welfare/settlements") data = { items: [], resolved: true };
     else if (p === "/api/v1/welfare/context")
       data = {
         administrator: allowed,
@@ -928,7 +928,11 @@ for (const language of ["zh-CN", "en"]) {
       await setup(page, { language });
       await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { document.documentElement.dataset.copied = text; } } }));
       const batch = { id: "14", request_key: admin, actor_id: admin, note: "", state: "pending", total_count: 3, completed_count: 0, failed_count: 0, created_at: "2026-10-13T00:00:00Z", next_run_at: "2026-10-18T00:00:00Z", version: "1", settlement_reference: "BATCH-20261013-000002", account_id: member, isk_minor: 19563315493, items: [], recipient_ids: [2117334386], recipient_names: ["zhuyuan"], delivery_status: deliveryStatus, contract_id: contractID };
-      await page.route("**/api/v1/welfare/settlements**", route => route.fulfill({ json: { data: new URL(route.request().url()).pathname.endsWith("/14") ? { batch, items: [] } : { items: [batch] } } }));
+      await page.route("**/api/v1/welfare/settlements**", route => {
+        const url = new URL(route.request().url());
+        return route.fulfill({ json: { data: url.pathname.endsWith("/14")
+          ? { batch, items: [] } : url.search ? { resolved: true, items: [] } : { items: [batch] } } });
+      });
       await page.goto(`/approvals?view=${view}`);
       const open = page.getByRole("button", { name: language === "en" ? "View batch settlement" : "查看批量结算", exact: true });
       await expect(open).toHaveCount(1);
@@ -958,7 +962,11 @@ for (const language of ["zh-CN", "en"]) {
       await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { document.documentElement.dataset.copied = text; } } }));
       const batch = { id: "1", request_key: admin, actor_id: admin, note: "", state: "pending", total_count: 1, completed_count: 0, failed_count: 0, created_at: "2026-10-18T00:00:00Z", next_run_at: "2026-10-18T00:00:00Z", version: "1", settlement_reference: reference, account_id: member, isk_minor: 10000, items: [], recipient_ids: ["123"], recipient_names: ["Main Pilot"] };
       const duplicate_check = { state: "clear", candidates: [], truncated: false };
-      await page.route("**/api/v1/welfare/settlements**", route => route.fulfill({ json: { data: new URL(route.request().url()).pathname.endsWith("/1") ? { batch, items: [], duplicate_check } : { items: [batch] } } }));
+      await page.route("**/api/v1/welfare/settlements**", route => {
+        const url = new URL(route.request().url());
+        return route.fulfill({ json: { data: url.pathname.endsWith("/1")
+          ? { batch, items: [], duplicate_check } : url.search ? { resolved: true, items: [] } : { items: [batch] } } });
+      });
       await page.goto("/approvals?view=fulfillment&batch=1");
       const dialog = page.getByRole("dialog");
       const label = language === "en" ? "Contract settlement ID" : "合同结算 ID";

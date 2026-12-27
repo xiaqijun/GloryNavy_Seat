@@ -1,5 +1,7 @@
 # 项目状态
 
+2026-12-27 · [12.2.3 合并发放](history/settlement-integrity-1223.md)已在本地实现，未发布。管理员可跨最近 100 批按原单和完整编号查询。合批后限制单独交付和批准取消，结案前复核证据。生产仍为 12.2.2。待真实验收见[待办](backlog.md#batch-recheck)。
+
 2026-12-27 · [12.2.2 审批一致性](history/approval-consistency-1222.md)前后端已发布。福利、兑换、军团贷款共 206 条记录与原单一致。已关闭单据误匹配等待合同、本人撤销误计经办的数量均已归零。真实角色的页面抽查见[待办](backlog.md#batch-recheck)。
 
 2026-12-27 · [合并合同智能排查与防重复发放](integrations/welfare.zh-CN.md#duplicate-check)已发布至前后端 `v0.1.0-duplicate-check-20261227.1`。管理员查看批次或复制发放字段时复查疑似合同。线索不自动触发结算。见[上线记录](history/duplicate-check-20261227.md)及[实单验收](backlog.md#batch-recheck)。

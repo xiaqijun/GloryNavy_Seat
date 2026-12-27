@@ -124,7 +124,7 @@ func TestRewardUnitsMixedDeliveryAndFrozenCatalog(t *testing.T) {
 	if _, err = s.Pool.Exec(ctx, `UPDATE exchange_rewards SET content='{}',catalog_version=catalog_version+1,stock=9,isk_value=999`); err != nil {
 		t.Fatal(err)
 	}
-	contract := installDelivery(t, s, id, 2, "finished")
+	contract := installDelivery(t, s, id, 3, "finished")
 	contract.Items = []eve.DeliveryItem{{TypeID: 34, Quantity: 200, Included: true}, {TypeID: 35, Quantity: 400, Included: true}, {TypeID: 36, Quantity: 2000000, Included: true}}
 	contract.Reward = "123" // One pack's cash must not fulfill two packs.
 	if err = s.CheckDelivery(ctx, id); err != nil {

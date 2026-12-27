@@ -126,7 +126,7 @@ func TestSettlementRepairedReferenceLifecycle(t *testing.T) {
 	}
 	check("", 900) // no longer an administrator, never reported ready to accept
 	s.PaymentBindings = func(context.Context, pgx.Tx, []int64) (map[int64]string, error) {
-		return map[int64]string{456: adminID}, nil
+		return map[int64]string{123: userID, 456: adminID}, nil
 	}
 	check("awaiting_acceptance", 900)
 	readErr = errors.New("cache unavailable")
@@ -143,7 +143,8 @@ func TestSettlementRepairedReferenceLifecycle(t *testing.T) {
 	readErr = nil
 	contract.Status = "finished"
 	contract.AcceptorID = 123
-	contract.Completed = time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)
+	contract.Issued = b.CreatedAt
+	contract.Completed = b.CreatedAt.Add(time.Second).UTC().Format(time.RFC3339Nano)
 	candidates = []eve.DeliveryContract{contract}
 	if _, err = s.Pool.Exec(ctx, `UPDATE welfare_contract_settlement_batches SET next_run_at=now() WHERE id=$1`, b.ID); err != nil {
 		t.Fatal(err)

@@ -50,6 +50,9 @@ it("does not let a clear scan override existing deliveries or contract conflicts
     expect(copyPolicy({ ...view, batch: { ...batch, delivery_status } })).toBe("blocked");
   }
   expect(copyPolicy({ ...view, batch: { ...batch, state: "completed" } })).toBe("blocked");
+  expect(copyPolicy({ ...view, batch: { ...batch, state: "failed" } })).toBe("blocked");
+  expect(copyPolicy({ ...view, batch: { ...batch, state: "partial" } })).toBe("blocked");
+  expect(copyPolicy({ ...view, batch: { ...batch, settlement_reference: undefined } })).toBe("blocked");
   expect(copyPolicy({ ...view, batch: { ...batch, completed_count: 1 } })).toBe("blocked");
   for (const delivery_status of ["contract_deleted", "contract_cancelled", "contract_rejected", "contract_failed"] as const) {
     expect(copyPolicy({ ...view, batch: { ...batch, delivery_status } })).toBe("ready");

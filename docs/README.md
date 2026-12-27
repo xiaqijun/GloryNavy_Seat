@@ -1,5 +1,7 @@
 # 项目文档
 
+[12.2.3 合并发放联调](history/settlement-integrity-1223.md)记录生产只读基线、历史原单定位、取消及交付保护和隔离验证。
+
 [12.2.2 审批一致性](history/approval-consistency-1222.md)记录隔离回放、生产发布前后对照、回退方式及待验收项。
 
 [12.2 合并发放防重](integrations/welfare.zh-CN.md#duplicate-check)说明候选合同范围、管理员核对与单笔交付保护。见[上线与回退记录](history/duplicate-check-20261227.md)。

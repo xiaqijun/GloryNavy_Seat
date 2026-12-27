@@ -28,6 +28,9 @@ type Binding struct {
 }
 type Service struct {
 	AfterOrderChange func(context.Context, int64)
+	// The host resolves welfare's merged contract for this exchange order.
+	// Reads pass nil, changes pass the transaction holding the order lock.
+	MergedSettlement func(context.Context, pgx.Tx, int64) (bool, error)
 	Contracts        func(context.Context, pgx.Tx, string, int64, string, time.Time) ([]eve.DeliveryContract, error)
 	ClaimDelivery    func(context.Context, pgx.Tx, int64, string, int64) error
 	LockAccounts     func(context.Context, pgx.Tx, []string) error
