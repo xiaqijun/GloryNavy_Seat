@@ -16,6 +16,7 @@ import "./exchange.css";
 
 export function ApprovalOrder({
   item,
+  canHandle,
   status,
   user,
   csrf,
@@ -23,6 +24,7 @@ export function ApprovalOrder({
   done,
 }: {
   item: QueueItem;
+  canHandle: boolean;
   status: string;
   user: string;
   csrf: string;
@@ -37,6 +39,13 @@ export function ApprovalOrder({
   const order = item.payload as Order & {
     history?: { action: string; note: string; created_at: string }[];
   };
+  if ((reverting && (!canHandle || !item.actions.includes("revert_cancel_review"))) ||
+      (decision && (!canHandle || !item.actions.includes(decision.state) || decision.order.version !== order.version)))
+    return (
+      <ReviewDialog title={msg("审批详情")} close={close}>
+        <p role="alert">{msg("操作已失效，请刷新后重试")}</p>
+      </ReviewDialog>
+    );
   if (reverting)
     return <RevertCancellation order={order} csrf={csrf} close={() => setReverting(false)} done={done} />;
   if (decision)
@@ -56,9 +65,9 @@ export function ApprovalOrder({
       recipient={order.recipient_name || item.recipient || "—"}
       close={close}
       footer={
-        item.account_id !== user && item.actions.includes("revert_cancel_review") ? (
+        canHandle && item.actions.includes("revert_cancel_review") ? (
           <Button variant="outline" onClick={() => setReverting(true)}>{msg("回退审批")}</Button>
-        ) : item.account_id !== user && item.state === "cancel_requested" ? (
+        ) : canHandle && item.state === "cancel_requested" ? (
           <>
             {item.actions.includes("pending") && <Button
               variant="outline"
@@ -96,7 +105,7 @@ export function ApprovalOrder({
           { id: "contract", label: msg("发放合同"), icon: ClipboardCheck, content: (
             <div className="approval-order review-detail">
               <DeliveryInfo order={order} copyReference={false} />
-              {order.state === "pending" && item.account_id !== user && (
+              {order.state === "pending" && canHandle && (
                 <ContractInfo
                   csrf={csrf}
                   order={order}

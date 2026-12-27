@@ -362,7 +362,11 @@ func (s Index) MarkSource(ctx context.Context, source string) (time.Time, error)
 }
 
 func (s Index) FailSource(ctx context.Context, source string, started time.Time, message string) error {
-	_, err := s.Pool.Exec(ctx, `UPDATE approval_projection_runs SET state='error', last_error=$3
+	// A cancelled scan must still mark its last good snapshot stale. Only
+	// detach this bounded diagnostic write, never the actual publication.
+	failureCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	_, err := s.Pool.Exec(failureCtx, `UPDATE approval_projection_runs SET state='error', last_error=$3
 		WHERE source=$1 AND last_started_at=$2 AND state='running'`, source, started, strings.TrimSpace(message))
 	return err
 }

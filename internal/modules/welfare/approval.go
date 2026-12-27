@@ -102,8 +102,9 @@ func approvalPaymentStatus(state, status string) string {
 type approvalSummaryPayload struct {
 	Case
 	EstimatedAward int64 `json:"estimated_award_minor,omitempty"`
-	// Only the decision is required to decorate actions. Notes, people and
-	// payment evidence stay out of the shared index.
+	// Keep payment evidence and cancellation notes out of the shared index.
+	// Old snapshots without the flag cannot advertise a new delivery.
+	DeliveryUnlinked     bool   `json:"delivery_unlinked,omitempty"`
 	CancellationDecision string `json:"cancellation_decision,omitempty"`
 }
 
@@ -144,6 +145,7 @@ func approvalSummary(c Case, d Detail) json.RawMessage {
 		estimate, _ = capitalAward(c.Kind, d.BaseMinor, d.Rule)
 	}
 	summary := approvalSummaryPayload{Case: c, EstimatedAward: estimate}
+	summary.DeliveryUnlinked = (c.State == "approved" || c.State == "executing") && d.Delivery == nil
 	if d.Cancellation != nil {
 		summary.CancellationDecision = d.Cancellation.Decision
 	}
@@ -167,19 +169,26 @@ func (s *Service) ApprovalDecorate(ctx context.Context, user string, item *revie
 	if d.Cancellation == nil && c.CancellationDecision != "" {
 		d.Cancellation = &Cancellation{Decision: c.CancellationDecision}
 	}
-	decorateApproval(user, item, d)
+	decorateApprovalState(user, item, d, c.DeliveryUnlinked && d.Delivery == nil)
 	return nil
 }
 
 func decorateApproval(user string, item *reviewqueue.Item, d Detail) {
+	decorateApprovalState(user, item, d, d.Delivery == nil)
+}
+
+func decorateApprovalState(user string, item *reviewqueue.Item, d Detail, unlinked bool) {
 	if d.LossEvidence != nil {
 		item.Title = d.LossEvidence.ShipName
 	}
 	item.Actions = []string{}
-	if item.Account != user {
+	if item.Account != user && item.Kind != "grant" {
 		switch item.State {
 		case "submitted", "information", "external":
 			item.Actions = []string{"approve", "reject", "information"}
+			if item.Kind == "alliance" {
+				item.Actions = append(item.Actions, "external")
+			}
 		case "cancel_requested":
 			item.Actions = []string{"approve_cancel", "reject_cancel"}
 		case "approved", "executing":
@@ -187,8 +196,19 @@ func decorateApproval(user string, item *reviewqueue.Item, d Detail) {
 			if d.Cancellation != nil && d.Cancellation.Decision == "rejected" {
 				item.Actions = append(item.Actions, "revert_cancel_review")
 			}
-			if isGrowth(item.Kind) && coinOnly(d) {
+			switch {
+			case !automaticFulfillment(item.Kind):
+				if item.State == "approved" {
+					item.Actions = append(item.Actions, "execute", "void")
+				} else if unlinked {
+					item.Actions = append(item.Actions, "complete")
+				}
+			case !unlinked:
+				// Existing contracts must complete through the original evidence.
+			case isGrowth(item.Kind) && coinOnly(d):
 				item.Actions = append(item.Actions, "release_coins")
+			case !coinOnly(d) && (d.PaymentStatus == "" || d.PaymentStatus == "waiting_contract"):
+				item.Actions = append(item.Actions, "handoff")
 			}
 		case "rejected":
 			item.Actions = []string{"revert_approval"}

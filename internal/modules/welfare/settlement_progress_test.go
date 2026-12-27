@@ -98,11 +98,25 @@ func TestSettlementRepairedReferenceLifecycle(t *testing.T) {
 	live := contract
 	live.ID = 901
 	live.Title = b.SettlementReference
-	candidates = append(candidates, live)
-	check("awaiting_acceptance", 901)
-	// Two distinct live contracts spanning both references must block settlement.
+	live.Issued = b.CreatedAt
+	// Without a prior verification, ambiguous scans must not choose a contract.
 	candidates = []eve.DeliveryContract{contract, live}
 	check("multiple_contracts", 0)
+	candidates = []eve.DeliveryContract{dead, live}
+	check("awaiting_acceptance", 901)
+	// Once verified, 901 stays pinned through conflicting scans. Losing sight
+	// of it must not let the completed alias take over the batch.
+	candidates = []eve.DeliveryContract{contract, live}
+	check("multiple_contracts", 901)
+	finished := contract
+	finished.Status, finished.AcceptorID = "finished", finished.AssigneeID
+	finished.Issued = b.CreatedAt
+	finished.Completed = b.CreatedAt.Add(time.Second).Format(time.RFC3339Nano)
+	candidates = []eve.DeliveryContract{finished}
+	check("multiple_contracts", 901)
+	live.Status = "cancelled"
+	candidates = []eve.DeliveryContract{live}
+	check("contract_cancelled", 901)
 	for _, tc := range []struct {
 		name string
 		edit func(*eve.DeliveryContract)
@@ -125,6 +139,9 @@ func TestSettlementRepairedReferenceLifecycle(t *testing.T) {
 		return map[int64]string{456: otherID}, nil
 	}
 	check("", 900) // no longer an administrator, never reported ready to accept
+	candidates = []eve.DeliveryContract{live}
+	check("", 900) // loss of issuer authority must not allow another ID to take over
+	candidates = []eve.DeliveryContract{contract}
 	s.PaymentBindings = func(context.Context, pgx.Tx, []int64) (map[int64]string, error) {
 		return map[int64]string{123: userID, 456: adminID}, nil
 	}

@@ -43,7 +43,7 @@ import { capitalAmount } from "@/modules/welfare/capital-api";
 import { settlementContractTitle } from "@/modules/welfare/contract-title";
 import * as settlement from "@/modules/welfare/settlement-api";
 import { contractCheckLabel } from "@/modules/welfare/contract-check";
-import { copyPolicy, handoffKey } from "@/modules/welfare/settlement-safety";
+import { canRetrySettlement, copyPolicy, handoffKey } from "@/modules/welfare/settlement-safety";
 import { SettlementWarning } from "./settlement-warning";
 import { useToast } from "@/components/ui/toast-context";
 import "./approval.css";
@@ -189,6 +189,11 @@ export default function ApprovalPage() {
     <Workspace user={s.data.session.user_id} csrf={s.data.session.csrf_token} />
   );
 }
+function canHandle(item: QueueItem, user: string) {
+  return !!user && !!item.account_id && item.account_id !== user && !item.stale &&
+    item.source_status !== "stale" && item.source_status !== "unavailable";
+}
+
 export function Workspace({ user, csrf, member = false }: { user: string; csrf: string; member?: boolean }) {
   const [params, setParams] = useSearchParams();
   const [density, setDensity] = useState<ApprovalDensity>(60);
@@ -373,12 +378,14 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
     queryKey: ["approval", "detail", user, source, sourceID],
     queryFn: ({ signal }) => getItem(source ?? "", sourceID ?? "", signal),
     enabled: checkCancellation,
+    refetchOnMount: "always",
     retry: false,
   });
   const reviewingCancellation = checkCancellation && cancellation.isSuccess &&
     cancellation.data.state === "cancel_requested";
+  const waitingForSource = checkCancellation && (!cancellation.isSuccess || !cancellation.isFetchedAfterMount);
   const batchID = (administer && params.get("batch")) ||
-    (reviewingCancellation || (checkCancellation && cancellation.isPending) ? undefined : directBatch?.id);
+    (reviewingCancellation || waitingForSource ? undefined : directBatch?.id);
   const openBatch = (id: string) => {
     const next = new URLSearchParams(params);
     next.delete("source");
@@ -394,7 +401,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
             item.source === "welfare" || item.source === "exchange")
       : [];
   // Keep the operator's own requests readable but out of every selection path.
-  const selectable = standalone.filter(item => !!item.account_id && item.account_id !== user);
+  const selectable = standalone.filter(item => canHandle(item, user));
   const selectedItems = selectable.filter((v) => selected.has(`${v.source}:${v.id}`));
   const selectedAccount = selectedItems[0]?.account_id || "";
   const batchItems = selectedAccount
@@ -765,6 +772,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
               <div className="approval-table-wrap">
                 <ApprovalRows
                   member={member}
+                  user={user}
                   tab={tab}
                   canSettle={administer}
                   sort={sort}
@@ -821,7 +829,17 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
           )}
         </div>
       </div>
-      {!batchID && source && sourceID && !(directKey && blockHandoff) && !(checkCancellation && cancellation.isPending) && (
+      {waitingForSource && (
+        <Modal className="rv-loading" title={msg("审批详情")} close={close}>
+          {cancellation.isError ? (
+            <p role="alert">
+              {cancellation.error.message}
+              <Button onClick={() => void cancellation.refetch()}>{msg("重试")}</Button>
+            </p>
+          ) : <p role="status">{msg("正在读取")}</p>}
+        </Modal>
+      )}
+      {!batchID && source && sourceID && !(directKey && blockHandoff) && !waitingForSource && (
         <Suspense
           fallback={
             <p role="status">{msg("正在读取")}</p>
@@ -896,6 +914,7 @@ function Detail({
     queryFn: ({ signal }) => getItem(source, id, signal),
     placeholderData: initialItem?.state === "cancel_requested" ? undefined : initialItem,
     staleTime: mergedCancellation ? 15000 : 0,
+    refetchOnMount: mergedCancellation ? true : "always",
     refetchInterval: 30000,
   });
   if (q.isError || !q.data)
@@ -912,9 +931,14 @@ function Detail({
       </Modal>
     );
   const Renderer = approvalDetailRegistry[q.data.detail_kind || q.data.source] || GenericDetail;
-  const item = mergedCancellation
-    ? { ...q.data, actions: q.data.actions.filter(a => a !== "approve_cancel" && a !== "cancelled") }
-    : q.data;
+  // A batch may take ownership without changing the original case version.
+  // The merged cancellation branch was already checked by the parent query.
+  const waitingForDetail = q.isPlaceholderData || (!mergedCancellation && !q.isFetchedAfterMount);
+  const item = waitingForDetail || !canHandle(q.data, user)
+    ? { ...q.data, actions: [], stale: waitingForDetail || q.data.stale }
+    : mergedCancellation
+      ? { ...q.data, actions: q.data.actions.filter(a => a !== "approve_cancel" && a !== "cancelled") }
+      : q.data;
   const group = entries.filter(row => row.source === source && row.kind === item.kind && row.state === item.state);
   const position = group.findIndex(row => row.id === id);
   const applicant = item.applicant?.trim() || initialItem?.applicant?.trim();
@@ -964,11 +988,11 @@ const approvalDetailRegistry: Record<string, ApprovalDetailRenderer> = {
       done={done}
     />
   ),
-  loan: ({ item, csrf, close, done }) => (
-    <LoanDetail item={item} csrf={csrf} close={close} done={done} />
+  loan: ({ item, user, csrf, close, done }) => (
+    <LoanDetail item={item} user={user} csrf={csrf} close={close} done={done} />
   ),
   exchange: ({ item, user, csrf, close, done }) => (
-    <ApprovalOrder item={item} status={statusLabel(item)} user={user} csrf={csrf} close={close} done={done} />
+    <ApprovalOrder item={item} canHandle={canHandle(item, user)} status={statusLabel(item)} user={user} csrf={csrf} close={close} done={done} />
   ),
 };
 
@@ -989,25 +1013,23 @@ function GenericDetail({ item, close }: ApprovalDetailProps) {
 
 function LoanDetail({
   item,
+  user,
   csrf,
   close,
   done,
-}: {
-  item: QueueItem;
-  csrf: string;
-  close: () => void;
-  done: () => void;
-}) {
+}: ApprovalDetailProps) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [riskAck, setRiskAck] = useState("");
   const [revert, setRevert] = useState(false);
   const [revertNote, setRevertNote] = useState("");
   const [confirmedNotDisbursed, setConfirmedNotDisbursed] = useState(false);
-  const detail = useQuery({ queryKey: ["loan", "review-detail", item.id], queryFn: ({ signal }) => loan.detail(item.id, signal), retry: false, staleTime: 0 });
+  const detail = useQuery({ queryKey: ["loan", "review-detail", user, item.id], queryFn: ({ signal }) => loan.detail(item.id, signal), retry: false, staleTime: 0 });
   const risk = detail.data?.repayment_risk;
   const payload = item.payload as unknown as loan.Case;
   const canRevert = item.actions.includes("revert_review");
+  const canApprove = item.state === "submitted" && item.actions.includes("approve");
+  const canReject = item.state === "submitted" && item.actions.includes("reject");
   const revertDecision = async () => {
     setBusy(true);
     setMessage("");
@@ -1035,14 +1057,14 @@ function LoanDetail({
   return (
     <ReviewDialog
       busy={busy}
-      decision={revert}
+      decision={revert && canRevert}
       section="loan"
-      split={!revert}
-      title={revert ? msg("回退审批") : msg("贷款审批详情")}
+      split={!revert || !canRevert}
+      title={revert && canRevert ? msg("回退审批") : msg("贷款审批详情")}
       close={close}
       recipient={detail.data?.borrower_character_name || item.recipient || payload.borrower_character_id || "—"}
       className="approval-loan-detail"
-      footer={(canRevert || item.state === "submitted") && (
+      footer={(canRevert || canApprove || canReject) && (
         <div className="approval-modal-actions">
           {canRevert ? (
             <>
@@ -1060,16 +1082,16 @@ function LoanDetail({
                 onClick={() => revert ? void revertDecision() : setRevert(true)}
               >{msg(revert ? "确认回退" : "回退审批")}</Button>
             </>
-          ) : item.state === "submitted" && (
+          ) : (
             <>
-              <Button variant="outline" data-action="reject" disabled={busy} onClick={() => void decide("rejected")}>{msg("驳回")}</Button>
-              <Button disabled={busy || detail.isPending || detail.isError || !risk || risk.status === "unavailable" || risk.status !== "adequate" && (!risk.token || riskAck !== risk.token)} onClick={() => void decide("approved")}>{msg("批准")}</Button>
+              {canReject && <Button variant="outline" data-action="reject" disabled={busy} onClick={() => void decide("rejected")}>{msg("驳回")}</Button>}
+              {canApprove && <Button disabled={busy || detail.isPending || detail.isError || !risk || risk.status === "unavailable" || risk.status !== "adequate" && (!risk.token || riskAck !== risk.token)} onClick={() => void decide("approved")}>{msg("批准")}</Button>}
             </>
           )}
         </div>
       )}
     >
-      {revert ? (
+      {revert && canRevert ? (
         <div className="review-detail">
         <div className="review-detail-heading">
           <div><strong>{payload.pool_name || item.title}</strong><span>{payload.public_id || item.reference}</span></div>
@@ -1103,7 +1125,7 @@ function LoanDetail({
             <dd>{formatMinor(payload.total_due_minor)} <small>ISK</small></dd>
           </div>
         </dl>
-      {item.state === "submitted" && (detail.isPending ? <p role="status">{msg("正在读取还款风险")}</p> : detail.isError ? <div role="alert"><p>{msg("还款风险读取失败，请重试。")}</p><Button variant="outline" onClick={() => void detail.refetch()}>{msg("重试")}</Button></div> : risk?.status === "unavailable" || !risk ? <p role="alert">{msg("信用评估暂不可用，请等待更新后审批。")}</p> : risk.status !== "adequate" && <div className="approval-risk" role="status"><p>{risk.status === "insufficient" ? msg("预计还款能力不足，请核对风险后决定。") : msg("还款能力数据不足，请核对风险后决定。")}</p>{risk.status === "insufficient" && <><p>{msg("截至第 {0} 天预计应还：{1}", risk.days, formatMinor(risk.total_due_minor))}</p><p>{msg("预计还款能力：{0}", formatMinor(risk.estimated_capacity_minor))}</p></>}<FormChoice type="checkbox" checked={!!risk.token && riskAck === risk.token} onChange={(isChecked) => setRiskAck(isChecked ? risk.token ?? "" : "")}> {msg("已了解还款风险")}</FormChoice></div>)}
+      {canApprove && (detail.isPending ? <p role="status">{msg("正在读取还款风险")}</p> : detail.isError ? <div role="alert"><p>{msg("还款风险读取失败，请重试。")}</p><Button variant="outline" onClick={() => void detail.refetch()}>{msg("重试")}</Button></div> : risk?.status === "unavailable" || !risk ? <p role="alert">{msg("信用评估暂不可用，请等待更新后审批。")}</p> : risk.status !== "adequate" && <div className="approval-risk" role="status"><p>{risk.status === "insufficient" ? msg("预计还款能力不足，请核对风险后决定。") : msg("还款能力数据不足，请核对风险后决定。")}</p>{risk.status === "insufficient" && <><p>{msg("截至第 {0} 天预计应还：{1}", risk.days, formatMinor(risk.total_due_minor))}</p><p>{msg("预计还款能力：{0}", formatMinor(risk.estimated_capacity_minor))}</p></>}<FormChoice type="checkbox" checked={!!risk.token && riskAck === risk.token} onChange={(isChecked) => setRiskAck(isChecked ? risk.token ?? "" : "")}> {msg("已了解还款风险")}</FormChoice></div>)}
             {message && <p role="alert">{message}</p>}
           </>}
           history={[{ label: msg("提交申请"), at: payload.created_at }, { label: statusLabel(item) }]}
@@ -1218,6 +1240,7 @@ type ApprovalCells = {
 
 function ApprovalRows({
   member,
+  user,
   tab,
   canSettle,
   sort,
@@ -1234,6 +1257,7 @@ function ApprovalRows({
   openBatch,
 }: {
   member: boolean;
+  user: string;
   tab: string;
   canSettle: boolean;
   sort: string;
@@ -1343,7 +1367,10 @@ function ApprovalRows({
     const historyAction = tab === "history" && item.action
       ? ["revert_review", "revert_approval", "revert_cancel_review"].includes(item.action) ? msg("回退审批") : actionLabels[item.action] || msg("已处理")
       : "";
-    const canReview = tab === "pending" && item.actions.some((a) => ["approve", "reject", "approve_cancel", "reject_cancel"].includes(a));
+    const canReview = tab === "pending" && canHandle(item, user) && item.actions.some(a =>
+      item.source === "exchange"
+        ? item.state === "cancel_requested" && (a === "pending" || a === "cancelled")
+        : ["approve", "reject", "information", "external", "approve_cancel", "reject_cancel"].includes(a));
     rows.push({
       key,
       routine: tab === "pending" && item.state === "submitted",
@@ -1615,6 +1642,7 @@ function SettlementDetail({
   close: () => void;
   retry: (id: string) => Promise<void>;
 }) {
+  const [retrying, setRetrying] = useState(false);
   const q = useQuery({
     queryKey: ["welfare", "settlement", user, id],
     queryFn: async ({ signal }) => {
@@ -1652,8 +1680,16 @@ function SettlementDetail({
         applicant: settlementApplicant(batch, items) || (listedBatch && settlementApplicant(listedBatch, items)),
         submittedAt: batch.created_at,
       }}
-      footer={(batch.state === "partial" || batch.state === "failed") && (
-        <Button variant="outline" onClick={() => void retry(batch.id)}>{msg("重试")}</Button>
+      footer={canRetrySettlement(q.data) && (
+        <Button variant="outline" disabled={retrying || q.isFetching} onClick={async () => {
+          setRetrying(true);
+          try {
+            await retry(batch.id);
+            await q.refetch();
+          } finally {
+            setRetrying(false);
+          }
+        }}>{msg("重试")}</Button>
       )}
     >
       <ReviewSplit

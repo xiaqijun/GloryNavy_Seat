@@ -93,10 +93,17 @@ func TestLossPaymentAutomaticGuardsAndCompletion(t *testing.T) {
 		t.Fatal(got.State)
 	}
 	priorVersion := got.Version
+	candidates[0].CheckedAt = time.Now().UTC()
 	check("awaiting_acceptance")
 	got, _ = store.Read(ctx, s.Pool, v.ID)
 	if got.Version != priorVersion {
 		t.Fatal("unchanged evidence creates duplicate audit")
+	}
+	candidates[0].Expired = time.Now().UTC().Add(time.Hour)
+	check("awaiting_acceptance")
+	got, _ = store.Read(ctx, s.Pool, v.ID)
+	if got.Version != priorVersion+1 {
+		t.Fatal("changed contract evidence was not recorded")
 	}
 	candidates = nil
 	check("contract_unavailable")

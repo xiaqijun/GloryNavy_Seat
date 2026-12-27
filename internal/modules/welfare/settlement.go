@@ -369,12 +369,15 @@ func (s *Service) settlementView(ctx context.Context, b store.SettlementBatch) (
 		return SettlementBatchView{}, err
 	}
 	b.DeliveryStatus, b.ContractCheck = store.SettlementProgress(b.TotalCount, items)
+	b.Entries = items
 	original := b.RecipientIDs
 	b, err = s.settlementBatchForRead(ctx, b)
 	if err != nil {
 		return SettlementBatchView{}, err
 	}
-	return SettlementBatchView{Batch: b, Items: items, DuplicateCheck: s.settlementDuplicateCheck(ctx, b, original, items)}, nil
+	check := s.settlementDuplicateCheck(ctx, b, original, items)
+	b.Entries = nil // Detail already returns the rows in items.
+	return SettlementBatchView{Batch: b, Items: items, DuplicateCheck: check}, nil
 }
 
 func (s *Service) RetrySettlementBatch(ctx context.Context, actor string, id int64) error {
@@ -390,8 +393,12 @@ func (s *Service) RetrySettlementBatch(ctx context.Context, actor string, id int
 	if err != nil || state == "completed" {
 		return err
 	}
-	if err = store.RetrySettlementBatch(ctx, tx, id); err != nil {
+	retried, err := store.RetrySettlementBatch(ctx, tx, id)
+	if err != nil {
 		return err
+	}
+	if !retried {
+		return ErrConflict
 	}
 	return tx.Commit(ctx)
 }

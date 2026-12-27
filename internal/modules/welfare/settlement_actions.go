@@ -13,7 +13,9 @@ import (
 func (s *Service) RestrictMergedActions(ctx context.Context, items []reviewqueue.Item) error {
 	var wanted []store.SettlementSelection
 	for _, item := range items {
-		if item.State == "cancel_requested" && (item.Source == "exchange" || item.Source == "welfare") && len(item.Actions) > 0 {
+		cancel := item.State == "cancel_requested" && (item.Source == "exchange" || item.Source == "welfare") && len(item.Actions) > 0
+		welfare := item.Source == "welfare" && (slices.Contains(item.Actions, "revert_approval") || slices.Contains(item.Actions, "handoff"))
+		if cancel || welfare {
 			wanted = append(wanted, store.SettlementSelection{Source: item.Source, SourceID: item.ID})
 		}
 	}
@@ -26,12 +28,15 @@ func (s *Service) RestrictMergedActions(ctx context.Context, items []reviewqueue
 	}
 	for n := range items {
 		item := &items[n]
-		if item.State != "cancel_requested" || !merged[store.SettlementSelection{Source: item.Source, SourceID: item.ID}] {
+		blocked, member := merged[store.SettlementSelection{Source: item.Source, SourceID: item.ID}]
+		if !member {
 			continue
 		}
-		// A dual-read comparison may still hold the original action slice.
 		item.Actions = slices.DeleteFunc(slices.Clone(item.Actions), func(a string) bool {
-			return (item.Source == "welfare" && a == "approve_cancel") || (item.Source == "exchange" && a == "cancelled")
+			if item.Source == "welfare" {
+				return a == "revert_approval" || blocked && (a == "approve_cancel" || a == "handoff")
+			}
+			return blocked && item.Source == "exchange" && a == "cancelled"
 		})
 	}
 	return nil

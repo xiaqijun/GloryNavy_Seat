@@ -38,6 +38,15 @@ export function isDuplicateCheck(value: unknown): value is DuplicateCheck {
       || (check.state === "suspected" && check.candidates.length > 0));
 }
 
+// An individual retry may still be available while the parent is processing.
+export function canRetrySettlement({ batch, items }: SettlementView) {
+  return batch.state !== "completed" && items.length === batch.total_count
+    && items.every(item => item.batch_id === batch.id && item.state !== "processing" && item.attempts >= 0)
+    && new Set(items.map(item => item.id)).size === items.length
+    && new Set(items.map(item => `${item.source}:${item.source_id}`)).size === items.length
+    && items.some(item => item.state === "failed" && item.attempts < 3);
+}
+
 export function copyPolicy({ batch, duplicate_check: check }: SettlementView) {
   const retired = ["contract_deleted", "contract_cancelled", "contract_rejected", "contract_failed"]
     .includes(batch.delivery_status ?? "");

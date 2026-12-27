@@ -167,6 +167,14 @@ func (s *Service) checkLossPayment(ctx context.Context, previous Case, pd Detail
 				now := time.Now().UTC()
 				if pd.Delivery == nil {
 					pd.Delivery = &Delivery{Automatic: true, ConfirmedBy: actor, ConfirmedAt: now}
+				} else if status == "awaiting_acceptance" && pd.PaymentStatus == status {
+					// Polling updates ESI's observation time even when the evidence
+					// has not changed. Keep the time of the recorded evidence.
+					prior := pd.Delivery.Contract
+					prior.CheckedAt = c.CheckedAt
+					if equalDetail(raw(prior), raw(c)) {
+						c.CheckedAt = pd.Delivery.Contract.CheckedAt
+					}
 				}
 				pd.Delivery.Contract = c
 				pd.Executor = issuer

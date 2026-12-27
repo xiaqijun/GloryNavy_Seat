@@ -90,13 +90,29 @@ func settlementItemsMatch(snapshot json.RawMessage, items []eve.DeliveryItem) bo
 	return true
 }
 
+const settlementIssuerHold = "原合同发放方权限待复核"
+
+// Only a previously verified contract gets this progress marker. A first
+// observation with an unverified issuer must never pin a recipient.
+func settlementAwaitingIssuer(b store.SettlementBatch) bool {
+	if b.TotalCount <= 0 || len(b.Entries) != b.TotalCount {
+		return false
+	}
+	for _, row := range b.Entries {
+		if row.State != "pending" || row.LastError != settlementIssuerHold {
+			return false
+		}
+	}
+	return true
+}
+
 // The selected character at creation is only a candidate. Pin the recipient
 // after verification, never from a mismatch or a cancelled contract. Legacy
 // multi-character snapshots still follow the account's current main.
 func frozenSettlementRecipient(b store.SettlementBatch) int64 {
 	if b.AccountID == "" || b.SettlementReference == "" || b.ContractID == nil || *b.ContractID <= 0 ||
 		b.ContractRecipientID == nil || *b.ContractRecipientID <= 0 ||
-		(b.State != "completed" && b.DeliveryStatus != store.SettlementAwaitingAcceptance) {
+		(b.State != "completed" && b.DeliveryStatus != store.SettlementAwaitingAcceptance && b.DeliveryStatus != "multiple_contracts" && !settlementAwaitingIssuer(b)) {
 		return 0
 	}
 	var ids []int64
@@ -123,11 +139,19 @@ func (s *Service) settlementRecipients(ctx context.Context, b store.SettlementBa
 	return []int64{mainID}, nil
 }
 
+// A retired row can release a verified contract only if it identifies that
+// exact payment. Callers already restrict the title to this batch's references.
+func retiresPinnedSettlement(b store.SettlementBatch, recipient int64, c eve.DeliveryContract) bool {
+	return recipient != 0 && b.ContractID != nil && c.ID == *b.ContractID &&
+		c.AssigneeID == recipient && !c.Issued.Before(b.CreatedAt) && settlementContractDead(c.Status)
+}
+
 func (s *Service) processAggregateSettlement(ctx context.Context, b store.SettlementBatch, items []store.SettlementItem) (bool, error) {
 	if b.SettlementReference == "" {
 		return false, nil
 	}
 	b.DeliveryStatus = store.SettlementDeliveryStatus(b.TotalCount, items)
+	b.Entries = items
 	recipientIDs, err := s.settlementRecipients(ctx, b)
 	if err != nil {
 		return true, err
@@ -140,14 +164,18 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 		return true, err
 	}
 	references := append([]string{b.SettlementReference}, aliases...)
-	if id := frozenSettlementRecipient(b); id != 0 {
-		bound, err := s.settlementRecipientBound(ctx, b.AccountID, id)
+	pinned := frozenSettlementRecipient(b)
+	// Ambiguous scans may retain a verified ID, never select a candidate.
+	var prior *eve.DeliveryContract
+	if pinned != 0 {
+		bound, err := s.settlementRecipientBound(ctx, b.AccountID, pinned)
 		if err != nil {
 			return true, err
 		}
 		if !bound {
-			return true, s.reconcileIssuedSettlement(ctx, b, items, id, references)
+			return true, s.reconcileIssuedSettlement(ctx, b, items, pinned, references)
 		}
+		prior = &eve.DeliveryContract{ID: *b.ContractID, AssigneeID: pinned}
 	}
 	contracts := map[int64]eve.DeliveryContract{}
 	var retired *eve.DeliveryContract
@@ -165,13 +193,16 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 			if len(rows) >= 11 {
 				// The contract cache caps each title lookup at eleven rows.
 				// Even deleted rows may hide another live contract past that cap.
-				return true, s.recordSettlementProgress(ctx, b, nil, store.SettlementMultipleError)
+				return true, s.recordSettlementProgress(ctx, b, prior, store.SettlementMultipleError)
 			}
 			for _, c := range rows {
 				if !settlementContractTitleMatches(c.Title, reference) {
 					continue
 				}
 				if settlementContractDead(c.Status) {
+					if pinned != 0 && !retiresPinnedSettlement(b, pinned, c) {
+						continue
+					}
 					if c.AssigneeID == recipient && (retired == nil || c.Issued.After(retired.Issued) || c.Issued.Equal(retired.Issued) && c.ID > retired.ID) {
 						copy := c
 						retired = &copy
@@ -180,6 +211,17 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 				}
 				contracts[c.ID] = c
 			}
+		}
+	}
+	if pinned != 0 {
+		original, found := contracts[*b.ContractID]
+		if found && retired != nil {
+			return true, ErrConflict
+		}
+		if retired == nil && len(contracts) <= 1 && (!found || original.AssigneeID != pinned) {
+			// A cache gap or a different contract cannot undo a verified
+			// assignment. Keep the last receipt and the current retry lease.
+			return true, nil
 		}
 	}
 	if len(contracts) == 0 {
@@ -192,7 +234,7 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 		return true, s.recordSettlementProgress(ctx, b, nil, progress)
 	}
 	if len(contracts) != 1 {
-		return true, s.recordSettlementProgress(ctx, b, nil, store.SettlementMultipleError)
+		return true, s.recordSettlementProgress(ctx, b, prior, store.SettlementMultipleError)
 	}
 	var contract eve.DeliveryContract
 	for _, c := range contracts {
@@ -207,10 +249,13 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 		return true, err
 	}
 	issuer := bindings[contract.IssuerID]
-	if issuer == "" {
-		return true, s.recordSettlementProgress(ctx, b, &contract, "发放方身份尚未同步")
-	}
-	if issuer == b.AccountID || s.admin(ctx, issuer) != nil {
+	if issuer == "" || issuer == b.AccountID || s.admin(ctx, issuer) != nil {
+		if pinned != 0 && contract.ID == *b.ContractID {
+			return true, s.recordSettlementProgress(ctx, b, prior, settlementIssuerHold)
+		}
+		if issuer == "" {
+			return true, s.recordSettlementProgress(ctx, b, &contract, "发放方身份尚未同步")
+		}
 		return true, s.recordSettlementProgress(ctx, b, &contract, "发放方不是本站管理员")
 	}
 	if contract.Status != "finished" {
@@ -243,6 +288,8 @@ func (s *Service) lockedSettlementContract(ctx context.Context, tx pgx.Tx, b sto
 	if owners[preview.AssigneeID] != b.AccountID || owners[preview.IssuerID] != issuer {
 		return verified, ErrConflict
 	}
+	pinned := frozenSettlementRecipient(b)
+	needRetirement := pinned != 0 && preview.ID != *b.ContractID
 	for _, ref := range references {
 		rows, err := s.PaymentContracts(ctx, tx, b.AccountID, preview.AssigneeID, ref, b.CreatedAt)
 		if err != nil {
@@ -252,7 +299,13 @@ func (s *Service) lockedSettlementContract(ctx context.Context, tx pgx.Tx, b sto
 			return eve.DeliveryContract{}, ErrConflict
 		}
 		for _, c := range rows {
-			if !settlementContractTitleMatches(c.Title, ref) || settlementContractDead(c.Status) {
+			if !settlementContractTitleMatches(c.Title, ref) {
+				continue
+			}
+			if settlementContractDead(c.Status) {
+				if needRetirement && retiresPinnedSettlement(b, pinned, c) {
+					needRetirement = false
+				}
 				continue
 			}
 			if c.ID != preview.ID || c.ContentToken == "" || c.ContentToken != preview.ContentToken ||
@@ -264,7 +317,7 @@ func (s *Service) lockedSettlementContract(ctx context.Context, tx pgx.Tx, b sto
 			verified = c
 		}
 	}
-	if verified.ID <= 0 {
+	if verified.ID <= 0 || needRetirement {
 		return eve.DeliveryContract{}, ErrConflict
 	}
 	return verified, nil

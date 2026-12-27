@@ -12,6 +12,7 @@ import (
 	"glorynavy.local/seat/internal/modules/approval/internal/store"
 	"glorynavy.local/seat/internal/platform/reviewqueue"
 	"log/slog"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -98,6 +99,9 @@ func NewService(names func(context.Context, []string) (map[string]string, error)
 func (s *Service) approvalIndex() approvalIndex {
 	if s.index != nil {
 		return s.index
+	}
+	if s.Index == nil {
+		return nil
 	}
 	return s.Index
 }
@@ -329,6 +333,14 @@ func (s *Service) List(ctx context.Context, user string, f reviewqueue.Filter, t
 }
 
 func (s *Service) scheduleDualRead(user string, f reviewqueue.Filter, token string, indexed Result) {
+	// Counts, ordering and cursors span all sources. Even an empty page
+	// is not a reliable baseline if one authorized projection is stale.
+	for _, status := range indexed.SourceStatus {
+		if status == "stale" {
+			slog.Warn("approval dual-read skipped", "reason", "stale_source")
+			return
+		}
+	}
 	s.dualReadMu.Lock()
 	if s.dualReadSem == nil {
 		s.dualReadSem = make(chan struct{}, defaultDualReadConcurrency)
@@ -337,6 +349,14 @@ func (s *Service) scheduleDualRead(user string, f reviewqueue.Filter, token stri
 	s.dualReadMu.Unlock()
 	select {
 	case sem <- struct{}{}:
+		// The handler can restrict individual actions as soon as List returns.
+		// Compare a private snapshot of the service result, before HTTP policy.
+		indexed.Items = slices.Clone(indexed.Items)
+		for i := range indexed.Items {
+			indexed.Items[i].Actions = slices.Clone(indexed.Items[i].Actions)
+		}
+		indexed.Counts = maps.Clone(indexed.Counts)
+		indexed.Unavailable = slices.Clone(indexed.Unavailable)
 		go func() {
 			defer func() { <-sem }()
 			s.compareAsync(user, f, token, indexed)
@@ -375,6 +395,9 @@ func (s *Service) persistDualReadDiff(ctx context.Context, user string, f review
 	}
 	filter, _ := json.Marshal(f)
 	source, sourceID, indexedVersion, legacyVersion := mismatchCoordinate(reason, indexed, legacy)
+	// A timed-out comparison still needs a chance to record its diagnostic.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
 	if err := index.RecordDualReadDiff(ctx, user, string(filter), reason, source, sourceID, indexedVersion, legacyVersion); err != nil {
 		slog.Warn("approval dual-read diff persistence failed", "reason", reason, "error", err)
 	}
@@ -530,11 +553,10 @@ func (s *Service) listIndexed(ctx context.Context, user string, f reviewqueue.Fi
 	if !authorized && len(out.Unavailable) == 0 {
 		return out, pgx.ErrNoRows
 	}
-	if stale, err := index.StaleSources(ctx, 5*time.Minute); err == nil {
-		for _, source := range stale {
-			if _, ok := access[source]; ok && !slices.Contains(out.Unavailable, source) {
-				out.SourceStatus[source] = "stale"
-			}
+	stale, healthErr := index.StaleSources(ctx, 5*time.Minute)
+	for source := range access {
+		if healthErr != nil || slices.Contains(stale, source) {
+			out.SourceStatus[source] = "stale"
 		}
 	}
 	indexStarted := time.Now()
@@ -547,25 +569,30 @@ func (s *Service) listIndexed(ctx context.Context, user string, f reviewqueue.Fi
 	if len(out.Items) > 0 {
 		s.applyApplicantNicknames(ctx, out.Items, true)
 		for i := range out.Items {
-			out.Items[i].SummaryVersion = out.Items[i].Version
-			out.Items[i].SourceStatus = out.SourceStatus[out.Items[i].Source]
-			out.Items[i].Stale = out.Items[i].SourceStatus == "stale"
 			for _, source := range s.Sources {
-				if source.ID == out.Items[i].Source {
-					out.Items[i].DetailKind = source.Capabilities.DetailKind
-					break
+				if source.ID != out.Items[i].Source {
+					continue
 				}
-			}
-			for _, source := range s.Sources {
-				if source.ID == out.Items[i].Source && source.Decorate != nil {
-					if err := source.Decorate(ctx, user, &out.Items[i]); err != nil {
-						if !slices.Contains(out.Unavailable, source.ID) {
-							out.Unavailable = append(out.Unavailable, source.ID)
-						}
+				out.Items[i].DetailKind = source.Capabilities.DetailKind
+				if source.Decorate != nil {
+					if err := source.Decorate(ctx, user, &out.Items[i]); err != nil && out.SourceStatus[source.ID] != "unavailable" {
+						out.Unavailable = append(out.Unavailable, source.ID)
 						out.SourceStatus[source.ID] = "unavailable"
-						break
 					}
 				}
+				break
+			}
+		}
+		// Only offer actions on current, fully decorated sources. A failure
+		// in a later row also affects earlier summaries from the same source.
+		for i := range out.Items {
+			item := &out.Items[i]
+			normalizeItem(item)
+			item.SummaryVersion = item.Version
+			item.SourceStatus = out.SourceStatus[item.Source]
+			item.Stale = item.SourceStatus == "stale"
+			if item.Stale || item.SourceStatus == "unavailable" {
+				item.Actions = []string{}
 			}
 		}
 	}
@@ -739,6 +766,23 @@ func invalidCursorPosition(sort string, p reviewqueue.Position) bool {
 	return p.Time.IsZero()
 }
 
+func approvalDetailResult(item reviewqueue.Item, source reviewqueue.Source, id int64, stale bool) (reviewqueue.Item, error) {
+	if item.ID != id || (item.Source != "" && item.Source != source.ID) {
+		return reviewqueue.Item{}, pgx.ErrNoRows
+	}
+	normalizeItem(&item)
+	item.Source = source.ID
+	item.DetailKind = source.Capabilities.DetailKind
+	item.SummaryVersion = item.Version
+	item.SourceStatus = "available"
+	item.Stale = stale
+	if stale {
+		item.SourceStatus = "stale"
+		item.Actions = []string{}
+	}
+	return item, nil
+}
+
 func (s *Service) Detail(ctx context.Context, user, source, id string) (reviewqueue.Item, error) {
 	n, e := strconv.ParseInt(id, 10, 64)
 	if e != nil || n <= 0 {
@@ -767,11 +811,7 @@ func (s *Service) Detail(ctx context.Context, user, source, id string) (reviewqu
 			if err != nil {
 				return reviewqueue.Item{}, err
 			}
-			normalizeItem(&item)
-			item.Source = source
-			item.DetailKind = p.Capabilities.DetailKind
-			item.SummaryVersion = item.Version
-			return item, nil
+			return approvalDetailResult(item, p, n, false)
 		}
 		// A source without private enrichment can use the central projection's
 		// single-row read. This deliberately avoids List's counted CTE and the
@@ -796,16 +836,24 @@ func (s *Service) Detail(ctx context.Context, user, source, id string) (reviewqu
 				logSourceTiming(source, "detail_index", started, err, "path", "index")
 				return reviewqueue.Item{}, err
 			}
-			item.DetailKind = p.Capabilities.DetailKind
-			item.SummaryVersion = item.Version
-			if p.Decorate != nil {
-				if err = p.Decorate(ctx, user, &item); err != nil {
-					return reviewqueue.Item{}, err
-				}
+			if item.ID != n || (item.Source != "" && item.Source != source) {
+				return reviewqueue.Item{}, pgx.ErrNoRows
 			}
-			normalizeItem(&item)
-			logSourceTiming(source, "detail_index", started, nil, "path", "index")
-			return item, nil
+			stale, healthErr := s.approvalIndex().StaleSources(ctx, 5*time.Minute)
+			if healthErr == nil && !slices.Contains(stale, source) {
+				if p.Decorate != nil {
+					if err = p.Decorate(ctx, user, &item); err != nil {
+						return reviewqueue.Item{}, err
+					}
+				}
+				logSourceTiming(source, "detail_index", started, nil, "path", "index")
+				return approvalDetailResult(item, p, n, false)
+			}
+			if p.IndexOnly || (p.QueryAuthorized == nil && p.Query == nil) {
+				return approvalDetailResult(item, p, n, true)
+			}
+			// Only an already authorized but stale row may fall through to
+			// the source. Recheck its own scope and query this ID alone.
 		}
 		a, e := p.Access(ctx, user)
 		if e != nil {
@@ -831,8 +879,7 @@ func (s *Service) Detail(ctx context.Context, user, source, id string) (reviewqu
 			return reviewqueue.Item{}, e
 		}
 		if len(page.Items) == 1 {
-			normalizeItem(&page.Items[0])
-			return page.Items[0], nil
+			return approvalDetailResult(page.Items[0], p, n, false)
 		}
 	}
 	return reviewqueue.Item{}, pgx.ErrNoRows

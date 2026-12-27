@@ -1,5 +1,12 @@
 # Approval center
 
+## 12.2.4 Recovery and action visibility
+
+- An expired or unverifiable index marks authorized summaries as `stale`. A decoration failure marks that source `unavailable` for the page and suppresses the next cursor. Both states clear the affected rows' `actions` while retaining the last audit `action`. Notifications still read source records.
+- A cancelled refresh retains the last good snapshot. Only the failure marker can outlive cancellation, for up to two seconds and only for the same run. A successful refresh restores the source. Background comparisons use a private copy, skip stale sources and can persist timeout diagnostics separately.
+- Detail adapters must return the requested source and ID. Without a dedicated adapter, a stale authorized row triggers a fresh scope check and a single-ID source lookup. Index-only records remain read-only while stale. A missing or forbidden row does not trigger a broader search.
+- The welfare `handoff` action controls display of individual delivery instructions. It grants no write access. The server checks batch membership by source and ID. A merged reservation blocks standalone delivery. Any past batch membership prevents reverting the original approval. Cancellation reversals remain independent. Older snapshots require a refresh before showing actions that require an unlinked contract.
+
 ## 12.2.3 Merged settlements
 
 After authorizing the list or detail, the HTTP layer checks cancellation requests in one lookup keyed by source and ID. A merged welfare or exchange order can still have its cancellation refused. The action to approve a separate cancellation is removed. Lookup errors fail the request. No other batch items are exposed to specialists. The owner module repeats the check inside the transaction.

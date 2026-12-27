@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { detail, type SettlementView } from "./settlement-api";
-import { copyPolicy, handoffKey, type DuplicateCheck } from "./settlement-safety";
+import { canRetrySettlement, copyPolicy, handoffKey, type DuplicateCheck } from "./settlement-safety";
 
 const issued = "2026-12-26T02:30:00Z";
 const candidate = {
@@ -67,4 +67,33 @@ it("invalidates confirmation for changed recipients, amounts and evidence, not r
   }
   expect(handoffKey({ ...original, duplicate_check: { ...suspected, candidates: [{ ...candidate, status: "outstanding" }] } })).not.toBe(key);
   expect(handoffKey({ ...original, batch: { ...batch, next_run_at: "2026-12-26T03:30:00Z" } })).toBe(key);
+});
+
+it("blocks copying a known unclaimed contract while the upstream cache is incomplete", () => {
+  const held: SettlementView["batch"] = {
+    ...batch, delivery_status: "awaiting_acceptance", contract_id: "1234", contract_recipient_id: "201",
+  };
+  expect(copyPolicy({ ...view, batch: held, duplicate_check: { ...clear, state: "incomplete" } })).toBe("blocked");
+  expect(copyPolicy({ ...view, batch: held, duplicate_check: undefined })).toBe("blocked");
+});
+
+it("allows retry only with complete, distinct and idle batch entries and an unexhausted failure", () => {
+  const first = {
+    id: "1", batch_id: "7", source: "exchange", source_id: "9", state: "failed", attempts: 2,
+    created_at: issued, updated_at: issued,
+  } as const;
+  const second = { ...first, id: "2", source: "welfare", state: "completed" } as const;
+  const details: SettlementView = {
+    batch: { ...batch, state: "processing", completed_count: 1, failed_count: 1 },
+    items: [first, second],
+  };
+  expect(canRetrySettlement(details)).toBe(true);
+  expect(canRetrySettlement({ ...details, batch: { ...details.batch, state: "partial" } })).toBe(true);
+  expect(canRetrySettlement({ ...details, batch: { ...details.batch, state: "completed" } })).toBe(false);
+  const ineligible: SettlementView["items"][] = [
+    [first], [first, first], [first, { ...first, id: "2" }], [first, { ...second, batch_id: "8" }],
+    [{ ...first, attempts: 3 }, second], [{ ...first, attempts: -1 }, second],
+    [first, { ...second, state: "processing" }], [{ ...first, state: "pending" }, second],
+  ];
+  for (const items of ineligible) expect(canRetrySettlement({ ...details, items })).toBe(false);
 });

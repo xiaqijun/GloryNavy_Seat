@@ -274,9 +274,22 @@ func RefreshSettlementBatch(ctx context.Context, db DB, id int64) (SettlementBat
 	return SettlementBatchByID(ctx, db, id)
 }
 
-func RetrySettlementBatch(ctx context.Context, db DB, id int64) error {
-	_, err := db.Exec(ctx, `WITH reset AS (UPDATE welfare_contract_settlement_items SET state='pending',last_error='',updated_at=now() WHERE batch_id=$1 AND state='failed' AND attempts<3 RETURNING id) UPDATE welfare_contract_settlement_batches SET state='pending',finished_at=NULL,next_run_at=now(),version=version+1 WHERE id=$1`, id)
-	return err
+// The service holds the parent lock. Never invalidate a running item or
+// advance the lease/version unless a recoverable failure is actually reset.
+func RetrySettlementBatch(ctx context.Context, db DB, id int64) (bool, error) {
+	tag, err := db.Exec(ctx, `WITH eligible AS (
+		SELECT b.id FROM welfare_contract_settlement_batches b
+		JOIN welfare_contract_settlement_items i ON i.batch_id=b.id
+		WHERE b.id=$1 AND b.state <> 'completed'
+		GROUP BY b.id,b.total_count
+		HAVING count(*)=b.total_count AND NOT bool_or(i.state='processing')
+	), reset AS (
+		UPDATE welfare_contract_settlement_items SET state='pending',last_error='',updated_at=now()
+		WHERE batch_id IN (SELECT id FROM eligible) AND state='failed' AND attempts<3 RETURNING id
+	)
+	UPDATE welfare_contract_settlement_batches SET state='pending',finished_at=NULL,next_run_at=now(),version=version+1
+	WHERE id=$1 AND EXISTS (SELECT 1 FROM reset)`, id)
+	return tag.RowsAffected() > 0, err
 }
 
 func RescheduleSettlementBatch(ctx context.Context, db DB, id int64, detail string) error {

@@ -36,10 +36,11 @@ func ResolveSettlementBatches(ctx context.Context, db DB, wanted []SettlementSel
 	) ORDER BY id DESC`, sources, ids)
 }
 
-const mergedSourceQuery = ` FROM unnest($1::text[], $2::bigint[]) AS wanted(source,source_id)
+const settlementSourceJoin = ` FROM unnest($1::text[], $2::bigint[]) AS wanted(source,source_id)
 	JOIN welfare_contract_settlement_items i USING (source,source_id)
-	JOIN welfare_contract_settlement_batches b ON b.id=i.batch_id
-	WHERE ` + mergedSettlementItem
+	JOIN welfare_contract_settlement_batches b ON b.id=i.batch_id`
+
+const mergedSourceQuery = settlementSourceJoin + " WHERE " + mergedSettlementItem
 
 func settlementKeys(wanted []SettlementSelection) ([]string, []int64) {
 	sources, ids := make([]string, len(wanted)), make([]int64, len(wanted))
@@ -49,9 +50,12 @@ func settlementKeys(wanted []SettlementSelection) ([]string, []int64) {
 	return sources, ids
 }
 
+// Presence means any historical membership (the ReversionBatchExists guard).
+// The value separately indicates whether a merged batch blocks individual delivery.
 func MergedSettlementSources(ctx context.Context, db DB, wanted []SettlementSelection) (map[SettlementSelection]bool, error) {
 	sources, ids := settlementKeys(wanted)
-	rows, err := db.Query(ctx, "SELECT DISTINCT i.source,i.source_id"+mergedSourceQuery, sources, ids)
+	rows, err := db.Query(ctx, "SELECT i.source,i.source_id,bool_or("+mergedSettlementItem+")"+
+		settlementSourceJoin+" GROUP BY i.source,i.source_id", sources, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -59,10 +63,11 @@ func MergedSettlementSources(ctx context.Context, db DB, wanted []SettlementSele
 	out := make(map[SettlementSelection]bool)
 	for rows.Next() {
 		var item SettlementSelection
-		if err := rows.Scan(&item.Source, &item.SourceID); err != nil {
+		var merged bool
+		if err := rows.Scan(&item.Source, &item.SourceID, &merged); err != nil {
 			return nil, err
 		}
-		out[item] = true
+		out[item] = merged
 	}
 	return out, rows.Err()
 }

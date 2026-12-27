@@ -1814,13 +1814,15 @@ export function CaseView({
   close: () => void;
   done: () => void;
   personalActions?: boolean;
+  // The approval center supplies all actions for this account, including cancellations.
   cancellationActions?: string[];
   // The board links to approvals. The center already owns the current detail.
   approvalEntry?: boolean | "center";
 }) {
   const q = useQuery({
-    queryKey: ["welfare", "case", item.id],
+    queryKey: ["welfare", "case", user, item.id],
     queryFn: ({ signal }) => api.detail(item.id, signal),
+    refetchOnMount: approvalEntry === "center" ? "always" : true,
     placeholderData: initialItem ? { item: initialItem, history: [] } : undefined,
     refetchInterval: 30_000,
   });
@@ -1860,11 +1862,19 @@ export function CaseView({
     reviewEvidenceRef.current.open = true;
     reviewEvidenceRef.current.scrollIntoView({ block: "nearest" });
   };
-  const canApprove = manage && user !== v.account_id && v.kind !== "grant" &&
+  const ready = !q.isPlaceholderData && q.isFetchedAfterMount && !q.isError;
+  const permitted = (value: string) => approvalEntry !== "center" || (
+    !q.isError && v.state === item.state && v.version === item.version && v.account_id === item.account_id &&
+    (ready || value === "approve") &&
+    cancellationActions?.includes(value) === true
+  );
+  const canReview = manage && user !== v.account_id && v.kind !== "grant" &&
     ["submitted", "information", "external"].includes(v.state);
+  const canApprove = canReview && permitted("approve");
   const approval = useCaseApproval({
     item: v, policy, csrf, done,
-    enabled: canApprove && !action && !q.isPending && !q.isPlaceholderData && !q.isError,
+    enabled: canApprove && !action && !q.isPending && !q.isPlaceholderData && !q.isError &&
+      (approvalEntry !== "center" || ready),
   });
   const [receipt, setReceipt] = useState("");
   const [evidence, setEvidence] = useState(v.detail.evidence);
@@ -1900,7 +1910,7 @@ export function CaseView({
     if (v.state === "information")
       actions.push({ value: "resubmit", label: msg("补充材料") });
   }
-  if (canApprove) {
+  if (canReview) {
     actions.push(
       { value: "approve", label: msg("批准") },
       { value: "information", label: msg("要求补充") },
@@ -1933,11 +1943,14 @@ export function CaseView({
     actions.push({ value: "release_coins", label: msg("发放果壳币") });
   if (admin && v.kind === "grant" && v.state === "completed")
     actions.push({ value: "reverse", label: msg("全额冲正") });
+  const allowed = actions.filter(a => permitted(a.value));
+  // Handoff is independent of a decision reversal, e.g. a released batch.
+  const manageDetails = manage && (!["approved", "executing"].includes(v.state) || permitted("handoff"));
   const content = loss ? (
     <LossCaseContent
       item={v}
       user={user}
-      manage={manage}
+      manage={manageDetails}
       csrf={csrf}
       refresh={!action && !approval.busy && (user === v.account_id || manage)}
       history={q.data?.history || []}
@@ -1945,7 +1958,7 @@ export function CaseView({
     />
   ) : capitalSubsidy ? (
     <CapitalCaseContent
-      item={v} user={user} manage={manage} history={q.data?.history || []}
+      item={v} user={user} manage={manageDetails} history={q.data?.history || []}
       error={q.isError ? q.error.message : undefined}
       review={approvalEntry === "center" ? (action ? "decision" : "detail") : undefined}
     />
@@ -1953,7 +1966,7 @@ export function CaseView({
     <ActivityCaseContent
       item={v}
       user={user}
-      manage={manage}
+      manage={manageDetails}
       compact={!!action}
       history={q.data?.history || []}
       error={q.isError ? q.error.message : undefined}
@@ -2027,7 +2040,7 @@ export function CaseView({
           {v.detail.receipt}
         </p>
       )}
-      {unified && <FulfillmentSummary item={v} user={user} manage={manage} />}
+      {unified && <FulfillmentSummary item={v} user={user} manage={manageDetails} />}
       {!unified && v.detail.delivery && (
         <DeliverySummary
           contract={v.detail.delivery.contract}
@@ -2047,6 +2060,12 @@ export function CaseView({
       {q.isError && <p role="alert">{q.error.message}</p>}
     </div>
   );
+  if (action && approvalEntry === "center" && !allowed.some(a => a.value === action))
+    return (
+      <ReviewDialog title={msg("审批详情")} close={close}>
+        <p role="alert">{msg("操作已失效，请刷新后重试")}</p>
+      </ReviewDialog>
+    );
   if (action === "link_delivery")
     return (
       <DeliveryContracts
@@ -2071,12 +2090,12 @@ export function CaseView({
         title={approvalEntry === "center" ? msg("审批详情") : msg("福利记录")}
         close={close}
         footer={
-          actions.length ? (
+          allowed.length ? (
             <div className="welfare-actions">
               {(approvalEntry === "center" || activity
-                ? [...actions.filter(a => a.value !== "approve" && a.value !== "approve_cancel"),
-                   ...actions.filter(a => a.value === "approve" || a.value === "approve_cancel")]
-                : actions).map((a) => (
+                ? [...allowed.filter(a => a.value !== "approve" && a.value !== "approve_cancel"),
+                   ...allowed.filter(a => a.value === "approve" || a.value === "approve_cancel")]
+                : allowed).map((a) => (
                 <Button
                   key={a.value}
                   data-action={a.value}
@@ -2118,7 +2137,7 @@ export function CaseView({
             approval={canApprove ? approval : undefined}
             item={v}
             user={user}
-            manage={manage}
+            manage={manageDetails}
             policy={policy}
             corporation={corporationName}
             csrf={csrf}
@@ -2129,7 +2148,7 @@ export function CaseView({
           <BenefitReview
             item={v}
             user={user}
-            manage={manage}
+            manage={manageDetails}
             approval={canApprove ? approval : undefined}
             history={q.data?.history || []}
             error={q.isError ? q.error.message : undefined}

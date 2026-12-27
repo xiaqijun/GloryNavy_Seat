@@ -1,5 +1,13 @@
 # Corporation welfare
 
+## 12.2.4 Delivery recovery
+
+If the issuer of a previously verified contract loses access or cannot be identified, retain the original contract and recipient. The entries request an issuer check instead of reporting that the recipient can accept. An unverified issuer on first observation cannot pin a recipient.
+
+- A verified single-recipient batch retains its original contract and recipient across missing or truncated results, incomplete items and competing contracts. Ambiguous results preserve only a previously verified ID. A replacement requires positive evidence that the original is no longer valid. Progress updates and final settlement recheck the original ID, recipient, issue time, title and terminal status inside their transactions. Legacy multi-character snapshots keep their existing policy.
+- Administrators can use `POST /api/v1/welfare/settlements/{id}/retry` only with the expected number of entries and no entry in progress. Only failed entries with fewer than three attempts are requeued. Completed batches return success without changes. Other ineligible or empty retries return 409 without advancing the version.
+- Single-case delivery still checks identity, reservation and contract evidence. While awaiting acceptance, a change to `checked_at` alone preserves the stored observation time and creates no new version or audit. Changes to the contract or status remain auditable. Historical evidence and permanent reservations remain intact.
+
 <a id="batch-lookup"></a>
 ## 12.2.3 Batch resolution and verification
 

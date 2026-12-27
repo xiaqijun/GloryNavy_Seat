@@ -1086,3 +1086,173 @@ test("historical settlement blocks an outdated server and keeps cancellation rej
   await expect(dialog.getByRole("button", { name: "同意取消" })).toHaveCount(0);
   expect(writes).toEqual([]);
 });
+
+test("approval permissions keep a specialist's merged welfare request read-only after approval", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const item = {
+    ...row, state: "approved", kind: "activity_1", award_minor: 0, created_at: time, updated_at: time,
+    detail: {
+      character_name: "Pilot A", character_id: "113", ship_type_id: "0", description: "集结物资",
+      evidence: "", rule: { project_name: row.title }, rewards: { items: [{ type_id: '34', quantity: 2, name: '三钛合金' }], fittings: [], isk_minor: 0, coins_minor: 100 },
+    },
+  };
+  const entry = { ...row, state: "approved", kind: item.kind, actions: [] as string[], payload: item };
+  const batches: string[] = [];
+  await page.route("**/api/v1/access/me", route => route.fulfill({
+    json: { data: { administrator: false, can_manage: false, can_manage_sync: false, site_roles: [], characters: [] } },
+  }));
+  await page.route("**/api/v1/welfare/settlements**", route => {
+    batches.push(route.request().url());
+    return route.abort();
+  });
+  await page.route("**/api/v1/approval/items/welfare/152", route => route.fulfill({ json: { data: entry } }));
+  await page.route("**/api/v1/welfare/context?**", route => route.fulfill({ json: { data: {
+    administrator: false, corporations: [{ id: "10", name: "Glory Navy", can_manage: true, can_compensate: false }],
+    characters: [], policies: [],
+  } } }));
+  await page.route("**/api/v1/welfare/cases/152", route => route.fulfill({ json: { data: { item, history: [] } } }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=history&source=welfare&id=152");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("集结物资");
+  await expect(dialog.getByRole("button", { name: "回退审批" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "复制合同结算 ID" })).toHaveCount(0);
+  entry.actions = ["handoff"];
+  await page.reload();
+  await expect(dialog.getByRole("button", { name: "复制合同结算 ID" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "回退审批" })).toHaveCount(0);
+  const deepLink = page.url();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  // Batch ownership changed while the case version remained the same.
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/approval/items/welfare/152", async route => {
+    await waiting;
+    await route.fulfill({ json: { data: { ...entry, actions: [] } } });
+  });
+  const response = page.waitForResponse(r => r.url().endsWith("/approval/items/welfare/152"));
+  try {
+    await page.goto(deepLink);
+    await expect(dialog).toContainText("集结物资");
+    await expect(dialog.getByRole("button", { name: "复制合同结算 ID" })).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await response;
+  await expect(dialog.getByRole("button", { name: "复制合同结算 ID" })).toHaveCount(0);
+  expect(batches).toEqual([]);
+  expect(writes).toEqual([]);
+});
+
+test("approval permissions keep an operator's own submitted loan read-only", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const item = {
+    ...row, source: "loan", kind: "loan", account_id: "admin", actions: [] as string[], title: "军团资金池",
+    payload: {
+      id: row.id, public_id: "LN-152", pool_name: "军团资金池", borrower_account_id: "admin", borrower_character_id: "7845123",
+      principal_minor: row.amount_minor, total_due_minor: row.amount_minor, installment_count: 1, interval_days: 30, state: "submitted",
+    },
+  };
+  await page.route("**/api/v1/approval/items/loan/152", route => route.fulfill({ json: { data: item } }));
+  await page.route("**/api/v1/loan/cases/152", route => route.fulfill({ json: { data: {
+    case: item.payload, borrower_character_name: "Loan Pilot", guarantees: [], collateral: [], installments: [],
+    repayment_risk: { status: "adequate" },
+  } } }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=pending&source=loan&id=152");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Loan Pilot");
+  await expect(dialog.getByRole("button", { name: /^(批准|驳回)$/ })).toHaveCount(0);
+  item.account_id = item.payload.borrower_account_id = "tenant";
+  item.actions = ["reject"];
+  await page.reload();
+  await expect(dialog.getByRole("button", { name: "驳回", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "批准", exact: true })).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test("approval permissions retry a failed cancellation detail without opening the merged batch", async ({ page, hasTouch }) => {
+  const writes = await mockQueue(page);
+  const entry = { id: "1", batch_id: "7", source: "exchange", source_id: "152", state: "pending", attempts: 0, created_at: time, updated_at: time };
+  const order = {
+    id: "152", version: "1", name: "舰队补给", type_id: "34", quantity: 2, recipient_id: "105", recipient_name: "Pilot A",
+    coins_minor: 2500, isk_per_coin: 1, isk_value: 25, state: "cancel_requested", note: "", reference: "EX-20261223-000152",
+    created_at: time, delivery: { status: "waiting_contract", checked_at: null, contracts: null },
+  };
+  const item = { ...row, source: "exchange", detail_kind: "exchange", kind: "exchange", state: order.state,
+    title: order.name, reference: order.reference, unit: "coins", actions: ["pending"], payload: order };
+  let failed = true;
+  await page.route("**/api/v1/approval/items?**", route => route.fulfill({ json: { data: {
+    items: [item], counts: { pending: 1 }, next_cursor: "", unavailable: [],
+  } } }));
+  await page.route("**/api/v1/welfare/settlements?**", route => route.fulfill({
+    json: { data: { resolved: true, items: [{ ...pendingBatch, entries: [entry] }] } },
+  }));
+  await page.route("**/api/v1/approval/items/exchange/152", route => failed
+    ? route.fulfill({ status: 503, json: { error: { code: "unavailable", message: "请求失败" } } })
+    : route.fulfill({ json: { data: item } }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=pending&source=exchange&id=152");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  failed = false;
+  await dialog.getByRole("button", { name: "重试" }).click();
+  await expect(dialog.getByRole("button", { name: "驳回取消" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "同意取消" })).toHaveCount(0);
+  const record = page.locator('[data-row-key="exchange:152"]');
+  // Mobile cards open through the title, desktop rows expose an action label.
+  await expect(record.locator(hasTouch ? ".op-record-title" : '[aria-label^="审批"]')).toBeAttached();
+  expect(writes).toEqual([]);
+});
+
+test("approval permissions offer batch retry only for a complete retryable item list", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const item = { id: "1", batch_id: "7", source: "exchange", source_id: "152", state: "failed", attempts: 3, created_at: time, updated_at: time };
+  let items = [item];
+  await page.route("**/api/v1/welfare/settlements/7", route => route.fulfill({ json: { data: {
+    batch: { ...pendingBatch, state: "failed", failed_count: 1 }, items,
+  } } }));
+  const dialog = page.getByRole("dialog");
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment&batch=7");
+  for (const entries of [[item], [], [{ ...item, batch_id: "8", attempts: 1 }], [{ ...item, attempts: 2 }]]) {
+    items = entries;
+    await page.reload();
+    await expect(dialog).toContainText(pendingBatch.settlement_reference);
+    await expect(dialog.getByRole("button", { name: "重试", exact: true })).toHaveCount(entries[0]?.attempts === 2 ? 1 : 0);
+  }
+  expect(writes).toEqual([]);
+});
+
+test("approval permissions keep stale rows readable without allowing a new settlement", async ({ page }) => {
+  const writes = await mockQueue(page);
+  await page.route("**/api/v1/approval/items?**", route => route.fulfill({ json: { data: {
+    items: [{ ...row, state: "approved", actions: [], stale: true, source_status: "stale" }],
+    counts: { fulfillment: 1 }, source_status: { welfare: "stale" }, next_cursor: "", unavailable: [],
+  } } }));
+  await page.route("**/api/v1/welfare/settlements?**", route => route.fulfill({ json: { data: { resolved: true, items: [] } } }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment");
+  await expect(page.getByText(/部分来源正在同步/)).toBeVisible();
+  const record = page.locator('[data-row-key="welfare:152"]');
+  await expect(record).toBeVisible();
+  await expect(record.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "批量结算", exact: true })).toBeDisabled();
+  expect(writes).toEqual([]);
+});
+
+test("approval permissions retain the original contract without copy actions while evidence is missing or ambiguous", async ({ page }) => {
+  const writes = await mockQueue(page);
+  let status = "awaiting_acceptance";
+  await page.route("**/api/v1/welfare/settlements/7", route => route.fulfill({ json: { data: {
+    batch: { ...pendingBatch, delivery_status: status, contract_id: possibleContract.contract_id, contract_recipient_id: "105" },
+    items: [], duplicate_check: { state: "incomplete", candidates: [], truncated: false },
+  } } }));
+  const dialog = page.getByRole("dialog");
+  for (const [state, label] of [["awaiting_acceptance", "等待领取合同"], ["multiple_contracts", "合同重复"]]) {
+    status = state;
+    await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment&batch=7");
+    await expect(dialog).toContainText(label);
+    await expect(dialog).toContainText(possibleContract.contract_id);
+    await expect(dialog.getByRole("button", { name: /^复制/ })).toHaveCount(0);
+    await expect(dialog).not.toContainText("批次已完成");
+    await page.goto("about:blank");
+  }
+  expect(writes).toEqual([]);
+});

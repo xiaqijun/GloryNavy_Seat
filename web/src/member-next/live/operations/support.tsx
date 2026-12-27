@@ -205,7 +205,7 @@ function MyCases({
   });
   const id = params.get("case") || "";
   const detail = useQuery({
-    queryKey: ["welfare", "case", id],
+    queryKey: ["welfare", "case", user, id],
     queryFn: ({ signal }) => api.detail(id, signal),
     enabled: /^[1-9]\d*$/.test(id),
     retry: false,

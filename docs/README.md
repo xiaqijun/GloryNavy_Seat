@@ -1,5 +1,7 @@
 # 项目文档
 
+[12.2.4 审批故障恢复与交付核验](history/approval-recovery-1224.md)记录权限、过期数据、原合同保护、重试与生产配置联调。
+
 [12.2.3 合并发放](history/settlement-integrity-1223.md)记录历史原单定位、取消与交付保护、生产核验及回退方式。
 
 [12.2.2 审批一致性](history/approval-consistency-1222.md)记录隔离回放、生产发布前后对照、回退方式及待验收项。
