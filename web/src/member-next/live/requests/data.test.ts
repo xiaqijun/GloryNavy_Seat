@@ -62,6 +62,7 @@ const invitation = {
   ...base,
   version: 1,
   case_id: "23",
+  case_state: "submitted",
   state: "invited",
   guarantor_account_id: user,
   amount_minor: 2500,

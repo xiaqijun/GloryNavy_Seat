@@ -124,14 +124,127 @@ async function arrange(page: Page, lang: string, mode: "pay" | "fund" | "unavail
   }
   const panel = page.locator(".loan-payment").last();
   await expect(panel).toBeVisible();
-  return { tr, panel, reads, writes, funding, pilot };
+  return { tr, panel, reads, writes, funding, pilot, fixtures, reviewed, loan, info, installment };
 }
 
+test("approval mismatch and failed source detail cannot reveal decisions, and a dual refresh restores the paid schedule", async ({ page }) => {
+  const { reviewed, fixtures, loan, installment, info, reads, writes } = await arrange(page, "zh-CN", "approval");
+  const route = "/member.html#/approvals?view=history&source=loan&id=12";
+  const dialog = page.getByRole("dialog").last();
+  loan.version++;
+  loan.state = "active";
+  info.can_disburse = false;
+  info.can_repay = true;
+  info.installments = [{ ...installment, state: "partial", paid_interest_minor: 10000, paid_principal_minor: 60001 }];
+  fixtures["loan/cases/12"] = { ...info, case: { ...loan, requested_due_at: installment.due_at } };
+  await page.reload();
+  await expect(dialog.getByRole("alert")).toContainText("审批与借款记录不一致");
+  await expect(dialog.getByRole("button", { name: /回退审批|核验放款|核验还款/ })).toHaveCount(0);
+  reviewed.version = String(loan.version);
+  reviewed.state = reviewed.status = loan.state;
+  reviewed.actions = [];
+  const count = () => reads.filter(path => path === "approval/items/loan/12").length;
+  const before = count();
+  await dialog.getByRole("button", { name: "刷新核对" }).click();
+  await expect(dialog).toContainText("剩余应还");
+  await expect(dialog).toContainText("1,399.99 ISK");
+  await expect(dialog.locator(".loan-installment")).toContainText("700.01 ISK");
+  await expect(dialog.locator(".loan-installment")).toContainText("部分已还");
+  await expect(dialog.locator(".loan-installment")).toContainText("北京时间");
+  expect(count()).toBeGreaterThan(before);
+  await page.route("**/api/v1/loan/cases/12", r => r.fulfill({ status: 403, json: {} }));
+  await page.goto(route);
+  await page.reload();
+  await expect(dialog.getByRole("alert")).toContainText("贷款详情读取失败");
+  await expect(dialog.locator(".loan-payment")).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test("denied approval detail does not prefetch a loan using a queue placeholder", async ({ page }) => {
+  const { reads, writes } = await arrange(page, "zh-CN", "approval");
+  await page.route("**/api/v1/approval/items/loan/12", r => r.fulfill({ status: 403, json: {} }));
+  reads.length = 0;
+  await page.goto("/member.html#/approvals?view=history");
+  await page.reload();
+  await page.locator('[data-row-key="loan:12"] .op-record-title').click();
+  await expect(page.getByRole("dialog").last().getByRole("alert")).toBeVisible();
+  expect(reads).not.toContain("loan/cases/12");
+  expect(writes).toEqual([]);
+});
+
+test("loan reminder opens the correct ledger and respects the loan's collateral grant and invitation status", async ({ page }) => {
+  const { reads, writes, fixtures, info } = await arrange(page, "zh-CN", "fund");
+  const collateral = [{ id: "4", contract_id: "43", state: "proposed", version: 1, covered_minor: 400, valuation_minor: 500 }];
+  const terms = { ...info, can_disburse: false, can_review_collateral: true, collateral };
+  fixtures["loan/cases/12"] = terms;
+  const invitation = { guarantor_account_id: "operator", borrower_account_id: "pilot", amount_minor: 20000, state: "invited", version: 1 };
+  fixtures["loan/guarantees"] = { items: [
+    { ...invitation, id: "1", case_state: "rejected" },
+    { ...invitation, id: "2", case_state: "submitted" },
+    { ...invitation, id: "3" },
+  ] };
+  const route = "/member.html#/loans/operations?";
+  await page.goto(route + "scope=all");
+  await page.reload();
+  await page.getByRole("button", { name: "查看详情" }).last().click();
+  const dialog = page.getByRole("dialog").last();
+  await expect(dialog.getByRole("button", { name: "批准抵押" })).toBeVisible();
+  terms.can_review_collateral = false;
+  await page.reload();
+  await page.getByRole("button", { name: "查看详情" }).last().click();
+  await expect(dialog).toContainText("合同 #43");
+  await expect(dialog.getByRole("button", { name: "批准抵押" })).toHaveCount(0);
+  await page.goto(route + "ledger=guarantees");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "接受担保" })).toHaveCount(1);
+  await expect(page.locator(".loan-contribution").first()).toContainText("已驳回");
+  expect(reads).not.toContain("loan/contributions");
+  await page.goto(route + "ledger=lending");
+  await expect(page.getByText("暂无出借记录")).toBeVisible();
+  expect(reads).toContain("loan/contributions");
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "接受担保" })).toHaveCount(1);
+  expect(writes).toEqual([]);
+});
+
 for (const lang of ["zh-CN", "en"]) {
+  test(`cancelled loan has a localized read-only status in queue and dialog ${lang}`, async ({ page }) => {
+    const { loan, info, reviewed, tr, writes } = await arrange(page, lang, "approval");
+    loan.state = reviewed.state = reviewed.status = "cancelled";
+    reviewed.action = "";
+    reviewed.actions = [];
+    info.can_disburse = false;
+    await page.goto("/member.html#/approvals?view=history");
+    await page.reload();
+    const row = page.locator('[data-row-key="loan:12"]');
+    await expect(row).toContainText(tr("已取消"));
+    await row.locator(".op-record-title").click();
+    const dialog = page.getByRole("dialog").last();
+    await expect(dialog.getByRole("heading").first()).toContainText(tr("已取消"));
+    await expect(dialog.locator(".rv-steps .case-review-note")).toHaveCount(0);
+    await expect(dialog.locator(".loan-payment")).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
   test(`approval exposes disbursement without opening contributions ${lang}`, async ({ page }) => {
-    const { tr, panel, reads, writes } = await arrange(page, lang, "approval");
+    const { tr, panel, reads, writes, fixtures, loan, reviewed, info, installment } = await arrange(page, lang, "approval");
     await panel.getByRole("button", { name: tr("核验放款") }).click();
     await expect(panel).toContainText("#334");
+    const review = "Approved by pool officer · 原始审批意见";
+    loan.version++;
+    loan.state = reviewed.state = reviewed.status = "settled";
+    reviewed.version = String(loan.version);
+    reviewed.actions = [];
+    fixtures["loan/cases/12"] = {
+      ...info, can_disburse: false, case: { ...loan, review_note: review },
+      installments: [{ ...installment, state: "paid", paid_principal_minor: 200000, paid_interest_minor: 10000 }],
+    };
+    await page.reload();
+    const history = page.getByRole("dialog").last().locator(".rv-steps li");
+    await expect(history.first()).toHaveText(tr("已结清"));
+    const opinion = history.filter({ hasText: review });
+    await expect(opinion).toHaveCount(1);
+    await expect(opinion.locator(":scope > span")).toHaveText(tr("审批意见"));
+    await expect(opinion.locator(".case-note-body")).toHaveText(review);
     expect(reads).not.toContain("loan/contributions");
     expect(writes).toEqual([]);
   });

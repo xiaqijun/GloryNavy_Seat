@@ -23,6 +23,7 @@ describe("member request API contracts", () => {
     const open = {
       id: "2",
       case_id: "1",
+      case_state: "submitted",
       state: "invited",
       guarantor_account_id: "a",
       borrower_account_id: "b",
@@ -30,6 +31,8 @@ describe("member request API contracts", () => {
       amount_minor: 1,
     } satisfies Guarantee;
     expect(canAnswerInvitation(open, "a")).toBe(true);
+    expect(canAnswerInvitation({ ...open, case_state: undefined }, "a")).toBe(false);
+    expect(canAnswerInvitation({ ...open, borrower_account_id: undefined }, "a")).toBe(false);
     for (const state of ["submitted", "awaiting_acceptance"])
       expect(canAnswerInvitation({ ...open, case_state: state }, "a")).toBe(
         true,

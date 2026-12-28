@@ -1,5 +1,11 @@
 # Reminders and EVE Mail
 
+## 12.2.10 Loan reminders
+
+EVE Mail and email link to `/loans/operations`. Funding uses `?scope=all`, guarantees use `?ledger=guarantees` and contribution receipts use `?ledger=lending`. Collateral, loan progress, due and overdue notices open the loan list. Every message links to an authorized list shared by its items.
+
+For an `active` loan, `loan_result` uses the first verified disbursement time for both discovery and rendering. Legacy cases fall back to the funding time and then the case update time. Partial repayments leave the disbursement time unchanged. Deduplication and uncertain delivery handling remain unchanged.
+
 ## 12.2.8 Results and pending actions
 
 Welfare and exchange cancellation reviews share the same cancellation label, separate from new applications.

@@ -1,5 +1,11 @@
 # Approval center
 
+## 12.2.10 Corporation loans
+
+Applicant options come from loans in corporations the viewer manages. The index and source preserve submission time, review note and the last review or reversal actor. Only `submitted` enters pending review. Funding and repayment stay in history with filters including `active`, `defaulted` and `settled`. Details read the current case and check its management scope. Borrowers cannot reverse their own reviews. Funding or any payment intent blocks reversal.
+
+After creation, review, cancellation, reversal, disbursement or repayment commits, the host gives the individual corporation loan index update up to one second. Periodic reconciliation repairs missed updates without repeating the business action. Personal pools remain excluded.
+
 **12.2.7 Merged fulfillment**  Administrators may read their own batches but cannot retry them. Details omit duplicate-payment candidates for the recipient. A retry of a legacy batch without an account checks the owners of the affected source records. Unresolved contracts block handoff.
 
 **12.2.6 Handoff checks**  For authorized welfare items, handoff also depends on a cache check of the original recipient’s single-payment reference and registered aliases. Unresolved contracts or incomplete lookups suppress the copy action without exposing private evidence. Exchange verifies its own handoff permission again. A single-payment conflict during batch preparation maps to HTTP 409.

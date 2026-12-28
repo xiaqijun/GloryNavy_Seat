@@ -88,6 +88,7 @@ func (a ContractAdapter) Claim(ctx context.Context, tx pgx.Tx, id int64, module 
 
 type Service struct {
 	AssetChoices          func(context.Context, string, int64) (AssetCatalog, error)
+	AfterCaseChange       func(context.Context, int64)
 	Pool                  *pgxpool.Pool
 	Characters            func(context.Context, string) ([]Character, error)
 	GuaranteeCharacters   func(context.Context) ([]Character, error)
@@ -375,6 +376,7 @@ func (s *Service) CreateApplication(ctx context.Context, actor string, in Applic
 	if e = tx.Commit(ctx); e != nil {
 		return store.Case{}, e
 	}
+	s.notifyApprovalChange(ctx, c.ID, p.LenderKind)
 	return c, nil
 }
 
@@ -404,9 +406,6 @@ func (s *Service) Review(ctx context.Context, actor string, id int64, in ReviewI
 	if e != nil {
 		return store.Case{}, e
 	}
-	if c.State != "submitted" {
-		return store.Case{}, ErrConflict
-	}
 	p, e := store.GetPool(ctx, s.db(), c.PoolID)
 	if e != nil {
 		return store.Case{}, e
@@ -418,15 +417,20 @@ func (s *Service) Review(ctx context.Context, actor string, id int64, in ReviewI
 	if actor == c.BorrowerAccountID {
 		return store.Case{}, ErrForbidden
 	}
+	if c.State != "submitted" {
+		return store.Case{}, ErrConflict
+	}
 	tx, e := s.Pool.Begin(ctx)
 	if e != nil {
 		return store.Case{}, e
 	}
 	defer tx.Rollback(ctx)
-	if in.State == "approved" {
-		if e = s.guardAccounts(ctx, tx, c.BorrowerAccountID); e != nil {
+	if in.State == "approved" || s.LockAccounts != nil {
+		if e = s.guardAccounts(ctx, tx, actor, c.BorrowerAccountID); e != nil {
 			return store.Case{}, e
 		}
+	}
+	if in.State == "approved" {
 		if e = store.LockCreditAccounts(ctx, tx, c.BorrowerAccountID); e != nil {
 			return store.Case{}, e
 		}
@@ -503,6 +507,11 @@ func (s *Service) Review(ctx context.Context, actor string, id int64, in ReviewI
 			return store.Case{}, ErrRepaymentRisk
 		}
 	}
+	// A loan role may have been revoked while waiting for account, pool,
+	// case or credit locks. Recheck before committing either decision.
+	if ok, e = s.canManage(ctx, actor, p); e != nil || !ok || actor == c.BorrowerAccountID {
+		return store.Case{}, ErrForbidden
+	}
 	out, e := store.TransitionCase(ctx, tx, id, in.Version, in.State, actor, in.Note)
 	if e != nil {
 		if errors.Is(e, pgx.ErrNoRows) {
@@ -529,6 +538,7 @@ func (s *Service) Review(ctx context.Context, actor string, id int64, in ReviewI
 	if e = tx.Commit(ctx); e != nil {
 		return store.Case{}, e
 	}
+	s.notifyApprovalChange(ctx, id, p.LenderKind)
 	return out, nil
 }
 
@@ -652,42 +662,56 @@ func (s *Service) DecideGuarantee(ctx context.Context, actor string, id int64, i
 	if err != nil {
 		return g, err
 	}
-	if g.State != "invited" {
-		return g, ErrConflict
-	}
 	if actor != g.GuarantorAccountID {
 		return g, ErrForbidden
 	}
+	if g.State != "invited" || g.Version != in.Version {
+		return g, ErrConflict
+	}
+	caseRow, e := store.GetCase(ctx, s.db(), g.CaseID)
+	if e != nil {
+		return g, e
+	}
+	if in.State == "accepted" && actor == caseRow.BorrowerAccountID {
+		return g, ErrForbidden
+	}
+	tx, e := s.Pool.Begin(ctx)
+	if e != nil {
+		return g, e
+	}
+	defer tx.Rollback(ctx)
+	if e = s.guardAccounts(ctx, tx, actor, caseRow.BorrowerAccountID); e != nil {
+		return g, e
+	}
 	if in.State == "accepted" {
-		caseRow, e := store.GetCase(ctx, s.db(), g.CaseID)
-		if e != nil {
-			return g, e
-		}
-		if actor == caseRow.BorrowerAccountID {
-			return g, ErrForbidden
-		}
-		if caseRow.State != "submitted" && caseRow.State != "awaiting_acceptance" {
-			return g, ErrConflict
-		}
-		tx, e := s.Pool.Begin(ctx)
-		if e != nil {
-			return g, e
-		}
-		defer tx.Rollback(ctx)
-		if e = s.guardAccounts(ctx, tx, actor, caseRow.BorrowerAccountID); e != nil {
-			return g, e
-		}
 		if e = store.LockCreditAccounts(ctx, tx, actor, caseRow.BorrowerAccountID); e != nil {
 			return g, e
 		}
-		lockedCase, e := store.LockCase(ctx, tx, g.CaseID)
-		if e != nil || (lockedCase.State != "submitted" && lockedCase.State != "awaiting_acceptance") {
-			return g, ErrConflict
-		}
-		locked, e := store.GetGuarantee(ctx, tx, id)
-		if e != nil || locked.Version != in.Version || locked.State != "invited" {
-			return g, ErrConflict
-		}
+	}
+	// A review can close the decision window without changing the invitation.
+	// Recheck both rows after taking the same case lock as review and reversal.
+	lockedCase, e := store.LockCase(ctx, tx, g.CaseID)
+	if e != nil {
+		return g, e
+	}
+	if lockedCase.BorrowerAccountID != caseRow.BorrowerAccountID ||
+		(lockedCase.State != "submitted" && lockedCase.State != "awaiting_acceptance") {
+		return g, ErrConflict
+	}
+	locked, e := store.GetGuarantee(ctx, tx, id)
+	if e != nil {
+		return g, e
+	}
+	if locked.GuarantorAccountID != actor {
+		return g, ErrForbidden
+	}
+	if locked.CaseID != g.CaseID || locked.Version != in.Version || locked.State != "invited" {
+		return g, ErrConflict
+	}
+	g = locked
+	action := "guarantee_rejected"
+	if in.State == "accepted" {
+		action = "guarantee_accepted"
 		evaluation, ce := store.LatestCreditEvaluation(ctx, tx, actor)
 		policy, pe := store.ReadCreditPolicy(ctx, tx)
 		credit := creditFromEvaluation(evaluation)
@@ -708,25 +732,6 @@ func (s *Service) DecideGuarantee(ctx context.Context, actor string, id int64, i
 		if security.CreditReady && g.AmountMinor > security.UnallocatedMinor {
 			return g, ErrConflict
 		}
-		out, e := store.DecideGuarantee(ctx, tx, id, in.Version, in.State)
-		if e != nil {
-			return g, e
-		}
-		if e = store.Audit(ctx, tx, g.CaseID, actor, "guarantee_accepted", g, out); e != nil {
-			return g, e
-		}
-		if e = tx.Commit(ctx); e != nil {
-			return g, e
-		}
-		return out, nil
-	}
-	tx, e := s.Pool.Begin(ctx)
-	if e != nil {
-		return g, e
-	}
-	defer tx.Rollback(ctx)
-	if e = s.guardAccounts(ctx, tx, actor); e != nil {
-		return g, e
 	}
 	out, e := store.DecideGuarantee(ctx, tx, id, in.Version, in.State)
 	if errors.Is(e, pgx.ErrNoRows) {
@@ -735,7 +740,7 @@ func (s *Service) DecideGuarantee(ctx context.Context, actor string, id int64, i
 	if e != nil {
 		return g, e
 	}
-	if e = store.Audit(ctx, tx, g.CaseID, actor, "guarantee_rejected", g, out); e != nil {
+	if e = store.Audit(ctx, tx, g.CaseID, actor, action, g, out); e != nil {
 		return g, e
 	}
 	if e = tx.Commit(ctx); e != nil {
@@ -918,9 +923,6 @@ func (s *Service) DecideCollateral(ctx context.Context, actor string, id int64, 
 	if err != nil {
 		return c, err
 	}
-	if c.State != "proposed" {
-		return c, ErrConflict
-	}
 	caseRow, e := store.GetCase(ctx, s.db(), c.CaseID)
 	if e != nil {
 		return c, e
@@ -933,7 +935,7 @@ func (s *Service) DecideCollateral(ctx context.Context, actor string, id int64, 
 	if e != nil || !ok || actor == caseRow.BorrowerAccountID {
 		return c, ErrForbidden
 	}
-	if caseRow.State != "submitted" && caseRow.State != "awaiting_acceptance" && caseRow.State != "approved" {
+	if c.State != "proposed" || caseRow.State != "submitted" && caseRow.State != "awaiting_acceptance" && caseRow.State != "approved" {
 		return c, ErrConflict
 	}
 	if in.State == "approved" {
@@ -957,7 +959,7 @@ func (s *Service) DecideCollateral(ctx context.Context, actor string, id int64, 
 			return c, e
 		}
 	} else if s.LockAccounts != nil {
-		if e = s.guardAccounts(ctx, tx, caseRow.BorrowerAccountID); e != nil {
+		if e = s.guardAccounts(ctx, tx, actor, caseRow.BorrowerAccountID); e != nil {
 			return c, e
 		}
 	}
@@ -985,8 +987,11 @@ func (s *Service) DecideCollateral(ctx context.Context, actor string, id int64, 
 	if e != nil {
 		return c, e
 	}
-	if lockedCase.BorrowerAccountID != caseRow.BorrowerAccountID || (lockedCase.State != "submitted" && lockedCase.State != "awaiting_acceptance" && lockedCase.State != "approved") {
+	if lockedCase.PoolID != p.ID || lockedCase.BorrowerAccountID != caseRow.BorrowerAccountID || (lockedCase.State != "submitted" && lockedCase.State != "awaiting_acceptance" && lockedCase.State != "approved") {
 		return c, ErrConflict
+	}
+	if ok, e = s.canManage(ctx, actor, p); e != nil || !ok || actor == lockedCase.BorrowerAccountID {
+		return c, ErrForbidden
 	}
 	if in.State == "approved" {
 		if e = s.Contracts.Claim(ctx, tx, c.ContractID, "loan", c.CaseID); e != nil {
@@ -1028,50 +1033,54 @@ func (s *Service) Detail(ctx context.Context, actor string, id int64) (map[strin
 	if actor != c.BorrowerAccountID && !manager {
 		return nil, ErrForbidden
 	}
-	ins, e := store.Installments(ctx, s.db(), id)
+	// Check external permissions before taking a connection, then pin all
+	// monetary rows and action prerequisites to one version of this loan.
+	tx, e := s.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if e != nil {
 		return nil, e
 	}
-	gs, e := store.ListGuarantees(ctx, s.db(), id)
+	defer tx.Rollback(ctx)
+	current, e := store.GetCase(ctx, tx, id)
 	if e != nil {
 		return nil, e
 	}
-	cs, e := store.ListCollateral(ctx, s.db(), id)
+	if current.BorrowerAccountID != c.BorrowerAccountID || current.PoolID != c.PoolID {
+		return nil, ErrConflict
+	}
+	c = current
+	ins, e := store.Installments(ctx, tx, id)
 	if e != nil {
 		return nil, e
 	}
-	requests, e := store.ListCollateralRequests(ctx, s.db(), id)
+	gs, e := store.ListGuarantees(ctx, tx, id)
 	if e != nil {
 		return nil, e
 	}
-	guarantees, borrowerName := s.guaranteeDetails(ctx, gs, c.BorrowerCharacterID)
-	out := map[string]any{"case": c, "installments": ins, "guarantees": guarantees, "collateral": cs, "collateral_requests": requests}
-	payments, e := store.VerifiedPayments(ctx, s.db(), id)
+	cs, e := store.ListCollateral(ctx, tx, id)
+	if e != nil {
+		return nil, e
+	}
+	requests, e := store.ListCollateralRequests(ctx, tx, id)
+	if e != nil {
+		return nil, e
+	}
+	out := map[string]any{"case": c, "installments": ins, "collateral": cs, "collateral_requests": requests}
+	payments, e := store.VerifiedPayments(ctx, tx, id)
 	if e != nil {
 		return nil, e
 	}
 	out["payments"] = payments
-	actions := s.paymentActions(ctx, pool, c, manager, payments)
-	out["can_disburse"] = actions.disburse
-	out["can_repay"] = actions.repay
-	out["payment_officer_unavailable"] = actions.officerUnavailable
-	if len(actions.officers) > 0 {
-		out["payment_officers"] = actions.officers
-	}
-	if borrowerName != "" {
-		out["borrower_character_name"] = borrowerName
-	}
 	if c.State == "submitted" || c.State == "awaiting_acceptance" {
-		security, err := s.caseSecurity(ctx, s.db(), c, 0)
+		security, err := s.caseSecurity(ctx, tx, c, 0)
 		if err != nil {
 			return nil, err
 		}
 		out["security"] = security
 		if manager {
-			e, ee := store.LatestCreditEvaluation(ctx, s.db(), c.BorrowerAccountID)
-			p, pe := store.ReadCreditPolicy(ctx, s.db())
+			e, ee := store.LatestCreditEvaluation(ctx, tx, c.BorrowerAccountID)
+			p, pe := store.ReadCreditPolicy(ctx, tx)
 			if ee == nil && pe == nil && creditFromEvaluation(e).State == "active" && creditFresh(creditFromEvaluation(e), p, time.Now().UTC()) {
-				obligations, unknown, err := store.OtherRepaymentObligations(ctx, s.db(), c.BorrowerAccountID, c.ID)
+				obligations, unknown, err := store.OtherRepaymentObligations(ctx, tx, c.BorrowerAccountID, c.ID)
 				if err != nil {
 					return nil, err
 				}
@@ -1081,9 +1090,29 @@ func (s *Service) Detail(ctx context.Context, actor string, id int64) (map[strin
 			}
 		}
 	}
+	actions := s.paymentActions(ctx, tx, pool, c, manager)
+	if e := tx.Commit(ctx); e != nil {
+		return nil, e
+	}
+	guarantees, borrowerName := s.guaranteeDetails(ctx, gs, c.BorrowerCharacterID)
+	out["guarantees"] = guarantees
+	out["can_review_collateral"] = manager && (c.State == "submitted" || c.State == "awaiting_acceptance" || c.State == "approved")
+	actions = s.withPaymentOfficers(ctx, pool, c, actions)
+	if actions.repay {
+		out["repayment_not_before"] = actions.repaymentNotBefore
+	}
+	out["can_disburse"] = actions.disburse
+	out["can_repay"] = actions.repay
+	out["payment_officer_unavailable"] = actions.officerUnavailable
+	if len(actions.officers) > 0 {
+		out["payment_officers"] = actions.officers
+	}
+	if borrowerName != "" {
+		out["borrower_character_name"] = borrowerName
+	}
 	return out, nil
 }
-func (s *Service) Guarantees(ctx context.Context, actor string) ([]store.Guarantee, error) {
+func (s *Service) Guarantees(ctx context.Context, actor string) ([]store.AccountGuarantee, error) {
 	return store.ListGuaranteesForAccount(ctx, s.db(), actor)
 }
 func (s *Service) List(ctx context.Context, actor string, admin bool) ([]store.Case, error) {

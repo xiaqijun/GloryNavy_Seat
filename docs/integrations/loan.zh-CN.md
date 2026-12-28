@@ -1,5 +1,12 @@
 # 贷款模块
 
+## 12.2.10 贷款状态与付款证据
+
+- 贷款详情在同一只读快照内读取主单、分期、担保、抵押和已核验合同。`can_review_collateral` 仅对非借款人的资金池管理者且主单为 `submitted`、`awaiting_acceptance` 或 `approved` 时生效，只能处理 `proposed` 抵押。贷款审核与抵押决定在锁定后复核权限。
+- `GET /api/v1/loan/guarantees` 返回邀请所属的 `case_state`。接受和拒绝都要求本人、邀请仍为 `invited`，且主单仍为 `submitted` 或 `awaiting_acceptance`。冲突返回 409。
+- `can_repay` 为真时，`repayment_not_before` 给出包含边界的最早合同完成时间。取唯一已核验放款证据的完成时间，旧证据无该字段才取站内放款时间。无效或重复证据不开放还款。
+- 放款和结清只推进账务与状态。`reviewer_id` 和 `review_note` 保留原审批信息，`payment_verified` 记录经办人。新计划的零本息期次直接标记 `paid`，旧零额期次随下一笔有效还款处理。不改历史金额，不回填历史审批人。
+
 ## 12.2.9 放款、部分还款与结清
 
 游戏内完成付款后，在[贷款详情](../ui/loan.md)选择已同步、可读取、仅含 ISK 的已完成交换合同。站内只核验已有合同，不创建付款。详情返回 `can_disburse`、`can_repay` 与 `payment_officer_unavailable`。已核验记录 `payments` 按核验时间倒序，仅含合同编号、用途和金额。查看和提交均要求本人或当前资金池管理权限。

@@ -16,6 +16,14 @@ const guaranteeReminderEligible = `(
 
 const collateralReminderEligible = `r.state='awaiting_delivery' AND c.state IN ('submitted','awaiting_acceptance','approved')`
 
+// Partial repayments update the case without creating a new disbursement.
+// Dated loans can be verified long after the game's contract completion time.
+const loanResultTime = `CASE WHEN c.state='active' THEN COALESCE(
+    (SELECT min(m.verified_at) FROM loan_payment_intents m
+     WHERE m.case_id=c.id AND m.kind='disbursement' AND m.state='verified'),
+    c.funded_at, c.updated_at)
+    ELSE c.updated_at END`
+
 // Discovery and rendering run in separate snapshots. Recheck the window and
 // outstanding balance when rendering an already selected installment key.
 func installmentReminderEligible(kind string) string {
@@ -32,7 +40,9 @@ func ReminderKeys(ctx context.Context, db *pgxpool.Pool, account, kind string, s
 	var query string
 	switch kind {
 	case "loan_result":
-		query = `SELECT id::text||':'||state FROM loan_cases WHERE borrower_account_id=$1 AND updated_at >= $2 AND state IN ('awaiting_acceptance','approved','funding','active','settled','rejected','cancelled','defaulted','disputed')`
+		query = `SELECT c.id::text||':'||c.state FROM loan_cases c
+ WHERE c.borrower_account_id=$1 AND ` + loanResultTime + ` >= $2
+ AND c.state IN ('awaiting_acceptance','approved','funding','active','settled','rejected','cancelled','defaulted','disputed')`
 	case "guarantee_pending":
 		query = `SELECT g.id::text||':'||g.state FROM loan_guarantees g JOIN loan_cases c ON c.id=g.case_id WHERE g.guarantor_account_id=$1 AND $2::timestamptz IS NOT NULL AND ` + guaranteeReminderEligible
 	case "loan_due", "loan_overdue":

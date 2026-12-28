@@ -2,27 +2,12 @@ import type {
   AssetCatalog,
   AssetChoice,
   CollateralQuote,
-  Guarantee,
   Pool,
 } from "@/modules/loan/api";
 import { LoanWriteError } from "@/modules/loan/api";
 import { msg } from "@/lib/i18n";
 
-// Older servers did not include the parent state on invitations. New snapshots
-// must never leave an actionable confirmation open when the parent has closed.
-export function canAnswerInvitation(
-  invitation: Guarantee & { case_state?: string },
-  user: string,
-) {
-  return (
-    invitation.state === "invited" &&
-    invitation.guarantor_account_id === user &&
-    invitation.borrower_account_id !== user &&
-    (invitation.case_state === undefined ||
-      invitation.case_state === "submitted" ||
-      invitation.case_state === "awaiting_acceptance")
-  );
-}
+export { canAnswerInvitation } from "@/modules/loan/guarantee";
 
 export function poolIssue(pool: Pool, user: string) {
   if (pool.lender_kind === "personal" && pool.lender_user_id === user)

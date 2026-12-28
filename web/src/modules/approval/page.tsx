@@ -9,6 +9,9 @@ import { PageTitle } from "@/app/page-title";
 import { SearchInput } from "@/components/search-input";
 import { normalizeSearch, useSearchDraft } from "@/lib/use-search-draft";
 import { RepaymentSummary } from "@/modules/loan/repayment";
+import { InstallmentList } from "@/modules/loan/case-detail";
+import { loanState } from "@/modules/loan/state";
+import { ReviewNote } from "@/modules/welfare/case-review-notes";
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useSearchParams } from "react-router-dom";
@@ -160,7 +163,7 @@ const typeLabel = (v: QueueItem) =>
       : welfare.kinds[v.kind] || v.kind;
 const statusLabel = (v: QueueItem) =>
   v.source === "loan"
-    ? ({ submitted: msg("待审核"), approved: msg("待放款"), rejected: msg("已驳回"), active: msg("还款中"), settled: msg("已结清"), defaulted: msg("已逾期") }[v.state] || v.state)
+    ? loanState(v.state)
     : v.state === "cancel_requested"
     ? msg("取消待审核")
     : v.state === "pending" || ["approved", "executing"].includes(v.state)
@@ -494,7 +497,12 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
       { value: "", label: msg("全部状态") },
       ...(tab === "history"
         ? [
-            { value: "approved", label: msg("已批准") },
+            { value: "approved", label: kind.value === "loan" ? msg("待放款") : msg("已批准") },
+            ...((!kind.value || kind.value === "loan") && context.data.sources.includes("loan") ? [
+              { value: "active", label: msg("还款中") },
+              { value: "defaulted", label: msg("已逾期") },
+              { value: "settled", label: msg("已结清") },
+            ] : []),
             { value: "completed", label: msg("已完成") },
             { value: "fulfilled", label: msg("已发放") },
             { value: "rejected", label: msg("已驳回") },
@@ -938,6 +946,20 @@ function Detail({
   // A batch may take ownership without changing the original case version.
   // The merged cancellation branch was already checked by the parent query.
   const waitingForDetail = q.isPlaceholderData || (!mergedCancellation && !q.isFetchedAfterMount);
+  // A summary row is not authority to load a borrower's private loan details.
+  if (source === "loan" || q.data.detail_kind === "loan" || q.data.source === "loan") {
+    const authorized = user && source === "loan" && q.data.source === source &&
+      q.data.id === id && q.data.account_id && !q.data.stale &&
+      q.data.source_status !== "stale" && q.data.source_status !== "unavailable";
+    if (waitingForDetail || !authorized) return (
+      <Modal className="rv-loading" title={msg("审批详情")} close={close}>
+        {waitingForDetail ? <p role="status">{msg("正在读取")}</p> :
+          <div role="alert">{msg("贷款状态或权限已变更，请刷新核对。")}
+            <Button disabled={q.isFetching} onClick={() => void q.refetch()}>{msg("刷新核对")}</Button>
+          </div>}
+      </Modal>
+    );
+  }
   const item = waitingForDetail || !canHandle(q.data, user)
     ? { ...q.data, actions: [], stale: waitingForDetail || q.data.stale }
     : mergedCancellation
@@ -1006,7 +1028,7 @@ const approvalDetailRegistry: Record<string, ApprovalDetailRenderer> = {
     />
   ),
   loan: ({ item, user, csrf, close, done }) => (
-    <LoanDetail item={item} user={user} csrf={csrf} close={close} done={done} />
+    <LoanDetail key={[user, item.id, item.version, item.state].join(":")} item={item} user={user} csrf={csrf} close={close} done={done} />
   ),
   exchange: ({ item, user, csrf, close, done }) => (
     <ApprovalOrder item={item} canHandle={canHandle(item, user)} status={statusLabel(item)} user={user} csrf={csrf} close={close} done={done} />
@@ -1041,13 +1063,49 @@ function LoanDetail({
   const [revert, setRevert] = useState(false);
   const [revertNote, setRevertNote] = useState("");
   const [confirmedNotDisbursed, setConfirmedNotDisbursed] = useState(false);
-  const detail = useQuery({ queryKey: ["loan", "review-detail", user, item.id], queryFn: ({ signal }) => loan.detail(item.id, signal), retry: false, staleTime: 0 });
-  const risk = detail.data?.repayment_risk;
-  const payload = item.payload as unknown as loan.Case;
-  const canRevert = item.actions.includes("revert_review");
-  const canApprove = item.state === "submitted" && item.actions.includes("approve");
-  const canReject = item.state === "submitted" && item.actions.includes("reject");
+  const client = useQueryClient();
+  const detail = useQuery({
+    queryKey: ["loan", "review-detail", user, item.id, item.version],
+    queryFn: ({ signal }) => loan.detail(item.id, signal), retry: false, staleTime: 0,
+  });
+  const snapshot = item.payload as unknown as loan.Case;
+  const current = detail.data?.case;
+  const agrees = detail.isSuccess && current?.id === item.id && current.state === item.state &&
+    Number.isSafeInteger(current.version) && current.version > 0 && String(current.version) === item.version &&
+    current.borrower_account_id === item.account_id && current.public_id === item.reference &&
+    current.borrower_character_id === snapshot.borrower_character_id;
+  const refresh = async () => {
+    if (busy || detail.isFetching) return;
+    setBusy(true);
+    try {
+      await Promise.all([
+        detail.refetch(),
+        client.invalidateQueries({ queryKey: ["approval", "detail", user, "loan", item.id] }),
+        client.invalidateQueries({ queryKey: ["approval", "queue", user] }),
+      ]);
+    } finally { setBusy(false); }
+  };
+  if (!agrees || !detail.isFetchedAfterMount) return (
+    <Modal className="rv-loading" title={msg("贷款审批详情")} close={close}>
+      {detail.isPending || !detail.isFetchedAfterMount ? <p role="status">{msg("正在读取")}</p> :
+        <div role="alert">
+          <p>{detail.isError ? msg("贷款详情读取失败") : msg("审批与借款记录不一致，请刷新核对。")}</p>
+          <Button disabled={busy || detail.isFetching} onClick={() => void refresh()}>{msg("刷新核对")}</Button>
+        </div>}
+    </Modal>
+  );
+  const payload = current;
+  const reviewNote = "review_note" in payload && typeof payload.review_note === "string"
+    ? payload.review_note.trim() : "";
+  const risk = detail.data.repayment_risk;
+  const authorized = canHandle(item, user) && !!csrf;
+  const canRevert = authorized && ["approved", "rejected"].includes(item.state) && item.actions.includes("revert_review");
+  const canApprove = authorized && item.state === "submitted" && item.actions.includes("approve");
+  const canReject = authorized && item.state === "submitted" && item.actions.includes("reject");
+  const pendingDelivery = detail.data.collateral_requests?.some(r => r.state === "awaiting_delivery");
+  const pendingReview = detail.data.collateral.some(c => c.state === "proposed");
   const revertDecision = async () => {
+    if (!canRevert || busy || detail.isFetching || !revertNote.trim()) return;
     setBusy(true);
     setMessage("");
     try {
@@ -1058,6 +1116,7 @@ function LoanDetail({
     } finally { setBusy(false); }
   };
   const decide = async (state: "approved" | "rejected") => {
+    if (busy || detail.isFetching || (state === "approved" ? !canApprove : !canReject)) return;
     setBusy(true);
     setMessage("");
     try {
@@ -1095,14 +1154,14 @@ function LoanDetail({
               )}
               <Button
                 variant={revert ? "destructive" : "outline"}
-                disabled={busy || revert && (!revertNote.trim() || item.state === "approved" && !confirmedNotDisbursed)}
+                disabled={busy || detail.isFetching || revert && (!revertNote.trim() || item.state === "approved" && !confirmedNotDisbursed)}
                 onClick={() => revert ? void revertDecision() : setRevert(true)}
               >{msg(revert ? "确认回退" : "回退审批")}</Button>
             </>
           ) : (
             <>
-              {canReject && <Button variant="outline" data-action="reject" disabled={busy} onClick={() => void decide("rejected")}>{msg("驳回")}</Button>}
-              {canApprove && <Button disabled={busy || detail.isPending || detail.isError || !risk || risk.status === "unavailable" || risk.status !== "adequate" && (!risk.token || riskAck !== risk.token)} onClick={() => void decide("approved")}>{msg("批准")}</Button>}
+              {canReject && <Button variant="outline" data-action="reject" disabled={busy || detail.isFetching} onClick={() => void decide("rejected")}>{msg("驳回")}</Button>}
+              {canApprove && <Button disabled={busy || detail.isFetching || !risk || risk.status === "unavailable" || risk.status !== "adequate" && (!risk.token || riskAck !== risk.token)} onClick={() => void decide("approved")}>{msg("批准")}</Button>}
             </>
           )}
         </div>
@@ -1142,26 +1201,26 @@ function LoanDetail({
             <dd>{formatMinor(payload.total_due_minor)} <small>ISK</small></dd>
           </div>
         </dl>
-      {canApprove && (detail.isPending ? <p role="status">{msg("正在读取还款风险")}</p> : detail.isError ? <div role="alert"><p>{msg("还款风险读取失败，请重试。")}</p><Button variant="outline" onClick={() => void detail.refetch()}>{msg("重试")}</Button></div> : risk?.status === "unavailable" || !risk ? <p role="alert">{msg("信用评估暂不可用，请等待更新后审批。")}</p> : risk.status !== "adequate" && <div className="approval-risk" role="status"><p>{risk.status === "insufficient" ? msg("预计还款能力不足，请核对风险后决定。") : msg("还款能力数据不足，请核对风险后决定。")}</p>{risk.status === "insufficient" && <><p>{msg("截至第 {0} 天预计应还：{1}", risk.days, formatMinor(risk.total_due_minor))}</p><p>{msg("预计还款能力：{0}", formatMinor(risk.estimated_capacity_minor))}</p></>}<FormChoice type="checkbox" checked={!!risk.token && riskAck === risk.token} onChange={(isChecked) => setRiskAck(isChecked ? risk.token ?? "" : "")}> {msg("已了解还款风险")}</FormChoice></div>)}
+      {canApprove && (risk?.status === "unavailable" || !risk ? <p role="alert">{msg("信用评估暂不可用，请等待更新后审批。")}</p> : risk.status !== "adequate" && <div className="approval-risk" role="status"><p>{risk.status === "insufficient" ? msg("预计还款能力不足，请核对风险后决定。") : msg("还款能力数据不足，请核对风险后决定。")}</p>{risk.status === "insufficient" && <><p>{msg("截至第 {0} 天预计应还：{1}", risk.days, formatMinor(risk.total_due_minor))}</p><p>{msg("预计还款能力：{0}", formatMinor(risk.estimated_capacity_minor))}</p></>}<FormChoice type="checkbox" checked={!!risk.token && riskAck === risk.token} onChange={(isChecked) => setRiskAck(isChecked ? risk.token ?? "" : "")}> {msg("已了解还款风险")}</FormChoice></div>)}
             {message && <p role="alert">{message}</p>}
           </>}
-          history={[{ label: msg("提交申请"), at: payload.created_at }, { label: statusLabel(item) }]}
+          history={[
+            { label: msg("提交申请"), at: payload.created_at },
+            ...(reviewNote ? [{
+              label: msg("审批意见"),
+              detail: <ReviewNote label={msg("审批意见")} value={reviewNote} />,
+            }] : []),
+            { label: statusLabel(item) },
+          ]}
           tabs={[
             { id: "terms", icon: ClipboardCheck, label: msg("还款安排"), content: (
               <div className="review-detail">
-                {detail.isSuccess && detail.data.case.id === item.id &&
-                  String(detail.data.case.version) === String(item.version) &&
-                  detail.data.case.state === item.state && (
-                    <LoanPayment detail={detail.data} user={user} csrf={csrf} busy={busy || detail.isFetching}
-                      onBusyChange={setBusy} done={done} />
-                  )}
+                {payload.state === "approved" && (pendingDelivery || pendingReview) ?
+                  <p role="status">{pendingDelivery ? msg("待交付抵押物") : msg("待审核抵押物")}</p> :
+                  authorized && <LoanPayment detail={detail.data} user={user} csrf={csrf} busy={busy || detail.isFetching}
+                    onBusyChange={setBusy} done={done} />}
                 <RepaymentSummary item={payload} review />
-                {(detail.data?.installments ?? []).map(part => (
-                  <div key={part.id} className="rv-line">
-                    <time dateTime={part.due_at}>{date(part.due_at)}</time>
-                    <strong>{formatMinor(part.principal_minor + part.interest_minor)} ISK</strong>
-                  </div>
-                ))}
+                <InstallmentList rows={detail.data.installments} fixedDate={!!payload.requested_due_at} />
               </div>
             ) },
             ...(detail.data?.security || detail.data?.guarantees?.length || detail.data?.collateral?.length ? [{

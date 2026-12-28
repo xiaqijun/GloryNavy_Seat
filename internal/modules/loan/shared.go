@@ -454,29 +454,40 @@ func checkPaymentContract(ctx context.Context, tx pgx.Tx, c store.Case, kind str
 	if kind != "repayment" {
 		return nil
 	}
-	// Relative schedules start at verification. A repayment can legitimately
-	// finish between the game disbursement and that later verification.
-	completed, err := store.FundingCompletion(ctx, tx, c.ID)
-	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, pgx.ErrTooManyRows) {
-		return ErrContract
-	}
+	funded, err := repaymentNotBefore(ctx, tx, c)
 	if err != nil {
 		return err
-	}
-	if c.FundedAt == nil || c.FundedAt.IsZero() {
-		return ErrContract
-	}
-	funded := c.FundedAt.Truncate(time.Second)
-	if completed != nil {
-		funded, err = time.Parse(time.RFC3339Nano, *completed)
-		if err != nil || funded.Before(c.CreatedAt.Truncate(time.Second)) {
-			return ErrContract
-		}
 	}
 	if when.Before(funded) {
 		return ErrContract
 	}
 	return nil
+}
+
+func repaymentNotBefore(ctx context.Context, db store.DBTX, c store.Case) (time.Time, error) {
+	// Relative schedules start at verification. A repayment can legitimately
+	// finish between the game disbursement and that later verification.
+	completed, err := store.FundingCompletion(ctx, db, c.ID)
+	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, pgx.ErrTooManyRows) {
+		return time.Time{}, ErrContract
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	if c.FundedAt == nil || c.FundedAt.IsZero() {
+		return time.Time{}, ErrContract
+	}
+	funded := c.FundedAt.Truncate(time.Second)
+	if completed != nil {
+		funded, err = time.Parse(time.RFC3339Nano, *completed)
+		if err != nil {
+			return time.Time{}, ErrContract
+		}
+	}
+	if funded.After(time.Now()) || funded.Before(c.CreatedAt.Truncate(time.Second)) || c.CreatedAt.IsZero() {
+		return time.Time{}, ErrContract
+	}
+	return funded.UTC(), nil
 }
 
 func (s *Service) createSharedPayment(ctx context.Context, actor string, id int64, in PaymentInput) (store.Payment, error) {
@@ -607,14 +618,12 @@ func (s *Service) createSharedPayment(ctx context.Context, actor string, id int6
 		remaining := amount
 		alloc := []struct{ ID, Principal, Interest int64 }{}
 		for _, i := range inst {
-			if remaining == 0 {
-				break
-			}
 			pc := min(i.PrincipalMinor-i.PaidPrincipalMinor, remaining)
 			remaining -= pc
 			ic := min(i.InterestMinor-i.PaidInterestMinor, remaining)
 			remaining -= ic
-			if pc+ic > 0 {
+			// Include legacy zero-value periods in the same transaction.
+			if pc+ic > 0 || i.PrincipalMinor == 0 && i.InterestMinor == 0 && i.State != "paid" {
 				alloc = append(alloc, struct{ ID, Principal, Interest int64 }{i.ID, pc, ic})
 			}
 		}
@@ -629,15 +638,15 @@ func (s *Service) createSharedPayment(ctx context.Context, actor string, id int6
 			return payment, err
 		}
 		if paid {
-			_, e = store.TransitionCase(ctx, tx, id, c.Version, "settled", actor, "合同已核验还款")
+			e = store.SettleCase(ctx, tx, id, c.Version)
 			if e == nil {
 				e = store.ReleaseSecurity(ctx, tx, id)
 			}
 		} else {
 			e = store.AdvancePartialPayment(ctx, tx, id, c.Version)
-			if errors.Is(e, pgx.ErrNoRows) {
-				e = ErrConflict
-			}
+		}
+		if errors.Is(e, pgx.ErrNoRows) {
+			e = ErrConflict
 		}
 	}
 	if e != nil {
@@ -656,5 +665,9 @@ func (s *Service) createSharedPayment(ctx context.Context, actor string, id int6
 	if payment.RecipientAccountID != nil && *payment.RecipientAccountID != actor {
 		payment.RecipientAccountID = nil
 	}
-	return payment, tx.Commit(ctx)
+	if e = tx.Commit(ctx); e != nil {
+		return payment, e
+	}
+	s.notifyApprovalChange(ctx, id, p.LenderKind)
+	return payment, nil
 }

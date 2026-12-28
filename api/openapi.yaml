@@ -9062,9 +9062,11 @@ paths:
                   request_id: {type: string}
                   data:
                     type: object
-                    required: [case, can_disburse, can_repay, payment_officer_unavailable, payments]
+                    required: [case, can_disburse, can_repay, can_review_collateral, payment_officer_unavailable, payments]
                     properties:
                       case: {type: object, description: Current loan and revision.}
+                      can_review_collateral: {type: boolean, description: Only a non-borrower manager of this pool can decide proposed collateral on submitted or awaiting_acceptance or approved loans.}
+                      repayment_not_before: {type: string, format: date-time, description: Inclusive earliest contract completion time when can_repay is true. Uses the verified disbursement completion or the funding time of a legacy receipt with no completion field.}
                       can_disburse: {type: boolean, description: The current non-borrower manager may submit a disbursement for verification.}
                       can_repay: {type: boolean, description: The borrower or current manager may submit a repayment for verification.}
                       payment_officer_unavailable: {type: boolean, description: No eligible officer from a separate account was found for this action.}
@@ -9231,7 +9233,7 @@ paths:
       security: [{SessionCookie: []}]
       summary: List guarantees invited to the caller
       responses:
-        '200': {description: Guarantee invitations and states}
+        '200': {description: Guarantee invitations including the current case_state of the parent loan. Only invited records on submitted or awaiting_acceptance loans permit a response.}
   /api/v1/loan/guarantees/candidates:
     get:
       operationId: loanGuaranteeCandidates
@@ -9290,7 +9292,7 @@ paths:
       operationId: loanGuaranteeDecision
       security: [{SessionCookie: []}]
       summary: Accept or reject a guarantee invitation
-      description: Acceptance guards active accounts, serializes credit commitments for the guarantor and borrower, locks the case, and rereads fresh active credit and used responsibility. The guarantee must fit the guarantor's remaining total_limit_minor. Pending invitations do not consume guarantor capacity. Acceptance also rejects an invitation exceeding the current remaining case gap when fresh active borrower credit exists; legacy missing borrower snapshots remain compatible, while loan approval always requires fresh active credit.
+      description: Both decisions recheck that the locked loan is still submitted or awaiting_acceptance. Acceptance guards active accounts, serializes credit commitments for the guarantor and borrower, locks the case, and rereads fresh active credit and used responsibility. The guarantee must fit the guarantor's remaining total_limit_minor. Pending invitations do not consume guarantor capacity. Acceptance also rejects an invitation exceeding the current remaining case gap when fresh active borrower credit exists; legacy missing borrower snapshots remain compatible, while loan approval always requires fresh active credit.
       parameters: [{name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}]
       requestBody:
         required: true

@@ -55,5 +55,6 @@ func (s *Service) CancelApplication(ctx context.Context, actor string, id, versi
 	if err = tx.Commit(ctx); err != nil {
 		return store.Case{}, err
 	}
+	s.notifyApprovalChange(ctx, id, c.LenderKind)
 	return out, nil
 }

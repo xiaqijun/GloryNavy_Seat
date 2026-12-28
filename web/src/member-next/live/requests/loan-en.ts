@@ -1,5 +1,10 @@
 export const loanEnglish: Record<string, string> = {
   "借款角色": "Borrower character",
+  "审批与借款记录不一致，请刷新核对。": "The approval and loan records differ. Refresh to check.",
+  "贷款详情读取失败": "Could not load loan details.",
+  "待审核抵押物": "Collateral pending review",
+  "待确认条款": "Terms pending acceptance",
+  "放款中": "Disbursement in progress",
   "收款专员": "Receiving officer",
   "放款专员": "Disbursing officer",
   "放款与还款": "Disbursements and repayments",

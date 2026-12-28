@@ -65,7 +65,7 @@ func activateFundedCase(ctx context.Context, tx pgx.Tx, c store.Case, actor stri
 		return c, err
 	}
 	previous := c
-	c, err = store.ActivateCase(ctx, tx, c.ID, c.Version, actor, due, funded, days, interest)
+	c, err = store.ActivateCase(ctx, tx, c.ID, c.Version, due, funded, days, interest)
 	if err != nil {
 		return c, err
 	}

@@ -10,6 +10,7 @@ type Payment = {
 export type PaymentDetail = CaseDetail & {
   can_disburse?: boolean;
   can_repay?: boolean;
+  repayment_not_before?: string;
   payment_officer_unavailable?: boolean;
   payment_officers?: Character[];
   payments?: Payment[];
@@ -68,6 +69,12 @@ export function matchPayment(
   const created = Date.parse(detail.case.created_at);
   if (!Number.isFinite(created) || !Number.isFinite(completed) ||
       completed < Math.floor(created / 1000) * 1000 || completed > Date.now()) return;
+  // Relative terms can start at verification, after the in-game disbursement.
+  // Prefer the contract-derived bound and leave legacy responses to the API.
+  if (kind === "repayment" && detail.repayment_not_before !== undefined) {
+    const bound = Date.parse(detail.repayment_not_before);
+    if (!Number.isFinite(bound) || completed < bound) return;
+  }
   const price = cents(contract.price), reward = cents(contract.reward);
   const amount = price === 0 ? reward : reward === 0 ? price : null;
   if (amount === null || !validAmount(amount)) return;

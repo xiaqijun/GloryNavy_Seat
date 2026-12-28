@@ -444,6 +444,8 @@ test("loan details resolve the receiving character without filling missing nickn
     payload: {
       id: row.id,
       public_id: "LN-152",
+      version: Number(row.version),
+      borrower_account_id: row.account_id,
       pool_name: "军团资金池",
       borrower_character_id: "7845123",
       principal_minor: row.amount_minor,
@@ -855,6 +857,9 @@ test("leaving loan reversal clears the reason and the undisbursed confirmation",
   const payload = {
     id: "156",
     public_id: "LN-156",
+    version: Number(row.version),
+    borrower_account_id: row.account_id,
+    borrower_character_id: "7845123",
     state: "approved",
     pool_name: "军团资金池",
     principal_minor: 80000000000,
@@ -1343,8 +1348,9 @@ test("approval permissions keep a specialist's merged welfare request read-only 
 test("approval permissions keep an operator's own submitted loan read-only", async ({ page }) => {
   const writes = await mockQueue(page);
   const item = {
-    ...row, source: "loan", kind: "loan", account_id: "admin", actions: [] as string[], title: "军团资金池",
+    ...row, source: "loan", kind: "loan", account_id: "admin", actions: [] as string[], title: "军团资金池", reference: "LN-152",
     payload: {
+      version: Number(row.version),
       id: row.id, public_id: "LN-152", pool_name: "军团资金池", borrower_account_id: "admin", borrower_character_id: "7845123",
       principal_minor: row.amount_minor, total_due_minor: row.amount_minor, installment_count: 1, interval_days: 30, state: "submitted",
     },

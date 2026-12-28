@@ -26,7 +26,7 @@ func ReminderDetails(ctx context.Context, db *pgxpool.Pool, kind string, keys []
 	var query string
 	switch kind {
 	case "loan_result":
-		query = `SELECT c.id::text||':'||c.state key,jsonb_build_object('ref',c.public_id,'state',c.state,'name',p.name,'amount',c.principal_minor,'total',c.total_due_minor,'reason',c.review_note,'time',c.updated_at,'due',c.first_due_at) data FROM loan_cases c JOIN loan_pools p ON p.id=c.pool_id`
+		query = `SELECT c.id::text||':'||c.state key,jsonb_build_object('ref',c.public_id,'state',c.state,'name',p.name,'amount',c.principal_minor,'total',c.total_due_minor,'reason',c.review_note,'time',` + loanResultTime + `,'due',c.first_due_at) data FROM loan_cases c JOIN loan_pools p ON p.id=c.pool_id`
 	case "guarantee_pending":
 		query = `SELECT g.id::text||':'||g.state key,jsonb_build_object('ref',c.public_id,'state',g.state,'account',c.borrower_account_id,'amount',g.amount_minor,'reason',g.note,'time',g.created_at) data FROM loan_guarantees g JOIN loan_cases c ON c.id=g.case_id WHERE ` + guaranteeReminderEligible
 	case "loan_due", "loan_overdue":

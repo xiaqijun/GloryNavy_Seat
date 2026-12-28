@@ -22,6 +22,8 @@ import { CollateralPicker } from "./collateral-picker";
 import { CollateralDelivery } from "./collateral-delivery";
 import { LoanCaseDetail, CollateralItems } from "./case-detail";
 import { LoanPayment } from "./payment-panel";
+import { canAnswerInvitation } from "./guarantee";
+import { loanState } from "./state";
 import * as api from "./api";
 import { LoanCreditSummary, LoanDashboardPanel } from "./dashboard-page";
 import { LoanOfficerSelect } from "./officer-select";
@@ -31,7 +33,6 @@ import { parseSecurityAmount, parseWholeISK } from "./security-format";
 import "./loan.css";
 
 const money = (v: number) => `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(v / 100)} ISK`;
-const loanState = (v: string) => ({ submitted: msg("待审核"), approved: msg("待放款"), active: msg("还款中"), settled: msg("已结清"), rejected: msg("已驳回"), cancelled: msg("已取消"), defaulted: msg("已逾期") }[v] ?? v);
 
 export default function LoanPage() {
   const session = useSession();
@@ -78,7 +79,7 @@ function Workspace({ csrf, userId }: { csrf: string; userId: string }) {
     </section>
   );
   const loanRecords = (
-    <section className="loan-list loan-business-loans"><div className="loan-section-head"><h2>{msg("我的贷款")}</h2></div>{list.isPending ? <p role="status">{msg("正在读取")}</p> : list.data?.items.length ? <div className="loan-table-wrap"><table className="loan-cases-table"><thead><tr><th>{msg("编号")}</th><th>{msg("状态")}</th><th>{msg("本金")}</th><th>{msg("总应还")}</th><th>{msg("操作")}</th></tr></thead><tbody>{list.data.items.map((item) => <CaseRow key={item.id} officers={officers} csrf={csrf} userId={userId} item={item} administrator={Boolean(context.data?.administrator)} guarantors={guarantorCandidates.data?.items ?? []} characters={characterOptions} pool={context.data?.pools.find(p => p.id === item.pool_id)} defaultHaircutBPS={Number(pools[0]?.config?.collateral_haircut_bps) || 7000} onDone={refresh} />)}</tbody></table></div> : <p className="loan-empty-inline">{msg("暂无贷款记录")}</p>}</section>
+    <section className="loan-list loan-business-loans"><div className="loan-section-head"><h2>{msg("我的贷款")}</h2></div>{list.isPending ? <p role="status">{msg("正在读取")}</p> : list.data?.items.length ? <div className="loan-table-wrap"><table className="loan-cases-table"><thead><tr><th>{msg("编号")}</th><th>{msg("状态")}</th><th>{msg("本金")}</th><th>{msg("总应还")}</th><th>{msg("操作")}</th></tr></thead><tbody>{list.data.items.map((item) => <CaseRow key={item.id} officers={officers} csrf={csrf} userId={userId} item={item} guarantors={guarantorCandidates.data?.items ?? []} characters={characterOptions} pool={context.data?.pools.find(p => p.id === item.pool_id)} defaultHaircutBPS={Number(pools[0]?.config?.collateral_haircut_bps) || 7000} onDone={refresh} />)}</tbody></table></div> : <p className="loan-empty-inline">{msg("暂无贷款记录")}</p>}</section>
   );
   return <Tabs.Root className="loan-page" value={activeView} onValueChange={setView} data-view={activeView}>
     <PageTitle>{msg("贷款")}</PageTitle>
@@ -100,7 +101,7 @@ function Workspace({ csrf, userId }: { csrf: string; userId: string }) {
     {accountActions}
     {loanRecords}
     <div className="loan-business-secondary">
-    <section id="loan-guarantees" className="loan-list loan-business-guarantees"><div className="loan-section-head"><h2>{msg("我的担保邀请")}</h2></div>{guarantees.isPending ? <p role="status">{msg("正在读取")}</p> : guarantees.data?.items.length ? <div className="loan-contributions">{guarantees.data.items.map((item) => <GuaranteeInvite key={item.id} csrf={csrf} item={item} onDone={() => void Promise.all([guarantees.refetch(), context.refetch()])} />)}</div> : <p className="loan-empty-inline">{msg("暂无担保邀请")}</p>}</section>
+    <section id="loan-guarantees" className="loan-list loan-business-guarantees"><div className="loan-section-head"><h2>{msg("我的担保邀请")}</h2></div>{guarantees.isPending ? <p role="status">{msg("正在读取")}</p> : guarantees.data?.items.length ? <div className="loan-contributions">{guarantees.data.items.map((item) => <GuaranteeInvite key={item.id} userId={userId} csrf={csrf} item={item} onDone={() => void Promise.all([guarantees.refetch(), context.refetch()])} />)}</div> : <p className="loan-empty-inline">{msg("暂无担保邀请")}</p>}</section>
     {(contributions.data?.items.length ?? 0) > 0 && <section className="loan-list loan-business-contributions"><div className="loan-section-head"><h2>{msg("出借记录")}</h2></div><div className="loan-deposit-list" role="list">{contributions.data?.items.map((item) => <ContributionRow key={item.id} csrf={csrf} item={item} officers={officers} characters={characterOptions} onDone={() => void Promise.all([contributions.refetch(), context.refetch()])} />)}</div></section>}
     </div></Tabs.Content>
     <Tabs.Content value="risk"><PolicySettings csrf={csrf} pools={pools} context={context.data} onRefresh={() => void context.refetch()} /></Tabs.Content>
@@ -200,26 +201,43 @@ export function ContributionRow({ csrf, item, officers, characters, onDone }: { 
   </div>;
 }
 
-export function GuaranteeInvite({ csrf, item, onDone }: { csrf: string; item: api.Guarantee; onDone: () => void }) {
+export function GuaranteeInvite({ csrf, userId, item, onDone }: { csrf: string; userId: string; item: api.Guarantee; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const canAnswer = canAnswerInvitation(item, userId);
+  const ended = (item.state === "invited" || item.state === "accepted") &&
+    item.case_state && ["rejected", "cancelled", "settled"].includes(item.case_state);
+  const status = ended ? loanState(item.case_state!) : ({
+    invited: canAnswer ? msg("待确认") : msg("待核对"), accepted: msg("已接受"),
+    active: msg("生效中"), released: msg("已解除"), rejected: msg("已拒绝"),
+    called: msg("已逾期"), disputed: msg("有异议"),
+  }[item.state] ?? msg("待核对"));
   const decide = async (state: "accepted" | "rejected") => {
+    if (busy || !canAnswer || !csrf) return;
     setBusy(true); setMessage("");
     try { await api.decideGuarantee(csrf, item.id, { version: item.version, state }); onDone(); }
     catch (e) { setMessage(e instanceof Error ? e.message : msg("担保决定失败")); }
     finally { setBusy(false); }
   };
-  return <article className="loan-contribution"><div><strong><LoanAmount minor={item.amount_minor} /></strong><span>{item.case_public_id ? `${msg("贷款申请")} ${item.case_public_id}` : msg("贷款担保邀请")} · {item.state}</span></div>{item.state === "invited" && <div className="loan-form-actions"><Button disabled={busy} onClick={() => void decide("accepted")}>{msg("接受担保")}</Button><Button disabled={busy} variant="outline" onClick={() => void decide("rejected")}>{msg("拒绝")}</Button></div>}{message && <p className="loan-form-message" role="alert">{message}</p>}</article>;
+  return <article className="loan-contribution">
+    <div><strong><LoanAmount minor={item.amount_minor} /></strong>
+      <span>{item.case_public_id ? `${msg("贷款申请")} ${item.case_public_id}` : msg("贷款担保邀请")} · {status}</span>
+    </div>
+    {canAnswer && <div className="loan-form-actions">
+      <Button disabled={busy || !csrf} onClick={() => void decide("accepted")}>{msg("接受担保")}</Button>
+      <Button disabled={busy || !csrf} variant="outline" onClick={() => void decide("rejected")}>{msg("拒绝")}</Button>
+    </div>}
+    {message && <p className="loan-form-message" role="alert">{message}</p>}
+  </article>;
 }
 
 export function CaseRow({
-  csrf, userId, item, administrator, guarantors, characters, officers,
+  csrf, userId, item, guarantors, characters, officers,
   pool, defaultHaircutBPS, onDone, renderRow, inline,
 }: {
   csrf: string;
   userId: string;
   item: api.Case;
-  administrator: boolean;
   guarantors: api.Character[];
   characters: AccountCharacterOption[];
   officers: api.Character[];
@@ -270,7 +288,20 @@ export function CaseRow({
     catch (e) { setMessage(e instanceof Error ? e.message : msg("贷款保障资料提交失败")); void detail.refetch(); }
     finally { setBusy(false); }
   };
-  const decideCollateral = async (id: string, version: number, state: "approved" | "disputed") => { setBusy(true); setMessage(""); try { await api.decideCollateral(csrf, id, { version, state }); await detail.refetch(); onDone(); } catch (e) { setMessage(e instanceof Error ? e.message : msg("抵押审批失败")); } finally { setBusy(false); } };
+  const canReviewCollateral = !!userId && !!current.borrower_account_id && !borrower &&
+    detail.isSuccess && current.id === item.id && detail.data.can_review_collateral === true;
+  const decideCollateral = async (id: string, version: number, state: "approved" | "disputed") => {
+    if (!canReviewCollateral || busy || detail.isFetching || !csrf ||
+      !detail.data.collateral.some(c => c.id === id && c.version === version && c.state === "proposed")) return;
+    setBusy(true); setMessage("");
+    try {
+      await api.decideCollateral(csrf, id, { version, state });
+      onDone();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : msg("抵押审批失败"));
+      void detail.refetch();
+    } finally { setBusy(false); }
+  };
   const show = () => { setMessage(""); setOpen(true); };
   const canCancel = borrower && item.state === "submitted" && current.state === "submitted";
   return <>
@@ -284,7 +315,13 @@ export function CaseRow({
       {editable && detail.data && !detail.isError && guaranteeAmount > 0 && <><Button variant="outline" disabled={busy || guarantors.length === 0} onClick={() => { setMessage(""); setOpen(false); setGuaranteeDraft(null); setGuarantorCharacter(guarantors.find(g => g.id === guarantorCharacter)?.id || guarantors[0]?.id || ""); setMode("guarantee"); void detail.refetch(); }}>{msg("找人担保")}</Button><Button disabled={busy || characters.length === 0} onClick={() => { setMessage(""); setOpen(false); setMode("collateral"); }}>{msg("物品抵押")}</Button></>}
     </>}>
       {detail.isPending && <p role="status">{msg("正在读取")}</p>}
-      {detail.isError ? <div role="alert"><p>{detail.error.message}</p><Button variant="outline" onClick={() => void detail.refetch()}>{msg("重试")}</Button></div> : detail.data && <LoanCaseDetail detail={detail.data} pool={pool} officers={officers} status={loanState(current.state)} payment={detail.data.case.id === item.id && <LoanPayment detail={detail.data} user={userId} csrf={csrf} busy={busy || detail.isFetching} onBusyChange={setBusy} />} collateralAction={c => administrator && !borrower && c.state === "proposed" ? <div className="loan-contract-actions"><Button disabled={busy} onClick={() => void decideCollateral(c.id, c.version, "approved")}>{msg("批准抵押")}</Button><Button variant="outline" disabled={busy} onClick={() => void decideCollateral(c.id, c.version, "disputed")}>{msg("提出异议")}</Button></div> : null} requests={detail.data.collateral_requests?.filter(r => r.state !== "delivered").map(r => <article className="loan-collateral-record" key={r.id}>
+      {detail.isError ? <div role="alert"><p>{detail.error.message}</p><Button variant="outline" onClick={() => void detail.refetch()}>{msg("重试")}</Button></div> : detail.data && <LoanCaseDetail detail={detail.data} pool={pool} officers={officers} status={loanState(current.state)}
+        payment={detail.data.case.id === item.id && <LoanPayment detail={detail.data} user={userId} csrf={csrf} busy={busy || detail.isFetching} onBusyChange={setBusy} />}
+        collateralAction={c => canReviewCollateral && c.state === "proposed" ? <div className="loan-contract-actions">
+          <Button disabled={busy || detail.isFetching || !csrf} onClick={() => void decideCollateral(c.id, c.version, "approved")}>{msg("批准抵押")}</Button>
+          <Button variant="outline" disabled={busy || detail.isFetching || !csrf} onClick={() => void decideCollateral(c.id, c.version, "disputed")}>{msg("提出异议")}</Button>
+        </div> : null}
+        requests={detail.data.collateral_requests?.filter(r => r.state !== "delivered").map(r => <article className="loan-collateral-record" key={r.id}>
         <div className="loan-detail-identity"><strong>{r.public_id}</strong><span className="loan-state">{r.state === "awaiting_delivery" ? msg("待交付") : msg("已取消")}</span></div>
         <CollateralItems items={r.items} />{(r.coverage_minor ?? 0) > 0 && <dl className="loan-detail-facts"><div><dt>{msg("抵押额度")}</dt><dd>{money(r.coverage_minor!)}</dd></div><div><dt>{msg("保存时物品总估值")}</dt><dd>{money(r.valuation_minor ?? 0)}</dd></div></dl>}
         {r.state === "awaiting_delivery" && <><p className="loan-dialog-note">{msg("在游戏中创建个人物品交换合同，交付以下全部物品，收取与支付均为 0 ISK。")}</p><div className="loan-contract-copy-grid">

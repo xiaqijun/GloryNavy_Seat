@@ -133,6 +133,7 @@ type ApprovalSnapshotRow struct {
 	ProcessedBy []string
 	History     bool
 	Action      string
+	CanRevert   bool
 }
 
 type Installment struct {
@@ -284,16 +285,16 @@ func CreateCase(ctx context.Context, db DBTX, public string, poolID int64, borro
 
 func CreateInstallments(ctx context.Context, db DBTX, caseID int64, rows []Installment) error {
 	for _, i := range rows {
-		if _, err := db.Exec(ctx, `INSERT INTO loan_installments(case_id,sequence,due_at,principal_minor,interest_minor) VALUES($1,$2,$3,$4,$5)`, caseID, i.Sequence, i.DueAt, i.PrincipalMinor, i.InterestMinor); err != nil {
+		if _, err := db.Exec(ctx, `INSERT INTO loan_installments(case_id,sequence,due_at,principal_minor,interest_minor,state) VALUES($1,$2,$3,$4,$5,CASE WHEN $4::bigint=0 AND $5::bigint=0 THEN 'paid' ELSE 'pending' END)`, caseID, i.Sequence, i.DueAt, i.PrincipalMinor, i.InterestMinor); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func ActivateCase(ctx context.Context, db DBTX, id, version int64, actor string, firstDueAt, fundedAt time.Time, intervalDays int, interest int64) (Case, error) {
+func ActivateCase(ctx context.Context, db DBTX, id, version int64, firstDueAt, fundedAt time.Time, intervalDays int, interest int64) (Case, error) {
 	var c Case
-	err := db.QueryRow(ctx, `UPDATE loan_cases SET state='active',reviewer_id=$2::uuid,review_note=$3,version=version+1,updated_at=now(),funded_at=$4,first_due_at=$5,interval_days=$7,interest_minor=$8,total_due_minor=principal_minor+$8::bigint WHERE id=$1 AND version=$6 AND state IN ('approved','funding') RETURNING id,public_id,pool_id,borrower_account_id,borrower_character_id,principal_minor,interest_minor,interest_rate_bps,total_due_minor,installment_count,interval_days,first_due_at,requested_due_at,state,terms_version,version,reviewer_id,review_note,created_at,accepted_at,funded_at,settled_at`, id, actor, "合同已核验放款", fundedAt, firstDueAt, version, intervalDays, interest).Scan(&c.ID, &c.PublicID, &c.PoolID, &c.BorrowerAccountID, &c.BorrowerCharacterID, &c.PrincipalMinor, &c.InterestMinor, &c.InterestRateBPS, &c.TotalDueMinor, &c.InstallmentCount, &c.IntervalDays, &c.FirstDueAt, &c.RequestedDueAt, &c.State, &c.TermsVersion, &c.Version, &c.ReviewerID, &c.ReviewNote, &c.CreatedAt, &c.AcceptedAt, &c.FundedAt, &c.SettledAt)
+	err := db.QueryRow(ctx, `UPDATE loan_cases SET state='active',version=version+1,updated_at=now(),funded_at=$2,first_due_at=$3,interval_days=$5,interest_minor=$6,total_due_minor=principal_minor+$6::bigint WHERE id=$1 AND version=$4 AND state IN ('approved','funding') RETURNING id,public_id,pool_id,borrower_account_id,borrower_character_id,principal_minor,interest_minor,interest_rate_bps,total_due_minor,installment_count,interval_days,first_due_at,requested_due_at,state,terms_version,version,reviewer_id,review_note,created_at,accepted_at,funded_at,settled_at`, id, fundedAt, firstDueAt, version, intervalDays, interest).Scan(&c.ID, &c.PublicID, &c.PoolID, &c.BorrowerAccountID, &c.BorrowerCharacterID, &c.PrincipalMinor, &c.InterestMinor, &c.InterestRateBPS, &c.TotalDueMinor, &c.InstallmentCount, &c.IntervalDays, &c.FirstDueAt, &c.RequestedDueAt, &c.State, &c.TermsVersion, &c.Version, &c.ReviewerID, &c.ReviewNote, &c.CreatedAt, &c.AcceptedAt, &c.FundedAt, &c.SettledAt)
 	return c, err
 }
 
@@ -330,9 +331,34 @@ func ListCases(ctx context.Context, db DBTX, account string, all bool) ([]Case, 
 // projector. The central approval index applies reviewer corporation scope;
 // this function performs no actor authorization.
 func SnapshotCases(ctx context.Context, db DBTX) ([]ApprovalSnapshotRow, error) {
+	return approvalCases(ctx, db, 0)
+}
+
+// ApprovalCase is the single-case equivalent of SnapshotCases. Callers must
+// still check current management rights for the returned corporation.
+func ApprovalCase(ctx context.Context, db DBTX, id int64) (ApprovalSnapshotRow, error) {
+	if id <= 0 {
+		return ApprovalSnapshotRow{}, pgx.ErrNoRows
+	}
+	rows, err := approvalCases(ctx, db, id)
+	if err != nil {
+		return ApprovalSnapshotRow{}, err
+	}
+	if len(rows) != 1 {
+		return ApprovalSnapshotRow{}, pgx.ErrNoRows
+	}
+	return rows[0], nil
+}
+
+// ApprovalRevertibleSQL is shared by the source list and the projector.
+// Even an unverified payment intent blocks reopening the original decision.
+const ApprovalRevertibleSQL = `(c.state IN ('approved','rejected') AND c.funded_at IS NULL
+ AND NOT EXISTS (SELECT 1 FROM loan_payment_intents i WHERE i.case_id=c.id))`
+
+func approvalCases(ctx context.Context, db DBTX, id int64) ([]ApprovalSnapshotRow, error) {
 	// Match approvalQueue's latest human review or reversion for both the
 	// history row and the "mine" filter. Earlier actions stay in loan_audit.
-	rows, err := db.Query(ctx, `
+	query := `
 		SELECT c.id,c.public_id,c.pool_id,p.lender_kind,p.lender_user_id,p.corporation_id,p.name,
 		       c.borrower_account_id,c.borrower_character_id,c.principal_minor,c.interest_minor,
 		       c.interest_rate_bps,c.total_due_minor,c.installment_count,c.interval_days,c.first_due_at,
@@ -340,13 +366,19 @@ func SnapshotCases(ctx context.Context, db DBTX) ([]ApprovalSnapshotRow, error) 
 		       c.created_at,c.accepted_at,c.funded_at,c.settled_at,
 		       CASE WHEN a.actor_id IS NULL THEN '{}'::text[] ELSE ARRAY[a.actor_id::text] END,
 		       (a.actor_id IS NOT NULL OR c.state<>'submitted'),
-		       coalesce(a.created_at,c.updated_at,c.created_at),coalesce(a.action,'')
+		       coalesce(a.created_at,c.updated_at,c.created_at),coalesce(a.action,''),` + ApprovalRevertibleSQL + `
 		FROM loan_cases c JOIN loan_pools p ON p.id=c.pool_id
 		LEFT JOIN LATERAL (
 		    SELECT actor_id,action,created_at FROM loan_audit
 		    WHERE case_id=c.id AND action IN ('review','revert_review') ORDER BY id DESC LIMIT 1
 		) a ON true
-		ORDER BY c.id`)
+		WHERE p.lender_kind='corporation' AND p.corporation_id IS NOT NULL`
+	var args []any
+	if id > 0 {
+		query += " AND c.id=$1"
+		args = append(args, id)
+	}
+	rows, err := db.Query(ctx, query+" ORDER BY c.id", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -354,12 +386,22 @@ func SnapshotCases(ctx context.Context, db DBTX) ([]ApprovalSnapshotRow, error) 
 	out := []ApprovalSnapshotRow{}
 	for rows.Next() {
 		var c ApprovalSnapshotRow
-		if err := rows.Scan(&c.ID, &c.PublicID, &c.PoolID, &c.LenderKind, &c.LenderUserID, &c.CorporationID, &c.PoolName, &c.BorrowerAccountID, &c.BorrowerCharacterID, &c.PrincipalMinor, &c.InterestMinor, &c.InterestRateBPS, &c.TotalDueMinor, &c.InstallmentCount, &c.IntervalDays, &c.FirstDueAt, &c.RequestedDueAt, &c.State, &c.TermsVersion, &c.Version, &c.ReviewerID, &c.ReviewNote, &c.CreatedAt, &c.AcceptedAt, &c.FundedAt, &c.SettledAt, &c.ProcessedBy, &c.History, &c.OccurredAt, &c.Action); err != nil {
+		if err := rows.Scan(&c.ID, &c.PublicID, &c.PoolID, &c.LenderKind, &c.LenderUserID, &c.CorporationID, &c.PoolName, &c.BorrowerAccountID, &c.BorrowerCharacterID, &c.PrincipalMinor, &c.InterestMinor, &c.InterestRateBPS, &c.TotalDueMinor, &c.InstallmentCount, &c.IntervalDays, &c.FirstDueAt, &c.RequestedDueAt, &c.State, &c.TermsVersion, &c.Version, &c.ReviewerID, &c.ReviewNote, &c.CreatedAt, &c.AcceptedAt, &c.FundedAt, &c.SettledAt, &c.ProcessedBy, &c.History, &c.OccurredAt, &c.Action, &c.CanRevert); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+func ApprovalBorrowers(ctx context.Context, db DBTX, corporations []int64) ([]string, error) {
+	rows, err := db.Query(ctx, `SELECT DISTINCT c.borrower_account_id::text
+		FROM loan_cases c JOIN loan_pools p ON p.id=c.pool_id
+		WHERE p.lender_kind='corporation' AND p.corporation_id=ANY($1::bigint[])`, corporations)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 func ListCasesForCorporations(ctx context.Context, db DBTX, account string, corporations []int64) ([]Case, error) {
@@ -494,17 +536,23 @@ func GetGuarantee(ctx context.Context, db DBTX, id int64) (Guarantee, error) {
 	return g, err
 }
 
-func ListGuaranteesForAccount(ctx context.Context, db DBTX, account string) ([]Guarantee, error) {
-	rows, err := db.Query(ctx, `SELECT g.id,g.case_id,g.guarantor_account_id,COALESCE(g.guarantor_character_id,0),g.amount_minor,g.state,g.version,c.public_id,c.borrower_account_id,c.borrower_character_id,c.principal_minor FROM loan_guarantees g JOIN loan_cases c ON c.id=g.case_id WHERE g.guarantor_account_id=$1::uuid ORDER BY g.id DESC`, account)
+// Keep the original decision separate from whether the loan still accepts it.
+type AccountGuarantee struct {
+	Guarantee
+	CaseState string `json:"case_state"`
+}
+
+func ListGuaranteesForAccount(ctx context.Context, db DBTX, account string) ([]AccountGuarantee, error) {
+	rows, err := db.Query(ctx, `SELECT g.id,g.case_id,g.guarantor_account_id,COALESCE(g.guarantor_character_id,0),g.amount_minor,g.state,g.version,c.public_id,c.borrower_account_id,c.borrower_character_id,c.principal_minor,c.state FROM loan_guarantees g JOIN loan_cases c ON c.id=g.case_id WHERE g.guarantor_account_id=$1::uuid ORDER BY g.id DESC`, account)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	// Keep the JSON contract stable for callers: an empty invitation list is [] rather than null.
-	out := []Guarantee{}
+	out := []AccountGuarantee{}
 	for rows.Next() {
-		var g Guarantee
-		if err := rows.Scan(&g.ID, &g.CaseID, &g.GuarantorAccountID, &g.GuarantorCharacterID, &g.AmountMinor, &g.State, &g.Version, &g.CasePublicID, &g.BorrowerAccountID, &g.BorrowerCharacterID, &g.PrincipalMinor); err != nil {
+		var g AccountGuarantee
+		if err := rows.Scan(&g.ID, &g.CaseID, &g.GuarantorAccountID, &g.GuarantorCharacterID, &g.AmountMinor, &g.State, &g.Version, &g.CasePublicID, &g.BorrowerAccountID, &g.BorrowerCharacterID, &g.PrincipalMinor, &g.CaseState); err != nil {
 			return nil, err
 		}
 		out = append(out, g)

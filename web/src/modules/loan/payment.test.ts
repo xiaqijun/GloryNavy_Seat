@@ -61,6 +61,15 @@ it("excludes ambiguous, stale, reserved, unrelated, reused and fractional contra
     "repayment", offer, [officer])).toBeUndefined();
 });
 
+it("compares repayments against the game disbursement time, including equality and offsets", () => {
+  const choose = (repayment_not_before: string) =>
+    matchPayment({ ...detail, repayment_not_before }, "repayment", offer, [officer]);
+  expect(choose("2026-01-09T08:00:00+08:00")?.amount).toBe(50001);
+  expect(choose("2026-01-09T00:00:01Z")).toBeUndefined();
+  expect(choose("2026-01-08T23:59:59Z")?.amount).toBe(50001);
+  expect(choose("invalid")).toBeUndefined();
+});
+
 it("sends safe numeric IDs and accepts only the corresponding verified receipt", () => {
   const selected = match({})!;
   const payload = paymentInput("repayment", 2, owner, selected);

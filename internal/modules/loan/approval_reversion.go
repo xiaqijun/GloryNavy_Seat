@@ -118,6 +118,7 @@ func (s *Service) RevertReview(ctx context.Context, actor string, id int64, in R
 	if err = tx.Commit(ctx); err != nil {
 		return store.Case{}, err
 	}
+	s.notifyApprovalChange(ctx, id, pool.LenderKind)
 	return out, nil
 }
 

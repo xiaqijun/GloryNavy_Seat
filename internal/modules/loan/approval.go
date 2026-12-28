@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -11,6 +12,24 @@ import (
 	"glorynavy.local/seat/internal/modules/loan/internal/store"
 	"glorynavy.local/seat/internal/platform/reviewqueue"
 )
+
+// Refresh the shared read model only after a successful business commit.
+// Personal loans are never part of the corporation approval queue.
+func (s *Service) notifyApprovalChange(ctx context.Context, id int64, lenderKind string) {
+	if lenderKind == "corporation" && s.AfterCaseChange != nil {
+		s.AfterCaseChange(ctx, id)
+	}
+}
+
+// ApprovalCaseSnapshot supplies the same actor-independent item as a full
+// refresh. Only the host's projector uses it, never an HTTP detail route.
+func (s *Service) ApprovalCaseSnapshot(ctx context.Context, id int64) (reviewqueue.Item, error) {
+	c, err := store.ApprovalCase(ctx, s.db(), id)
+	if err != nil {
+		return reviewqueue.Item{}, err
+	}
+	return loanApprovalItem(c)
+}
 
 // ApprovalSnapshot converts loan-owned cases into the compact rows indexed by
 // the approval center. Only corporation lender pools enter this source.
@@ -21,38 +40,96 @@ func (s *Service) ApprovalSnapshot(ctx context.Context) ([]reviewqueue.Item, err
 	}
 	out := make([]reviewqueue.Item, 0, len(rows))
 	for _, c := range rows {
-		if c.LenderKind != "corporation" || c.CorporationID == nil {
-			continue
+		item, err := loanApprovalItem(c)
+		if err != nil {
+			return nil, err
 		}
-		payload, _ := json.Marshal(struct {
-			ID                int64      `json:"id,string"`
-			PublicID          string     `json:"public_id"`
-			Version           int64      `json:"version,string"`
-			PoolID            int64      `json:"pool_id,string"`
-			PoolName          string     `json:"pool_name"`
-			CorporationID     *int64     `json:"corporation_id,string"`
-			BorrowerAccountID string     `json:"borrower_account_id"`
-			BorrowerCharacter int64      `json:"borrower_character_id,string"`
-			PrincipalMinor    int64      `json:"principal_minor"`
-			InterestMinor     int64      `json:"interest_minor"`
-			TotalDueMinor     int64      `json:"total_due_minor"`
-			Installments      int        `json:"installment_count"`
-			IntervalDays      int        `json:"interval_days"`
-			FirstDueAt        *time.Time `json:"first_due_at,omitempty"`
-			RequestedDueAt    *time.Time `json:"requested_due_at,omitempty"`
-			State             string     `json:"state"`
-		}{c.ID, c.PublicID, c.Version, c.PoolID, c.PoolName, c.CorporationID, c.BorrowerAccountID, c.BorrowerCharacterID, c.PrincipalMinor, c.InterestMinor, c.TotalDueMinor, c.InstallmentCount, c.IntervalDays, c.FirstDueAt, c.RequestedDueAt, c.State})
-		out = append(out, reviewqueue.Item{Source: "loan", ID: c.ID, Version: c.Version, Account: c.BorrowerAccountID, ProcessedBy: c.ProcessedBy, History: c.History, Action: c.Action, Corporation: strconv.FormatInt(*c.CorporationID, 10), Kind: "loan", State: c.State, Status: c.State, Recipient: strconv.FormatInt(c.BorrowerCharacterID, 10), Title: c.PoolName, Reference: c.PublicID, Amount: c.PrincipalMinor, Unit: "isk", Time: c.OccurredAt, Payload: payload})
+		out = append(out, item)
 	}
 	return out, nil
 }
 
+func loanApprovalItem(c store.ApprovalSnapshotRow) (reviewqueue.Item, error) {
+	if c.LenderKind != "corporation" || c.CorporationID == nil {
+		return reviewqueue.Item{}, pgx.ErrNoRows
+	}
+	payload, err := json.Marshal(struct {
+		ID                int64      `json:"id,string"`
+		PublicID          string     `json:"public_id"`
+		Version           int64      `json:"version,string"`
+		PoolID            int64      `json:"pool_id,string"`
+		PoolName          string     `json:"pool_name"`
+		CorporationID     *int64     `json:"corporation_id,string"`
+		BorrowerAccountID string     `json:"borrower_account_id"`
+		BorrowerCharacter int64      `json:"borrower_character_id,string"`
+		PrincipalMinor    int64      `json:"principal_minor"`
+		InterestMinor     int64      `json:"interest_minor"`
+		TotalDueMinor     int64      `json:"total_due_minor"`
+		Installments      int        `json:"installment_count"`
+		IntervalDays      int        `json:"interval_days"`
+		FirstDueAt        *time.Time `json:"first_due_at"`
+		RequestedDueAt    *time.Time `json:"requested_due_at"`
+		State             string     `json:"state"`
+		ReviewNote        string     `json:"review_note"`
+		CreatedAt         time.Time  `json:"created_at"`
+	}{c.ID, c.PublicID, c.Version, c.PoolID, c.PoolName, c.CorporationID, c.BorrowerAccountID, c.BorrowerCharacterID, c.PrincipalMinor, c.InterestMinor, c.TotalDueMinor, c.InstallmentCount, c.IntervalDays, c.FirstDueAt, c.RequestedDueAt, c.State, c.ReviewNote, c.CreatedAt})
+	if err != nil {
+		return reviewqueue.Item{}, err
+	}
+	item := reviewqueue.Item{
+		Source: "loan", ID: c.ID, Version: c.Version, Account: c.BorrowerAccountID,
+		ProcessedBy: c.ProcessedBy, History: c.History, Action: c.Action,
+		Corporation: strconv.FormatInt(*c.CorporationID, 10), Kind: "loan", State: c.State, Status: c.State,
+		Recipient: strconv.FormatInt(c.BorrowerCharacterID, 10), Title: c.PoolName, Reference: c.PublicID,
+		Amount: c.PrincipalMinor, Unit: "isk", Time: c.OccurredAt, Payload: payload,
+	}
+	if c.CanRevert {
+		item.Actions = []string{"revert_review"}
+	}
+	return item, nil
+}
+
+// ApprovalDetail must use the current loan even between projection refreshes.
+// The ordinary loan detail also accepts the borrower, so its authorization is
+// insufficient here. Only management of this case's corporation grants access.
+func (s *Service) ApprovalDetail(ctx context.Context, user string, id int64) (reviewqueue.Item, error) {
+	c, err := store.ApprovalCase(ctx, s.db(), id)
+	if err != nil {
+		return reviewqueue.Item{}, err
+	}
+	ok, err := s.canManage(ctx, user, store.Pool{ID: c.PoolID, LenderKind: c.LenderKind, CorporationID: c.CorporationID})
+	if err != nil {
+		return reviewqueue.Item{}, err
+	}
+	if !ok {
+		return reviewqueue.Item{}, pgx.ErrNoRows
+	}
+	item, err := loanApprovalItem(c)
+	if err != nil {
+		return reviewqueue.Item{}, err
+	}
+	if err := s.ApprovalDecorate(ctx, user, &item); err != nil {
+		return reviewqueue.Item{}, err
+	}
+	return item, nil
+}
+
 func (s *Service) ApprovalDecorate(_ context.Context, user string, item *reviewqueue.Item) error {
-	if item != nil && item.Account != user {
-		switch item.State {
-		case "submitted":
-			item.Actions = []string{"approve", "reject"}
-		case "approved", "rejected":
+	if item == nil {
+		return nil
+	}
+	// A state alone is not evidence that no payment has been registered.
+	// Older projections without the positive check cannot advertise reversion.
+	canRevert := slices.Contains(item.Actions, "revert_review")
+	item.Actions = []string{}
+	if item.Account == user {
+		return nil
+	}
+	switch item.State {
+	case "submitted":
+		item.Actions = []string{"approve", "reject"}
+	case "approved", "rejected":
+		if canRevert {
 			item.Actions = []string{"revert_review"}
 		}
 	}
@@ -88,6 +165,23 @@ func (s *Service) ApprovalAccess(ctx context.Context, user string) (reviewqueue.
 		out.Corporations = append(out.Corporations, reviewqueue.Option{ID: id, Name: fmt.Sprintf("%s（%s）", id, p.Name)})
 	}
 	return out, nil
+}
+
+// ApprovalPeopleAuthorized returns account IDs only from the same corporation
+// loans visible in the queue. The host resolves account nicknames separately.
+func (s *Service) ApprovalPeopleAuthorized(ctx context.Context, _ string, a reviewqueue.Access) ([]string, error) {
+	if !a.Allowed {
+		return nil, pgx.ErrNoRows
+	}
+	corporations := make([]int64, 0, len(a.Corporations))
+	for _, c := range a.Corporations {
+		id, err := strconv.ParseInt(c.ID, 10, 64)
+		if err != nil || id <= 0 {
+			return nil, pgx.ErrNoRows
+		}
+		corporations = append(corporations, id)
+	}
+	return store.ApprovalBorrowers(ctx, s.db(), corporations)
 }
 
 func (s *Service) ApprovalQueue(ctx context.Context, user string, f reviewqueue.Filter, p reviewqueue.Position, limit int) (reviewqueue.Page, error) {
@@ -127,7 +221,7 @@ func (s *Service) approvalQueue(ctx context.Context, user string, f reviewqueue.
    'corporation_id',p.corporation_id::text,'kind','loan','state',c.state,'status',c.state,
    'recipient',c.borrower_character_id::text,'title',p.name,'reference',c.public_id,
    'amount_minor',c.principal_minor,'unit','isk','action',coalesce(a.action,''),
-   'actions',CASE WHEN c.borrower_account_id=$2::uuid THEN '[]'::jsonb WHEN c.state='submitted' THEN '["approve","reject"]'::jsonb WHEN c.state IN ('approved','rejected') THEN '["revert_review"]'::jsonb ELSE '[]'::jsonb END,
+   'actions',CASE WHEN c.borrower_account_id=$2::uuid THEN '[]'::jsonb WHEN c.state='submitted' THEN '["approve","reject"]'::jsonb WHEN `+store.ApprovalRevertibleSQL+` THEN '["revert_review"]'::jsonb ELSE '[]'::jsonb END,
    'payload',jsonb_build_object('id',c.id::text,'public_id',c.public_id,'version',c.version::text,
      'pool_id',c.pool_id::text,'pool_name',p.name,'corporation_id',p.corporation_id::text,
      'borrower_account_id',c.borrower_account_id::text,'borrower_character_id',c.borrower_character_id::text,

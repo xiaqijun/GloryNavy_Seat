@@ -3,11 +3,13 @@ package loan
 import (
 	"context"
 	"errors"
+	"time"
 
 	"glorynavy.local/seat/internal/modules/loan/internal/store"
 )
 
 type paymentEligibility struct {
+	repaymentNotBefore                  time.Time
 	disburse, repay, officerUnavailable bool
 	officers                            []paymentOfficer
 }
@@ -20,30 +22,26 @@ type paymentOfficer struct {
 
 // The caller has checked loan visibility. A missing or stale eligibility source
 // must not prevent viewing a receipt or grant permission to record a payment.
-func (s *Service) paymentActions(ctx context.Context, pool store.Pool, c store.Case, manager bool, payments []store.PaymentSummary) paymentEligibility {
+func (s *Service) paymentActions(ctx context.Context, db store.DBTX, pool store.Pool, c store.Case, manager bool) paymentEligibility {
 	if !pool.IsShared || s.ReadContractTx == nil || s.Contracts == nil {
 		return paymentEligibility{}
 	}
-	disburse := manager && c.State == "approved" && c.FundedAt == nil && len(payments) == 0
-	repay := (c.State == "active" || c.State == "defaulted") && c.FundedAt != nil
-	if !disburse && !repay {
+	if manager && c.State == "approved" && fundingReady(ctx, db, c) == nil {
+		return paymentEligibility{disburse: true}
+	}
+	if c.State == "active" || c.State == "defaulted" {
+		if start, err := repaymentNotBefore(ctx, db, c); err == nil {
+			return paymentEligibility{repay: true, repaymentNotBefore: start}
+		}
+	}
+	return paymentEligibility{}
+}
+
+// Directory callbacks may use a different connection. Only consult them
+// after closing the loan snapshot so concurrent readers cannot starve the pool.
+func (s *Service) withPaymentOfficers(ctx context.Context, pool store.Pool, c store.Case, actions paymentEligibility) paymentEligibility {
+	if !actions.repay && !actions.disburse {
 		return paymentEligibility{}
-	}
-	if disburse {
-		if err := fundingReady(ctx, s.db(), c); err != nil {
-			return paymentEligibility{}
-		}
-	}
-	if repay {
-		funding := 0
-		for _, payment := range payments {
-			if payment.Kind == "disbursement" {
-				funding++
-			}
-		}
-		if funding != 1 {
-			return paymentEligibility{}
-		}
 	}
 	owned, err := s.ownsCharacter(ctx, c.BorrowerAccountID, c.BorrowerCharacterID)
 	if err != nil || !owned {
@@ -62,7 +60,8 @@ func (s *Service) paymentActions(ctx context.Context, pool store.Pool, c store.C
 	if len(eligible) == 0 {
 		return paymentEligibility{officerUnavailable: true}
 	}
-	return paymentEligibility{disburse: disburse, repay: repay, officers: eligible}
+	actions.officers = eligible
+	return actions
 }
 
 func independentOfficer(officer Character, c store.Case) bool {

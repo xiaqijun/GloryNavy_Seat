@@ -376,7 +376,6 @@ export function loanState(v: Loan): State {
 function invitationState(v: Invitation, fallback: State): State {
   if (v.state !== "invited" && v.state !== "accepted") return fallback;
   switch (v.case_state) {
-    case undefined:
     case "submitted":
     case "awaiting_acceptance":
       return fallback;

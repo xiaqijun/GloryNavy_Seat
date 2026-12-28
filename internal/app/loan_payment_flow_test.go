@@ -50,8 +50,8 @@ func TestLoanPaymentMemberHTTP(t *testing.T) {
     VALUES('corporation',10,'Test','open','{"max_installments":120,"min_principal_minor":100,"max_principal_minor":9007199254740900,"collateral_haircut_bps":7000}',$1,true)`, officer.id)
 	f.exec(t, `INSERT INTO loan_pool_ledger(pool_id,delta_minor,kind,actor_id)
     SELECT id,20000,'admin_deposit',$1 FROM loan_pools WHERE is_shared`, officer.id)
-	f.exec(t, `INSERT INTO loan_cases(public_id,pool_id,borrower_account_id,borrower_character_id,principal_minor,interest_minor,total_due_minor,installment_count,interval_days,first_due_at,state,created_at,reviewer_id)
-    SELECT 'CASE-TEST',id,$1,202,10000,123,10123,2,30,now()+interval '30 days','approved',now()-interval '2 days',$2 FROM loan_pools WHERE is_shared`, borrower.id, officer.id)
+	f.exec(t, `INSERT INTO loan_cases(public_id,pool_id,borrower_account_id,borrower_character_id,principal_minor,interest_minor,total_due_minor,installment_count,interval_days,first_due_at,state,created_at,reviewer_id,review_note)
+    SELECT 'CASE-TEST',id,$1,202,10000,123,10123,2,30,now()+interval '30 days','approved',now()-interval '2 days',$2,'approved by reviewer' FROM loan_pools WHERE is_shared`, borrower.id, other.id)
 	id := f.scalar(t, `SELECT id FROM loan_cases WHERE public_id='CASE-TEST'`)
 	route := fmt.Sprintf("/api/v1/loan/cases/%d", id)
 	// Each side sees the same repayment under a distinct authorized cache owner.
@@ -60,7 +60,7 @@ func TestLoanPaymentMemberHTTP(t *testing.T) {
       jsonb_build_object('title','','issuer_id',v.payer,'assignee_id',v.payee,'acceptor_id',v.payee,
        'reward',v.isk,'price',0,'date_completed',now()-v.hours*interval '1 hour')
     FROM (VALUES(101,801,101,202,100,10),(202,802,202,101,40,8),(101,802,202,101,40,8),
-    (101,803,202,101,61.23,7),(202,804,202,101,61.24,6)) v(owner,cid,payer,payee,isk,hours)`)
+    (101,803,202,101,61.23,7),(202,804,202,101,61.24,6),(202,805,202,101,40,20)) v(owner,cid,payer,payee,isk,hours)`)
 	f.exec(t, `INSERT INTO eve_contract_details(owner_kind,owner_id,contract_id,part,target_id,source_character_id,generation,state)
     SELECT c.owner_kind,c.owner_id,c.contract_id,'items',t.id,c.owner_id,t.generation,'ready'
     FROM eve_contracts c JOIN eve_sync_targets t ON t.character_id=c.owner_id AND t.resource='profile'`)
@@ -101,6 +101,18 @@ func TestLoanPaymentMemberHTTP(t *testing.T) {
 	check := func(u login, canFund, canPay bool, n int) {
 		t.Helper()
 		data := call(u, "", 200)
+		c, ok := data["case"].(map[string]any)
+		if !ok || c["reviewer_id"] != other.id || c["review_note"] != "approved by reviewer" {
+			t.Fatal("payment changed the original review")
+		}
+		if data["can_review_collateral"] != (u.id == officer.id && n == 0) {
+			t.Error("collateral authorization did not follow operator and state")
+		}
+		start, present := data["repayment_not_before"].(string)
+		if present != canPay || present && f.scalar(t, `SELECT count(*) FROM loan_payment_intents WHERE case_id=$1 AND kind='disbursement'
+			AND (evidence->>'Completed')::timestamptz=$2::text::timestamptz`, id, start) != 1 {
+			t.Error("repayment date must match the actual disbursement")
+		}
 		if data["can_disburse"] != canFund || data["can_repay"] != canPay || data["payment_officer_unavailable"] != false {
 			t.Errorf("payment controls %v/%v, want %v/%v", data["can_disburse"], data["can_repay"], canFund, canPay)
 		}
@@ -180,6 +192,8 @@ func TestLoanPaymentMemberHTTP(t *testing.T) {
 	call(officer, fund, 409)
 	balance(10000, 1)
 	check(borrower, false, true, 1)
+	call(borrower, payment("repayment", 2, 202, 805, 4000), 409)
+	balance(10000, 1)
 	assign(false)
 	if err := f.acl.Assign(ctx, "test", other.id, role.ID, false); err != nil {
 		t.Fatal(err)
@@ -197,6 +211,10 @@ func TestLoanPaymentMemberHTTP(t *testing.T) {
 	check(officer, false, true, 2)
 	verify(officer, payment("repayment", 3, 101, 803, 6123), "repayment", "803", 6123)
 	balance(20123, 3)
+	if f.scalar(t, `SELECT count(*) FROM loan_audit WHERE case_id=$1 AND action='payment_verified' AND actor_id=$2`, id, officer.id) != 2 ||
+		f.scalar(t, `SELECT count(*) FROM loan_audit WHERE case_id=$1 AND action='payment_verified' AND actor_id=$2`, id, borrower.id) != 1 {
+		t.Fatal("payment audit must preserve actual operators")
+	}
 	check(borrower, false, false, 3)
 	if f.scalar(t, `SELECT count(*) FROM loan_cases WHERE id=$1 AND state='settled' AND version=4`, id) != 1 ||
 		f.scalar(t, `SELECT count(*) FROM loan_installments WHERE case_id=$1 AND paid_principal_minor=principal_minor AND paid_interest_minor=interest_minor`, id) != 2 {

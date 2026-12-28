@@ -73,7 +73,15 @@ export default function Lending({
   const business = view === "business",
     summary = view === "dashboard";
   const phone = usePhoneControls();
-  const [ledger, selectLedger] = useState("cases");
+  const ledgers = [
+    { id: "cases", label: msg("我的贷款") },
+    { id: "guarantees", label: msg("我的担保邀请") },
+    { id: "lending", label: msg("出借记录") },
+  ];
+  const ledger = business
+    ? ledgers.find((entry) => entry.id === params.get("ledger"))?.id ?? "cases"
+    : "cases";
+  const scope = business && ledger === "cases" && params.get("scope") === "all" ? "all" : "mine";
   const [showChart, setShowChart] = useState(false);
   useEffect(() => {
     const tall = window.matchMedia(
@@ -84,7 +92,6 @@ export default function Lending({
     tall.addEventListener("change", update);
     return () => tall.removeEventListener("change", update);
   }, []);
-  const [scope, setScope] = useState("mine");
   const history = useQuery({
     queryKey: ["loan", "evaluations", user],
     queryFn: ({ signal }) => api.evaluations(signal),
@@ -119,7 +126,7 @@ export default function Lending({
   const guarantees = useQuery({
     queryKey: ["loan", "guarantees", user],
     queryFn: ({ signal }) => api.guarantees(signal),
-    enabled: enabled && business,
+    enabled: enabled && business && ledger === "guarantees",
     staleTime: 15000,
   });
   const candidates = useQuery({
@@ -147,10 +154,16 @@ export default function Lending({
   const account = context.credit;
   const pool = context.pool_summary;
   const open = pools.length > 0;
-  const choose = (target: string) => {
+  const choose = (target: string, nextLedger = "cases", nextScope = "mine") => {
     const next = new URLSearchParams(params);
     next.delete("view");
+    next.delete("ledger");
+    next.delete("scope");
     if (target !== "dashboard") next.set("view", target);
+    if (target === "business") {
+      if (nextLedger !== "cases") next.set("ledger", nextLedger);
+      else if (nextScope === "all") next.set("scope", "all");
+    }
     navigate({
       pathname: target === "dashboard" ? "/loans" : "/loans/operations",
       search: next.toString(),
@@ -164,11 +177,7 @@ export default function Lending({
       ? [{ id: "risk", label: msg("风控设置") }]
       : []),
   ];
-  const ledgers = [
-    { id: "cases", label: msg("我的贷款") },
-    { id: "guarantees", label: msg("我的担保邀请") },
-    { id: "lending", label: msg("出借记录") },
-  ];
+  const selectLedger = (id: string) => choose("business", id);
   const pending = [
     ctx,
     cases,
@@ -206,7 +215,7 @@ export default function Lending({
                   { id: "all", label: msg("全部贷款") },
                 ]}
                 value={scope}
-                onChange={setScope}
+                onChange={(value) => choose("business", "cases", value)}
               />
             )
           )}
@@ -265,7 +274,6 @@ export default function Lending({
                     csrf={csrf}
                     userId={user}
                     item={item}
-                    administrator={context.administrator}
                     guarantors={
                       candidates.isSuccess ? candidates.data.items : []
                     }
@@ -554,6 +562,7 @@ export default function Lending({
                       {guarantees.data.items.map((item) => (
                         <GuaranteeInvite
                           key={item.id}
+                          userId={user}
                           item={item}
                           csrf={csrf}
                           onDone={refresh}

@@ -1,5 +1,12 @@
 # Loan module
 
+## 12.2.10 Loan state and payment evidence
+
+- A read-only snapshot ties the case to its installments, guarantees, collateral and verified receipts. `can_review_collateral` allows a non-borrower manager to decide proposed collateral only while the loan is `submitted`, `awaiting_acceptance` or `approved`. Loan and collateral decisions recheck access after locking.
+- `GET /api/v1/loan/guarantees` includes `case_state`. Both responses require the invited account, an `invited` guarantee and a parent loan still in `submitted` or `awaiting_acceptance`. Stale decisions return 409.
+- When `can_repay` is true, `repayment_not_before` is the inclusive completion time of the single verified disbursement. Only legacy evidence without this field uses the recorded funding time. Invalid or ambiguous evidence disables repayment.
+- Funding and settlement preserve `reviewer_id` and `review_note`. Each `payment_verified` entry identifies its operator. New periods with zero principal and interest start as `paid`. A valid payment closes any such pending legacy periods. Existing amounts and past reviewers are not rewritten.
+
 ## 12.2.9 Disbursement, partial repayment and settlement
 
 After paying in game, select a readable, synced, completed ISK-only exchange contract in [loan details](../ui/loan.md). Verification never creates a payment in game. Details expose `can_disburse`, `can_repay` and `payment_officer_unavailable`. Verified `payments` list only the contract ID, kind and amount, most recent first. Access is restricted to the borrower and current pool managers.
