@@ -159,7 +159,15 @@ async function rewardSetup(page: Page, admin = true, debt = false, automatic?: b
       } else throw new Error(path);
       return r.fulfill({ json: { data: { saved: true } } });
     }
-    if (path.endsWith("/handoff")) { expect(admin).toBe(true); return r.fulfill({json:{data:{reference:"EX-20260921-A2C49E70-91F6-4AF1-8B52-3D8AE61C2097",recipient_id:"123",recipient_name:"Hajimi1",state:orders[0]?.state??"pending"}}}); }
+    if (path.endsWith("/handoff")) {
+      expect(admin).toBe(true);
+      const state = orders[0]?.state ?? "pending";
+      return r.fulfill({ json: { data: {
+        reference: "EX-20260921-A2C49E70-91F6-4AF1-8B52-3D8AE61C2097",
+        recipient_id: "123", recipient_name: "Hajimi1",
+        state, started: true, can_start: state === "pending",
+      } } });
+    }
     if (path.endsWith("/valuation"))
       return r.fulfill({
         json: {
@@ -627,6 +635,8 @@ test("cash contract information copies whole ISK", async ({ page }) => {
           recipient_name: "Hajimi1",
           amount: "123",
           state: "pending",
+          started: true,
+          can_start: true,
         },
       },
     }),

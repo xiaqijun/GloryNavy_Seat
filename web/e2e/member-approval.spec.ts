@@ -657,6 +657,47 @@ test("exchange fulfillment opens from a queue summary with null contracts before
   expect(writes).toEqual([]);
 });
 
+test("approval permissions require fresh exchange handoff clearance before copying", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const reference = "EX-20261228-000008";
+  const order = {
+    id: "8", version: "1", name: "舰队补给", type_id: "34", quantity: 2,
+    recipient_id: "105", recipient_name: "Pilot A", coins_minor: 2500, isk_per_coin: 1,
+    isk_value: 25, state: "pending", note: "", reference, created_at: time,
+    delivery: { status: "waiting_contract", checked_at: null, contracts: [] },
+  };
+  const entry = {
+    ...row, source: "exchange", detail_kind: "exchange", kind: "exchange", id: order.id,
+    title: order.name, reference, status: order.delivery.status, state: order.state,
+    amount_minor: order.coins_minor, unit: "coins", actions: [], payload: order,
+  };
+  await page.route("**/api/v1/approval/items?**", route => route.fulfill({
+    json: { data: { items: [entry], counts: { fulfillment: 1 }, next_cursor: "", unavailable: [] } },
+  }));
+  await page.route("**/api/v1/approval/items/exchange/8", route => route.fulfill({ json: { data: entry } }));
+  let permission: boolean | undefined;
+  await page.route("**/api/v1/exchange/rewards/orders/8/handoff", route =>
+    route.fulfill({ json: { data: { ...order, started: true, can_start: permission, amount: "123" } } }),
+  );
+  for (const allowed of [true, false, undefined]) {
+    permission = allowed;
+    await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment");
+    await page.locator('[data-row-key="exchange:8"] .op-record-title').click();
+    const dialog = page.getByRole("dialog").last();
+    const copy = dialog.getByRole("button", { name: "复制合同结算 ID", exact: true });
+    if (allowed) {
+      await expect(copy).toBeEnabled();
+      await expect(dialog.getByLabel("支付金额 / ISK", { exact: true })).toHaveValue("123");
+    } else {
+      await expect(dialog).toContainText("合同信息已变化，请重新核对");
+      await expect(copy).toHaveCount(0);
+      await expect(dialog.getByRole("button", { name: /复制接收角色|复制支付金额|开始发放/ })).toHaveCount(0);
+    }
+    await page.goto("about:blank");
+  }
+  expect(writes).toEqual([]);
+});
+
 test("settlement details reuse only the matching batch nickname and keep the contract recipient separate", async ({
   page,
 }) => {

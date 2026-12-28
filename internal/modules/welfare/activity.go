@@ -186,3 +186,30 @@ func activityFingerprint(c Command) string {
 		Images  [][32]byte
 	}{c, hashes})
 }
+
+// New applications already hold the activity lock. Existing cases hold the
+// publication lock first and must serialize with applications before counting.
+func checkActivityClaim(ctx context.Context, tx pgx.Tx, v Case, d Detail) error {
+	limit := d.Rule.ActivityClaimLimit
+	if !isActivity(v.Kind) || limit == nil || *limit == 0 {
+		return nil
+	}
+	if v.ID != 0 {
+		if err := store.LockActivity(ctx, tx); err != nil {
+			return err
+		}
+	}
+	claims, err := store.ActivityClaimCount(ctx, tx, v.AccountID, v.CorporationID, d.CharacterID, v.Kind, d.ActivityBatchKey)
+	if err != nil {
+		return err
+	}
+	// A case without a batch key counts by its own ID. Exclude it only
+	// when it already occupies a slot, just as the query excludes a batch.
+	if d.ActivityBatchKey == "" && v.ID != 0 && v.State != "rejected" && v.State != "cancelled" {
+		claims--
+	}
+	if claims >= *limit {
+		return ErrActivityClaimed
+	}
+	return nil
+}

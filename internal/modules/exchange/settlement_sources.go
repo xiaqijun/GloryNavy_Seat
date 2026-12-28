@@ -57,7 +57,7 @@ func settlementDeliveryConflict(d store.Delivery) bool {
 		return true
 	}
 	var evidence []eve.DeliveryContract
-	if json.Unmarshal(d.Evidence, &evidence) != nil {
+	if json.Unmarshal(d.Evidence, &evidence) != nil || evidence == nil {
 		return true
 	}
 	for _, c := range evidence {

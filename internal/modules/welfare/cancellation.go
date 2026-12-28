@@ -30,7 +30,7 @@ func cancelledPayment(c eve.DeliveryContract) bool {
 	return slices.Contains([]string{"cancelled", "deleted", "rejected"}, c.Status)
 }
 
-func (s *Service) guardLossCancellation(ctx context.Context, tx pgx.Tx, actor string, v Case, d Detail) ([]eve.DeliveryContract, error) {
+func (s *Service) guardLossCancellation(ctx context.Context, tx pgx.Tx, actor string, v Case, d Detail, known ...eve.DeliveryContract) ([]eve.DeliveryContract, error) {
 	if s.PaymentContracts == nil {
 		return nil, ErrRule
 	}
@@ -41,35 +41,41 @@ func (s *Service) guardLossCancellation(ctx context.Context, tx pgx.Tx, actor st
 	if len(rows) >= 11 {
 		return nil, ErrCancellationPayment
 	}
+	verified := make(map[int64]bool, len(rows))
 	for _, c := range rows {
 		if !cancelledPayment(c) {
 			return nil, ErrCancellationPayment
 		}
+		verified[c.ID] = true
 	}
 	if d.Delivery != nil {
-		old := d.Delivery.Contract
-		found := false
-		for _, c := range rows {
-			if c.ID == old.ID {
-				found = true
-			}
+		known = append(known, d.Delivery.Contract)
+	}
+	if d.Cancellation != nil {
+		known = append(known, d.Cancellation.Contracts...)
+	}
+	for _, old := range known {
+		if old.ID <= 0 {
+			return nil, ErrCancellationPayment
 		}
-		if !found {
-			if s.Contract == nil {
+		if verified[old.ID] {
+			continue
+		}
+		if s.Contract == nil {
+			return nil, ErrCancellationPayment
+		}
+		latest, err := s.Contract(ctx, tx, actor, old.OwnerKind, old.OwnerID, old.ID)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, ErrCancellationPayment
 			}
-			latest, err := s.Contract(ctx, tx, actor, old.OwnerKind, old.OwnerID, old.ID)
-			if err != nil {
-				if errors.Is(err, pgx.ErrNoRows) {
-					return nil, ErrCancellationPayment
-				}
-				return nil, err
-			}
-			if latest.ID != old.ID || !cancelledPayment(latest) {
-				return nil, ErrCancellationPayment
-			}
-			rows = append(rows, latest)
+			return nil, err
 		}
+		if latest.ID != old.ID || !cancelledPayment(latest) {
+			return nil, ErrCancellationPayment
+		}
+		verified[old.ID] = true
+		rows = append(rows, latest)
 	}
 	return rows, nil
 }

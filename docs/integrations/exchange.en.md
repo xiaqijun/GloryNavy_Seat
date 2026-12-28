@@ -1,5 +1,9 @@
 # Nutshell Coins and unified redemption
 
+## 12.2.5 Individual handoff
+
+Both the handoff read and the locked start check the order, stored evidence and the recipient’s local contract cache. Active matches, a truncated lookup, uncertain evidence or a merged batch block starting or copying a handoff. A started order may be reopened when the checks are clear. Operators cannot fulfill their own orders. Redemption, cancellation review and refund rules are unchanged.
+
 While a [merged batch](welfare.en.md#batch-lookup) holds an order, reading or starting an individual handoff and approving a separate refund return 409. Lookup failures block these operations. Refusing cancellation and checking real individual evidence remain possible. An issuer belonging to the recipient's account cannot complete a delivery even if the issuer is an administrator using another character.
 
 Approval search uses recipient names. Access checks require an active account and character ID pair. Order and handling timestamps are distinct. Self-withdrawal does not count as a review. Delivery start and verification changes refresh the approval record. Cancelled orders retain their evidence. See [approval consistency](approval.en.md).

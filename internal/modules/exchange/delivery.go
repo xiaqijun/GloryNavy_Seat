@@ -275,6 +275,9 @@ func (s *Service) guardCancellation(ctx context.Context, tx pgx.Tx, row store.Ex
 	if e = json.Unmarshal(old.Evidence, &previous); e != nil {
 		return e
 	}
+	if previous == nil {
+		return ErrDeliveryPending
+	}
 	for _, c := range previous {
 		if deadContract(c) {
 			continue

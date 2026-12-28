@@ -33,8 +33,8 @@ import { summary } from "@/modules/wallet/api";
 import { monthlyWallet } from "./wallet-month";
 import { Recent } from "./history";
 import type { MemberNavigation } from "../navigation";
-import { memberOrdersFirstPage, useRequestData } from "./requests/data";
-import { caption, mine, phase } from "./requests/model";
+import { memberOrdersFirstPage, recentOrderBenefits, recentOrderPhase, useRequestData } from "./requests/data";
+import { caption, mine, ticketPhase } from "./requests/model";
 import { DetailDrawer, Facts, Panel, Segments, StateBlock, Status, type Tone } from "../ui";
 import { Loading, Failure, Period, Privacy, Pair } from "./shared";
 import { formatNumber, award, useQueue } from "./queue";
@@ -331,7 +331,7 @@ function Requests({ user, nav }: Pick<HomeProps, "user" | "nav">) {
                 <small>{item.pilot} · #{item.id}</small>
               </span>
               <span>
-                <b>{phase[item.state][0]}</b>
+                <b>{ticketPhase(item)[0]}</b>
                 <small>{stamp(new Date(item.created).toISOString())}</small>
               </span>
               <ChevronRight size={16} />
@@ -342,17 +342,19 @@ function Requests({ user, nav }: Pick<HomeProps, "user" | "nav">) {
     </Panel>
   );
 }
-const states = {
-  pending: msg("待发放"),
-  cancel_requested: msg("取消待审核"),
-  fulfilled: msg("已发放"),
-  cancelled: msg("已取消"),
-};
-function Orders({ user, hidden }: { user: string; hidden: boolean }) {
+function Orders({ user, hidden, summary }: {
+  user: string;
+  hidden: boolean;
+  summary: "off" | "shared" | "own";
+}) {
   const q = useQuery({
     ...memberOrdersFirstPage(user),
     refetchInterval: 30000,
   });
+  const items = q.isSuccess ? q.data.items.slice(0, 3) : [];
+  const options = recentOrderBenefits(user, summary, items);
+  const benefits = useQuery(options);
+  const batches = (summary === "shared" || options.enabled) && benefits.isSuccess ? benefits.data : undefined;
   return (
     <Panel
       className="lm-orders"
@@ -366,42 +368,35 @@ function Orders({ user, hidden }: { user: string; hidden: boolean }) {
       ) : !q.data.items.length ? (
         <StateBlock state="empty" title={msg("暂无兑换记录")} />
       ) : (
-        q.data.items.slice(0, 3).map((r) => (
-          <Link
-            key={r.id}
-            className="lm-brief"
-            to={"/requests?detail=exchange-" + encodeURIComponent(r.id)}
-          >
-            {r.type_id && r.type_id !== "0" ? (
-              <EveImage className="lm-mark" kind="type" id={r.type_id} />
-            ) : <Mark icon={Package} tone="gold" />}
-            <span>
-              <b>
-                {r.name} × {formatNumber(r.quantity)}
-              </b>
-              <small>{r.recipient_name}</small>
-            </span>
-            <span>
-              <b>
-                {hidden
-                  ? mask
-                  : msg("{0} 果壳币", formatNumber(r.coins_minor / 100))}
-              </b>
-              <small>{stamp(r.created_at)}</small>
-            </span>
-            <Status
-              tone={
-                r.state === "fulfilled"
-                  ? "mint"
-                  : r.state === "cancelled"
-                    ? "plain"
-                    : "iris"
-              }
+        items.map((r) => {
+          const [label, tone] = recentOrderPhase(r, batches);
+          return (
+            <Link
+              key={r.id}
+              className="lm-brief"
+              to={"/requests?detail=exchange-" + encodeURIComponent(r.id)}
             >
-              {states[r.state]}
-            </Status>
-          </Link>
-        ))
+              {r.type_id && r.type_id !== "0" ? (
+                <EveImage className="lm-mark" kind="type" id={r.type_id} />
+              ) : <Mark icon={Package} tone="gold" />}
+              <span>
+                <b>
+                  {r.name} × {formatNumber(r.units ?? 1)}
+                </b>
+                <small>{r.recipient_name}</small>
+              </span>
+              <span>
+                <b>
+                  {hidden
+                    ? mask
+                    : msg("{0} 果壳币", formatNumber(r.coins_minor / 100))}
+                </b>
+                <small>{stamp(r.created_at)}</small>
+              </span>
+              <Status tone={tone}>{label}</Status>
+            </Link>
+          );
+        })
       )}
     </Panel>
   );
@@ -613,7 +608,14 @@ export default function Workbench(props: HomeProps) {
           </div>
         </Panel>
       )}
-      {has("/exchange") && <Orders user={user} hidden={money.hidden} />}
+      {has("/exchange") && (
+        <Orders
+          user={user}
+          hidden={money.hidden}
+          summary={resolving || !has("/welfare") || !has("/requests")
+            ? "off" : has("/approvals") ? "own" : "shared"}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,7 @@
 # 项目文档
 
+[12.2.5 审批回退与单笔发放](history/approval-recheck-1225.md)记录恢复资格、复查历史合同和兑换防重的联调依据。
+
 [12.2.4 审批故障恢复与交付核验](history/approval-recovery-1224.md)记录权限、过期数据、原合同保护、重试与生产配置联调。
 
 [12.2.3 合并发放](history/settlement-integrity-1223.md)记录历史原单定位、取消与交付保护、生产核验及回退方式。

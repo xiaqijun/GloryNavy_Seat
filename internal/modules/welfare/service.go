@@ -703,16 +703,11 @@ func (s *Service) Execute(ctx context.Context, actor string, c Command) (out jso
 				return nil, ErrConflict
 			}
 		}
-		if isActivity(c.Kind) && d.Rule.ActivityClaimLimit != nil {
-			claims, e := store.ActivityClaimCount(ctx, tx, actor, c.CorporationID, d.CharacterID, c.Kind, d.ActivityBatchKey)
-			if e != nil {
-				return nil, e
-			}
-			if claims >= *d.Rule.ActivityClaimLimit {
-				return nil, ErrActivityClaimed
-			}
+		application := Case{AccountID: actor, CorporationID: c.CorporationID, Kind: c.Kind, State: "submitted", Detail: raw(d), Keys: []string{}}
+		if e = checkActivityClaim(ctx, tx, application, d); e != nil {
+			return nil, e
 		}
-		v, e := store.Save(ctx, tx, Case{AccountID: actor, CorporationID: c.CorporationID, Kind: c.Kind, State: "submitted", Detail: raw(d), Keys: []string{}})
+		v, e := store.Save(ctx, tx, application)
 		if e != nil {
 			return nil, e
 		}
@@ -853,6 +848,9 @@ func (s *Service) Execute(ctx context.Context, actor string, c Command) (out jso
 			}
 			if actor == owner {
 				return nil, pgx.ErrNoRows
+			}
+			if e = checkActivityClaim(ctx, tx, v, d); e != nil {
+				return nil, e
 			}
 			if v.Kind == "solo" {
 				if e = approveValuation(&d, c); e != nil {

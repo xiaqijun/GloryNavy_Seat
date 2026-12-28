@@ -3,7 +3,15 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"time"
 )
+
+// Match the timestamp used by ApprovedLossTotal, including reapprovals.
+func LatestLossApprovalTime(ctx context.Context, db DB, id int64) (time.Time, error) {
+	var at time.Time
+	err := db.QueryRow(ctx, `SELECT created_at FROM welfare_audit WHERE case_id=$1 AND action='approve' ORDER BY created_at DESC LIMIT 1`, id).Scan(&at)
+	return at, err
+}
 
 func LastCancellationRequest(ctx context.Context, db DB, id int64) (json.RawMessage, error) {
 	var result json.RawMessage
@@ -30,8 +38,28 @@ func RemoveRevertedQuota(ctx context.Context, db DB, id int64) error {
 	return err
 }
 
-func LastReversionSnapshot(ctx context.Context, db DB, id int64) (json.RawMessage, error) {
-	var detail json.RawMessage
-	err := db.QueryRow(ctx, `SELECT snapshot->'detail' FROM welfare_approval_reversions WHERE case_id=$1 AND previous_state IN ('approved','executing') ORDER BY id DESC LIMIT 1`, id).Scan(&detail)
-	return detail, err
+type ReversionEvidence struct {
+	Detail, Contracts json.RawMessage
+}
+
+func ApprovalReversionEvidence(ctx context.Context, db DB, id int64) ([]ReversionEvidence, error) {
+	rows, err := db.Query(ctx, `SELECT jsonb_build_object(
+		'character_id',snapshot->'detail'->'character_id',
+		'delivery',snapshot->'detail'->'delivery',
+		'cancellation',snapshot->'detail'->'cancellation'), contracts
+		FROM welfare_approval_reversions
+		WHERE case_id=$1 AND previous_state IN ('approved','executing') ORDER BY id`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var evidence []ReversionEvidence
+	for rows.Next() {
+		var entry ReversionEvidence
+		if err = rows.Scan(&entry.Detail, &entry.Contracts); err != nil {
+			return nil, err
+		}
+		evidence = append(evidence, entry)
+	}
+	return evidence, rows.Err()
 }

@@ -5,6 +5,8 @@ import {
   loanState,
   pages,
   project,
+  recentOrderBenefits,
+  recentOrderPhase,
   validLoans,
   validBenefits,
   type Loan,
@@ -78,6 +80,51 @@ const snapshot = {
   history: [],
   next_cursor: "",
 };
+it("treats unavailable delivery evidence as an exception in both personal sources", () => {
+  const status = "evidence_unavailable";
+  const rows = project(
+    [{ ...snapshot, items: [{ ...benefit, detail: { ...benefit.detail, payment_status: status } }] }],
+    [{ ...order, delivery: { ...order.delivery, status } }],
+    [],
+  );
+  expect(rows.map((r) => r.state)).toEqual(["blocked", "blocked"]);
+  expect(tasks(rows)).toHaveLength(0);
+});
+
+it("uses the same delivery status for recent orders, individual requests and merged orders", () => {
+  const awaiting = { ...order, delivery: { ...order.delivery, status: "waiting_contract" } };
+  const batches = [
+    { source: "welfare" as const, id: order.id, reference: "OTHER", status: "awaiting_acceptance" },
+    { source: "exchange" as const, id: order.id, reference: "BATCH", status: "waiting_contract", contract_check: "sync_error" as const },
+  ];
+  const summary = [{ ...snapshot, batches }];
+  expect(recentOrderPhase(order)).toEqual(["待领取", "mint"]);
+  expect(recentOrderPhase(awaiting)).toEqual(["待发放", "iris"]);
+  expect(recentOrderPhase({ ...order, delivery: { ...order.delivery, status: "evidence_unavailable" } }))
+    .toEqual(["核验异常", "rose"]);
+  expect(recentOrderPhase(awaiting, summary)).toEqual(["合同同步异常", "rose"]);
+  expect(recentOrderPhase({ ...order, state: "cancel_requested" }, summary)[0]).toBe("取消待审");
+  expect(recentOrderPhase({ ...order, state: "cancelled" }, summary)[0]).toBe("已取消");
+  expect(recentOrderPhase({ ...order, state: "fulfilled" }, summary)[0]).toBe("已完成");
+});
+
+it("only looks up a reviewer’s own pending orders when the requests panel is absent", () => {
+  const pending = { ...order, can_withdraw: false, delivery: { ...order.delivery, status: "waiting_contract" } };
+  const options = recentOrderBenefits(user, "own", [pending]);
+  expect(options.enabled).toBe(true);
+  expect(options.queryKey).toEqual(["requests", user, "recent", "welfare"]);
+  expect(recentOrderBenefits("other", "own", [pending]).queryKey).not.toEqual(options.queryKey);
+  expect(recentOrderBenefits(user, "off", [pending]).enabled).toBe(false);
+  expect(recentOrderBenefits(user, "shared", [pending]).enabled).toBe(false);
+  expect(recentOrderBenefits(user, "own", [
+    order,
+    { ...pending, state: "cancelled" },
+    { ...pending, state: "fulfilled" },
+    { ...pending, state: "cancel_requested" },
+    { ...pending, can_withdraw: true },
+  ]).enabled).toBe(false);
+});
+
 it.each([
   ["sync_pending", "等待合同同步"],
   ["not_found", "尚未找到合同"],

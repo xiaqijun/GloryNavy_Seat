@@ -13,7 +13,7 @@ import (
 // A missing/unreadable snapshot is not proof that delivery has not begun.
 func withdrawable(d store.Delivery) bool {
 	var evidence []json.RawMessage
-	return !d.Started && d.Status == "waiting_contract" && json.Unmarshal(d.Evidence, &evidence) == nil && len(evidence) == 0
+	return !d.Started && d.Status == "waiting_contract" && json.Unmarshal(d.Evidence, &evidence) == nil && evidence != nil && len(evidence) == 0
 }
 
 // Standalone exchange installations have no merged contracts. The SeAT host
@@ -81,13 +81,21 @@ func (s *Service) startDeliveryTx(ctx context.Context, tx pgx.Tx, actor, account
 	if err = s.shopAdmin(ctx, actor); err != nil {
 		return err
 	}
-	// Only batch preparation supplies the owning account. Preserve individual
-	// handoff semantics, including reopening an already started order.
-	if account != "" {
-		if err := guardSettlementDelivery(ctx, tx, id); err != nil {
+	// Only batch preparation supplies the owning account. A start marker
+	// alone allows reopening, but existing or uncertain evidence blocks it.
+	if account == "" {
+		if err := s.guardIndividualOrder(ctx, tx, id, ErrConflict); err != nil {
 			return err
 		}
-	} else if err := s.guardIndividualOrder(ctx, tx, id, ErrConflict); err != nil {
+		clear, err := s.handoffContractsClear(ctx, tx, row)
+		if err != nil {
+			return err
+		}
+		if !clear {
+			return ErrConflict
+		}
+	}
+	if err := guardSettlementDelivery(ctx, tx, id); err != nil {
 		return err
 	}
 	return store.StartDelivery(ctx, tx, id, actor)

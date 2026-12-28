@@ -141,7 +141,7 @@ func (s *Service) checkLossPayment(ctx context.Context, previous Case, pd Detail
 		issuer := owners[c.IssuerID]
 		if issuer == "" || issuer == v.AccountID {
 			status = "issuer_unverified"
-		} else if err = s.allowed(ctx, issuer, v.CorporationID, true); err != nil {
+		} else if err = s.allowedPaymentIssuer(ctx, issuer, v); err != nil {
 			if !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
@@ -207,6 +207,13 @@ func (s *Service) checkLossPayment(ctx context.Context, previous Case, pd Detail
 		}
 	}
 	return tx.Commit(ctx)
+}
+
+func (s *Service) allowedPaymentIssuer(ctx context.Context, issuer string, v Case) error {
+	if cashLoss(v.Kind) {
+		return s.allowedLoss(ctx, issuer, v.CorporationID, true)
+	}
+	return s.allowed(ctx, issuer, v.CorporationID, true)
 }
 
 func equalDetail(a, b json.RawMessage) bool {

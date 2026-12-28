@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 	"glorynavy.local/seat/internal/contractamount"
 	"glorynavy.local/seat/internal/modules/exchange/internal/store"
 )
@@ -21,6 +22,24 @@ type Handoff struct {
 	State         string `json:"state"`
 }
 
+// The recipient's local ESI cache can be newer than the last delivery check.
+// Recheck it under the order lock at start. Never fetch from the network.
+func (s *Service) handoffContractsClear(ctx context.Context, tx pgx.Tx, row store.ExchangeRedemption) (bool, error) {
+	if s.Contracts == nil {
+		return false, ErrUnavailable
+	}
+	contracts, err := s.Contracts(ctx, tx, row.AccountID.String(), row.RecipientID, row.SettlementReference, row.CreatedAt.Time)
+	if err != nil || len(contracts) >= 11 {
+		return false, err
+	}
+	for _, c := range contracts {
+		if !deadContract(c) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
 // Return the saved recipient and settlement reference without resolving items.
 // This endpoint never creates a game contract or changes delivery state.
 func (s *Service) Handoff(ctx context.Context, actor string, id int64) (Handoff, error) {
@@ -32,7 +51,7 @@ func (s *Service) Handoff(ctx context.Context, actor string, id int64) (Handoff,
 	if e != nil {
 		return out, e
 	}
-	delivery, e := store.ReadDelivery(ctx, s.Pool, id)
+	delivery, e := store.HandoffSnapshot(ctx, s.Pool, id, r.Version)
 	if e != nil {
 		return out, e
 	}
@@ -40,7 +59,12 @@ func (s *Service) Handoff(ctx context.Context, actor string, id int64) (Handoff,
 		return out, e
 	}
 	out.Started = delivery.Started
-	out.CanStart = r.State == "pending" && r.AccountID.String() != actor
+	if r.State == "pending" && r.AccountID.String() != actor && !settlementDeliveryConflict(delivery) {
+		out.CanStart, e = s.handoffContractsClear(ctx, nil, r)
+		if e != nil {
+			return Handoff{}, e
+		}
+	}
 	out.Reference = r.SettlementReference
 	out.RecipientID = r.RecipientID
 	out.RecipientName = r.RecipientName

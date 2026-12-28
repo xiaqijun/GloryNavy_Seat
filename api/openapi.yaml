@@ -3226,7 +3226,7 @@ paths:
     {
       "get": {
         "operationId": "exchangeRewardHandoff",
-        "summary": "Administrator handoff details for standalone orders only. No game writes or order mutation.",
+        "summary": "Check standalone handoff eligibility against saved evidence and the local contract cache without mutating the order.",
         "security": [
           {
             "SessionCookie": []
@@ -3293,7 +3293,7 @@ paths:
                         },
                         "can_start": {
                           "type": "boolean",
-                          "description": "Current different administrator may start this pending order."
+                          "description": "A different administrator may start or resume a standalone pending handoff only when both saved evidence and the current cache are clear. Require this flag before offering copy actions."
                         }
                       }
                     },
@@ -3324,7 +3324,7 @@ paths:
       },
       "post": {
         "operationId": "exchangeStartDelivery",
-        "summary": "Start standalone dispatch before creating a game contract. Requires a different administrator and rejects orders held by a merged batch. Atomic with withdrawal. Retries retain the first operator and time.",
+        "summary": "Start standalone dispatch as a different administrator. Recheck batch membership, delivery evidence and local contract matches under the order lock. Atomic with withdrawal. Retries retain the first operator and time.",
         "security": [
           {
             "SessionCookie": []
@@ -3419,7 +3419,7 @@ paths:
                         },
                         "can_start": {
                           "type": "boolean",
-                          "description": "Current different administrator may start this pending order."
+                          "description": "A different administrator may start or resume a standalone pending handoff only when both saved evidence and the current cache are clear. Require this flag before offering copy actions."
                         }
                       }
                     },
@@ -3444,7 +3444,7 @@ paths:
             "description": "Order data unavailable"
           },
           "409": {
-            "description": "Changed version or order is no longer pending."
+            "description": "Version conflict, order no longer pending, merged batch, conflicting or uncertain contract evidence."
           }
         }
       }

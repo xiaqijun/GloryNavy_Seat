@@ -12,6 +12,7 @@ import {
   applicant,
   system,
   phase,
+  ticketPhase,
   money,
   type Kind,
   type Ticket,
@@ -205,6 +206,7 @@ export function delivery(status?: string): State {
       "issuer_unverified",
       "contract_claimed",
       "contract_unavailable",
+      "evidence_unavailable",
       "snapshot_required",
       "coins_review_required",
     ].includes(status ?? "")
@@ -519,6 +521,42 @@ export function memberOrdersFirstPage(user: string) {
   };
 }
 
+function memberBenefits(user: string, recent: boolean) {
+  return {
+    queryKey: ["requests", user, recent ? "recent" : "all", "welfare"] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      pages(
+        (before) =>
+          getData(
+            "/api/v1/welfare/requests" +
+              (recent ? "?summary=1" : before ? "?before=" + before : ""),
+            validBenefits(user),
+            signal,
+          ),
+        (p) => (recent ? "" : p.next_cursor),
+        signal,
+      ),
+  };
+}
+
+// The requests panel already polls the member summary. A reviewer without that
+// panel needs it only when a visible order might belong to a merged contract.
+export function recentOrderBenefits(user: string, scope: "off" | "shared" | "own", orders: Order[]) {
+  return {
+    ...memberBenefits(user, true),
+    enabled: scope === "own" && orders.some((r) =>
+      r.state === "pending" && !r.can_withdraw && (!r.delivery?.status || r.delivery.status === "waiting_contract")
+    ),
+    retry: false,
+    refetchInterval: 60000,
+  };
+}
+
+export function recentOrderPhase(item: Order, summary?: Benefits[]) {
+  const batch = summary?.[0]?.batches.find((b) => b.source === "exchange" && b.id === item.id);
+  return ticketPhase(order(item, batch));
+}
+
 export function useRequestData(
   user: string,
   nav: MemberNavigation,
@@ -541,20 +579,8 @@ export function useRequestData(
   const ids = [...corpMap.keys()].sort().slice(0, 20);
   const welfare = useQuery({
     ...options,
+    ...memberBenefits(user, recent),
     enabled: enabled("/welfare"),
-    queryKey: [...owner, "welfare"],
-    queryFn: ({ signal }) =>
-      pages(
-        (before) =>
-          getData(
-            "/api/v1/welfare/requests" +
-              (recent ? "?summary=1" : before ? "?before=" + before : ""),
-            validBenefits(user),
-            signal,
-          ),
-        (p) => (recent ? "" : p.next_cursor),
-        signal,
-      ),
   });
   const firstPage = memberOrdersFirstPage(user);
   const exchange = useQuery({

@@ -115,6 +115,12 @@ export function ContractInfo({
     },
   });
   const data = q.data;
+  // Delivery checks can change without advancing the order version.
+  const blocked =
+    order.state !== "pending" ||
+    (order.delivery && order.delivery.status !== "waiting_contract") ||
+    data?.can_start !== true ||
+    data.started === undefined;
   const content = (
     <>
       {q.isError ? (
@@ -124,13 +130,13 @@ export function ContractInfo({
         </div>
       ) : !data ? (
         <p role="status">{msg("正在读取")}</p>
+      ) : data.state === "pending" && blocked ? (
+        <p role="status">{msg("合同信息已变化，请重新核对")}</p>
       ) : data.state === "pending" && data.started === false ? (
         <div className="exchange-contract-info">
-          {data.can_start && (
-            <Button disabled={start.isPending} onClick={() => start.mutate()}>
-              {msg(start.isPending ? "正在提交" : "开始发放")}
-            </Button>
-          )}
+          <Button disabled={start.isPending || q.isFetching} onClick={() => start.mutate()}>
+            {msg(start.isPending ? "正在提交" : "开始发放")}
+          </Button>
           {start.isError && <p role="alert">{start.error.message}</p>}
         </div>
       ) : (
@@ -147,6 +153,7 @@ export function ContractInfo({
             </label>
             {data.state === "pending" && (
               <CopyButton
+                disabled={q.isFetching}
                 value={data.recipient_name}
                 label={msg("复制接收角色")}
               />
@@ -159,7 +166,7 @@ export function ContractInfo({
                 <FormInput readOnly value={data.amount} />
               </label>
               {data.state === "pending" && (
-                <CopyButton value={data.amount} label={msg("复制支付金额")} />
+                <CopyButton disabled={q.isFetching} value={data.amount} label={msg("复制支付金额")} />
               )}
             </div>
           )}
@@ -170,6 +177,7 @@ export function ContractInfo({
             </label>
             {data.state === "pending" && (
               <CopyButton
+                disabled={q.isFetching}
                 value={data.reference}
                 label={msg("复制合同结算 ID")}
               />
