@@ -43,6 +43,9 @@ func DeliveryContracts(ctx context.Context, db DBTX, kind string, owner, recipie
 	return out, rows.Err()
 }
 
+// One extra row lets the caller detect an incomplete candidate set.
+const LoanCashCandidateLimit = 100
+
 // LoanCashContracts returns recent finished item-exchange snapshots for an
 // already authorised contract owner. The loan module applies the exact cash
 // direction, amount and custody-party checks after this bounded lookup.
@@ -55,7 +58,12 @@ func LoanCashContracts(ctx context.Context, db DBTX, kind string, owner int64, s
  FROM eve_contracts c
  WHERE c.owner_kind=$1 AND c.owner_id=$2 AND c.in_scope AND c.contract_type='item_exchange' AND c.status='finished' AND c.checked_at >= $3
  AND NOT EXISTS (SELECT 1 FROM eve_delivery_claims d WHERE d.contract_id=c.contract_id)
- ORDER BY c.contract_id DESC LIMIT 100`, kind, owner, since)
+ -- Keep explicitly labelled deposits even with invalid contents. The loan
+ -- verifier must reject those rather than falling back to a blank memo.
+ AND (c.payload->>'title' LIKE '%GNV-LOAN-DEPOSIT-%' OR NOT EXISTS (
+     SELECT 1 FROM eve_contract_items i WHERE i.owner_kind=c.owner_kind
+     AND i.owner_id=c.owner_id AND i.contract_id=c.contract_id))
+ ORDER BY c.contract_id DESC LIMIT $4`, kind, owner, since, LoanCashCandidateLimit+1)
 	if err != nil {
 		return nil, err
 	}

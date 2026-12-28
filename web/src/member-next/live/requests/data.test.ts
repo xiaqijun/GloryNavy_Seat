@@ -161,6 +161,63 @@ it.each([
   expect(validBenefits(user)({ ...page, batches: [{ ...batches[0], contract_check: "paid" }] })).toBe(false);
 });
 
+it.each([
+  ["contract_failed", "交付待核对"],
+  ["contract_cancelled", "合同已取消"],
+  ["contract_deleted", "合同已删除"],
+  ["contract_rejected", "合同已拒绝"],
+  ["contract_mismatch", "合同内容不匹配"],
+  ["multiple_contracts", "合同重复"],
+  ["", "交付待核对"],
+  ["unrecognized", "交付待核对"],
+] as const)("keeps merged %s consistent in both member sources and recent orders", (status, label) => {
+  const batches = (["welfare", "exchange"] as const).map((source) => ({
+    source, id: order.id, reference: "BATCH", status, contract_recipient_id: "203",
+  }));
+  const page = { ...snapshot, batches };
+  expect(validBenefits(user)(page)).toBe(true);
+  const rows = project([page], [order], []);
+  expect(rows.map((r) => ticketPhase(r)[0])).toEqual([label, label]);
+  expect(rows.map((r) => r.contractRecipientId)).toEqual(["203", "203"]);
+  expect(recentOrderPhase(order, [page])).toEqual([label, "rose"]);
+  expect(tasks(rows)).toHaveLength(0);
+  const ended = project(
+    [{ ...page, items: [{ ...benefit, state: "reversed" }] }],
+    [{ ...order, state: "fulfilled" }],
+    [],
+  );
+  expect(ended.map((r) => ticketPhase(r)[0])).toEqual(["已冲正", "已完成"]);
+  expect(tasks(ended)).toHaveLength(0);
+});
+
+it("rejects malformed contract recipient IDs while allowing legacy summaries", () => {
+  const batch = { source: "welfare", id: benefit.id, reference: "BATCH", status: "awaiting_acceptance" };
+  expect(validBenefits(user)({ ...snapshot, batches: [batch] })).toBe(true);
+  for (const contract_recipient_id of ["0", "-1", "", "name", 203, null]) {
+    expect(validBenefits(user)({ ...snapshot, batches: [{ ...batch, contract_recipient_id }] })).toBe(false);
+  }
+});
+
+it("keeps a new merged payout separate from a legacy batch with unresolved progress", () => {
+  const batch = { source: "exchange" as const, id: order.id, reference: "BATCH", status: "waiting_contract" };
+  expect(recentOrderPhase(order, [{ ...snapshot, batches: [batch] }])).toEqual(["待发放", "iris"]);
+  expect(recentOrderPhase(order, [{ ...snapshot, batches: [{ ...batch, status: "" }] }]))
+    .toEqual(["交付待核对", "rose"]);
+});
+
+it.each([
+  ["approved", "pledge"],
+  ["active", "active"],
+  ["settled", "settled"],
+  ["cancelled", "withdrawn"],
+  ["rejected", "rejected"],
+] as const)("only prompts for an existing collateral handoff in eligible loan states (%s)", (state, expected) => {
+  const cases = [{ ...loan, state, collateral_pending: true }];
+  const [row] = project([], [], [{ ...loans, cases }]);
+  expect(row.state).toBe(expected);
+  expect(tasks([row])).toHaveLength(state === "approved" ? 1 : 0);
+});
+
 describe("personal request projection", () => {
   it("displays ordered packs separately from their total item count", () => {
     const rows = project(

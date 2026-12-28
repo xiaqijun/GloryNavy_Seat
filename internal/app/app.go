@@ -867,37 +867,7 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 	}
 	if eveHandler.Contracts != nil {
 		wireLoanOfficers(loanService, identityService, accessService, reader)
-		loanService.Contracts = loan.ContractAdapter{
-			ReadFunc: func(ctx context.Context, actor, kind string, owner, id int64) (loan.Contract, error) {
-				c, err := eveHandler.Contracts.ReadContract(ctx, actor, kind, owner, id)
-				if err != nil {
-					return loan.Contract{}, err
-				}
-				items, _ := json.Marshal(c.Items)
-				return loan.Contract{ID: c.ID, OwnerKind: c.OwnerKind, OwnerID: c.OwnerID, Type: c.Type, Status: c.Status, Price: c.Price, Reward: c.Reward, IssuerID: c.IssuerID, AssigneeID: c.AssigneeID, AcceptorID: c.AcceptorID, ForCorporation: c.ForCorporation, IssuerCorporationID: c.IssuerCorporationID, Items: items, ItemsReady: c.ItemsReady, Completed: c.Completed}, nil
-			},
-			FindCashFunc: func(ctx context.Context, actor string, since time.Time) ([]loan.Contract, error) {
-				rows, err := eveHandler.Contracts.LoanCashContracts(ctx, actor, since)
-				if err != nil {
-					return nil, err
-				}
-				out := make([]loan.Contract, 0, len(rows))
-				for _, c := range rows {
-					items, _ := json.Marshal(c.Items)
-					out = append(out, loan.Contract{ID: c.ID, OwnerKind: c.OwnerKind, OwnerID: c.OwnerID, Type: c.Type, Status: c.Status, Price: c.Price, Reward: c.Reward, IssuerID: c.IssuerID, AssigneeID: c.AssigneeID, AcceptorID: c.AcceptorID, ForCorporation: c.ForCorporation, IssuerCorporationID: c.IssuerCorporationID, Items: items, ItemsReady: c.ItemsReady, Completed: c.Completed})
-				}
-				return out, nil
-			},
-			ClaimFunc: eve.ClaimDeliveryTx,
-		}
-		loanService.ReadContractTx = func(ctx context.Context, tx pgx.Tx, actor, kind string, owner, id int64) (loan.Contract, error) {
-			c, err := eveHandler.Contracts.DeliveryContractTx(ctx, tx, actor, kind, owner, id)
-			if err != nil {
-				return loan.Contract{}, err
-			}
-			items, _ := json.Marshal(c.Items)
-			return loan.Contract{ID: c.ID, OwnerKind: c.OwnerKind, OwnerID: c.OwnerID, Type: c.Type, Status: c.Status, Price: c.Price, Reward: c.Reward, IssuerID: c.IssuerID, AssigneeID: c.AssigneeID, AcceptorID: c.AcceptorID, ForCorporation: c.ForCorporation, IssuerCorporationID: c.IssuerCorporationID, Items: items, ItemsReady: c.ItemsReady, Completed: c.Completed}, nil
-		}
+		wireLoanContracts(loanService, eveHandler.Contracts)
 	}
 	loanService.AssetChoices = func(ctx context.Context, actor string, character int64) (loan.AssetCatalog, error) {
 		return loanAssetChoices(ctx, actor, character, identityService, reader, staticData)

@@ -11,6 +11,7 @@ import (
 )
 
 type reminderDetail struct {
+	Receipt                             *remindermessage.DeliveryReceipt
 	Ref, State, Name, Recipient, Reason string
 	Amount                              int64
 	Units                               int32
@@ -19,20 +20,29 @@ type reminderDetail struct {
 
 // ReminderDetails accepts only references authorized by this module's service.
 // The host rechecks live source eligibility after reading these projections.
-func ReminderDetails(ctx context.Context, db *pgxpool.Pool, kind string, keys []string) ([]remindermessage.Item, error) {
+func ReminderDetails(ctx context.Context, db *pgxpool.Pool, account, kind string, keys []string) ([]remindermessage.Item, error) {
 	if len(keys) == 0 {
 		return []remindermessage.Item{}, nil
 	}
 	var query string
 	switch kind {
 	case "exchange_result":
-		query = `SELECT id::text||':'||state key,jsonb_build_object('ref',settlement_reference,'state',state,'name',reward_name,'units',units,'recipient',recipient_name,'amount',coins_minor,'reason',note,'time',decided_at) data FROM exchange_redemptions`
+		query = `SELECT r.id::text||':'||r.state key,jsonb_build_object(
+ 'ref',r.settlement_reference,'state',r.state,'name',r.reward_name,'units',r.units,'recipient',r.recipient_name,
+ 'receipt',CASE WHEN r.state='fulfilled' THEN
+   CASE WHEN d.status='fulfilled' AND jsonb_array_length(CASE WHEN jsonb_typeof(d.evidence)='array' THEN d.evidence ELSE '[]'::jsonb END)=1
+   THEN jsonb_build_object('id',d.evidence#>>'{0,id}', 'assignee',d.evidence#>>'{0,assignee_id}',
+                           'acceptor',d.evidence#>>'{0,acceptor_id}', 'status',d.evidence#>>'{0,status}')
+   ELSE '{}'::jsonb END END,
+ 'amount',r.coins_minor,'reason',r.note,'time',r.decided_at) data
+ FROM exchange_redemptions r LEFT JOIN exchange_deliveries d ON d.order_id=r.id
+ WHERE r.account_id=$2::uuid`
 	case "coin_change":
-		query = `SELECT id::text key,jsonb_build_object('ref',reference,'state',kind,'amount',delta,'reason',reason,'time',created_at) data FROM exchange_coin_ledger`
+		query = `SELECT id::text key,jsonb_build_object('ref',reference,'state',kind,'amount',delta,'reason',reason,'time',created_at) data FROM exchange_coin_ledger WHERE account_id=$2::uuid`
 	default:
 		return nil, errors.New("unsupported reminder detail")
 	}
-	rows, err := db.Query(ctx, "SELECT key, data FROM ("+query+") x WHERE key=ANY($1::text[]) ORDER BY key", keys)
+	rows, err := db.Query(ctx, "SELECT key, data FROM ("+query+") x WHERE key=ANY($1::text[]) ORDER BY key", keys, account)
 	if err != nil {
 		return nil, err
 	}
@@ -68,6 +78,6 @@ func reminderDetailMessage(kind, key string, r reminderDetail) remindermessage.I
 		amountLabel = "退回果壳币"
 		action = "订单已取消，请查看退款流水。"
 	}
-	return remindermessage.Item{Key: key, Title: "兑换" + state, Fields: []remindermessage.Field{remindermessage.Text("单号", r.Ref), remindermessage.Text("奖励", r.Name), remindermessage.Text("领取角色", r.Recipient), remindermessage.Text(amountLabel, remindermessage.Money(r.Amount, "果壳币")), remindermessage.Text("处理意见", r.Reason), remindermessage.Text("处理时间", remindermessage.Date(r.Time))}, Action: action}
+	return remindermessage.Item{Key: key, Title: "兑换" + state, Fields: []remindermessage.Field{remindermessage.Text("单号", r.Ref), remindermessage.Text("奖励", r.Name), r.Receipt.Recipient(r.Recipient), remindermessage.Text(amountLabel, remindermessage.Money(r.Amount, "果壳币")), remindermessage.Text("处理意见", r.Reason), remindermessage.Text("处理时间", remindermessage.Date(r.Time))}, Action: action}
 
 }

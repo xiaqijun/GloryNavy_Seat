@@ -19,7 +19,7 @@ type Props = {
   history: boolean;
   user: string;
   csrf: string;
-  main: string;
+  recipient?: string;
   lenderCorporations: { id: string; name: string }[];
   onSuccess: () => void;
   close: () => void;
@@ -86,7 +86,7 @@ function cancellation(r: Ticket) {
   )
     return "cancel";
 }
-function facts(r: Ticket, main: string) {
+function facts(r: Ticket, recipient?: string) {
   const list: [string, string][] = [];
   function field(name: string, value?: string) {
     if (value) list.push([name, value]);
@@ -98,12 +98,12 @@ function facts(r: Ticket, main: string) {
   field(
     r.source === "guarantee"
       ? msg("担保角色")
-      : r.source === "loan" || r.source === "contribution"
+      : r.batch || r.source === "loan" || r.source === "contribution"
         ? msg("相关角色")
         : msg("接收角色"),
     r.pilot,
   );
-  if (r.batch && main !== r.pilot) field(msg("领取主角色"), main);
+  if (r.batch) field(msg("合同接收角色"), recipient || "—");
   if (r.source === "welfare") {
     const d = r.data.detail;
     field(msg("舰船"), d.loss_evidence?.ship_name);
@@ -211,7 +211,7 @@ function LoanPanel({
 }
 
 export function Detail(props: Props) {
-  const { row: r, rows, history, close, user, csrf, onSuccess, main } = props;
+  const { row: r, rows, history, close, user, csrf, onSuccess, recipient } = props;
   const [tab, change] = useState(history ? "record" : "detail");
   const [mode, setMode] = useState<"withdraw" | "cancel">();
   const [text, edit] = useState("");
@@ -242,7 +242,7 @@ export function Detail(props: Props) {
     r.batch ||
     r.reference ||
     (r.source === "contribution" ? "DEP-" + r.id : "");
-  const fields = facts(r, main);
+  const fields = facts(r, recipient);
   const allowed = cancellation(r);
   const canRespond = r.source === "welfare" && r.state === "info";
   const decision =

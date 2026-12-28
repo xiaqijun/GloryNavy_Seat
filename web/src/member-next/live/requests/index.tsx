@@ -158,10 +158,10 @@ function Tag({ r }: { r: Ticket }) {
 }
 function Center({ session, nav, access }: Member) {
   const user = session.user_id;
-  const main = (session.main_character ?? session.character).name;
   const client = useQueryClient();
   const {
     rows: accessible,
+    lockedRecipient,
     busy,
     refreshing,
     failures,
@@ -169,6 +169,12 @@ function Center({ session, nav, access }: Member) {
     lenderCorporations,
     loanReady,
   } = useRequestData(user, nav, access);
+  const recipient = (r: Ticket) =>
+    r.state === "payout" && r.batchStatus === "waiting_contract" && !r.contractRecipientId
+      ? session.main_character?.name
+      : lockedRecipient(r);
+  const character = (r: Ticket) =>
+    r.batch && r.state === "claim" ? recipient(r) || "—" : r.author || r.pilot;
   const allowed = allKinds.filter((k) => nav.byPath.has(pathFor(k)));
   const partial = failures.length > 0;
   const retryCount = usePendingActivityCount(user);
@@ -216,7 +222,7 @@ function Center({ session, nav, access }: Member) {
         caption(r).label,
         r.author,
         r.pilot,
-        r.batch && main,
+        recipient(r),
         r.item,
         r.batch,
         r.reference,
@@ -326,7 +332,7 @@ function Center({ session, nav, access }: Member) {
             label: log ? msg("操作人") : msg("相关角色"),
             width: "14%",
             cell: ({ r, event }: Line) =>
-              log ? event.by : todo && r.batch ? main : r.author || r.pilot,
+              log ? event.by : character(r),
           },
         ]
       : []),
@@ -560,7 +566,7 @@ function Center({ session, nav, access }: Member) {
               <Tag r={r} />
               <span>{log ? event.title : summary(r)}</span>
               <small>
-                {log ? event.by : todo && r.batch ? main : r.author || r.pilot}{" "}
+                {log ? event.by : character(r)}{" "}
                 · {stamp(at)}
               </small>
               <ChevronRight size={17} />
@@ -619,7 +625,7 @@ function Center({ session, nav, access }: Member) {
           csrf={session.csrf_token}
           onSuccess={done}
           lenderCorporations={lenderCorporations}
-          main={main}
+          recipient={recipient(current)}
         />
       )}
     </div>

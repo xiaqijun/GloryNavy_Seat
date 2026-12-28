@@ -114,11 +114,23 @@ export type Ticket = Original & {
   created: number;
   updated: number;
   batch?: string;
+  batchStatus?: string;
+  contractRecipientId?: string;
   contractCheck?: ContractCheck;
   author?: string;
   hint?: string;
 };
 export function ticketPhase(r: Ticket): readonly [string, Tone] {
+  if (r.state === "blocked" && r.batch && r.batchStatus !== undefined) {
+    const labels = new Map([
+      ["contract_deleted", msg("合同已删除")],
+      ["contract_cancelled", msg("合同已取消")],
+      ["contract_rejected", msg("合同已拒绝")],
+      ["multiple_contracts", msg("合同重复")],
+      ["contract_mismatch", msg("合同内容不匹配")],
+    ]);
+    return [labels.get(r.batchStatus) ?? msg("交付待核对"), phase.blocked[1]];
+  }
   if (r.state === "blocked" && !r.batch && r.source === "welfare") {
     const label = inactiveContractLabel(r.data.detail);
     if (label) return [label, phase.blocked[1]];

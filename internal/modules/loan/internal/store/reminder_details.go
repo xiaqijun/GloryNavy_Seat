@@ -28,13 +28,13 @@ func ReminderDetails(ctx context.Context, db *pgxpool.Pool, kind string, keys []
 	case "loan_result":
 		query = `SELECT c.id::text||':'||c.state key,jsonb_build_object('ref',c.public_id,'state',c.state,'name',p.name,'amount',c.principal_minor,'total',c.total_due_minor,'reason',c.review_note,'time',c.updated_at,'due',c.first_due_at) data FROM loan_cases c JOIN loan_pools p ON p.id=c.pool_id`
 	case "guarantee_pending":
-		query = `SELECT g.id::text||':'||g.state key,jsonb_build_object('ref',c.public_id,'state',g.state,'account',c.borrower_account_id,'amount',g.amount_minor,'reason',g.note,'time',g.created_at) data FROM loan_guarantees g JOIN loan_cases c ON c.id=g.case_id`
+		query = `SELECT g.id::text||':'||g.state key,jsonb_build_object('ref',c.public_id,'state',g.state,'account',c.borrower_account_id,'amount',g.amount_minor,'reason',g.note,'time',g.created_at) data FROM loan_guarantees g JOIN loan_cases c ON c.id=g.case_id WHERE ` + guaranteeReminderEligible
 	case "loan_due":
 		query = `SELECT i.id::text||':'||i.due_at::text key,jsonb_build_object('ref',c.public_id,'name',p.name,'sequence',i.sequence,'amount',i.principal_minor-i.paid_principal_minor+i.interest_minor-i.paid_interest_minor,'principal',i.principal_minor-i.paid_principal_minor,'interest',i.interest_minor-i.paid_interest_minor,'due',i.due_at) data FROM loan_installments i JOIN loan_cases c ON c.id=i.case_id JOIN loan_pools p ON p.id=c.pool_id`
 	case "loan_overdue":
 		query = `SELECT i.id::text||':'||i.due_at::text key,jsonb_build_object('ref',c.public_id,'name',p.name,'sequence',i.sequence,'amount',i.principal_minor-i.paid_principal_minor+i.interest_minor-i.paid_interest_minor,'principal',i.principal_minor-i.paid_principal_minor,'interest',i.interest_minor-i.paid_interest_minor,'due',i.due_at) data FROM loan_installments i JOIN loan_cases c ON c.id=i.case_id JOIN loan_pools p ON p.id=c.pool_id`
 	case "collateral_pending":
-		query = `SELECT r.id::text key,jsonb_build_object('ref',c.public_id,'delivery',r.public_id,'source',r.source_character_id,'recipient',r.recipient_character_id,'count',jsonb_array_length(r.items),'time',r.created_at) data FROM loan_collateral_requests r JOIN loan_cases c ON c.id=r.case_id`
+		query = `SELECT r.id::text key,jsonb_build_object('ref',c.public_id,'delivery',r.public_id,'source',r.source_character_id,'recipient',r.recipient_character_id,'count',jsonb_array_length(r.items),'time',r.created_at) data FROM loan_collateral_requests r JOIN loan_cases c ON c.id=r.case_id WHERE ` + collateralReminderEligible
 	case "contribution_result":
 		query = `SELECT c.id::text key,jsonb_build_object('ref',c.id::text,'name',p.name,'source',c.source_character_id,'contract',c.contract_id,'amount',c.amount_minor,'time',c.funded_at) data FROM loan_contributions c JOIN loan_pools p ON p.id=c.pool_id`
 	case "loan_funding":

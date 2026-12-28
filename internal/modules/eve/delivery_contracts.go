@@ -194,33 +194,61 @@ func (h *ContractHTTP) DeliveryContracts(ctx context.Context, actor string, corp
 	return out, nil
 }
 
-// LoanCashContracts lists recent finished contract snapshots owned by the
-// current account. The loan module still performs its own exact cash-party
-// and amount validation before claiming any contract.
+// LoanCashContracts reads only the actor's accessible contract snapshots.
 func (h *ContractHTTP) LoanCashContracts(ctx context.Context, actor string, since time.Time) ([]DeliveryContract, error) {
+	return h.loanCashCandidates(ctx, h.pool, actor, since)
+}
+
+// LoanCashContractsTx re-reads the candidate set before claiming a deposit.
+func (h *ContractHTTP) LoanCashContractsTx(ctx context.Context, tx pgx.Tx, actor string, since time.Time) ([]DeliveryContract, error) {
+	if tx == nil {
+		return nil, pgx.ErrNoRows
+	}
+	return h.loanCashCandidates(ctx, tx, actor, since)
+}
+
+func (h *ContractHTTP) loanCashCandidates(ctx context.Context, db store.DBTX, actor string, since time.Time) ([]DeliveryContract, error) {
 	owners, err := h.Owners(ctx, actor)
 	if err != nil {
 		return nil, err
 	}
 	unique := map[string]bool{}
-	out := []DeliveryContract{}
+	byID := map[int64]DeliveryContract{}
 	for _, owner := range owners {
 		key := owner.Kind + strconv.FormatInt(owner.ID, 10)
 		if unique[key] {
 			continue
 		}
 		unique[key] = true
-		rows, e := store.LoanCashContracts(ctx, h.pool, owner.Kind, owner.ID, since)
-		if e != nil {
-			return nil, e
+		rows, err := store.LoanCashContracts(ctx, db, owner.Kind, owner.ID, since)
+		if err != nil {
+			return nil, err
 		}
 		for _, raw := range rows {
-			contract, e := decodeDelivery(raw)
-			if e != nil {
-				return nil, e
+			c, err := decodeDelivery(raw)
+			if err != nil {
+				return nil, err
 			}
-			out = append(out, contract)
+			// Owner snapshots may disagree while ESI is synchronizing.
+			// Never turn conflicting terms or a truncated list into a unique match.
+			if prev, ok := byID[c.ID]; ok {
+				if prev.Title != c.Title || prev.ContentToken != c.ContentToken ||
+					prev.AcceptorID != c.AcceptorID || prev.Completed != c.Completed || prev.ItemsReady != c.ItemsReady {
+					return nil, errors.New("conflicting loan cash contract snapshots")
+				}
+				if !c.CheckedAt.After(prev.CheckedAt) {
+					continue
+				}
+			}
+			byID[c.ID] = c
+			if len(byID) > store.LoanCashCandidateLimit {
+				return nil, errors.New("incomplete loan cash candidate set")
+			}
 		}
+	}
+	out := make([]DeliveryContract, 0, len(byID))
+	for _, c := range byID {
+		out = append(out, c)
 	}
 	slices.SortFunc(out, func(a, b DeliveryContract) int {
 		if a.ID > b.ID {
@@ -231,9 +259,6 @@ func (h *ContractHTTP) LoanCashContracts(ctx context.Context, actor string, sinc
 		}
 		return 0
 	})
-	if len(out) > 100 {
-		out = out[:100]
-	}
 	return out, nil
 }
 

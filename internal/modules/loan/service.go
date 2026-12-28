@@ -41,6 +41,7 @@ type Character struct {
 
 type Contract struct {
 	ID                  int64
+	Title               string `json:"Title,omitempty"`
 	OwnerKind           string
 	OwnerID             int64
 	Type                string
@@ -100,6 +101,7 @@ type Service struct {
 	Contracts             ContractReader
 	LockAccounts          func(context.Context, pgx.Tx, []string) error
 	ReadContractTx        func(context.Context, pgx.Tx, string, string, int64, int64) (Contract, error)
+	FindCashTx            func(context.Context, pgx.Tx, string, time.Time) ([]Contract, error)
 	AccountForCharacter   func(context.Context, int64) (string, error)
 	CreditEvidence        func(context.Context, string) (CreditEvidence, error)
 	IncomeEvidence        func(context.Context, string, time.Time) (IncomeEvidence, error)

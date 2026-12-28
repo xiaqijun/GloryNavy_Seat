@@ -121,10 +121,13 @@ func TestContributionOfficerRevocationRollbackAndAlt(t *testing.T) {
 		return []Contract{candidate}, nil
 	}
 	s.Contracts = adapter
+	s.FindCashTx = func(context.Context, pgx.Tx, string, time.Time) ([]Contract, error) {
+		return []Contract{candidate}, nil
+	}
 	if _, err = s.AutoVerifyContribution(ctx, lender, c.ID, c.Version); !errors.Is(err, ErrContract) {
 		t.Fatal("auto-approved a payment from before the contribution", err)
 	}
-	candidate.Completed = c.CreatedAt.Add(time.Minute).UTC().Format(time.RFC3339Nano)
+	candidate.Completed = c.CreatedAt.UTC().Format(time.RFC3339Nano)
 	if _, err = s.AutoVerifyContribution(ctx, lender, c.ID, c.Version); !errors.Is(err, ErrContract) {
 		t.Fatal("failed to recheck payment time in the transaction", err)
 	}

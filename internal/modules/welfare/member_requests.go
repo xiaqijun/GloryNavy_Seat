@@ -1,8 +1,10 @@
 package welfare
 
 import (
+	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
@@ -89,5 +91,43 @@ func (h Handler) requests(w http.ResponseWriter, r *http.Request) {
 		respond(w, r, nil, err)
 		return
 	}
+	h.Service.resolveMemberBatchRecipients(ctx, actor, batches)
 	respond(w, r, map[string]any{"items": h.Service.presentCases(ctx, cases), "history": history, "batches": batches, "next_cursor": next}, nil)
+}
+
+// Read live ownership once, after releasing the case snapshot. A missing
+// binding must not expose a former character or substitute today's main.
+func (s *Service) resolveMemberBatchRecipients(ctx context.Context, actor string, links []store.MemberBatch) {
+	if s.PaymentBindings == nil || len(links) == 0 {
+		return
+	}
+	pinned := make(map[*store.SettlementBatch]int64)
+	var ids []int64
+	for _, link := range links {
+		b := link.RecipientEvidence
+		if b == nil || b.AccountID != actor {
+			continue
+		}
+		if _, seen := pinned[b]; seen {
+			continue
+		}
+		id := frozenSettlementRecipient(*b)
+		pinned[b] = id
+		if id > 0 {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	slices.Sort(ids)
+	owners, err := s.PaymentBindings(ctx, nil, slices.Compact(ids))
+	if err != nil {
+		return
+	}
+	for i := range links {
+		if id := pinned[links[i].RecipientEvidence]; id > 0 && owners[id] == actor {
+			links[i].ContractRecipientID = id
+		}
+	}
 }

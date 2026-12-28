@@ -12,6 +12,7 @@ import (
 )
 
 type reminderDetail struct {
+	Receipt                                   *remindermessage.DeliveryReceipt
 	Ref, Kind, State, Name, Recipient, Reason string
 	Amount, Coins, Cash                       int64
 	Time                                      time.Time
@@ -27,18 +28,23 @@ type reminderReward struct {
 
 // ReminderDetails accepts only references authorized by this module's service.
 // The host rechecks live source eligibility after reading these projections.
-func ReminderDetails(ctx context.Context, db *pgxpool.Pool, kind string, keys []string) ([]remindermessage.Item, error) {
+func ReminderDetails(ctx context.Context, db *pgxpool.Pool, account, kind string, keys []string) ([]remindermessage.Item, error) {
 	if len(keys) == 0 {
 		return []remindermessage.Item{}, nil
 	}
 	var query string
 	switch kind {
 	case "welfare_result":
-		query = `SELECT c.id::text||':'||c.state key,jsonb_build_object('ref',c.settlement_reference,'kind',c.kind,'state',c.state,'name',coalesce(nullif(c.detail#>>'{rule,project_name}',''),c.detail#>>'{loss_evidence,ship_name}'),'recipient',c.detail->>'character_name','amount',c.award_minor,'coins',c.detail#>'{rewards,coins_minor}','cash',c.detail#>'{rewards,isk_minor}','items',c.detail#>'{rewards,items}','fittings',c.detail#>'{rewards,fittings}','reason',(SELECT note FROM welfare_audit WHERE case_id=c.id AND action IN ('approve','reject','information','approve_cancel','reject_cancel','cancel','void') ORDER BY created_at DESC,id DESC LIMIT 1),'time',c.updated_at) data FROM welfare_cases c`
+		query = `SELECT c.id::text||':'||c.state key,jsonb_build_object('ref',c.settlement_reference,'kind',c.kind,'state',c.state,'name',coalesce(nullif(c.detail#>>'{rule,project_name}',''),c.detail#>>'{loss_evidence,ship_name}'),
+ 'recipient',c.detail->>'character_name',
+ 'receipt',CASE WHEN c.state='completed' AND (c.detail#>'{delivery,contract}' IS NOT NULL OR c.kind IN ('solo','srp','alliance','capital','supercarrier','titan')) THEN
+   jsonb_build_object('id',c.detail#>>'{delivery,contract,id}', 'assignee',c.detail#>>'{delivery,contract,assignee_id}',
+                     'acceptor',c.detail#>>'{delivery,contract,acceptor_id}', 'status',c.detail#>>'{delivery,contract,status}') END,
+ 'amount',c.award_minor,'coins',c.detail#>'{rewards,coins_minor}','cash',c.detail#>'{rewards,isk_minor}','items',c.detail#>'{rewards,items}','fittings',c.detail#>'{rewards,fittings}','reason',(SELECT note FROM welfare_audit WHERE case_id=c.id AND action IN ('approve','reject','information','approve_cancel','reject_cancel','cancel','void') ORDER BY created_at DESC,id DESC LIMIT 1),'time',c.updated_at) data FROM welfare_cases c WHERE c.account_id=$2::uuid`
 	default:
 		return nil, errors.New("unsupported reminder detail")
 	}
-	rows, err := db.Query(ctx, "SELECT key, data FROM ("+query+") x WHERE key=ANY($1::text[]) ORDER BY key", keys)
+	rows, err := db.Query(ctx, "SELECT key, data FROM ("+query+") x WHERE key=ANY($1::text[]) ORDER BY key", keys, account)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +75,7 @@ func reminderDetailMessage(kind, key string, r reminderDetail) remindermessage.I
 	if strings.HasPrefix(r.Kind, "activity_") {
 		category = "活动福利"
 	}
-	item := remindermessage.Item{Key: key, Title: category + " · " + label, Fields: []remindermessage.Field{remindermessage.Text("单号", r.Ref), remindermessage.Text("项目", r.Name), remindermessage.Text("领取角色", r.Recipient), remindermessage.Text("处理意见", r.Reason), remindermessage.Text("更新时间", remindermessage.Date(r.Time))}}
+	item := remindermessage.Item{Key: key, Title: category + " · " + label, Fields: []remindermessage.Field{remindermessage.Text("单号", r.Ref), remindermessage.Text("项目", r.Name), r.Receipt.Recipient(r.Recipient), remindermessage.Text("处理意见", r.Reason), remindermessage.Text("更新时间", remindermessage.Date(r.Time))}}
 	if r.Amount > 0 && !strings.HasPrefix(r.Kind, "growth_") && !strings.HasPrefix(r.Kind, "activity_") && r.Kind != "grant" {
 		item.Fields = append(item.Fields, remindermessage.Text("核准金额", remindermessage.Money(r.Amount, "ISK")))
 	}

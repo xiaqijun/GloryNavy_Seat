@@ -1,5 +1,9 @@
 # Corporation welfare
 
+## 12.2.8 Personal batch results
+
+Personal requests may include `batches[].contract_recipient_id` as a decimal string. The service omits it unless the batch evidence agrees and the recipient remains bound to the account. New unchecked batches report `waiting_contract` without `contract_check`. Pending batches with an observed contract and inconclusive progress report `contract_failed`. Existing claims and evidence are retained.
+
 ## 12.2.7 Original contract and recipient
 
 Only explicit deletion, cancellation or rejection retires the original contract. A failed, reversed or unknown status preserves the evidence and claim. A different contract with the same reference cannot settle the batch while the original remains unresolved.

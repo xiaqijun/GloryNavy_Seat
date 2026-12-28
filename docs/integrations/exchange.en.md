@@ -1,5 +1,9 @@
 # Nutshell Coins and unified redemption
 
+## 12.2.8 Redemption results
+
+A fulfilled redemption names the recipient from a single finished contract in the fulfilled delivery. Missing, multiple or inconsistent receipts suppress the recipient field. Cancellation and coin ledger events retain their existing meaning.
+
 ## 12.2.7 Contract status and refunds
 
 Only a positive contract ID with explicit deletion, cancellation or rejection counts as retired. Failed, reversed and unknown states block individual and merged handoffs, withdrawal refunds and cancellation refunds. A missing cached contract retains its recorded evidence and prevents a permanent claim on a replacement until resolved. Existing claims remain in place.

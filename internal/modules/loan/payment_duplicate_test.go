@@ -29,6 +29,9 @@ func TestDepositClaimsCannotBeReusedAcrossOwnersAndModules(t *testing.T) {
 	f.s.Contracts = ContractAdapter{ClaimFunc: eve.ClaimDeliveryTx, FindCashFunc: func(context.Context, string, time.Time) ([]Contract, error) {
 		return []Contract{c}, nil
 	}}
+	f.s.FindCashTx = func(context.Context, pgx.Tx, string, time.Time) ([]Contract, error) {
+		return []Contract{c}, nil
+	}
 	deposit := func() store.Contribution {
 		t.Helper()
 		v, err := f.s.AddContribution(f.ctx, lender, ContributionInput{LenderKind: "personal", SourceCharacterID: 111, AmountMinor: amount})
@@ -38,11 +41,14 @@ func TestDepositClaimsCannotBeReusedAcrossOwnersAndModules(t *testing.T) {
 		return v
 	}
 	first, second := deposit(), deposit()
+	c.Title = depositMemo(first.ID)
 	c.Completed = time.Now().UTC().Format(time.RFC3339Nano)
 	if got, err := f.s.AutoVerifyContribution(f.ctx, lender, first.ID, first.Version); err != nil || got.State != "funded" {
 		t.Fatalf("deposit: %v, %s", err, got.State)
 	}
 	c.OwnerID = 333
+	// Even an apparently correct memo under another owner cannot bypass the claim.
+	c.Title = depositMemo(second.ID)
 	input := DepositInput{Version: second.Version, ContractKind: c.OwnerKind, ContractOwnerID: c.OwnerID, ContractID: c.ID}
 	if _, err := f.s.VerifyContribution(f.ctx, lender, second.ID, input); !errors.Is(err, ErrConflict) {
 		t.Fatalf("reused contract under another owner: %v", err)

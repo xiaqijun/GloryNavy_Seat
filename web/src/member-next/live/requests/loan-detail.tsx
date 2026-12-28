@@ -404,7 +404,7 @@ function Borrower({
       )}
       {(editable || item.state === "approved") &&
         pending.map((r) => (
-          <Handoff key={r.id} {...operation} request={r} ask={ask} />
+          <Handoff key={r.id} {...operation} request={r} ask={ask} editable={editable} />
         ))}
       {editable &&
         security?.credit_ready &&
@@ -460,10 +460,12 @@ function Borrower({
 function Handoff({
   request,
   ask,
+  editable,
   ...operation
 }: Operation & {
   request: api.CollateralRequest;
   ask: (value: Confirm) => void;
+  editable: boolean;
 }) {
   const { user, csrf, action } = operation;
   const [link, setLink] = useState(false);
@@ -505,9 +507,9 @@ function Handoff({
           onClick={() =>
             ask({
               label: msg("确认取消"),
-              description: msg(
-                "取消后可重新选择物品。若游戏合同已交付，请先联系贷款专员处理退还。",
-              ),
+                description: editable
+                  ? msg("取消后可重新选择物品。若游戏合同已交付，请先联系贷款专员处理退还。")
+                  : msg("贷款已批准，取消后无法重新选择物品。若游戏合同已交付，请先联系贷款专员处理退还。"),
               commit: () =>
                 api.cancelCollateralRequest(csrf, request.id, request.version),
             })

@@ -751,7 +751,8 @@ paths:
                           required: [reference, status, source, id]
                           properties:
                             reference: {type: string}
-                            status: {type: string}
+                            status: {type: string, description: A new unchecked batch is waiting_contract. A pending batch with an observed contract but unresolved progress is contract_failed and needs review.}
+                            contract_recipient_id: {type: string, pattern: '^[1-9][0-9]*$', description: Verified batch recipient while still bound to this account. Omitted when ownership or evidence cannot be confirmed. Never infer a past recipient from the current main character.}
                             contract_check: {type: string, enum: [not_found, sync_pending, sync_error, reauthorize], description: Optional reason for waiting_contract on the recipient's merged batch.}
                             source: {type: string}
                             id: {type: string}
@@ -8851,7 +8852,7 @@ paths:
       operationId: loanPersonalRequests
       security: [{SessionCookie: []}]
       summary: Read my loans, contributions and guarantee invitations
-      description: Requires loan.self. Always scoped to the authenticated member, including administrators. Read-only snapshot with no automatic deposit matching. The limit applies to the combined results, newest first. IDs are strings and amounts use 0.01 ISK.
+      description: Requires loan.self. Always scoped to the authenticated member, including administrators. Read-only snapshot with no automatic deposit matching. The limit applies to the combined results, newest first. IDs are strings and amounts use 0.01 ISK. An approved request can still have collateral_pending while delivery is outstanding.
       parameters:
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
         - {name: before, in: query, description: Pass the previous non-empty next_before unchanged., schema: {type: string, minLength: 1}}
@@ -8936,7 +8937,7 @@ paths:
       operationId: loanContributionAutoVerify
       security: [{SessionCookie: []}]
       summary: Automatically verify a contribution against recent synchronized contracts
-      description: Skip contracts already claimed by any delivery consumer before limiting candidates. Validate and reserve the selected contract again in the funding transaction.
+      description: Exclude claimed contracts. Prefer the exact trimmed GNV-LOAN-DEPOSIT-{id} memo. A blank memo requires an unambiguous contract and payment purpose. Stop on conflicting or incomplete candidates. Recheck the candidate set, completion time, parties, amount and selected contract before claiming in the funding transaction.
       parameters: [{name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}]
       requestBody:
         required: true

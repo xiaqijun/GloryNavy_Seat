@@ -5,6 +5,7 @@ import { caseLabel, isCase, type Case as Welfare } from "@/modules/welfare/api";
 import { capitalAmount } from "@/modules/welfare/capital-api";
 import { isContractCheck, type ContractCheck } from "@/modules/welfare/contract-check";
 import { getOrders, type Order } from "@/modules/exchange/rewards-api";
+import { getCharacters } from "@/modules/identity";
 import type { Case, Guarantee, Contribution } from "@/modules/loan/api";
 import type { MemberNavigation } from "../../navigation";
 import type { AccountAccess } from "@/modules/access/api";
@@ -53,6 +54,7 @@ type History = {
 };
 type Batch = {
   contract_check?: ContractCheck;
+  contract_recipient_id?: string;
   id: string;
   source: "exchange" | "welfare";
   reference: string;
@@ -149,6 +151,7 @@ export const validBenefits =
         (b.source === "welfare" || b.source === "exchange") &&
         typeof b.reference === "string" &&
         (b.contract_check === undefined || isContractCheck(b.contract_check)) &&
+        (b.contract_recipient_id === undefined || id(b.contract_recipient_id)) &&
         typeof b.status === "string",
     ) &&
     (v.next_cursor === "" || id(v.next_cursor));
@@ -214,6 +217,11 @@ export function delivery(status?: string): State {
     return "blocked";
   return "payout";
 }
+function memberDelivery(group: Batch | undefined, individual?: string): State {
+  if (!group) return delivery(individual);
+  if (group.status === "waiting_contract") return "payout";
+  return group.status === "awaiting_acceptance" ? "claim" : "blocked";
+}
 function benefitKind(r: Welfare): Kind {
   if (["srp", "solo", "titan", "supercarrier"].includes(r.kind))
     return r.kind as Kind;
@@ -252,7 +260,7 @@ function benefit(v: Welfare, logs: Entry[], group?: Batch): Ticket {
     updated = when(v.updated_at);
   const state =
     v.state === "approved" || v.state === "executing"
-      ? delivery(group?.status ?? d.payment_status)
+      ? memberDelivery(group, d.payment_status)
       : v.state === "cancelled" && logs.some((l) => l.action === "cancel")
         ? "withdrawn"
         : (benefitStates[v.state] ?? "unknown");
@@ -287,6 +295,8 @@ function benefit(v: Welfare, logs: Entry[], group?: Batch): Ticket {
     pilot: d.character_name || d.character_id || "—",
     reference: v.reference,
     batch: group?.reference,
+    batchStatus: group?.status,
+    contractRecipientId: group?.contract_recipient_id,
     contractCheck: group?.status === "waiting_contract" ? group.contract_check : undefined,
     item:
       d.loss_evidence?.ship_name ||
@@ -319,7 +329,7 @@ function order(v: Order, group?: Batch): Ticket {
         ? "cancelled"
         : v.state === "cancel_requested"
           ? "cancel"
-          : delivery(group?.status ?? v.delivery?.status);
+          : memberDelivery(group, v.delivery?.status);
   return {
     source: "exchange",
     data: v,
@@ -328,6 +338,8 @@ function order(v: Order, group?: Batch): Ticket {
     kind: "exchange",
     reference: v.reference,
     batch: group?.reference,
+    batchStatus: group?.status,
+    contractRecipientId: group?.contract_recipient_id,
     contractCheck: group?.status === "waiting_contract" ? group.contract_check : undefined,
     state,
     created,
@@ -340,6 +352,7 @@ function order(v: Order, group?: Batch): Ticket {
 }
 
 export function loanState(v: Loan): State {
+  if (v.state === "approved" && v.collateral_pending) return "pledge";
   if (["submitted", "awaiting_acceptance"].includes(v.state)) {
     if (v.collateral_pending) return "pledge";
     if (v.security_gap_minor !== null && v.security_gap_minor > 0)
@@ -632,8 +645,21 @@ export function useRequestData(
       : [],
     first ? (loan.data ?? []) : [],
   );
+  const characters = useQuery({
+    queryKey: ["identity", "characters", user],
+    queryFn: ({ signal }) => getCharacters(signal),
+    enabled: rows.some((r) => !!r.contractRecipientId),
+    staleTime: 30000,
+    retry: false,
+  });
+  const names = new Map(
+    (characters.isSuccess ? characters.data.characters : [])
+      .filter((c) => c.status === "active")
+      .map((c) => [c.id, c.name]),
+  );
   return {
     rows,
+    lockedRecipient: (r: Ticket) => r.contractRecipientId ? names.get(r.contractRecipientId) : undefined,
     busy: sources.some((s) => s.q.isPending),
     refreshing: sources.some((s) => s.q.isFetching),
     failures: sources.filter((s) => s.q.isError),

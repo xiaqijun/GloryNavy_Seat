@@ -292,10 +292,10 @@ func (s *Service) CancelContribution(ctx context.Context, actor string, id int64
 	return out, tx.Commit(ctx)
 }
 func (s *Service) VerifyContribution(ctx context.Context, actor string, id int64, in DepositInput) (store.Contribution, error) {
-	return s.verifyContributionContract(ctx, actor, id, in, false)
+	return s.verifyContributionContract(ctx, actor, id, in, nil)
 }
 
-func (s *Service) verifyContributionContract(ctx context.Context, actor string, id int64, in DepositInput, automatic bool) (store.Contribution, error) {
+func (s *Service) verifyContributionContract(ctx context.Context, actor string, id int64, in DepositInput, candidate *Contract) (store.Contribution, error) {
 	if id <= 0 || in.Version <= 0 || in.ContractID <= 0 || in.ContractOwnerID <= 0 || in.ContractKind != "character" && in.ContractKind != "corporation" || s.Contracts == nil || s.ReadContractTx == nil {
 		return store.Contribution{}, ErrInvalid
 	}
@@ -329,6 +329,20 @@ func (s *Service) verifyContributionContract(ctx context.Context, actor string, 
 	if c.State != "pending" || c.Version != in.Version || c.PoolID != p.ID {
 		return c, ErrConflict
 	}
+	if candidate != nil {
+		// Another synced payment or application can appear after discovery.
+		rows, err := s.FindCashTx(ctx, tx, actor, time.Now().UTC().Add(-14*24*time.Hour))
+		if err != nil {
+			return c, err
+		}
+		match, err := s.selectDeposit(ctx, p, c, rows)
+		if err != nil {
+			return c, err
+		}
+		if match.ID != candidate.ID || match.Title != candidate.Title {
+			return c, ErrContract
+		}
+	}
 	contract, e := s.ReadContractTx(ctx, tx, actor, in.ContractKind, in.ContractOwnerID, in.ContractID)
 	if e != nil {
 		return c, e
@@ -336,8 +350,23 @@ func (s *Service) verifyContributionContract(ctx context.Context, actor string, 
 	if contract.ID != in.ContractID || contract.OwnerKind != in.ContractKind || contract.OwnerID != in.ContractOwnerID {
 		return c, ErrContract
 	}
-	if automatic && !eligibleDepositTime(c.CreatedAt, contract.Completed) {
+	title := strings.TrimSpace(contract.Title)
+	if title != "" && title != depositMemo(c.ID) {
 		return c, ErrContract
+	}
+	if candidate != nil {
+		if contract.Title != candidate.Title || !eligibleDepositTime(c.CreatedAt, contract.Completed) {
+			return c, ErrContract
+		}
+		if title == "" {
+			conflict, err := store.HasDepositConflict(ctx, tx, c)
+			if err != nil {
+				return c, err
+			}
+			if conflict {
+				return c, ErrContract
+			}
+		}
 	}
 	officer, e := s.cashOfficer(ctx, p, contract, contributionParty(c), c.AmountMinor, false)
 	if e != nil {
@@ -366,14 +395,14 @@ func (s *Service) verifyContributionContract(ctx context.Context, actor string, 
 // A recently refreshed ESI snapshot can contain a much older payment.
 func eligibleDepositTime(created time.Time, completed string) bool {
 	when, err := time.Parse(time.RFC3339Nano, completed)
-	return err == nil && !created.IsZero() && !when.Before(created)
+	return err == nil && !created.IsZero() && !when.Before(created) && !when.After(time.Now())
 }
 
 // AutoVerifyContribution searches the current account's recent synchronised
 // finished contracts, selects an exact cash-only match, and sends it through
 // the same transactional verifier used by manual verification.
 func (s *Service) AutoVerifyContribution(ctx context.Context, actor string, id, version int64) (store.Contribution, error) {
-	if id <= 0 || version <= 0 || s.Contracts == nil {
+	if id <= 0 || version <= 0 || s.Contracts == nil || s.FindCashTx == nil {
 		return store.Contribution{}, ErrInvalid
 	}
 	c, err := store.ContributionByID(ctx, s.db(), id)
@@ -394,19 +423,11 @@ func (s *Service) AutoVerifyContribution(ctx context.Context, actor string, id, 
 	if err != nil {
 		return c, err
 	}
-	for _, candidate := range candidates {
-		if !eligibleDepositTime(c.CreatedAt, candidate.Completed) {
-			continue
-		}
-		_, matchErr := s.cashOfficer(ctx, p, candidate, contributionParty(c), c.AmountMinor, false)
-		if matchErr != nil && !errors.Is(matchErr, ErrContract) {
-			return c, matchErr
-		}
-		if matchErr == nil {
-			return s.verifyContributionContract(ctx, actor, id, DepositInput{Version: version, ContractKind: candidate.OwnerKind, ContractOwnerID: candidate.OwnerID, ContractID: candidate.ID}, true)
-		}
+	match, err := s.selectDeposit(ctx, p, c, candidates)
+	if err != nil {
+		return c, err
 	}
-	return c, ErrContract
+	return s.verifyContributionContract(ctx, actor, id, DepositInput{Version: version, ContractKind: match.OwnerKind, ContractOwnerID: match.OwnerID, ContractID: match.ID}, &match)
 }
 
 func checkPaymentContract(ctx context.Context, tx pgx.Tx, c store.Case, kind string, contract Contract) error {

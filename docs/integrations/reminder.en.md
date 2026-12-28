@@ -1,5 +1,11 @@
 # Reminders and EVE Mail
 
+## 12.2.8 Results and pending actions
+
+Welfare and exchange cancellation reviews share the same cancellation label, separate from new applications.
+
+EVE Mail and email share the same source details. Welfare and exchange recheck account ownership when loading details. Finished delivery notices resolve the character from the contract when assignee and acceptor agree. Direct awards retain their original rules. Loan invitations and collateral requests must remain actionable on the parent loan. Valid guarantee calls and disputes remain eligible. Channels, addressee accounts, deduplication keys and delivery history are unchanged.
+
 ## Email notifications
 
 The verification request carries only the code. The server uses the account's `pending_email`. The account page shows that address next to the code field and clears the previous input on address changes, resends or a change of account revision.

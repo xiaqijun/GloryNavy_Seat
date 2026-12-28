@@ -8,6 +8,8 @@ export const requestsEnglish: Record<string, string> = {
   核验异常: "Mismatch",
   待补足担保: "Coverage due",
   待交付抵押物: "Pledge due",
+  "贷款已批准，取消后无法重新选择物品。若游戏合同已交付，请先联系贷款专员处理退还。":
+    "This loan is approved. You cannot select replacement items after cancellation. If you have already delivered the contract in game, contact a loan officer about returning the items first.",
   担保确认中: "Securing",
   待核对: "Check status",
   已解除: "Released",

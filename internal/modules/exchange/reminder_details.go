@@ -12,5 +12,5 @@ func (s *Service) ReminderDetails(ctx context.Context, account, kind string, sin
 	if err != nil {
 		return nil, err
 	}
-	return store.ReminderDetails(ctx, s.Pool, kind, keys)
+	return store.ReminderDetails(ctx, s.Pool, account, kind, keys)
 }

@@ -135,7 +135,8 @@ func (s *Service) myRequests(ctx context.Context, actor string, filter requestFi
 		c := &page.Cases[i]
 		if c.State != "submitted" && c.State != "awaiting_acceptance" {
 			c.SecurityPending = false
-			c.CollateralPending = false
+			// Approved cases can still complete an existing collateral delivery.
+			c.CollateralPending = c.CollateralPending && c.State == "approved"
 			continue
 		}
 		if page.AvailableCreditMinor != nil && !c.LegacyPending {

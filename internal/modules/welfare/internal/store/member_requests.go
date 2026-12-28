@@ -113,11 +113,15 @@ func MemberEvents(ctx context.Context, db DB, actor string, ids []int64) ([]Memb
 }
 
 type MemberBatch struct {
-	ContractCheck string `json:"contract_check,omitempty"`
-	Reference     string `json:"reference"`
-	Status        string `json:"status"`
-	Source        string `json:"source"`
-	ID            int64  `json:"id,string"`
+	ContractRecipientID int64  `json:"contract_recipient_id,string,omitempty"`
+	ContractCheck       string `json:"contract_check,omitempty"`
+	Reference           string `json:"reference"`
+	Status              string `json:"status"`
+	Source              string `json:"source"`
+	ID                  int64  `json:"id,string"`
+	// Shared by the links of a single batch. The service verifies the lock
+	// and current binding before publishing just the recipient ID.
+	RecipientEvidence *SettlementBatch `json:"-"`
 }
 
 // Read the owner's frozen account group only, without the internal settlement
@@ -128,7 +132,7 @@ func MemberBatches(ctx context.Context, db DB, actor string) ([]MemberBatch, err
 	// reuse a stale waiting-for-acceptance message from a terminal item.
 	rows, err := db.Query(ctx, `WITH current_items AS (
     SELECT DISTINCT ON (i.source,i.source_id)
-        b.id AS batch_id,b.settlement_reference,b.total_count,i.id,i.source,i.source_id,
+        b.id AS batch_id,i.id,i.source,i.source_id,i.state,i.attempts,
         CASE WHEN i.state='completed' THEN '' ELSE i.last_error END AS last_error
     FROM welfare_contract_settlement_batches b
     JOIN welfare_contract_settlement_items i ON i.batch_id=b.id
@@ -141,28 +145,43 @@ func MemberBatches(ctx context.Context, db DB, actor string) ([]MemberBatch, err
       ))
     ORDER BY i.source,i.source_id,(i.state='completed'),b.id DESC
  )
- SELECT settlement_reference,total_count,
-    jsonb_agg(jsonb_build_object('source',source,'last_error',last_error,'source_id',source_id::text) ORDER BY id)
- FROM current_items GROUP BY batch_id,settlement_reference,total_count ORDER BY batch_id DESC`, actor)
+ SELECT b.settlement_reference,b.total_count,b.state,b.contract_id,b.contract_recipient_id,b.recipient_ids,
+    b.started_at IS NULL AND bool_and(i.state='pending' AND i.attempts=0 AND i.last_error='') AS unstarted,
+    jsonb_agg(jsonb_build_object('source',i.source,'state',i.state,'last_error',i.last_error,'source_id',i.source_id::text) ORDER BY i.id)
+ FROM current_items i JOIN welfare_contract_settlement_batches b ON b.id=i.batch_id
+ GROUP BY b.id ORDER BY b.id DESC`, actor)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []MemberBatch{}
 	for rows.Next() {
-		var ref string
-		var count int
+		b := SettlementBatch{AccountID: actor}
+		var unstarted bool
 		var raw json.RawMessage
-		if err = rows.Scan(&ref, &count, &raw); err != nil {
+		if err = rows.Scan(&b.SettlementReference, &b.TotalCount, &b.State, &b.ContractID, &b.ContractRecipientID, &b.RecipientIDs, &unstarted, &raw); err != nil {
 			return nil, err
 		}
-		var entries []SettlementItem
-		if err = json.Unmarshal(raw, &entries); err != nil {
+		if err = json.Unmarshal(raw, &b.Entries); err != nil {
 			return nil, err
 		}
-		status, check := SettlementProgress(count, entries)
-		for _, i := range entries {
-			out = append(out, MemberBatch{Reference: ref, Status: status, ContractCheck: check, Source: i.Source, ID: i.SourceID})
+		b.DeliveryStatus, b.ContractCheck = SettlementProgress(b.TotalCount, b.Entries)
+		link := MemberBatch{Reference: b.SettlementReference, Status: b.DeliveryStatus, ContractCheck: b.ContractCheck}
+		if unstarted && b.State == "pending" && b.ContractID == nil && b.ContractRecipientID == nil && len(b.Entries) == b.TotalCount {
+			// Nothing has been checked yet. Don't claim a search found nothing.
+			link.Status = "waiting_contract"
+		} else if b.ContractID != nil && *b.ContractID > 0 {
+			// An observed contract with unresolved progress is not an empty search.
+			if b.State == "pending" && link.Status == "" {
+				link.Status = "contract_failed"
+			}
+			if b.ContractRecipientID != nil && len(b.Entries) == b.TotalCount {
+				link.RecipientEvidence = &b
+			}
+		}
+		for _, i := range b.Entries {
+			link.Source, link.ID = i.Source, i.SourceID
+			out = append(out, link)
 		}
 	}
 	return out, rows.Err()

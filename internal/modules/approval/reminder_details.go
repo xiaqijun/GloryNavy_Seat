@@ -63,7 +63,7 @@ func approvalReminderMessage(row reviewqueue.Item) remindermessage.Item {
 		kind = "活动福利"
 	}
 	phase := "待审批"
-	if slices.Contains(row.Actions, "approve_cancel") {
+	if slices.Contains(row.Actions, "approve_cancel") || (row.Source == "exchange" && slices.Contains(row.Actions, "cancelled")) {
 		phase = "待审核取消"
 	}
 	ref := row.Reference

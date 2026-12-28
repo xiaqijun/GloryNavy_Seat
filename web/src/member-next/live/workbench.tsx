@@ -311,7 +311,7 @@ function Review({ user, hidden }: { user: string; hidden: boolean }) {
   );
 }
 function Requests({ user, nav }: Pick<HomeProps, "user" | "nav">) {
-  const { rows, busy, failures } = useRequestData(user, nav, undefined, true);
+  const { rows, busy, failures, lockedRecipient } = useRequestData(user, nav, undefined, true);
   const items = rows.filter(mine).sort((a,b)=>b.created-a.created).slice(0,8);
   return (
     <Panel className="lm-inbox" title={msg("我的申请")} actions={<More to="/requests" />}>
@@ -328,7 +328,7 @@ function Requests({ user, nav }: Pick<HomeProps, "user" | "nav">) {
               <Mark icon={caption(item).icon} tone={caption(item).tone} />
               <span>
                 <b>{caption(item).label}</b>
-                <small>{item.pilot} · #{item.id}</small>
+                <small>{item.batch && item.state === "claim" ? lockedRecipient(item) || "—" : item.pilot} · #{item.id}</small>
               </span>
               <span>
                 <b>{ticketPhase(item)[0]}</b>

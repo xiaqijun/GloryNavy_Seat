@@ -1,5 +1,13 @@
 # Loan module
 
+## 12.2.8 Deposit verification
+
+Automatic matching first looks for the exact trimmed memo `GNV-LOAN-DEPOSIT-<contribution ID>`. Both automatic and explicit verification reject a different nonempty memo. Legacy blank memos require one eligible contract, no other pending contribution for the same payer and amount, and no potential personal repayment. Officer, amount and cash direction checks still apply.
+
+Owner snapshots are deduplicated by contract ID. Conflicting copies, more than 100 candidates, duplicate memos or invalid evidence for an exact memo stop automatic matching. Completion must fall between submission and verification. The transaction rechecks the candidates, selected contract and officer before claiming and posting. Historical deposits remain unchanged.
+
+Approved cases can still carry `collateral_pending`. Invitation reminders apply only before approval. Collateral delivery reminders can continue through approval.
+
 ## 12.2.7 Contract checks and accounting
 
 Goose 121 permits loan and deposit claims in the global contract registry. A contract visible in multiple caches can credit a partial repayment only once. Distinct valid contracts still support multiple repayments. Automatic deposit matching excludes claimed contracts before limiting candidates and verifies the claim again in the transaction.

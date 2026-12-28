@@ -80,6 +80,17 @@ func TestReminderSourceOwnershipCurrentStateAndWiring(t *testing.T) {
 	execute(`UPDATE loan_installments SET paid_principal_minor=20 WHERE due_at>now()`)
 	for _, kind := range []string{"welfare_result", "exchange_result", "pap_change", "coin_change", "loan_result", "loan_due", "loan_overdue", "guarantee_pending", "collateral_pending", "contribution_result", "feedback_update", "sentry_alert"} {
 		source := s.Sources[kind]
+		if kind == "guarantee_pending" || kind == "collateral_pending" {
+			// An old invitation or open pledge can outlive funding. It is
+			// actionable only while the parent loan still accepts it.
+			if keys, e := source(ctx, one.UserID, since); e != nil || len(keys) != 0 {
+				t.Fatalf("funded loan still prompts %s: %v %v", kind, keys, e)
+			}
+			if items, e := s.Details[kind](ctx, one.UserID, since); e != nil || len(items) != 0 {
+				t.Fatalf("funded loan still renders %s: %v %v", kind, items, e)
+			}
+			execute(`UPDATE loan_cases SET state='submitted'`)
+		}
 		if keys, e := source(ctx, one.UserID, since); e != nil || len(keys) != 1 {
 			t.Fatalf("own %s %v %v", kind, keys, e)
 		}
@@ -98,6 +109,9 @@ func TestReminderSourceOwnershipCurrentStateAndWiring(t *testing.T) {
 			t.Fatalf("detail leaked %s %+v %v", kind, other, e)
 		}
 		content := fmt.Sprint(items[0].Fields)
+		if kind == "guarantee_pending" || kind == "collateral_pending" {
+			execute(`UPDATE loan_cases SET state='active'`)
+		}
 		for _, expected := range map[string][]string{"loan_due": {"0.30 ISK", "UTC"}, "coin_change": {"+1.00 果壳币"}, "pap_change": {"测试活动", "+2 PAP", "活动发分"}, "exchange_result": {"礼包", "退回果壳币", "重复申请"}, "feedback_update": {"reply", "Other"}}[kind] {
 			if !strings.Contains(content, expected) {
 				t.Fatalf("%s missing %s: %s", kind, expected, content)

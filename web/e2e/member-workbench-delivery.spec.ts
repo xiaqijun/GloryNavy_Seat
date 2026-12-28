@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { english } from "../src/lib/locales/en";
 
 test("工作台两处兑换状态与申请详情一致", async ({ page }) => {
   const pilot = { id: "112", name: "QA Pilot" };
@@ -74,3 +75,150 @@ test("工作台两处兑换状态与申请详情一致", async ({ page }) => {
   expect(scopes.every((scope) => scope === "mine")).toBe(true);
   expect(writes).toEqual([]);
 });
+
+for (const language of ["zh-CN", "en"] as const) {
+  test(`merged contract review and locked recipient across member pages (${language})`, async ({ page }) => {
+    const main = { id: "112", name: "CurrentMain" };
+    const now = "2026-12-28T01:00:00Z";
+    const batches = [
+      { id: "152", status: "contract_failed" },
+      { id: "153", status: "awaiting_acceptance", contract_recipient_id: "203" },
+      { id: "154", status: "awaiting_acceptance" },
+      { id: "155", status: "awaiting_acceptance", contract_recipient_id: "205" },
+      { id: "156", status: "awaiting_acceptance", contract_recipient_id: "206" },
+      { id: "157", status: "" },
+      { id: "158", status: "waiting_contract" },
+    ].map((row) => ({ ...row, reference: "BATCH-20261228-000" + row.id, source: "exchange" }));
+    const fixtures: Record<string, unknown> = {
+      modules: ["system", "identity", "access", "eve", "exchange", "welfare"].map(
+        (id) => ({ id, version: "0.1.0", api_version: 1 }),
+      ),
+      "identity/session": {
+        authenticated: true, member_preview: true,
+        session: { user_id: "pilot", character: main, main_character: main, csrf_token: "test", expires_at: "2099-01-01T00:00:00Z" },
+      },
+      "identity/characters": { characters: [
+        { ...main, is_main: true, status: "active" },
+        { id: "203", name: "LockedPilot", is_main: false, status: "active" },
+        { id: "205", name: "BlockedPilot", is_main: false, status: "blocked" },
+      ] },
+      "access/me": { administrator: false, can_manage: false, can_manage_sync: false, site_roles: [], characters: [] },
+      "exchange/rewards": {
+        admin: false, version: "1", isk_per_coin: 100, rewards: [], next_cursor: "",
+        earned_minor: 10000, spent_minor: 0, reserved_minor: 9600, available_minor: 400,
+      },
+      "exchange/rewards/orders": {
+        items: batches.map(({ id }) => ({
+          id, state: "pending", version: "1", type_id: "621", name: "Pack " + id,
+          recipient_id: "111", recipient_name: "OriginalPilot", units: 2, quantity: 20,
+          coins_minor: 2400, isk_per_coin: 100, isk_value: 2400, note: "", created_at: now,
+          can_withdraw: false, delivery: { status: "waiting_contract", checked_at: now, contracts: [] },
+        })),
+        next_cursor: "",
+      },
+      "welfare/requests": { items: [], history: [], next_cursor: "", batches },
+    };
+    const writes: string[] = [];
+    await page.addInitScript((lang) => localStorage.setItem("glorynavy.locale", lang), language);
+    await page.route("https://images.evetech.net/**", (r) => r.abort());
+    await page.route("**/api/v1/**", (route) => {
+      const path = new URL(route.request().url()).pathname.slice("/api/v1/".length);
+      if (route.request().method() !== "GET") {
+        writes.push(path);
+        return route.abort();
+      }
+      return route.fulfill({ json: { data: fixtures[path] ?? {} } });
+    });
+    await page.goto("/member.html#/workspace");
+    const review = language === "zh-CN" ? "交付待核对" : "Delivery needs verification";
+    const link = 'a[href*="detail=exchange-152"]';
+    await expect(page.locator(".lm-inbox " + link)).toContainText(review);
+    await expect(page.locator(".lm-orders " + link)).toContainText(review);
+    await expect(page.locator('.lm-inbox a[href*="detail=exchange-153"]')).toContainText("LockedPilot");
+    await page.locator(".lm-orders " + link).click();
+    await expect(page).toHaveURL(/#\/requests\?detail=exchange-152$/);
+    const detail = page.getByRole("dialog").last();
+    await expect(detail).toContainText(review);
+    await expect(detail).not.toContainText("CurrentMain");
+    await expect(detail.getByRole("button", { name: /复制|copy/i })).toHaveCount(0);
+    for (const row of batches.filter((b) => b.status === "awaiting_acceptance")) {
+      await page.goto("/member.html#/requests?view=todo&detail=exchange-" + row.id);
+      await expect(detail).toContainText(row.reference);
+      await expect(detail).toContainText("OriginalPilot");
+      if (row.id === "153") await expect(detail).toContainText("LockedPilot");
+      else await expect(detail).not.toContainText("LockedPilot");
+      await expect(detail).not.toContainText(/CurrentMain|BlockedPilot/);
+    }
+    await page.goto("/member.html#/requests?detail=exchange-157");
+    await expect(detail).toContainText("BATCH-20261228-000157");
+    await expect(detail).toContainText(review);
+    await expect(detail).not.toContainText("CurrentMain");
+    await page.goto("/member.html#/requests?detail=exchange-158");
+    await expect(detail).toContainText("BATCH-20261228-000158");
+    await expect(detail).toContainText("CurrentMain");
+    expect(writes).toEqual([]);
+  });
+}
+
+for (const lang of ["zh-CN", "en"]) {
+test(`approved loan links to its existing collateral handoff without starting a new pledge (${lang})`, async ({ page }) => {
+  const tr = (s: string) => lang === "en" ? english[s] ?? s : s;
+  const now = "2026-12-28T01:00:00Z";
+  const pilot = { id: "111", name: "Borrower" };
+  const loan = {
+    id: "12", public_id: "LN-12", pool_id: "1", pool_name: "Pool",
+    borrower_account_id: "pilot", borrower_character_id: pilot.id,
+    principal_minor: 200000, total_due_minor: 200000, installment_count: 1, interval_days: 30,
+    security_gap_minor: 0, security_pending: false, collateral_pending: true,
+    state: "approved", version: 1, created_at: now, updated_at: now,
+  };
+  const fixtures: Record<string, unknown> = {
+    modules: ["system", "identity", "access", "eve", "loan"].map((id) => ({ id, version: "0.1.0", api_version: 1 })),
+    "identity/session": {
+      authenticated: true, member_preview: true,
+      session: { user_id: "pilot", character: pilot, csrf_token: "test", expires_at: "2099-01-01T00:00:00Z" },
+    },
+    "identity/characters": { characters: [{ ...pilot, is_main: true, status: "active" }] },
+    "access/me": { administrator: false, can_manage: false, can_manage_sync: false, site_roles: [], characters: [] },
+    "loan/requests": {
+      cases: [loan, { ...loan, id: "13", public_id: "LN-13", state: "active" }],
+      contributions: [], guarantees: [], available_credit_minor: null, lender_corporations: [], next_before: "",
+    },
+    "loan/context": { administrator: false, pools: [], credit: {}, loan_officers: [{ id: "334", name: "Officer" }] },
+    "loan/cases/12": {
+      case: loan, guarantees: [], collateral: [], installments: [],
+      collateral_requests: [{
+        id: "23", public_id: "LNC-23", case_id: "12", source_character_id: pilot.id,
+        recipient_character_id: "334", state: "awaiting_delivery", version: 1, created_at: now,
+        items: [{ type_id: "34", quantity: "3", name: "Tritanium", included: true }],
+      }],
+    },
+  };
+  const writes: string[] = [];
+  await page.addInitScript((l) => localStorage.setItem("glorynavy.locale", l), lang);
+  await page.route("https://images.evetech.net/**", (r) => r.abort());
+  await page.route("**/api/v1/**", (route) => {
+    const path = new URL(route.request().url()).pathname.slice("/api/v1/".length);
+    if (route.request().method() !== "GET") {
+      writes.push(path);
+      return route.abort();
+    }
+    return route.fulfill({ json: { data: fixtures[path] ?? {} } });
+  });
+  await page.goto("/member.html#/workspace");
+  const approved = page.locator('.lm-inbox a[href*="detail=loan-12"]');
+  await expect(approved).toContainText(tr("待交付抵押物"));
+  await expect(page.locator('.lm-inbox a[href*="detail=loan-13"]')).toContainText(tr("还款中"));
+  await approved.click();
+  await expect(page).toHaveURL(/#\/requests\?detail=loan-12$/);
+  const detail = page.getByRole("dialog").last();
+  await expect(detail.locator(".ac-loan-handoff")).toContainText("LNC-23");
+  await expect(detail).not.toContainText(tr("撤回申请"));
+  await detail.getByRole("button", { name: tr("取消待交付") }).click();
+  await expect(detail).toContainText(lang === "zh-CN" ? "取消后无法重新选择物品" : "cannot select replacement items");
+  await page.goto("/member.html#/requests?view=todo");
+  await expect(page.locator(".ac-app")).toContainText(tr("待交付抵押物"));
+  await expect(page.locator(".ac-app")).not.toContainText(tr("还款中"));
+  expect(writes).toEqual([]);
+});
+}
