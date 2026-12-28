@@ -1,5 +1,7 @@
 # Approval center
 
+**12.2.7 Merged fulfillment**  Administrators may read their own batches but cannot retry them. Details omit duplicate-payment candidates for the recipient. A retry of a legacy batch without an account checks the owners of the affected source records. Unresolved contracts block handoff.
+
 **12.2.6 Handoff checks**  For authorized welfare items, handoff also depends on a cache check of the original recipient’s single-payment reference and registered aliases. Unresolved contracts or incomplete lookups suppress the copy action without exposing private evidence. Exchange verifies its own handoff permission again. A single-payment conflict during batch preparation maps to HTTP 409.
 
 ## 12.2.4 Recovery and action visibility

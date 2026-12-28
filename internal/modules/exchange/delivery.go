@@ -17,7 +17,8 @@ import (
 var ErrDeliveryPending = errors.New("delivery must be resolved before cancellation")
 
 func deadContract(c eve.DeliveryContract) bool {
-	return slices.Contains([]string{"cancelled", "deleted", "rejected", "failed", "reversed"}, c.Status)
+	// A failure or reversal alone does not establish that nothing was delivered.
+	return c.ID > 0 && slices.Contains([]string{"cancelled", "deleted", "rejected"}, c.Status)
 }
 func zeroISK(v string) bool { n, ok := new(big.Rat).SetString(v); return ok && n.Sign() == 0 }
 
@@ -157,14 +158,6 @@ func (s *Service) CheckDelivery(ctx context.Context, id int64) error {
 			}
 			status = "issuer_unverified"
 		}
-		if status == "fulfilled" || status == "awaiting_acceptance" {
-			if e = s.ClaimDelivery(ctx, tx, c.ID, "exchange", id); e != nil {
-				if !errors.Is(e, eve.ErrDeliveryClaimed) {
-					return e
-				}
-				status = "contract_claimed"
-			}
-		}
 	}
 	// Keep prior evidence if a still-live contract disappears from the source cache.
 	for _, past := range previous {
@@ -184,6 +177,16 @@ func (s *Service) CheckDelivery(ctx context.Context, id int64) error {
 		}
 	}
 
+	// Claims are permanent. Do not reserve a replacement while a previous
+	// receipt is missing, even if the only visible contract looks complete.
+	if status == "fulfilled" || status == "awaiting_acceptance" {
+		if e = s.ClaimDelivery(ctx, tx, live[0].ID, "exchange", id); e != nil {
+			if !errors.Is(e, eve.ErrDeliveryClaimed) {
+				return e
+			}
+			status = "contract_claimed"
+		}
+	}
 	if e = store.SaveDelivery(ctx, tx, id, status, evidence); e != nil {
 		return e
 	}

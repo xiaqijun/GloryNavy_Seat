@@ -1,5 +1,13 @@
 # Loan module
 
+## 12.2.7 Contract checks and accounting
+
+Goose 121 permits loan and deposit claims in the global contract registry. A contract visible in multiple caches can credit a partial repayment only once. Distinct valid contracts still support multiple repayments. Automatic deposit matching excludes claimed contracts before limiting candidates and verifies the claim again in the transaction.
+
+Disbursement cannot predate the application. Repayment cannot predate verified disbursement. Checks use game completion times with second-level precision for the application. Legacy funding evidence without a completion field falls back to the recorded funding time. Cash contracts require an explicit empty item list. Registration and approval of collateral recheck the contract, owner, items and designated recipient in the transaction.
+
+The migration does not backfill accounting entries or release existing claims. Once a `loan` or `loan_deposit` claim exists, rollback to Goose 120 is blocked. Keep 121 and the original evidence during recovery.
+
 Corporation loans follow the [approval center](approval.en.md) source rules. Approval does not add a loan to welfare fulfillment. Reversal retains the audit trail. The processed-by-me filter matches the latest reviewer or reversal actor.
 
 Loan writes preserve the HTTP status, business error code and request ID. For new borrowing and lending requests, the application center treats a 4xx response with a business code as a definite rejection, except for 408. Timeouts, disconnects, 5xx responses and missing or invalid receipt IDs leave the outcome unknown. Check existing records before resubmitting. A 401 triggers a session check without replaying the write.

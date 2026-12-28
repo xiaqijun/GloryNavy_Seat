@@ -51,7 +51,7 @@ func cashMatches(c Contract, payer, receiver cashParty, amount int64) bool {
 		return false
 	}
 	var items []json.RawMessage
-	if json.Unmarshal(c.Items, &items) != nil || len(items) != 0 {
+	if json.Unmarshal(c.Items, &items) != nil || items == nil || len(items) != 0 {
 		return false
 	}
 	issuer := cashParty{"character", c.IssuerID}
@@ -409,6 +409,48 @@ func (s *Service) AutoVerifyContribution(ctx context.Context, actor string, id, 
 	return c, ErrContract
 }
 
+func checkPaymentContract(ctx context.Context, tx pgx.Tx, c store.Case, kind string, contract Contract) error {
+	// A delivery claim is idempotent for the same loan. It cannot, by itself,
+	// distinguish a second attempt to credit the same partial repayment.
+	used, err := store.HasPaymentContract(ctx, tx, c.ID, contract.ID)
+	if err != nil {
+		return err
+	}
+	if used {
+		return ErrConflict
+	}
+	when, err := time.Parse(time.RFC3339Nano, contract.Completed)
+	if err != nil || c.CreatedAt.IsZero() || when.Before(c.CreatedAt.Truncate(time.Second)) || when.After(time.Now()) {
+		return ErrContract
+	}
+	if kind != "repayment" {
+		return nil
+	}
+	// Relative schedules start at verification. A repayment can legitimately
+	// finish between the game disbursement and that later verification.
+	completed, err := store.FundingCompletion(ctx, tx, c.ID)
+	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, pgx.ErrTooManyRows) {
+		return ErrContract
+	}
+	if err != nil {
+		return err
+	}
+	if c.FundedAt == nil || c.FundedAt.IsZero() {
+		return ErrContract
+	}
+	funded := c.FundedAt.Truncate(time.Second)
+	if completed != nil {
+		funded, err = time.Parse(time.RFC3339Nano, *completed)
+		if err != nil || funded.Before(c.CreatedAt.Truncate(time.Second)) {
+			return ErrContract
+		}
+	}
+	if when.Before(funded) {
+		return ErrContract
+	}
+	return nil
+}
+
 func (s *Service) createSharedPayment(ctx context.Context, actor string, id int64, in PaymentInput) (store.Payment, error) {
 	if in.Version <= 0 || in.ContractID <= 0 || in.ContractOwnerID <= 0 || in.ContractKind != "character" && in.ContractKind != "corporation" || in.Kind != "disbursement" && in.Kind != "repayment" || s.ReadContractTx == nil || s.Contracts == nil {
 		return store.Payment{}, ErrInvalid
@@ -487,6 +529,9 @@ func (s *Service) createSharedPayment(ctx context.Context, actor string, id int6
 		return store.Payment{}, e
 	}
 	if e = s.guardOfficer(ctx, tx, p, officer.ID); e != nil {
+		return store.Payment{}, e
+	}
+	if e = checkPaymentContract(ctx, tx, c, in.Kind, contract); e != nil {
 		return store.Payment{}, e
 	}
 	receiver := cashParty{"character", officer.ID}

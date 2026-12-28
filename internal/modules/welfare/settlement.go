@@ -39,55 +39,50 @@ func (s *Service) settlementBatchForRead(ctx context.Context, b store.Settlement
 	if b.SettlementReference == "" || b.AccountID == "" {
 		return b, nil
 	}
-	if id := frozenSettlementRecipient(b); id != 0 {
-		b.RecipientIDs, _ = json.Marshal([]int64{id})
-		b.RecipientNames = nil
-		if s.MainCharacterID == nil {
-			return b, nil
-		}
-		main, err := s.MainCharacterID(ctx, b.AccountID)
+	pinned := frozenSettlementRecipient(b)
+	recipients, err := s.settlementRecipients(ctx, b)
+	b.RecipientNames = nil
+	if errors.Is(err, ErrSettlementUnsupported) {
+		// The creation snapshot does not authorize delivery to a former main.
+		b.RecipientIDs = raw([]int64{})
+		return b, nil
+	}
+	if err != nil {
+		return b, err
+	}
+	b.RecipientIDs = raw(recipients)
+	if pinned != 0 && s.Characters != nil {
+		rows, err := s.Characters(ctx, b.AccountID)
 		if err != nil {
 			return b, err
 		}
-		if main != id {
-			if s.Characters != nil {
-				rows, err := s.Characters(ctx, b.AccountID)
-				if err != nil {
-					return b, err
-				}
-				for _, row := range rows {
-					if row.ID == id && strings.TrimSpace(row.Name) != "" {
-						b.RecipientNames, err = json.Marshal([]string{row.Name})
-						return b, err
-					}
-				}
+		for _, row := range rows {
+			if row.ID == pinned && (row.AccountID == "" || row.AccountID == b.AccountID) && strings.TrimSpace(row.Name) != "" {
+				b.RecipientNames = raw([]string{row.Name})
+				break
 			}
-			return b, nil
 		}
+		return b, nil
 	}
-	if s.MainCharacterID != nil {
-		recipients, err := s.settlementRecipients(ctx, b)
-		if err != nil && !errors.Is(err, ErrSettlementUnsupported) {
-			return b, err
-		}
-		if err == nil {
-			b.RecipientIDs, err = json.Marshal(recipients)
-			if err != nil {
-				return b, err
-			}
-		}
+	if s.MainCharacterName == nil || s.MainCharacterID == nil {
+		return b, nil
 	}
-	if s.MainCharacterName != nil {
-		name, err := s.MainCharacterName(ctx, b.AccountID)
-		if err != nil {
-			return b, err
+	name, err := s.MainCharacterName(ctx, b.AccountID)
+	if err != nil {
+		return b, err
+	}
+	// ID and name come from distinct account reads. A main change between
+	// them invalidates the projection, but never a verified contract.
+	current, err := s.MainCharacterID(ctx, b.AccountID)
+	if err != nil {
+		return b, err
+	}
+	if current != recipients[0] {
+		if pinned == 0 {
+			b.RecipientIDs = raw([]int64{})
 		}
-		if strings.TrimSpace(name) != "" {
-			b.RecipientNames, err = json.Marshal([]string{name})
-			if err != nil {
-				return b, err
-			}
-		}
+	} else if strings.TrimSpace(name) != "" {
+		b.RecipientNames = raw([]string{name})
 	}
 	return b, nil
 }
@@ -251,7 +246,7 @@ func (s *Service) CreateSettlementBatch(ctx context.Context, actor string, input
 	}
 	// Replays return the original batch and never enqueue a second settlement.
 	if existing, e := store.SettlementBatchByRequestKey(ctx, s.Pool, actor, input.RequestKey); e == nil {
-		return s.settlementView(ctx, existing)
+		return s.settlementView(ctx, actor, existing)
 	} else if !errors.Is(e, pgx.ErrNoRows) {
 		return out, e
 	}
@@ -310,7 +305,7 @@ func (s *Service) CreateSettlementBatch(ctx context.Context, actor string, input
 	if e = tx.Commit(ctx); e != nil {
 		return out, e
 	}
-	return s.settlementView(ctx, b)
+	return s.settlementView(ctx, actor, b)
 }
 
 // SettlementBatchSummary adds the account nickname to the authorized list
@@ -363,10 +358,10 @@ func (s *Service) SettlementBatch(ctx context.Context, actor string, id int64) (
 	if e != nil {
 		return SettlementBatchView{}, e
 	}
-	return s.settlementView(ctx, b)
+	return s.settlementView(ctx, actor, b)
 }
 
-func (s *Service) settlementView(ctx context.Context, b store.SettlementBatch) (SettlementBatchView, error) {
+func (s *Service) settlementView(ctx context.Context, actor string, b store.SettlementBatch) (SettlementBatchView, error) {
 	items, err := store.SettlementItems(ctx, s.Pool, b.ID)
 	if err != nil {
 		return SettlementBatchView{}, err
@@ -374,11 +369,21 @@ func (s *Service) settlementView(ctx context.Context, b store.SettlementBatch) (
 	b.DeliveryStatus, b.ContractCheck = store.SettlementProgress(b.TotalCount, items)
 	b.Entries = items
 	original := b.RecipientIDs
+	pinned := frozenSettlementRecipient(b)
 	b, err = s.settlementBatchForRead(ctx, b)
 	if err != nil {
 		return SettlementBatchView{}, err
 	}
-	check := s.settlementDuplicateCheck(ctx, b, original, items)
+	var check *SettlementDuplicateCheck
+	if b.AccountID != "" && strings.EqualFold(actor, b.AccountID) {
+		// Administrators may read their own history, not prepare a payment
+		// to themselves or run the handoff-only contract candidate lookup.
+		if pinned == 0 {
+			b.RecipientIDs, b.RecipientNames = raw([]int64{}), nil
+		}
+	} else {
+		check = s.settlementDuplicateCheck(ctx, b, original, items)
+	}
 	b.Entries = nil // Detail already returns the rows in items.
 	return SettlementBatchView{Batch: b, Items: items, DuplicateCheck: check}, nil
 }
@@ -396,6 +401,21 @@ func (s *Service) RetrySettlementBatch(ctx context.Context, actor string, id int
 	if err != nil || state == "completed" {
 		return err
 	}
+	b, err := store.SettlementBatchByID(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if b.AccountID != "" && strings.EqualFold(actor, b.AccountID) {
+		return pgx.ErrNoRows
+	}
+	if b.AccountID == "" {
+		if b.SettlementReference != "" {
+			return ErrConflict
+		}
+		if err := s.checkLegacyRetryOwners(ctx, tx, actor, id); err != nil {
+			return err
+		}
+	}
 	retried, err := store.RetrySettlementBatch(ctx, tx, id)
 	if err != nil {
 		return err
@@ -404,6 +424,43 @@ func (s *Service) RetrySettlementBatch(ctx context.Context, actor string, id int
 		return ErrConflict
 	}
 	return tx.Commit(ctx)
+}
+
+// Legacy batches can contain several owners. Inspect only the rows the
+// locked retry will reschedule, never completed or exhausted deliveries.
+func (s *Service) checkLegacyRetryOwners(ctx context.Context, tx pgx.Tx, actor string, id int64) error {
+	items, err := store.SettlementItems(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		if item.State != "failed" || item.Attempts >= 3 {
+			continue
+		}
+		var owner string
+		switch item.Source {
+		case "welfare":
+			row, err := store.Read(ctx, tx, item.SourceID)
+			if err != nil {
+				return err
+			}
+			owner = row.AccountID
+		case "exchange":
+			if s.ExchangeSettlementAccount == nil {
+				return ErrSettlement
+			}
+			owner, err = s.ExchangeSettlementAccount(ctx, item.SourceID)
+			if err != nil {
+				return err
+			}
+		default:
+			return ErrConflict
+		}
+		if owner == "" || strings.EqualFold(owner, actor) {
+			return pgx.ErrNoRows
+		}
+	}
+	return nil
 }
 
 // ProcessSettlementBatch keeps the original per-item verifiers for batches

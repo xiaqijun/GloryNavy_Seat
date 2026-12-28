@@ -1,5 +1,9 @@
 # Nutshell Coins and unified redemption
 
+## 12.2.7 Contract status and refunds
+
+Only a positive contract ID with explicit deletion, cancellation or rejection counts as retired. Failed, reversed and unknown states block individual and merged handoffs, withdrawal refunds and cancellation refunds. A missing cached contract retains its recorded evidence and prevents a permanent claim on a replacement until resolved. Existing claims remain in place.
+
 ## 12.2.6 Redemption evidence and contract checks
 
 Batch preparation and completion recheck the original order reference in the local contract cache. Reopening a rejected cancellation also requires clearance. Issuer-side recovery is restricted to an already verified batch contract after the recipient unbinds, with the issuer still bound to the original operator.

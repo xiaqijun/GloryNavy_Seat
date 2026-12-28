@@ -42,6 +42,22 @@ func GetCollateralRequest(ctx context.Context, db DBTX, id int64) (CollateralReq
 	return scanCollateralRequest(db.QueryRow(ctx, `SELECT `+collateralRequestColumns+` FROM loan_collateral_requests r JOIN loan_cases c ON c.id=r.case_id WHERE r.id=$1`, id))
 }
 
+func DeliveredCollateralRequest(ctx context.Context, db DBTX, collateralID int64) (CollateralRequest, error) {
+	return scanCollateralRequest(db.QueryRow(ctx, `SELECT `+collateralRequestColumns+`
+		FROM loan_collateral_requests r JOIN loan_cases c ON c.id=r.case_id
+		WHERE r.collateral_id=$1 AND r.state='delivered'`, collateralID))
+}
+
+// Called while holding the case lock. A second cache owner must not make the
+// same game delivery count twice towards this loan's coverage.
+func HasCollateralContract(ctx context.Context, db DBTX, caseID, contractID int64) (bool, error) {
+	var used bool
+	err := db.QueryRow(ctx, `SELECT EXISTS(
+		SELECT 1 FROM loan_collateral WHERE case_id=$1 AND contract_id=$2
+	)`, caseID, contractID).Scan(&used)
+	return used, err
+}
+
 func ListCollateralRequests(ctx context.Context, db DBTX, caseID int64) ([]CollateralRequest, error) {
 	rows, err := db.Query(ctx, `SELECT `+collateralRequestColumns+` FROM loan_collateral_requests r JOIN loan_cases c ON c.id=r.case_id WHERE r.case_id=$1 ORDER BY r.id DESC`, caseID)
 	if err != nil {

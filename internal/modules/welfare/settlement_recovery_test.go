@@ -189,6 +189,7 @@ func TestSettlementKeepsVerifiedContractUntilRetired(t *testing.T) {
 
 func TestSettlementRetryProtectsMixedLegacyBatch(t *testing.T) {
 	s, _ := fixture(t)
+	s.ExchangeSettlementAccount = func(context.Context, int64) (string, error) { return userID, nil }
 	ctx := t.Context()
 	var id int64
 	err := s.Pool.QueryRow(ctx, `INSERT INTO welfare_contract_settlement_batches(request_key,actor_id,note,total_count)
@@ -228,6 +229,7 @@ func TestSettlementRetryProtectsMixedLegacyBatch(t *testing.T) {
 
 func TestSettlementRetryRequiresRecoverableFailure(t *testing.T) {
 	s, _ := fixture(t)
+	s.ExchangeSettlementAccount = func(context.Context, int64) (string, error) { return userID, nil }
 	ctx := t.Context()
 	var batchID int64
 	err := s.Pool.QueryRow(ctx, "INSERT INTO welfare_contract_settlement_batches(request_key,actor_id,note,total_count) VALUES($1,$2,'',1) RETURNING id", key(28600), adminID).Scan(&batchID)

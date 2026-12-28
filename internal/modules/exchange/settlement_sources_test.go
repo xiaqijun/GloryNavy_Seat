@@ -17,9 +17,15 @@ func TestSettlementDeliveryConflict(t *testing.T) {
 		conflict bool
 	}{
 		{"waiting_contract", "[]", false},
-		{"waiting_contract", `[{"status":"cancelled"},{"status":"deleted"},{"status":"failed"},{"status":"rejected"},{"status":"reversed"}]`, false},
-		{"waiting_contract", `[{"status":"cancelled"},{"status":"outstanding"}]`, true},
-		{"waiting_contract", `[{"status":"finished"}]`, true},
+		{"waiting_contract", `[{"id":"1","status":"cancelled"},{"id":"2","status":"deleted"},{"id":"3","status":"rejected"}]`, false},
+		{"waiting_contract", `[{"status":"cancelled"}]`, true},
+		{"waiting_contract", `[{"id":"0","status":"deleted"}]`, true},
+		{"waiting_contract", `[{"id":"-1","status":"rejected"}]`, true},
+		{"waiting_contract", `[{"id":"1","status":"cancelled"},{"id":"2","status":"failed"}]`, true},
+		{"waiting_contract", `[{"id":"1","status":"reversed"}]`, true},
+		{"waiting_contract", `[{"id":"1","status":"unknown"}]`, true},
+		{"waiting_contract", `[{"id":"1","status":"cancelled"},{"id":"2","status":"outstanding"}]`, true},
+		{"waiting_contract", `[{"id":"1","status":"finished"}]`, true},
 		{"waiting_contract", `[{}]`, true},
 		{"waiting_contract", `{}`, true},
 		{"awaiting_acceptance", "[]", true},

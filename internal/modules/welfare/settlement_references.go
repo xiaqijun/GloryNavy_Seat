@@ -32,7 +32,8 @@ func (s *Service) recordSettlementProgress(ctx context.Context, b store.Settleme
 	}
 	if pinned := frozenSettlementRecipient(b); pinned != 0 {
 		keepsOriginal := contract != nil && contract.ID == *b.ContractID && contract.AssigneeID == pinned &&
-			(detail == store.SettlementAwaitingAcceptanceError || detail == store.SettlementMultipleError || detail == settlementIssuerHold)
+			(detail == store.SettlementAwaitingAcceptanceError || detail == store.SettlementMultipleError ||
+				detail == settlementIssuerHold || detail == settlementStatusHold)
 		if !keepsOriginal {
 			// Progress is persisted independently of final settlement. A partial
 			// refresh must not unpin the original before the next verification.

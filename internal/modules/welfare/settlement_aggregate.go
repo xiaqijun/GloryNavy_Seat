@@ -37,7 +37,7 @@ func settlementContractTitleMatches(title, reference string) bool {
 }
 
 func settlementContractDead(status string) bool {
-	return status == "cancelled" || status == "deleted" || status == "rejected" || status == "failed" || status == "reversed"
+	return cancelledPayment(eve.DeliveryContract{Status: status})
 }
 
 func settlementContractMatches(b store.SettlementBatch, c eve.DeliveryContract, recipientIDs []int64) bool {
@@ -91,15 +91,20 @@ func settlementItemsMatch(snapshot json.RawMessage, items []eve.DeliveryItem) bo
 }
 
 const settlementIssuerHold = "原合同发放方权限待复核"
+const settlementStatusHold = "原合同状态待复核"
 
 // Only a previously verified contract gets this progress marker. A first
 // observation with an unverified issuer must never pin a recipient.
 func settlementAwaitingIssuer(b store.SettlementBatch) bool {
+	return settlementHasHold(b, settlementIssuerHold)
+}
+
+func settlementHasHold(b store.SettlementBatch, reason string) bool {
 	if b.TotalCount <= 0 || len(b.Entries) != b.TotalCount {
 		return false
 	}
 	for _, row := range b.Entries {
-		if row.State != "pending" || row.LastError != settlementIssuerHold {
+		if row.State != "pending" || row.LastError != reason {
 			return false
 		}
 	}
@@ -112,7 +117,8 @@ func settlementAwaitingIssuer(b store.SettlementBatch) bool {
 func frozenSettlementRecipient(b store.SettlementBatch) int64 {
 	if b.AccountID == "" || b.SettlementReference == "" || b.ContractID == nil || *b.ContractID <= 0 ||
 		b.ContractRecipientID == nil || *b.ContractRecipientID <= 0 ||
-		(b.State != "completed" && b.DeliveryStatus != store.SettlementAwaitingAcceptance && b.DeliveryStatus != "multiple_contracts" && !settlementAwaitingIssuer(b)) {
+		(b.State != "completed" && b.DeliveryStatus != store.SettlementAwaitingAcceptance && b.DeliveryStatus != "multiple_contracts" &&
+			!settlementAwaitingIssuer(b) && !settlementHasHold(b, settlementStatusHold)) {
 		return 0
 	}
 	var ids []int64
@@ -258,8 +264,13 @@ func (s *Service) processAggregateSettlement(ctx context.Context, b store.Settle
 		}
 		return true, s.recordSettlementProgress(ctx, b, &contract, "发放方不是本站管理员")
 	}
-	if contract.Status != "finished" {
+	if contract.Status == "outstanding" {
 		return true, s.recordSettlementProgress(ctx, b, &contract, store.SettlementAwaitingAcceptanceError)
+	}
+	if contract.Status != "finished" {
+		// A failed, reversed or unknown status is neither an invitation to
+		// accept the contract nor evidence that issuing another one is safe.
+		return true, s.recordSettlementProgress(ctx, b, &contract, settlementStatusHold)
 	}
 	completedAt, err := time.Parse(time.RFC3339, contract.Completed)
 	if err != nil || completedAt.Before(contract.Issued) || completedAt.After(time.Now().Add(time.Minute)) {

@@ -855,7 +855,7 @@ paths:
     get:
       operationId: getWelfareContractSettlementBatch
       summary: Read one contract settlement batch and its item states
-      description: Uses the same delivery_status, contract_check and observed numeric contract ID semantics as the list. settlement_reference is the current canonical reference. Historical repair aliases are retained server-side. isk_minor remains frozen hundredths. The game payment copy value is floor(isk_minor / 100).
+      description: Uses the same delivery_status, contract_check and observed numeric contract ID semantics as the list. settlement_reference is the current canonical reference. Historical repair aliases are retained server-side. isk_minor remains frozen hundredths. The game payment copy value is floor(isk_minor / 100). A recipient administrator gets read-only details without duplicate_check. Recipient arrays can be empty when the current main is unavailable or changes during lookup. An unresolved contract does not authorize reissue.
       security: [{SessionCookie: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
@@ -871,6 +871,7 @@ paths:
     post:
       operationId: retryWelfareContractSettlementBatch
       summary: Requeue eligible failed items in a complete batch with no items being processed
+      description: Reject a retry by the recipient. Legacy per-item retries verify each eligible source owner. Completed batches remain idempotent.
       security: [{SessionCookie: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
@@ -879,7 +880,7 @@ paths:
         '200': {description: Eligible items requeued or batch already completed without any changes}
         '401': {description: Login required}
         '403': {description: CSRF rejected}
-        '404': {description: Batch absent or administrator access required}
+        '404': {description: Batch absent or retry not authorized for this operator}
         '409': {description: "Incomplete batch, item being processed, or no failed item with fewer than three attempts"}
   /api/v1/eve/accounts/merge:
     {"post": {"operationId": "startAccountMerge", "summary": "Begin explicit merge SSO; source account is established only by the callback, never a caller-supplied ID. No new scopes.", "security": [{"SessionCookie": []}], "responses": {"200": {"description": "One-use SSO authorization URL", "content": {"application/json": {"schema": {"type": "object", "required": ["data"], "properties": {"data": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string", "format": "uri"}}}}}}}}, "400": {"description": "Malformed request"}, "401": {"description": "Session missing or expired"}, "403": {"description": "CSRF or profile gate rejected"}, "409": {"description": "Verification expired, preview changed, conflicting data or merge unavailable"}}, "parameters": [{"name": "X-CSRF-Token", "in": "header", "required": true, "schema": {"type": "string"}}]}}
@@ -3226,7 +3227,7 @@ paths:
     {
       "get": {
         "operationId": "exchangeRewardHandoff",
-        "summary": "Check standalone handoff eligibility against saved evidence and the local contract cache without mutating the order.",
+        "summary": "Check standalone handoff eligibility against saved evidence and the local contract cache without mutating the order. Failed or reversed contracts block handoff and refund until resolved.",
         "security": [
           {
             "SessionCookie": []
@@ -8935,6 +8936,7 @@ paths:
       operationId: loanContributionAutoVerify
       security: [{SessionCookie: []}]
       summary: Automatically verify a contribution against recent synchronized contracts
+      description: Skip contracts already claimed by any delivery consumer before limiting candidates. Validate and reserve the selected contract again in the funding transaction.
       parameters: [{name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}]
       requestBody:
         required: true
@@ -9109,7 +9111,7 @@ paths:
     post:
       operationId: loanVerifyPayment
       summary: Verify a completed cash-only contract against a shared-pool loan
-      description: Requires loan.self. Only a pool manager other than the borrower may disburse an approved loan. The borrower or a pool manager may record repayment of an active or defaulted loan. The service checks the borrower, loan officer, contract parties, direction and amount, claims the contract and records the payment in one transaction.
+      description: Requires loan.self. Only a pool manager other than the borrower may disburse an approved loan. The borrower or a pool manager may record repayment of an active or defaulted loan. The service checks the borrower, loan officer, contract parties, direction and amount, claims the contract and records the payment in one transaction. Disbursement cannot predate the application. Repayment cannot predate verified disbursement. Reject invalid or future completion timestamps and reuse of a payment contract from another owner cache.
       security: [{SessionCookie: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
@@ -9342,7 +9344,7 @@ paths:
       operationId: loanCollateralCreate
       security: [{SessionCookie: []}]
       summary: Register a completed item contract as proposed collateral
-      description: New requests revalue exact delivered items at 80%; this must cover the frozen target, which becomes covered_minor. Pre-Goose-89 requests with zero target retain the pool haircut. Client valuation, haircut and covered values are ignored. Direct registration without request_id requires a pending case and enough value at 80% for the current unallocated gap. Contract evidence, claim, request transition and audit remain atomic; value below the target returns loan_collateral_value_insufficient (409).
+      description: New requests revalue exact delivered items at 80%; this must cover the frozen target, which becomes covered_minor. Pre-Goose-89 requests with zero target retain the pool haircut. Client valuation, haircut and covered values are ignored. Direct registration without request_id requires a pending case and enough value at 80% for the current unallocated gap. Contract evidence, claim, request transition and audit remain atomic; value below the target returns loan_collateral_value_insufficient (409). The transaction verifies the selected contract ID, owner and exact delivered items.
       parameters: [{name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}]
       requestBody:
         required: true
@@ -9357,6 +9359,7 @@ paths:
       operationId: loanCollateralDecision
       security: [{SessionCookie: []}]
       summary: Approve or dispute proposed collateral
+      description: Recheck the proposed contract in the transaction, including its identity, owner, items and designated recipient for a linked collateral request.
       parameters: [{name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}]
       requestBody:
         required: true

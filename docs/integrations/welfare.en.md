@@ -1,5 +1,11 @@
 # Corporation welfare
 
+## 12.2.7 Original contract and recipient
+
+Only explicit deletion, cancellation or rejection retires the original contract. A failed, reversed or unknown status preserves the evidence and claim. A different contract with the same reference cannot settle the batch while the original remains unresolved.
+
+An unpinned batch follows the current main character. A missing or changing main must not pair an old character ID with a new name. A verified recipient stays tied to the original contract even after the main changes. A recipient may only view their own batch.
+
 ## 12.2.6 Single payment and batch checks
 
 Batch creation and completion check the local contract cache against the original account, recipient, application time, exact reference and registered aliases. Live, finished, uncertain or truncated results and failed lookups block settlement. Recovery of a verified, pinned contract after unbinding uses issuer evidence without querying the former recipient’s private contracts.

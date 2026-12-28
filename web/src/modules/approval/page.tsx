@@ -43,7 +43,7 @@ import { capitalAmount } from "@/modules/welfare/capital-api";
 import { settlementContractTitle } from "@/modules/welfare/contract-title";
 import * as settlement from "@/modules/welfare/settlement-api";
 import { contractCheckLabel, inactiveContractLabel } from "@/modules/welfare/contract-check";
-import { canRetrySettlement, copyPolicy, handoffKey } from "@/modules/welfare/settlement-safety";
+import { canRetrySettlement, copyPolicy, handoffKey, hasSettlementRecipient } from "@/modules/welfare/settlement-safety";
 import { SettlementWarning } from "./settlement-warning";
 import { useToast } from "@/components/ui/toast-context";
 import "./approval.css";
@@ -115,12 +115,13 @@ const settlementProgress: Record<string, string> = {
   contract_deleted: msg("合同已删除"),
   contract_cancelled: msg("合同已取消"),
   contract_rejected: msg("合同已拒绝"),
-  contract_failed: msg("合同已失效"),
+  contract_failed: msg("交付待核对"),
   contract_mismatch: msg("合同内容不匹配"),
   multiple_contracts: msg("合同重复"),
 };
 const settlementStatusLabel = (batch: settlement.SettlementBatch) => {
   if (batch.state === "completed") return settlementStates.completed;
+  if (batch.state === "pending" && batch.contract_id && !batch.delivery_status) return settlementProgress.contract_failed;
   return contractCheckLabel(batch.delivery_status, batch.contract_check)
     || settlementProgress[batch.delivery_status || ""] || settlementStates[batch.state] || batch.state;
 };
@@ -1683,6 +1684,9 @@ function SettlementDetail({
     );
   }
   const batch = q.data.batch;
+  // Older per-item verification batches have no single account or payee.
+  const canOperate = !!user && batch.account_id !== user &&
+    (!batch.settlement_reference || !!batch.account_id?.trim());
   return (
     <ReviewDialog
       title={msg("批量结算")}
@@ -1695,8 +1699,8 @@ function SettlementDetail({
         applicant: settlementApplicant(batch, items) || (listedBatch && settlementApplicant(listedBatch, items)),
         submittedAt: batch.created_at,
       }}
-      footer={canRetrySettlement(q.data) && (
-        <Button variant="outline" disabled={retrying || q.isFetching} onClick={async () => {
+      footer={canOperate && canRetrySettlement(q.data) && (
+        <Button variant="outline" disabled={retrying || q.fetchStatus !== "idle"} onClick={async () => {
           setRetrying(true);
           try {
             await retry(batch.id);
@@ -1730,16 +1734,19 @@ function SettlementDetail({
               {batch.state !== "completed" && batch.delivery_status === "waiting_contract" && batch.contract_check === "reauthorize" && (
                 <p>{msg("请接收角色在「我的角色」中更新 EVE 授权。")}</p>
               )}
-              {batch.contract_id && copyPolicy(q.data) === "blocked" && !q.data.duplicate_check?.candidates.some(c => c.contract_id === String(batch.contract_id)) && (
+              {batch.contract_id && (!canOperate || (copyPolicy(q.data) === "blocked" && !q.data.duplicate_check?.candidates.some(c => c.contract_id === String(batch.contract_id)))) && (
                 <div className="rv-line">{msg("游戏合同 ID")}<strong>{String(batch.contract_id)}</strong></div>
               )}
-              <SettlementFields
-                key={handoffKey(q.data)} view={q.data} busy={q.isFetching}
+              {canOperate && batch.settlement_reference && !batch.contract_id && batch.state !== "completed" && !hasSettlementRecipient(batch) && (
+                <p role="status">{msg("暂无可用角色")}</p>
+              )}
+              {canOperate && <SettlementFields
+                key={handoffKey(q.data)} view={q.data} busy={retrying || q.fetchStatus !== "idle"}
                 refresh={async () => {
                   const latest = await q.refetch({ cancelRefetch: false });
-                  return latest.isSuccess && !latest.isFetching ? latest.data : undefined;
+                  return latest.isSuccess && latest.fetchStatus === "idle" ? latest.data : undefined;
                 }}
-              />
+              />}
             </div>
           ) },
           ...(batch.items.length ? [{ id: "items", label: msg("发放清单"), icon: PackageCheck, content: (

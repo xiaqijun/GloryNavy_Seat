@@ -46,7 +46,7 @@ it("retains a previously observed contract until it is explicitly retired", () =
 });
 
 it("does not let a clear scan override existing deliveries or contract conflicts", () => {
-  for (const delivery_status of ["awaiting_acceptance", "multiple_contracts", "contract_mismatch"] as const) {
+  for (const delivery_status of ["awaiting_acceptance", "multiple_contracts", "contract_mismatch", "contract_failed"] as const) {
     expect(copyPolicy({ ...view, batch: { ...batch, delivery_status } })).toBe("blocked");
   }
   expect(copyPolicy({ ...view, batch: { ...batch, state: "completed" } })).toBe("blocked");
@@ -54,9 +54,23 @@ it("does not let a clear scan override existing deliveries or contract conflicts
   expect(copyPolicy({ ...view, batch: { ...batch, state: "partial" } })).toBe("blocked");
   expect(copyPolicy({ ...view, batch: { ...batch, settlement_reference: undefined } })).toBe("blocked");
   expect(copyPolicy({ ...view, batch: { ...batch, completed_count: 1 } })).toBe("blocked");
-  for (const delivery_status of ["contract_deleted", "contract_cancelled", "contract_rejected", "contract_failed"] as const) {
+  for (const delivery_status of ["contract_deleted", "contract_cancelled", "contract_rejected"] as const) {
     expect(copyPolicy({ ...view, batch: { ...batch, delivery_status } })).toBe("ready");
   }
+});
+
+it("requires a single identified recipient even after a clear scan or manual confirmation", () => {
+  for (const recipient of [
+    { recipient_ids: [] }, { recipient_ids: [0] }, { recipient_ids: ["201", "202"] },
+    { recipient_names: [] }, { recipient_names: undefined }, { recipient_names: ["  "] },
+    { recipient_names: ["Pilot", "Other"] },
+  ]) {
+    const invalid = { ...batch, ...recipient };
+    expect(copyPolicy({ ...view, batch: invalid })).toBe("blocked");
+    expect(copyPolicy({ ...view, batch: invalid, duplicate_check: suspected })).toBe("blocked");
+  }
+  expect(copyPolicy({ ...view, batch: { ...batch, recipient_ids: [201] } })).toBe("ready");
+  expect(copyPolicy({ ...view, batch: { ...batch, delivery_status: "contract_failed", contract_id: 1234 } })).toBe("blocked");
 });
 
 it("invalidates confirmation for changed recipients, amounts and evidence, not routine polling", () => {

@@ -906,13 +906,87 @@ test("leaving loan reversal clears the reason and the undisbursed confirmation",
 });
 
 const pendingBatch = {
-  ...batch, state: "pending", total_count: 1, completed_count: 0, settlement_reference: "BATCH-20261226-000007",
+  ...batch, account_id: "tenant", state: "pending", total_count: 1, completed_count: 0, settlement_reference: "BATCH-20261226-000007",
 };
 const possibleContract = {
   contract_id: "237000001", recipient_id: "105", issuer_id: "106", issued_at: time,
   status: "finished", title: "", reward: "20000000", match: "total",
 };
 const suspectedPayment = { state: "suspected", candidates: [possibleContract], truncated: false };
+
+test("approval permissions keep the operator's own merged payout read-only", async ({ page }) => {
+  const writes = await mockQueue(page);
+  const mine = { ...pendingBatch, account_id: "admin", actor_id: "other" };
+  let failed = false;
+  await page.route("**/api/v1/welfare/settlements/7", route => route.fulfill({ json: { data: {
+    batch: failed ? { ...mine, state: "failed", failed_count: 1 } : mine,
+    items: [{ id: "1", batch_id: "7", source: "exchange", source_id: "152", state: failed ? "failed" : "pending", attempts: 1, created_at: time, updated_at: time }],
+  } } }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment&batch=7");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(mine.settlement_reference);
+  await expect.soft(dialog.getByRole("checkbox")).toHaveCount(0, { timeout: 2000 });
+  await expect.soft(dialog.getByRole("button", { name: /^复制/ })).toHaveCount(0, { timeout: 2000 });
+  failed = true;
+  await page.reload();
+  await expect(dialog).toContainText(mine.settlement_reference);
+  await expect(dialog.getByRole("button", { name: "重试", exact: true })).toHaveCount(0, { timeout: 2000 });
+  expect(writes).toEqual([]);
+});
+
+for (const status of ["contract_failed", undefined]) {
+  test(`approval permissions keep ${status === undefined ? "unresolved" : "failed"} contracts under review in the list and merged payout`, async ({ page }) => {
+    const writes = await mockQueue(page);
+    const held = { ...pendingBatch, delivery_status: status, contract_id: possibleContract.contract_id };
+    await page.route("**/api/v1/welfare/settlements", route => route.fulfill({ json: { data: { items: [held] } } }));
+    await page.route("**/api/v1/welfare/settlements/7", route => route.fulfill({ json: { data: {
+      batch: held, items: [], duplicate_check: { state: "clear", candidates: [], truncated: false },
+    } } }));
+    await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment");
+    const listRow = page.locator('[data-row-key="batch:7"]');
+    await expect(listRow).toContainText("交付待核对");
+    await listRow.locator(".op-record-title").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("交付待核对");
+    await expect(dialog).toContainText(possibleContract.contract_id);
+    await expect(dialog.getByRole("button", { name: /^复制/ })).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+}
+
+test("approval permissions recheck a merged payout after recipient or source changes", async ({ page }) => {
+  const writes = await mockQueue(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { writeText: async (value: string) => { document.documentElement.dataset.copied = value; } },
+  }));
+  const current = { ...pendingBatch, account_id: "tenant" };
+  const entry = { id: "1", batch_id: "7", source: "welfare", source_id: "152", state: "pending", attempts: 0, created_at: time, updated_at: time };
+  await page.route("**/api/v1/welfare/settlements/7", route => route.fulfill({ json: { data: {
+    batch: current, items: [entry], duplicate_check: suspectedPayment,
+  } } }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment&batch=7");
+  const dialog = page.getByRole("dialog");
+  const confirmation = dialog.getByRole("checkbox", { name: /确认本批次尚未发放/ });
+  const copies = dialog.locator(".approval-batch-copy-field button");
+  await confirmation.check();
+  current.recipient_ids = ["107"];
+  current.recipient_names = ["Pilot B"];
+  await copies.first().click();
+  await expect(confirmation).not.toBeChecked();
+  await expect(dialog.locator(".approval-batch-copy-field input").first()).toHaveValue("Pilot B");
+  await confirmation.check();
+  entry.source_id = "200";
+  await copies.nth(1).click();
+  await expect(confirmation).not.toBeChecked({ timeout: 5000 });
+  await confirmation.check();
+  current.recipient_ids = [];
+  current.recipient_names = [];
+  await copies.last().click();
+  await expect(copies).toHaveCount(0);
+  await expect(confirmation).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-copied");
+  expect(writes).toEqual([]);
+});
 
 test("merged payment review resets on evidence changes and rechecks before copying", async ({ page, hasTouch }) => {
   const writes = await mockQueue(page);

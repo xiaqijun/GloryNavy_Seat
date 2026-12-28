@@ -54,6 +54,7 @@ func LoanCashContracts(ctx context.Context, db DBTX, kind string, owner int64, s
  'items',coalesce((SELECT jsonb_agg(jsonb_build_object('record_id',i.record_id::text,'type_id',i.type_id::text,'quantity',i.quantity::text,'included',i.is_included,'singleton',i.is_singleton,'raw_quantity',i.raw_quantity::text) ORDER BY i.record_id) FROM eve_contract_items i WHERE i.owner_kind=c.owner_kind AND i.owner_id=c.owner_id AND i.contract_id=c.contract_id),'[]'::jsonb))
  FROM eve_contracts c
  WHERE c.owner_kind=$1 AND c.owner_id=$2 AND c.in_scope AND c.contract_type='item_exchange' AND c.status='finished' AND c.checked_at >= $3
+ AND NOT EXISTS (SELECT 1 FROM eve_delivery_claims d WHERE d.contract_id=c.contract_id)
  ORDER BY c.contract_id DESC LIMIT 100`, kind, owner, since)
 	if err != nil {
 		return nil, err

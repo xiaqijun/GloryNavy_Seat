@@ -904,6 +904,13 @@ func (s *Service) DecideGuarantee(ctx context.Context, actor string, id int64, i
 	}
 	return out, nil
 }
+func matchesCollateralEvidence(c Contract, id int64, kind string, owner, source int64) bool {
+	return c.ID == id && c.OwnerKind == kind && c.OwnerID == owner &&
+		c.Type == "item_exchange" && c.Status == "finished" && c.ItemsReady && len(c.Items) > 0 &&
+		!c.ForCorporation && c.IssuerID == source && c.AcceptorID > 0 && c.AcceptorID != source &&
+		exactAmount(c.Price, 0) && exactAmount(c.Reward, 0)
+}
+
 func (s *Service) AddCollateral(ctx context.Context, actor string, id int64, in CollateralInput) (store.Collateral, error) {
 	if id <= 0 || in.RequestID < 0 || in.OwnerAccountID != actor || in.ContractKind != "character" && in.ContractKind != "corporation" || in.ContractOwnerID <= 0 || in.ContractID <= 0 {
 		return store.Collateral{}, ErrInvalid
@@ -949,7 +956,7 @@ func (s *Service) AddCollateral(ctx context.Context, actor string, id int64, in 
 		in.HaircutBPS = collateralAdvanceBPS
 	}
 	contract, e := s.Contracts.Read(ctx, actor, in.ContractKind, in.ContractOwnerID, in.ContractID)
-	if e != nil || contract.OwnerKind != in.ContractKind || contract.OwnerID != in.ContractOwnerID || contract.Type != "item_exchange" || contract.Status != "finished" || !contract.ItemsReady || len(contract.Items) == 0 || contract.ForCorporation || contract.IssuerID != sourceCharacter || contract.AcceptorID == sourceCharacter || !s.collateralMatchesPool(ctx, p, contract) || !exactAmount(contract.Price, 0) || !exactAmount(contract.Reward, 0) {
+	if e != nil || !matchesCollateralEvidence(contract, in.ContractID, in.ContractKind, in.ContractOwnerID, sourceCharacter) || !s.collateralMatchesPool(ctx, p, contract) {
 		return store.Collateral{}, ErrContract
 	}
 	if in.RequestID > 0 && !requestMatchesContract(request, contract) {
@@ -995,6 +1002,13 @@ func (s *Service) AddCollateral(ctx context.Context, actor string, id int64, in 
 	if e = s.guardOfficer(ctx, tx, p, contract.AcceptorID); e != nil {
 		return store.Collateral{}, e
 	}
+	used, err := store.HasCollateralContract(ctx, tx, id, in.ContractID)
+	if err != nil {
+		return store.Collateral{}, err
+	}
+	if used {
+		return store.Collateral{}, ErrConflict
+	}
 	if in.RequestID == 0 {
 		if locked.State != "submitted" && locked.State != "awaiting_acceptance" {
 			return store.Collateral{}, ErrConflict
@@ -1012,6 +1026,14 @@ func (s *Service) AddCollateral(ctx context.Context, actor string, id int64, in 
 		}
 		in.CoveredMinor = target
 	}
+	if s.ReadContractTx == nil {
+		return store.Collateral{}, ErrRule
+	}
+	fresh, err := s.ReadContractTx(ctx, tx, actor, in.ContractKind, in.ContractOwnerID, in.ContractID)
+	if err != nil || !matchesCollateralEvidence(fresh, in.ContractID, in.ContractKind, in.ContractOwnerID, sourceCharacter) ||
+		fresh.AcceptorID != contract.AcceptorID || !sameJSON(contract.Items, fresh.Items) {
+		return store.Collateral{}, ErrContract
+	}
 	if in.RequestID > 0 {
 		current, err := store.GetCollateralRequest(ctx, tx, in.RequestID)
 		if err != nil {
@@ -1020,11 +1042,7 @@ func (s *Service) AddCollateral(ctx context.Context, actor string, id int64, in 
 		if current.State != "awaiting_delivery" || current.Version != request.Version {
 			return store.Collateral{}, ErrConflict
 		}
-		if s.ReadContractTx == nil {
-			return store.Collateral{}, ErrRule
-		}
-		fresh, err := s.ReadContractTx(ctx, tx, actor, in.ContractKind, in.ContractOwnerID, in.ContractID)
-		if err != nil || !fresh.ItemsReady || fresh.Status != "finished" || !requestMatchesContract(request, fresh) || !sameJSON(contract.Items, fresh.Items) || !exactAmount(fresh.Price, 0) || !exactAmount(fresh.Reward, 0) {
+		if current.CaseID != id || !requestMatchesContract(current, fresh) {
 			return store.Collateral{}, ErrContract
 		}
 		if err = s.Contracts.Claim(ctx, tx, in.ContractID, "loan", id); err != nil {
@@ -1079,7 +1097,6 @@ func (s *Service) DecideCollateral(ctx context.Context, actor string, id int64, 
 	if caseRow.State != "submitted" && caseRow.State != "awaiting_acceptance" && caseRow.State != "approved" {
 		return c, ErrConflict
 	}
-	var recipient int64
 	if in.State == "approved" {
 		var cfg struct {
 			CollateralHaircutBPS int `json:"collateral_haircut_bps"`
@@ -1087,18 +1104,9 @@ func (s *Service) DecideCollateral(ctx context.Context, actor string, id int64, 
 		if json.Unmarshal(p.Config, &cfg) != nil || (c.HaircutBPS != collateralAdvanceBPS && (cfg.CollateralHaircutBPS < 1 || cfg.CollateralHaircutBPS > 10000 || c.HaircutBPS != cfg.CollateralHaircutBPS)) || c.CoveredMinor > coveredByHaircut(c.ValuationMinor, c.HaircutBPS) {
 			return c, ErrRule
 		}
-		if s.Contracts == nil {
+		if s.Contracts == nil || s.ReadContractTx == nil {
 			return c, ErrRule
 		}
-		sourceCharacter, e := store.CollateralSourceCharacter(ctx, s.db(), c.ID, caseRow.BorrowerCharacterID)
-		if e != nil {
-			return c, e
-		}
-		contract, e := s.Contracts.Read(ctx, actor, c.ContractKind, c.ContractOwnerID, c.ContractID)
-		if e != nil || contract.OwnerKind != c.ContractKind || contract.OwnerID != c.ContractOwnerID || contract.Type != "item_exchange" || contract.Status != "finished" || !contract.ItemsReady || len(contract.Items) == 0 || contract.ForCorporation || contract.IssuerID != sourceCharacter || contract.AcceptorID == sourceCharacter || !s.collateralMatchesPool(ctx, p, contract) || !exactAmount(contract.Price, 0) || !exactAmount(contract.Reward, 0) || !sameJSON(c.Items, contract.Items) {
-			return c, ErrContract
-		}
-		recipient = contract.AcceptorID
 	}
 	tx, e := s.Pool.Begin(ctx)
 	if e != nil {
@@ -1115,7 +1123,22 @@ func (s *Service) DecideCollateral(ctx context.Context, actor string, id int64, 
 		}
 	}
 	if in.State == "approved" {
-		if e = s.guardOfficer(ctx, tx, p, recipient); e != nil {
+		// Keep the original characters for delivered requests, even if another
+		// eligible officer is now the default. Legacy pledges have no request.
+		request, err := store.DeliveredCollateralRequest(ctx, tx, c.ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return c, err
+		}
+		source := caseRow.BorrowerCharacterID
+		if request.ID != 0 {
+			source = request.SourceCharacterID
+		}
+		contract, err := s.ReadContractTx(ctx, tx, actor, c.ContractKind, c.ContractOwnerID, c.ContractID)
+		if err != nil || !matchesCollateralEvidence(contract, c.ContractID, c.ContractKind, c.ContractOwnerID, source) ||
+			!sameJSON(c.Items, contract.Items) || request.ID != 0 && (request.CaseID != c.CaseID || !requestMatchesContract(request, contract)) {
+			return c, ErrContract
+		}
+		if e = s.guardOfficer(ctx, tx, p, contract.AcceptorID); e != nil {
 			return c, e
 		}
 	}
