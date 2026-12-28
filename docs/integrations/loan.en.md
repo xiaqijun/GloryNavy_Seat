@@ -117,6 +117,6 @@ Real Tranquility contract verification, direction, partial repayment, duplicate 
 
 An authorized reviewer other than the borrower may return an approval or rejection to review with a reason, provided there is no payment intent or funding record. For approvals the operator must also confirm no funds were disbursed and related game contracts were cancelled. Review and reversion history, guarantees and collateral remain intact; approval eligibility is rechecked. Game contracts that have not been recorded require manual verification.
 
-## Guarantor capacity when reopening a rejection (unreleased)
+## Guarantor capacity when reopening a rejection (deployed in 12.2.5)
 
 Rejection preserves accepted and active guarantees but releases their credit reservations. Reopening the case locks the borrower and these guarantors, rechecks the guarantor list and verifies each credit snapshot against the current policy. The transaction checks each guarantor's combined borrowing and guarantee obligations with the restored case included. Missing, stale or suspended credit returns 409 `loan_rule_required`. Exceeding a personal limit returns 409 `loan_limit_exceeded`. Failure preserves the rejection, guarantees and review history. Unaccepted invitations reserve no credit. Reversing an approval does not reserve existing guarantees twice. No migration is needed.

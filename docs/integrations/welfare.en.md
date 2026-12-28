@@ -466,7 +466,7 @@ Back up before `npm run db:migrate` (Goose 31 and River), enable the module and 
 
 An authorized non-applicant may return an eligible undelivered approval or rejection to review, with a reason. The operator must confirm no game payment occurred and related contracts were cancelled. The service rechecks known contracts and archives the prior case, quota and contract evidence; quota and non-delivery entitlements are released and checked again on reapproval. Settlement references and delivery reservations remain intact. Completed cases and cases in settlement batches cannot be reverted. A cancellation decision can separately return to review; reopening an approved cancellation requires reconfirming nonpayment and atomically reclaiming the original entitlements, and is refused if they are occupied. An absent cached contract is not proof of nonpayment.
 
-## Capacity checks when reopening decisions (unreleased)
+## Capacity checks when reopening decisions (deployed in 12.2.5)
 
 Before reopening a rejected activity claim or an approved cancellation, and again before approval, the service checks the per-character limit frozen at submission. The transaction shares the application lock and counts distinct batches for the same account, corporation, project and character. Legacy cases without a batch ID count individually. Case status reserves the slot, so a cancellation can return to review even without a separate entitlement key. If other batches have consumed the allowance, the operation returns 409 `activity_already_claimed`, preserves the case state and credits no coins.
 
