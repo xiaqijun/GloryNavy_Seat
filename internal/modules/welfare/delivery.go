@@ -296,6 +296,26 @@ func (s *Service) CompleteMergedDeliveryTx(ctx context.Context, tx pgx.Tx, id in
 	if row.State != "approved" && row.State != "executing" && row.State != "cancel_requested" {
 		return ErrConflict
 	}
+	// The verified issuer is the only available owner on the pinned
+	// reconciliation path after the original recipient has unbound.
+	scope, owner := row, detail.CharacterID
+	if c.OwnerKind == "character" && c.OwnerID > 0 && c.OwnerID == c.IssuerID && c.AssigneeID == owner {
+		if c.Status != "finished" || c.ContentToken == "" || c.AcceptorID != owner || c.IssuerID == owner ||
+			actor == "" || actor == row.AccountID || s.PaymentBindings == nil {
+			return ErrConflict
+		}
+		owners, err := s.PaymentBindings(ctx, tx, []int64{owner, c.IssuerID})
+		if err != nil {
+			return err
+		}
+		if owners[owner] != "" || owners[c.IssuerID] != actor {
+			return ErrConflict
+		}
+		scope.AccountID, owner = actor, c.IssuerID
+	}
+	if err := s.checkSinglePaymentCache(ctx, tx, scope, owner); err != nil {
+		return err
+	}
 	now := time.Now().UTC()
 	detail.Delivery = &Delivery{Automatic: true, Contract: c, ConfirmedBy: actor, ConfirmedAt: now, VerifiedAt: &now}
 	detail.Executor = actor

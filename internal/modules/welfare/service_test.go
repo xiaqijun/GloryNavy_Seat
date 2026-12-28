@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
+	"glorynavy.local/seat/internal/modules/eve"
 	"glorynavy.local/seat/internal/modules/exchange"
 	"glorynavy.local/seat/internal/modules/identity"
 	"glorynavy.local/seat/internal/modules/welfare/internal/store"
@@ -32,6 +33,9 @@ func fixture(t *testing.T) (*Service, *exchange.Service) {
 	coins := &exchange.Service{Pool: pool, AllowNew: true}
 	s := &Service{Pool: pool, LockAccounts: identity.New(pool).LockActiveAccounts, Credit: coins.WelfareGrantTx}
 	s.MatchReward = exchange.MatchRewardDelivery
+	s.PaymentContracts = func(context.Context, pgx.Tx, string, int64, string, time.Time) ([]eve.DeliveryContract, error) {
+		return nil, nil
+	}
 	s.GrowthCheck = func(context.Context, string, int64, int64, Config) (json.RawMessage, json.RawMessage, error) {
 		return json.RawMessage(`{"version":"1"}`), json.RawMessage(`{"state":"met","remaining_sp":0}`), nil
 	}

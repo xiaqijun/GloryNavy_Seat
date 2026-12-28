@@ -11,6 +11,7 @@ export type ReviewInfo = {
   position?: number;
   total?: number;
   step?: (offset: -1 | 1) => void;
+  verifyHandoff?: () => Promise<boolean>;
 };
 
 export const ReviewContext = createContext<ReviewInfo | null>(null);

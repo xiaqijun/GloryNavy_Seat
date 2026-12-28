@@ -42,7 +42,7 @@ import { getContext, getQueue, getItem, refreshSource, lossQueueAmount, type Que
 import { capitalAmount } from "@/modules/welfare/capital-api";
 import { settlementContractTitle } from "@/modules/welfare/contract-title";
 import * as settlement from "@/modules/welfare/settlement-api";
-import { contractCheckLabel } from "@/modules/welfare/contract-check";
+import { contractCheckLabel, inactiveContractLabel } from "@/modules/welfare/contract-check";
 import { canRetrySettlement, copyPolicy, handoffKey } from "@/modules/welfare/settlement-safety";
 import { SettlementWarning } from "./settlement-warning";
 import { useToast } from "@/components/ui/toast-context";
@@ -162,7 +162,9 @@ const statusLabel = (v: QueueItem) =>
     : v.state === "cancel_requested"
     ? msg("取消待审核")
     : v.state === "pending" || ["approved", "executing"].includes(v.state)
-      ? progress[v.status] || msg("等待合同同步")
+      ? (v.source === "welfare" && v.status === "contract_unavailable" &&
+          inactiveContractLabel((v.payload as welfare.Case).detail)) ||
+        progress[v.status] || msg("等待合同同步")
       : welfare.states[v.state] ||
         { fulfilled: msg("已发放"), cancelled: msg("已取消") }[v.state] ||
         v.state;
@@ -955,6 +957,19 @@ function Detail({
       submittedAt,
       position,
       total: group.length,
+      verifyHandoff: async () => {
+        // A batch can claim this case without advancing its version.
+        if (!item.actions.includes("handoff") || q.fetchStatus !== "idle") return false;
+        const result = await q.refetch({ cancelRefetch: false });
+        if (!result.isSuccess || result.fetchStatus !== "idle") return false;
+        const latest = result.data;
+        return canHandle(latest, user) && latest.actions.includes("handoff") &&
+          latest.source === source && latest.id === id && latest.version === item.version &&
+          latest.account_id === item.account_id && latest.reference === item.reference &&
+          latest.corporation_id === item.corporation_id && latest.kind === item.kind &&
+          latest.status === item.status && latest.state === item.state && latest.recipient === item.recipient &&
+          latest.amount_minor === item.amount_minor;
+      },
       step: offset => {
         const next = group[position + offset];
         if (position >= 0 && next) select(next);

@@ -9,6 +9,17 @@ const labels = {
 
 export type ContractCheck = keyof typeof labels;
 
+// Only an explicit observation about the linked contract can explain this
+// exception. A missing snapshot alone says nothing about cancellation.
+export function inactiveContractLabel(detail?: { payment_status?: string; payment_contract_status?: string }) {
+  if (detail?.payment_status !== "contract_unavailable") return;
+  switch (detail.payment_contract_status) {
+    case "contract_deleted": return msg("合同已删除");
+    case "contract_cancelled": return msg("合同已取消");
+    case "contract_rejected": return msg("合同已拒绝");
+  }
+}
+
 export function isContractCheck(value: unknown): value is ContractCheck {
   return typeof value === "string" && Object.hasOwn(labels, value);
 }

@@ -657,6 +657,87 @@ test("exchange fulfillment opens from a queue summary with null contracts before
   expect(writes).toEqual([]);
 });
 
+test("approval permissions recheck exchange copy if a contract appears with no order version change", async ({ page }) => {
+  const writes = await mockQueue(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { writeText: async (text: string) => { document.documentElement.dataset.copied = text; } },
+  }));
+  const order = {
+    id: "8", version: "1", name: "舰队补给", type_id: "34", quantity: 2,
+    recipient_id: "105", recipient_name: "Pilot A", coins_minor: 2500, isk_per_coin: 1,
+    isk_value: 25, state: "pending", note: "", reference: "EX-20261228-000008", created_at: time,
+    delivery: { status: "waiting_contract", checked_at: null, contracts: [] },
+  };
+  const entry = {
+    ...row, source: "exchange", detail_kind: "exchange", kind: "exchange", id: order.id,
+    title: order.name, reference: order.reference, status: order.delivery.status, state: order.state,
+    amount_minor: order.coins_minor, unit: "coins", actions: [], payload: order,
+  };
+  await page.route("**/api/v1/approval/items?**", route => route.fulfill({
+    json: { data: { items: [entry], counts: { fulfillment: 1 }, next_cursor: "", unavailable: [] } },
+  }));
+  await page.route("**/api/v1/approval/items/exchange/8", route => route.fulfill({ json: { data: entry } }));
+  const handoff = { ...order, started: true, can_start: true, amount: "123" };
+  await page.route("**/api/v1/exchange/rewards/orders/8/handoff", route => {
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({ json: { data: handoff } });
+  });
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment");
+  await page.locator('[data-row-key="exchange:8"] .op-record-title').click();
+  const dialog = page.getByRole("dialog").last();
+  const copied = () => page.evaluate(() => document.documentElement.dataset.copied);
+  await dialog.getByRole("button", { name: "复制接收角色", exact: true }).click();
+  await expect.poll(copied).toBe("Pilot A");
+  handoff.amount = "456";
+  await dialog.getByRole("button", { name: "复制支付金额", exact: true }).click();
+  await expect(dialog.getByLabel("支付金额 / ISK", { exact: true })).toHaveValue("456");
+  expect(await copied()).toBe("Pilot A");
+  handoff.can_start = false;
+  await dialog.getByRole("button", { name: "复制合同结算 ID", exact: true }).click();
+  await expect(dialog).toContainText("合同信息已变化，请重新核对");
+  await expect(dialog.getByRole("button", { name: /复制接收角色|复制合同结算 ID|复制支付金额/ })).toHaveCount(0);
+  expect(await copied()).toBe("Pilot A");
+  expect(writes).toEqual([]);
+});
+
+test("approval permissions recheck welfare copy after a batch takes ownership without a case version change", async ({ page }) => {
+  const writes = await mockQueue(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { writeText: async (text: string) => { document.documentElement.dataset.copied = text; } },
+  }));
+  const item = {
+    ...row, state: "approved", kind: "activity_1", award_minor: 0, created_at: time, updated_at: time,
+    detail: {
+      character_name: "Pilot A", character_id: "113", ship_type_id: "0", description: "集结物资",
+      evidence: "", rule: { project_name: row.title }, rewards: { items: [{ type_id: "34", quantity: 2, name: "三钛合金" }], fittings: [], isk_minor: 0, coins_minor: 100 },
+    },
+  };
+  const entry = { ...row, state: item.state, kind: item.kind, actions: ["handoff"], payload: item };
+  await page.route("**/api/v1/access/me", route => route.fulfill({
+    json: { data: { administrator: false, can_manage: false, can_manage_sync: false, site_roles: [], characters: [] } },
+  }));
+  await page.route("**/api/v1/approval/items/welfare/152", route => {
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({ json: { data: entry } });
+  });
+  await page.route("**/api/v1/welfare/context?**", route => route.fulfill({ json: { data: {
+    administrator: false, corporations: [{ id: "10", name: "Glory Navy", can_manage: true, can_compensate: false }],
+    characters: [], policies: [],
+  } } }));
+  await page.route("**/api/v1/welfare/cases/152", route => route.fulfill({ json: { data: { item, history: [] } } }));
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=history&source=welfare&id=152");
+  const dialog = page.getByRole("dialog");
+  const copied = () => page.evaluate(() => document.documentElement.dataset.copied);
+  await dialog.getByRole("button", { name: "复制接收角色", exact: true }).click();
+  await expect.poll(copied).toBe("Pilot A");
+  entry.actions = [];
+  const copy = dialog.getByRole("button", { name: "复制合同结算 ID", exact: true });
+  await copy.click();
+  await expect(copy).toHaveCount(0);
+  expect(await copied()).toBe("Pilot A");
+  expect(writes).toEqual([]);
+});
+
 test("approval permissions require fresh exchange handoff clearance before copying", async ({ page }) => {
   const writes = await mockQueue(page);
   const reference = "EX-20261228-000008";

@@ -201,6 +201,7 @@ func (s *Service) revertApproval(ctx context.Context, tx pgx.Tx, actor string, v
 	v.Award = 0
 	v.State = "submitted"
 	d.LossQuotaApproval, d.Cancellation, d.Delivery = nil, nil, nil
+	d.ContractStatus = ""
 	d.PaymentStatus, d.Receipt, d.Reviewer, d.Executor, d.ReviewNote = "", "", "", "", ""
 	return nil
 }

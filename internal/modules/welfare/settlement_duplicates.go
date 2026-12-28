@@ -4,15 +4,40 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"math/big"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"glorynavy.local/seat/internal/contractamount"
 	"glorynavy.local/seat/internal/modules/eve"
 	"glorynavy.local/seat/internal/modules/welfare/internal/store"
 )
+
+// The worker may not have published a single payment that is already in
+// the ESI cache. Recheck its exact reference and recorded aliases. Eleven
+// results may be a truncated lookup, even when all returned rows are void.
+func (s *Service) checkSinglePaymentCache(ctx context.Context, tx pgx.Tx, row Case, owner int64) error {
+	if s.PaymentContracts == nil || owner <= 0 || row.Reference == "" || row.AccountID == "" || row.CreatedAt.IsZero() {
+		return ErrConflict
+	}
+	rows, _, err := s.casePaymentContracts(ctx, tx, row, owner)
+	if err != nil {
+		return err
+	}
+	if len(rows) >= 11 {
+		return ErrConflict
+	}
+	for _, c := range rows {
+		if c.ID <= 0 || !cancelledPayment(c) {
+			return ErrConflict
+		}
+	}
+	return nil
+}
 
 // SettlementSource is an account-scoped, read-only projection of an original
 // application. It is not used to recalculate a frozen batch or claim a contract.
@@ -79,6 +104,15 @@ func (s *Service) duplicateSources(ctx context.Context, account string, entries 
 				amount += d.Rewards.ISKMinor
 			}
 			conflict := sourceHasDelivery(d) || (row.State != "approved" && row.State != "executing" && row.State != "cancel_requested")
+			if !conflict && s.PaymentCandidates != nil {
+				// A batch can use the main character even when the original
+				// payment is addressed to another character on the account.
+				err := s.checkSinglePaymentCache(ctx, nil, row, d.CharacterID)
+				if err != nil && !errors.Is(err, ErrConflict) {
+					return nil, err
+				}
+				conflict = err != nil
+			}
 			out = append(out, SettlementSource{amount, row.CreatedAt, conflict})
 		}
 	}

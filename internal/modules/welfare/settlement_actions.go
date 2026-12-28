@@ -2,6 +2,7 @@ package welfare
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 
 	"glorynavy.local/seat/internal/modules/welfare/internal/store"
@@ -29,6 +30,17 @@ func (s *Service) RestrictMergedActions(ctx context.Context, items []reviewqueue
 	for n := range items {
 		item := &items[n]
 		blocked, member := merged[store.SettlementSelection{Source: item.Source, SourceID: item.ID}]
+		if item.Source == "welfare" && slices.Contains(item.Actions, "handoff") && !blocked {
+			// An authorized list row and a freshly opened detail must make
+			// the same decision even before the next delivery worker pass.
+			var c Case
+			var detail Detail
+			if json.Unmarshal(item.Payload, &c) != nil || c.ID != item.ID || c.AccountID != item.Account ||
+				c.Reference != item.Reference || json.Unmarshal(c.Detail, &detail) != nil ||
+				s.checkSinglePaymentCache(ctx, nil, c, detail.CharacterID) != nil {
+				item.Actions = slices.DeleteFunc(slices.Clone(item.Actions), func(a string) bool { return a == "handoff" })
+			}
+		}
 		if !member {
 			continue
 		}

@@ -2,6 +2,7 @@ import { useContext } from "react";
 import { ReviewContext } from "@/components/review-context";
 import { msg } from "@/lib/i18n";
 import { ContractHandoff } from "./contract-handoff";
+import { inactiveContractLabel } from "./contract-check";
 import { DeliverySummary } from "./delivery-contracts";
 import type { Case } from "./api";
 
@@ -51,7 +52,7 @@ export function FulfillmentSummary({
     v.state !== "cancel_requested" &&
     !d.delivery &&
     !coinsOnly &&
-    d.payment_status !== "snapshot_required";
+    (!d.payment_status || d.payment_status === "waiting_contract");
   return (
     <>
       {v.state === "cancel_requested" && d.cancellation && (
@@ -73,16 +74,18 @@ export function FulfillmentSummary({
             />
           ) : canCreate && manage && user !== v.account_id ? (
             <ContractHandoff item={v} />
+          ) : duplicate && manage && user !== v.account_id && v.reference ? (
+            <p>{v.reference}</p>
           ) : null}
           {(paying || settled) && <p role="status" aria-atomic="true">
-            {duplicate ? msg("合同重复") : msg(
+            {duplicate ? msg("合同重复") : inactiveContractLabel(d) || msg(
               labels[
                 d.payment_status ||
                   (coinsOnly ? "coins_review_required" : "waiting_contract")
               ] || "等待核对",
             )}
           </p>}
-          {canCreate && !duplicate && manage && user !== v.account_id && (
+          {canCreate && manage && user !== v.account_id && (
             <p>{msg("将结算 ID 原样填入游戏合同描述。")}</p>
           )}
         </section>

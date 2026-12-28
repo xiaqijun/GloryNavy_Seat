@@ -672,7 +672,13 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 	welfareModule.Service.ExchangeSettlementComplete = exchangeService.SettlementComplete
 	welfareModule.Service.ExchangeSettlementAccount = exchangeService.SettlementAccount
 	welfareModule.Service.ExchangeSettlementEligible = exchangeService.SettlementEligible
-	welfareModule.Service.ExchangeSettlementStartTx = exchangeService.StartSettlementTx
+	welfareModule.Service.ExchangeSettlementStartTx = func(ctx context.Context, tx pgx.Tx, actor, account string, id int64) error {
+		err := exchangeService.StartSettlementTx(ctx, tx, actor, account, id)
+		if errors.Is(err, exchange.ErrConflict) || errors.Is(err, exchange.ErrDeliveryPending) {
+			return welfare.ErrConflict
+		}
+		return err
+	}
 	welfareModule.Service.ExchangeSettlementSources = func(ctx context.Context, account string, ids []int64) ([]welfare.SettlementSource, error) {
 		rows, err := exchangeService.SettlementSources(ctx, account, ids)
 		if err != nil {

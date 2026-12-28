@@ -1,10 +1,9 @@
 import { FormInput } from "@/components/ui/form-fields";
-import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Check } from "lucide-react";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast-context";
+import { useHandoffCopy } from "@/components/use-handoff-copy";
 import { getData } from "@/lib/http";
 import { write } from "./api";
 import { msg } from "@/lib/i18n";
@@ -41,30 +40,23 @@ const isHandoff = (v: unknown): v is Handoff =>
 function CopyButton({
   value,
   label,
-  disabled = false,
+  disabled,
+  verify,
 }: {
   value: string;
   label: string;
-  disabled?: boolean;
+  disabled: boolean;
+  verify: () => Promise<boolean>;
 }) {
-  const toast = useToast();
-  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const { status, copy } = useHandoffCopy(value, verify);
   return (
     <span className="exchange-copy-action">
       <Button
         variant="outline"
         aria-label={label}
         title={label}
-        disabled={disabled}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            setStatus("copied");
-            toast.success(msg("已复制"));
-          } catch {
-            setStatus("failed");
-          }
-        }}
+        disabled={disabled || !value || status === "checking"}
+        onClick={event => void copy(event.currentTarget)}
       >
         {status === "copied" ? <Check size={16} /> : <Copy size={16} />}
       </Button>
@@ -120,7 +112,21 @@ export function ContractInfo({
     order.state !== "pending" ||
     (order.delivery && order.delivery.status !== "waiting_contract") ||
     data?.can_start !== true ||
+    data.recipient_id !== order.recipient_id ||
+    (!!order.reference && data.reference !== order.reference) ||
     data.started === undefined;
+  const controls = {
+    disabled: q.fetchStatus !== "idle",
+    verify: async () => {
+      if (blocked || !data || q.fetchStatus !== "idle") return false;
+      const latest = await q.refetch({ cancelRefetch: false });
+      return latest.isSuccess && latest.fetchStatus === "idle" &&
+        latest.data.can_start === true && latest.data.started === true &&
+        latest.data.state === "pending" && latest.data.reference === data.reference &&
+        latest.data.recipient_id === data.recipient_id && latest.data.recipient_name === data.recipient_name &&
+        latest.data.amount === data.amount;
+    },
+  };
   const content = (
     <>
       {q.isError ? (
@@ -134,7 +140,7 @@ export function ContractInfo({
         <p role="status">{msg("合同信息已变化，请重新核对")}</p>
       ) : data.state === "pending" && data.started === false ? (
         <div className="exchange-contract-info">
-          <Button disabled={start.isPending || q.isFetching} onClick={() => start.mutate()}>
+          <Button disabled={start.isPending || controls.disabled} onClick={() => start.mutate()}>
             {msg(start.isPending ? "正在提交" : "开始发放")}
           </Button>
           {start.isError && <p role="alert">{start.error.message}</p>}
@@ -153,7 +159,7 @@ export function ContractInfo({
             </label>
             {data.state === "pending" && (
               <CopyButton
-                disabled={q.isFetching}
+                {...controls}
                 value={data.recipient_name}
                 label={msg("复制接收角色")}
               />
@@ -166,7 +172,7 @@ export function ContractInfo({
                 <FormInput readOnly value={data.amount} />
               </label>
               {data.state === "pending" && (
-                <CopyButton disabled={q.isFetching} value={data.amount} label={msg("复制支付金额")} />
+                <CopyButton {...controls} value={data.amount} label={msg("复制支付金额")} />
               )}
             </div>
           )}
@@ -177,7 +183,7 @@ export function ContractInfo({
             </label>
             {data.state === "pending" && (
               <CopyButton
-                disabled={q.isFetching}
+                {...controls}
                 value={data.reference}
                 label={msg("复制合同结算 ID")}
               />

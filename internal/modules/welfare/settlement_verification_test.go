@@ -48,6 +48,9 @@ func TestSettlementCommitRechecksEvidence(t *testing.T) {
 	scan := []eve.DeliveryContract{contract}
 	locked := scan
 	s.PaymentContracts = func(_ context.Context, tx pgx.Tx, account string, id int64, ref string, _ time.Time) ([]eve.DeliveryContract, error) {
+		if testSingleLossLookup(ref) && account == userID && id == 123 {
+			return nil, nil
+		}
 		if account != userID || id != 123 || ref != contract.Title {
 			t.Fatal("incorrect contract scope")
 		}

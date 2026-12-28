@@ -70,6 +70,12 @@ func TestSettlementUnboundRecipientUsesVerifiedIssuerContract(t *testing.T) {
 		Status: "outstanding", Issued: issued, ContentToken: "original-terms",
 	}
 	s.PaymentContracts = func(_ context.Context, _ pgx.Tx, account string, owner int64, ref string, since time.Time) ([]eve.DeliveryContract, error) {
+		if testSingleLossLookup(ref) {
+			if bound || account != adminID || owner != 456 {
+				t.Fatal("unbound payment must only use verified issuer evidence")
+			}
+			return nil, nil
+		}
 		if ref != b.SettlementReference || since.After(contract.Issued) {
 			t.Fatalf("unexpected contract filter %q %s", ref, since)
 		}

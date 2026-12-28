@@ -290,6 +290,9 @@ func (s *Service) CreateSettlementBatch(ctx context.Context, actor string, input
 			if json.Unmarshal(current.Detail, &detail) != nil || sourceHasDelivery(detail) {
 				return out, ErrConflict
 			}
+			if err := s.checkSinglePaymentCache(ctx, tx, current, detail.CharacterID); err != nil {
+				return out, err
+			}
 		}
 	}
 	reference, e := settlementReference(ctx, tx)

@@ -80,6 +80,24 @@ const snapshot = {
   history: [],
   next_cursor: "",
 };
+it.each([
+  ["contract_deleted", "合同已删除"],
+  ["contract_cancelled", "合同已取消"],
+  ["contract_rejected", "合同已拒绝"],
+  [undefined, "核验异常"],
+] as const)("explains a confirmed inactive single welfare contract (%s) without creating a collection task", (status, label) => {
+  const item = {
+    ...benefit, detail: {
+      ...benefit.detail, payment_status: "contract_unavailable", payment_contract_status: status,
+    },
+  };
+  const [ticket] = project([{ ...snapshot, items: [item] }], [], []);
+  expect(ticketPhase(ticket)).toEqual([label, "rose"]);
+  expect(tasks([ticket])).toEqual([]);
+  expect(ticketPhase({ ...ticket, state: "closed" })[0]).toBe("已完成");
+  expect(ticketPhase({ ...ticket, batch: "BATCH" })[0]).toBe("核验异常");
+});
+
 it("treats unavailable delivery evidence as an exception in both personal sources", () => {
   const status = "evidence_unavailable";
   const rows = project(

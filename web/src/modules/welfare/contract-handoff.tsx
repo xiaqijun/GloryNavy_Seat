@@ -1,8 +1,9 @@
 import { FormInput } from "@/components/ui/form-fields";
-import { useState } from "react";
+import { useContext } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast-context";
+import { ReviewContext } from "@/components/review-context";
+import { useHandoffCopy } from "@/components/use-handoff-copy";
 import { msg } from "@/lib/i18n";
 import type { Case } from "./api";
 
@@ -17,8 +18,8 @@ function CopyField({
   action: string;
   wide?: boolean;
 }) {
-  const toast = useToast();
-  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const review = useContext(ReviewContext);
+  const { status, copy } = useHandoffCopy(value, review?.verifyHandoff);
   return (
     <div className={`welfare-contract-copy${wide ? " wide" : ""}`}>
       <label>
@@ -33,16 +34,8 @@ function CopyField({
         variant="outline"
         aria-label={action}
         title={action}
-        disabled={!value}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            setStatus("copied");
-            toast.success(msg("已复制"));
-          } catch {
-            setStatus("failed");
-          }
-        }}
+        disabled={!value || status === "checking"}
+        onClick={event => void copy(event.currentTarget)}
       >
         {status === "copied" ? (
           <Check size={16} aria-hidden="true" />

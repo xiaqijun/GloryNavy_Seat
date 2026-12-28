@@ -111,7 +111,9 @@ func (s *Service) checkLossPayment(ctx context.Context, previous Case, pd Detail
 	}
 	live := []eve.DeliveryContract{}
 	for _, c := range rows {
-		if !slices.Contains([]string{"cancelled", "deleted", "rejected", "failed", "reversed"}, c.Status) {
+		// Apply the same evidence threshold as a cancellation review. A failed
+		// or reversed contract must not free the reference for another payment.
+		if !cancelledPayment(c) {
 			live = append(live, c)
 		}
 	}
@@ -137,7 +139,10 @@ func (s *Service) checkLossPayment(ctx context.Context, previous Case, pd Detail
 		if !slices.Contains(ids, c.IssuerID) {
 			return ErrConflict
 		}
-		status = fulfillmentState(caseForContractReference(v, references, c.Title), pd, c, s.MatchReward)
+		status = "mismatch"
+		if c.Status == "outstanding" || c.Status == "finished" {
+			status = fulfillmentState(caseForContractReference(v, references, c.Title), pd, c, s.MatchReward)
+		}
 		issuer := owners[c.IssuerID]
 		if issuer == "" || issuer == v.AccountID {
 			status = "issuer_unverified"
@@ -192,8 +197,10 @@ func (s *Service) checkLossPayment(ctx context.Context, previous Case, pd Detail
 			}
 		}
 	}
+	pd.ContractStatus = ""
 	if pd.Delivery != nil && status == "waiting_contract" {
 		status = "contract_unavailable"
+		pd.ContractStatus = observedRetirement(v, pd, references, rows)
 	}
 	pd.PaymentStatus = status
 	if v.State != previous.State || !equalDetail(v.Detail, raw(pd)) {
@@ -207,6 +214,34 @@ func (s *Service) checkLossPayment(ctx context.Context, previous Case, pd Detail
 		}
 	}
 	return tx.Commit(ctx)
+}
+
+// observedRetirement explains a blocked delivery without rewriting the original
+// receipt, releasing a claim or authorizing a replacement.
+func observedRetirement(v Case, d Detail, refs []string, rows []eve.DeliveryContract) string {
+	if d.Delivery == nil || !d.Delivery.Automatic || d.Delivery.VerifiedAt != nil {
+		return ""
+	}
+	old := d.Delivery.Contract
+	if old.ID <= 0 || old.OwnerKind != "character" || old.OwnerID != d.CharacterID ||
+		old.AssigneeID != d.CharacterID || old.IssuerCorporationID != v.CorporationID ||
+		old.IssuerID <= 0 || old.Type != "item_exchange" || old.Issued.Before(v.CreatedAt) ||
+		!slices.Contains(refs, strings.TrimSpace(old.Title)) {
+		return ""
+	}
+	result := ""
+	for _, c := range rows {
+		if c.ID != old.ID {
+			continue
+		}
+		if result != "" || !cancelledPayment(c) || c.OwnerKind != old.OwnerKind || c.OwnerID != old.OwnerID ||
+			c.AssigneeID != old.AssigneeID || c.IssuerID != old.IssuerID || c.IssuerCorporationID != old.IssuerCorporationID ||
+			c.Type != old.Type || c.Title != old.Title || !c.Issued.Equal(old.Issued) || c.CheckedAt.Before(old.CheckedAt) {
+			return ""
+		}
+		result = "contract_" + c.Status
+	}
+	return result
 }
 
 func (s *Service) allowedPaymentIssuer(ctx context.Context, issuer string, v Case) error {

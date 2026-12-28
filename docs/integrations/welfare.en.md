@@ -1,5 +1,11 @@
 # Corporation welfare
 
+## 12.2.6 Single payment and batch checks
+
+Batch creation and completion check the local contract cache against the original account, recipient, application time, exact reference and registered aliases. Live, finished, uncertain or truncated results and failed lookups block settlement. Recovery of a verified, pinned contract after unbinding uses issuer evidence without querying the former recipient’s private contracts.
+
+Only cancelled, deleted and rejected conclusively retire a single payment. Failed and reversed do not establish nonpayment. A linked receipt stays intact and cannot be replaced automatically. The main status remains contract_unavailable. The optional read-only detail.payment_contract_status reports contract_deleted, contract_cancelled or contract_rejected only when the original contract is verified. Missing, older or inconsistent evidence cannot establish retirement. The additional status never authorizes reissue.
+
 ## 12.2.5 Reopening and prior contracts
 
 Before reopening a rejection or reversing an approved cancellation, check competing hull and capital applications, purchase contracts and previously used entitlements under the welfare lock. A conflict preserves the original state.

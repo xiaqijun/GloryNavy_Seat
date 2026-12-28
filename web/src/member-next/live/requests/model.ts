@@ -1,4 +1,4 @@
-import { contractCheckLabel, type ContractCheck } from "@/modules/welfare/contract-check";
+import { contractCheckLabel, inactiveContractLabel, type ContractCheck } from "@/modules/welfare/contract-check";
 import {
   Crosshair,
   Gift,
@@ -119,6 +119,10 @@ export type Ticket = Original & {
   hint?: string;
 };
 export function ticketPhase(r: Ticket): readonly [string, Tone] {
+  if (r.state === "blocked" && !r.batch && r.source === "welfare") {
+    const label = inactiveContractLabel(r.data.detail);
+    if (label) return [label, phase.blocked[1]];
+  }
   if (r.state === "payout" && r.batch && r.contractCheck) {
     const check = r.contractCheck;
     const label = contractCheckLabel("waiting_contract", check);

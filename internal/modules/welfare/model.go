@@ -88,6 +88,7 @@ type Detail struct {
 	ImageCount           int                   `json:"image_count,omitempty"`
 	Cancellation         *Cancellation         `json:"cancellation,omitempty"`
 	PaymentStatus        string                `json:"payment_status,omitempty"`
+	ContractStatus       string                `json:"payment_contract_status,omitempty"`
 	Purchase             *eve.DeliveryContract `json:"purchase,omitempty"`
 	Rewards              *GrowthRewards        `json:"rewards,omitempty"`
 	Valuation            *Valuation            `json:"valuation,omitempty"`

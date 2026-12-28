@@ -526,10 +526,14 @@ func (s *Service) DecideOrder(ctx context.Context, user string, id int64, c Orde
 	if withdraw {
 		targetState = "cancelled"
 	}
-	if targetState == "cancelled" {
+	// A newly issued contract can predate the next delivery poll. Do not
+	// reopen an already rejected cancellation once fulfillment has begun.
+	if targetState == "cancelled" || c.State == "revert_cancel_review" {
 		if err = s.guardCancellation(ctx, tx, row); err != nil {
 			return err
 		}
+	}
+	if targetState == "cancelled" {
 		current, e := q.LockReward(ctx, row.RewardID)
 		if e != nil {
 			return e

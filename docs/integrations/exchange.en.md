@@ -1,5 +1,11 @@
 # Nutshell Coins and unified redemption
 
+## 12.2.6 Redemption evidence and contract checks
+
+Batch preparation and completion recheck the original order reference in the local contract cache. Reopening a rejected cancellation also requires clearance. Issuer-side recovery is restricted to an already verified batch contract after the recipient unbinds, with the issuer still bound to the original operator.
+
+A missing delivery row, null or malformed evidence requires investigation. Polling must preserve the discrepancy. It cannot create an empty array to enable handoff or refund. Existing receipts and permanent claims remain intact.
+
 ## 12.2.5 Individual handoff
 
 Both the handoff read and the locked start check the order, stored evidence and the recipient’s local contract cache. Active matches, a truncated lookup, uncertain evidence or a merged batch block starting or copying a handoff. A started order may be reopened when the checks are clear. Operators cannot fulfill their own orders. Redemption, cancellation review and refund rules are unchanged.

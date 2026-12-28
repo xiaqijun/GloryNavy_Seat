@@ -87,13 +87,15 @@ func (s *Service) startDeliveryTx(ctx context.Context, tx pgx.Tx, actor, account
 		if err := s.guardIndividualOrder(ctx, tx, id, ErrConflict); err != nil {
 			return err
 		}
-		clear, err := s.handoffContractsClear(ctx, tx, row)
-		if err != nil {
-			return err
-		}
-		if !clear {
-			return ErrConflict
-		}
+	}
+	// The EX contract cache can advance before the delivery worker records
+	// it. A batch must not bypass the same check as a standalone handoff.
+	clear, err := s.handoffContractsClear(ctx, tx, row)
+	if err != nil {
+		return err
+	}
+	if !clear {
+		return ErrConflict
 	}
 	if err := guardSettlementDelivery(ctx, tx, id); err != nil {
 		return err

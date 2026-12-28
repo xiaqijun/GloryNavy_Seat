@@ -50,6 +50,23 @@ func deliveryStatus(row store.ExchangeRedemption, c eve.DeliveryContract) string
 	return "mismatch"
 }
 
+// ReadDelivery provides a display fallback for a missing snapshot. A poll
+// or refund must never turn that fallback, or JSON null, into proof of no delivery.
+func lockedOrderEvidence(ctx context.Context, tx pgx.Tx, id int64) (string, []eve.DeliveryContract, error) {
+	old, err := store.LockSettlementDelivery(ctx, tx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil, ErrDeliveryPending
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	var previous []eve.DeliveryContract
+	if err := json.Unmarshal(old.Evidence, &previous); err != nil || previous == nil {
+		return "", nil, ErrDeliveryPending
+	}
+	return old.Status, previous, nil
+}
+
 // Called by the shared River worker; no network fetches occur in this transaction.
 func (s *Service) CheckDelivery(ctx context.Context, id int64) error {
 	if s.Contracts == nil || s.ClaimDelivery == nil || s.Bindings == nil || s.LockAccounts == nil {
@@ -110,6 +127,10 @@ func (s *Service) CheckDelivery(ctx context.Context, id int64) error {
 	if e != nil {
 		return e
 	}
+	oldStatus, previous, e := lockedOrderEvidence(ctx, tx, id)
+	if e != nil {
+		return e
+	}
 	status := "waiting_contract"
 	live := []eve.DeliveryContract{}
 	for _, c := range evidence {
@@ -146,14 +167,6 @@ func (s *Service) CheckDelivery(ctx context.Context, id int64) error {
 		}
 	}
 	// Keep prior evidence if a still-live contract disappears from the source cache.
-	old, e := store.ReadDelivery(ctx, tx, id)
-	if e != nil {
-		return e
-	}
-	var previous []eve.DeliveryContract
-	if e = json.Unmarshal(old.Evidence, &previous); e != nil {
-		return e
-	}
 	for _, past := range previous {
 		if deadContract(past) {
 			continue
@@ -185,7 +198,7 @@ func (s *Service) CheckDelivery(ctx context.Context, id int64) error {
 	}
 	// Do not invalidate the approval cache for every unchanged River poll.
 	// A change in evidence presence can disable a revert even at equal status.
-	if status == "fulfilled" || old.Status != status || (len(previous) == 0) != (len(evidence) == 0) {
+	if status == "fulfilled" || oldStatus != status || (len(previous) == 0) != (len(evidence) == 0) {
 		return s.commitOrder(ctx, tx, id)
 	}
 	return tx.Commit(ctx)
@@ -218,6 +231,32 @@ func (s *Service) CompleteMergedDeliveryTx(ctx context.Context, tx pgx.Tx, id in
 		return ErrConflict
 	}
 	// A standalone contract may have appeared after the batch was prepared.
+	// The host only supplies issuer-side evidence for a verified, pinned
+	// contract after unbinding. Never read that recipient's private cache.
+	issuerRecovery := c.OwnerKind == "character" && c.OwnerID > 0 && c.OwnerID == c.IssuerID &&
+		c.AssigneeID == row.RecipientID && c.AcceptorID == c.AssigneeID && c.Status == "finished" && c.ContentToken != ""
+	if issuerRecovery {
+		// The coordinator has already locked both IDs in this transaction.
+		// Check the binding result again here before skipping the EX cache.
+		if s.Bindings == nil {
+			return ErrUnavailable
+		}
+		owners, err := s.Bindings(ctx, tx, []int64{row.RecipientID, c.IssuerID})
+		if err != nil {
+			return err
+		}
+		if len(owners) != 1 || owners[0].ID != c.IssuerID || owners[0].UserID != actor || actor == row.AccountID.String() {
+			return ErrConflict
+		}
+	} else {
+		clear, err := s.handoffContractsClear(ctx, tx, row)
+		if err != nil {
+			return err
+		}
+		if !clear {
+			return ErrConflict
+		}
+	}
 	if err := guardSettlementDelivery(ctx, tx, id); err != nil {
 		return err
 	}
@@ -267,16 +306,9 @@ func (s *Service) guardCancellation(ctx context.Context, tx pgx.Tx, row store.Ex
 			return ErrDeliveryPending
 		}
 	}
-	old, e := store.ReadDelivery(ctx, tx, row.ID)
+	_, previous, e := lockedOrderEvidence(ctx, tx, row.ID)
 	if e != nil {
 		return e
-	}
-	var previous []eve.DeliveryContract
-	if e = json.Unmarshal(old.Evidence, &previous); e != nil {
-		return e
-	}
-	if previous == nil {
-		return ErrDeliveryPending
 	}
 	for _, c := range previous {
 		if deadContract(c) {

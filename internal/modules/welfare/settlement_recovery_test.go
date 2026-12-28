@@ -75,6 +75,9 @@ func TestSettlementKeepsVerifiedContractUntilRetired(t *testing.T) {
 				if account != userID || recipient != 123 {
 					t.Fatalf("unexpected scope %s/%d", account, recipient)
 				}
+				if testSingleLossLookup(ref) {
+					return nil, nil
+				}
 				if tx != nil && scenario == "retirement disappeared" && len(scan) == 2 {
 					return scan[1:], nil
 				}

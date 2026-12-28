@@ -54,6 +54,31 @@ it.each(["completed", "cancelled", "rejected", "submitted"])(
   },
 );
 
+it.each([
+  ["contract_deleted", "合同已删除"],
+  ["contract_cancelled", "合同已取消"],
+  ["contract_rejected", "合同已拒绝"],
+  [undefined, "已关联合同暂不可读取"],
+] as const)("shows the original contract status (%s) without offering another handoff", (status, label) => {
+  const item = {
+    ...sample, state: "executing", detail: {
+      ...sample.detail, payment_status: "contract_unavailable", payment_contract_status: status,
+    },
+  };
+  const html = render(item);
+  expect(html).toContain(label);
+  expect(html).not.toContain("复制合同结算 ID");
+  expect(html).not.toContain("将结算 ID");
+});
+
+it.each(["multiple_contracts", "issuer_unverified", "contract_claimed", "mismatch", "awaiting_acceptance", "waiting_items", "unknown"])(
+  "does not offer a new contract when the single payment status is %s", payment_status => {
+    const html = render({ ...sample, state: "approved", detail: { ...sample.detail, payment_status } });
+    expect(html).not.toContain("复制合同结算 ID");
+    expect(html).not.toContain("将结算 ID");
+  },
+);
+
 describe("welfare review tabs", () => {
   it("keeps currency in the summary and shows each item once when the list is the only tab", () => {
     const html = render({ ...sample, detail: {

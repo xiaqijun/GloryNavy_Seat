@@ -93,6 +93,7 @@ export type Detail = {
     reviewed_at?: string;
   };
   payment_status?: string;
+  payment_contract_status?: "contract_deleted" | "contract_cancelled" | "contract_rejected";
   purchase?: DeliveryContract;
   rewards?: GrowthRewards;
   valuation?: Valuation;

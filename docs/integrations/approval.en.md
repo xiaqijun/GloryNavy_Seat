@@ -1,5 +1,7 @@
 # Approval center
 
+**12.2.6 Handoff checks**  For authorized welfare items, handoff also depends on a cache check of the original recipient’s single-payment reference and registered aliases. Unresolved contracts or incomplete lookups suppress the copy action without exposing private evidence. Exchange verifies its own handoff permission again. A single-payment conflict during batch preparation maps to HTTP 409.
+
 ## 12.2.4 Recovery and action visibility
 
 - An expired or unverifiable index marks authorized summaries as `stale`. A decoration failure marks that source `unavailable` for the page and suppresses the next cursor. Both states clear the affected rows' `actions` while retaining the last audit `action`. Notifications still read source records.

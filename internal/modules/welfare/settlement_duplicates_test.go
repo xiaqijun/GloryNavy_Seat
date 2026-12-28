@@ -49,6 +49,9 @@ func TestSettlementDuplicateReview(t *testing.T) {
 		if account != userID || ref == "" {
 			t.Fatal("unscoped exact search")
 		}
+		if testSingleLossLookup(ref) {
+			return nil, nil
+		}
 		if recipient == 123 {
 			return strict, nil
 		}
@@ -234,7 +237,10 @@ func TestSettlementDuplicateAtomicRollback(t *testing.T) {
 	if _, err = store.Save(ctx, s.Pool, w); err != nil {
 		t.Fatal(err)
 	}
-	s.PaymentContracts = func(context.Context, pgx.Tx, string, int64, string, time.Time) ([]eve.DeliveryContract, error) {
+	s.PaymentContracts = func(_ context.Context, _ pgx.Tx, _ string, _ int64, ref string, _ time.Time) ([]eve.DeliveryContract, error) {
+		if testSingleLossLookup(ref) {
+			return nil, nil
+		}
 		return []eve.DeliveryContract{{ID: 888, Type: "item_exchange", Status: "finished", Title: view.Batch.SettlementReference,
 			AssigneeID: 123, AcceptorID: 123, IssuerID: 456, Price: "0", Reward: "300", ItemsReady: true,
 			Issued: view.Batch.CreatedAt, Completed: view.Batch.CreatedAt.Add(time.Second).Format(time.RFC3339Nano), ContentToken: "verified"}}, nil
