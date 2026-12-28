@@ -253,6 +253,44 @@ test("approval cells keep a single line across views and layouts without losing 
   expect(writes).toEqual([]);
 });
 
+test("approval filters discard cached names on failure and reload without clearing the query", async ({ page, hasTouch }) => {
+  const writes = await mockQueue(page);
+  let name = "旧申请人";
+  await page.route("**/approval/context?include_people=true", (route) =>
+    name ? route.fulfill({ json: { data: {
+      allowed: true, sources: ["welfare"], corporations: [{ id: "10", name: "Glory Navy" }],
+      people: [{ id: "person", name }], unavailable: [],
+    } } }) : route.fulfill({ status: 403, json: { error: { code: "forbidden", message: "Forbidden" } } }),
+  );
+  await page.goto("/member.html?lang=zh-CN#/approvals?view=pending&q=152");
+  const open = page.getByRole("button", { name: "筛选", exact: true });
+  const panel = page.getByRole("dialog", { name: hasTouch ? "筛选与排序" : "更多筛选" });
+  const close = panel.getByRole("button", { name: hasTouch ? /查看结果/ : "完成" });
+  const option = (label: string) => hasTouch
+    ? panel.getByRole("button", { name: label, exact: true })
+    : page.getByRole("option", { name: label, exact: true });
+  const showNames = async () => {
+    if (!hasTouch) await panel.getByRole("combobox", { name: "申请人", exact: true }).click();
+  };
+  await open.click();
+  await showNames();
+  await expect(option(name)).toBeVisible();
+  if (!hasTouch) await page.keyboard.press("Escape");
+  await close.click();
+  name = "";
+  await open.click();
+  await expect(panel.getByText("申请人筛选暂不可用")).toBeVisible();
+  await showNames();
+  await expect(option("旧申请人")).toHaveCount(0);
+  if (!hasTouch) await page.keyboard.press("Escape");
+  name = "新申请人";
+  await panel.locator(".approval-refresh").click();
+  await showNames();
+  await expect(option(name)).toBeVisible();
+  await expect(page).toHaveURL(/q=152/);
+  expect(writes).toEqual([]);
+});
+
 test("approval filters stay anchored and keep server filtering in sync", async ({
   page,
   hasTouch,

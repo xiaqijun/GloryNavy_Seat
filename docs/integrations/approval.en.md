@@ -1,5 +1,11 @@
 # Approval center
 
+## 12.2.11 Refresh after commit
+
+Welfare changes refresh the affected summary after commit. Starting a merged batch refreshes the redemption orders that entered delivery. Once the shared contract is verified, the index publishes all changed welfare and exchange summaries in one transaction, keyed by source and ID. Each callback has a one-second budget for the entire set. Periodic reconciliation repairs a missed publication without repeating a decision or delivery.
+
+A receipt can change without incrementing the order version. The publisher compares the reconciliation marker and the affected index rows before and after the source reads. A conflict allows one fresh read of the set. The index does not grant access. Current scope and source state determine detail visibility and valid actions.
+
 ## 12.2.10 Corporation loans
 
 Applicant options come from loans in corporations the viewer manages. The index and source preserve submission time, review note and the last review or reversal actor. Only `submitted` enters pending review. Funding and repayment stay in history with filters including `active`, `defaulted` and `settled`. Details read the current case and check its management scope. Borrowers cannot reverse their own reviews. Funding or any payment intent blocks reversal.

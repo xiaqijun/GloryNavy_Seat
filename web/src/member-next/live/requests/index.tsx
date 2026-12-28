@@ -16,6 +16,7 @@ import type { Tone } from "../../ui";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { msg } from "@/lib/i18n";
 import { getModuleCatalog } from "@/app/catalog";
+import { refreshApprovalQueue } from "@/modules/approval/cache";
 import { frontendModules } from "@/app/modules";
 import { selectPages } from "@/app/module-registry";
 import { memberNavigation, type MemberNavigation } from "../../navigation";
@@ -161,6 +162,7 @@ function Center({ session, nav, access }: Member) {
   const client = useQueryClient();
   const {
     rows: accessible,
+    actionsReady,
     lockedRecipient,
     busy,
     refreshing,
@@ -385,6 +387,7 @@ function Center({ session, nav, access }: Member) {
   };
   function done(id?: string) {
     void client.invalidateQueries({ queryKey: ["requests", user] });
+    refreshApprovalQueue(client, user);
     for (const key of ["welfare", "loan", "exchange", "approval", "workbench"])
       void client.invalidateQueries({ queryKey: [key], refetchType: "none" });
     save({});
@@ -618,6 +621,7 @@ function Center({ session, nav, access }: Member) {
         <Detail
           key={current.key + ":" + current.data.version + ":" + current.state}
           row={current}
+          actionsReady={actionsReady(current)}
           rows={accessible}
           history={log}
           close={close}

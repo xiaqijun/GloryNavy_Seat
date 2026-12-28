@@ -1,6 +1,92 @@
 import { expect, test } from "@playwright/test";
 import { english } from "../src/lib/locales/en";
 
+for (const conflict of [false, true]) {
+  test(`本人兑换撤销等待批次并刷新审批角标（${conflict ? "合同已合并" : "撤销成功"}）`, async ({ page }) => {
+    const pilot = { id: "112", name: "QA Pilot" };
+    const reference = "BATCH-20261228-000007";
+    const fixtures: Record<string, unknown> = {
+      modules: ["system", "identity", "access", "eve", "exchange", "welfare", "approval"].map(
+        (id) => ({ id, version: "0.1.0", api_version: 1 }),
+      ),
+      "identity/session": {
+        authenticated: true, member_preview: true,
+        session: { user_id: "pilot", character: pilot, csrf_token: "test", expires_at: "2099-01-01T00:00:00Z" },
+      },
+      "identity/characters": { characters: [{ ...pilot, is_main: true, status: "active" }] },
+      "access/me": { administrator: true, can_manage: true, can_manage_sync: true, site_roles: [], characters: [] },
+      "approval/context": { allowed: true, sources: ["exchange"], corporations: [], people: [], unavailable: [] },
+    };
+    let writes = 0;
+    let release!: () => void;
+    let waiting = new Promise<void>((resolve) => { release = resolve; });
+    let summaries = 0;
+    const reads: number[] = [];
+    await page.route("https://images.evetech.net/**", (r) => r.abort());
+    await page.route("**/api/v1/**", async (route) => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname.slice("/api/v1/".length);
+      let data = fixtures[path] ?? {};
+      if (req.method() !== "GET") {
+        expect(path).toBe("exchange/rewards/orders/152");
+        expect(req.postDataJSON().state).toBe("withdrawn");
+        writes++;
+        if (conflict) return route.fulfill({ status: 409, json: { error: { code: "conflict", message: "Conflict" } } });
+        data = { saved: true };
+      } else if (path === "exchange/rewards/orders") {
+        data = {
+          items: [{
+            id: "152", state: writes && !conflict ? "cancelled" : "pending", version: "1", type_id: "621", name: "QA Pack",
+            recipient_id: pilot.id, recipient_name: pilot.name, units: 2, quantity: 20,
+            coins_minor: 2400, isk_per_coin: 100, isk_value: 2400, note: "", created_at: "2026-12-28T01:00:00Z",
+            can_withdraw: true, delivery: { started: false, status: "waiting_contract", checked_at: null, contracts: [] },
+          }],
+          next_cursor: "",
+        };
+      } else if (path === "welfare/requests") {
+        summaries++;
+        await waiting;
+        data = {
+          items: [], history: [], next_cursor: "",
+          batches: writes && conflict ? [{ source: "exchange", id: "152", reference, status: "waiting_contract" }] : [],
+        };
+      } else if (path === "approval/items") {
+        reads.push(writes);
+        data = { items: [], counts: { pending: 1, fulfillment: writes ? 0 : 1, exceptions: 0, history: 0 }, next_cursor: "", unavailable: [] };
+      }
+      return route.fulfill({ json: { data } });
+    });
+    await page.goto("/member.html?lang=zh-CN#/requests?detail=exchange-152");
+    const dialog = page.getByRole("dialog").last();
+    const withdraw = dialog.getByRole("button", { name: "撤销兑换", exact: true });
+    await expect(dialog).toContainText("QA Pack");
+    await expect(withdraw).toHaveCount(0);
+    release();
+    await expect.poll(() => reads.includes(0)).toBe(true);
+    await expect(withdraw).toBeVisible();
+    if (conflict) {
+      await page.goto("/member.html?lang=zh-CN#/approvals?view=pending");
+      await expect(dialog).not.toBeVisible();
+      const first = summaries;
+      waiting = new Promise<void>((resolve) => { release = resolve; });
+      await page.goBack();
+      await expect.poll(() => summaries).toBeGreaterThan(first);
+      await expect(dialog).toContainText("QA Pack");
+      await expect(withdraw).toHaveCount(0);
+      release();
+    }
+    await withdraw.click();
+    await dialog.getByRole("button", { name: "确认撤销", exact: true }).click();
+    await expect.poll(() => reads.includes(1), { timeout: 10000 }).toBe(true);
+    if (conflict) {
+      await expect(dialog).toContainText(reference);
+      await expect(withdraw).toHaveCount(0);
+      await expect(dialog.getByRole("button", { name: "确认撤销" })).toHaveCount(0);
+    } else await expect(dialog).not.toBeVisible();
+    expect(writes).toBe(1);
+  });
+}
+
 test("工作台两处兑换状态与申请详情一致", async ({ page }) => {
   const pilot = { id: "112", name: "QA Pilot" };
   const now = "2026-12-28T01:00:00Z";

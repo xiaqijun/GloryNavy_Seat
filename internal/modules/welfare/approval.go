@@ -19,29 +19,49 @@ func (s *Service) ApprovalSnapshot(ctx context.Context) ([]reviewqueue.Item, err
 	}
 	out := make([]reviewqueue.Item, 0, len(rows))
 	for _, row := range rows {
-		c := row.Case
-		var d Detail
-		_ = json.Unmarshal(c.Detail, &d)
-		payload := approvalSummary(c, d)
-		when := row.OccurredAt
-		if when.IsZero() {
-			when = c.CreatedAt
-		}
-		// Keep the source contract's empty payment status. The UI already
-		// falls back to state for presentation, while the legacy approval
-		// query exposes an empty status when no payment status exists.
-		status := approvalPaymentStatus(c.State, d.PaymentStatus)
-		title := d.Rule.ProjectName
-		if title == "" && d.LossEvidence != nil {
-			title = d.LossEvidence.ShipName
-		}
-		amount, unit := c.Award, "ISK"
-		if isGrowth(c.Kind) || isActivity(c.Kind) {
-			amount, unit = 0, "reward"
-		}
-		out = append(out, reviewqueue.Item{Source: "welfare", ID: c.ID, Version: c.Version, Account: c.AccountID, ProcessedBy: row.ProcessedBy, History: row.History, Corporation: strconv.FormatInt(c.CorporationID, 10), Kind: c.Kind, State: c.State, Status: status, Recipient: d.CharacterName, Title: title, Reference: c.Reference, Amount: amount, Unit: unit, Action: row.Action, Time: when, Payload: payload})
+		out = append(out, welfareApprovalItem(row))
 	}
 	return out, nil
+}
+
+func (s *Service) notifyApprovalChange(ctx context.Context, id int64) {
+	if s.AfterCaseChange != nil {
+		s.AfterCaseChange(ctx, id)
+	}
+}
+
+// ApprovalCaseSnapshot projects only the case summary. Source authorization
+// and actor-specific actions are evaluated by the normal read path.
+func (s *Service) ApprovalCaseSnapshot(ctx context.Context, id int64) (reviewqueue.Item, error) {
+	row, err := store.ReadApproval(ctx, s.Pool, id)
+	if err != nil {
+		return reviewqueue.Item{}, err
+	}
+	return welfareApprovalItem(row), nil
+}
+
+func welfareApprovalItem(row store.ApprovalSnapshotRow) reviewqueue.Item {
+	c := row.Case
+	var d Detail
+	_ = json.Unmarshal(c.Detail, &d)
+	payload := approvalSummary(c, d)
+	when := row.OccurredAt
+	if when.IsZero() {
+		when = c.CreatedAt
+	}
+	// Keep the source contract's empty payment status. The UI already
+	// falls back to state for presentation, while the legacy approval
+	// query exposes an empty status when no payment status exists.
+	status := approvalPaymentStatus(c.State, d.PaymentStatus)
+	title := d.Rule.ProjectName
+	if title == "" && d.LossEvidence != nil {
+		title = d.LossEvidence.ShipName
+	}
+	amount, unit := c.Award, "ISK"
+	if isGrowth(c.Kind) || isActivity(c.Kind) {
+		amount, unit = 0, "reward"
+	}
+	return reviewqueue.Item{Source: "welfare", ID: c.ID, Version: c.Version, Account: c.AccountID, ProcessedBy: row.ProcessedBy, History: row.History, Corporation: strconv.FormatInt(c.CorporationID, 10), Kind: c.Kind, State: c.State, Status: status, Recipient: d.CharacterName, Title: title, Reference: c.Reference, Amount: amount, Unit: unit, Action: row.Action, Time: when, Payload: payload}
 }
 
 // ApprovalDetail reads one welfare case directly. The old approval detail

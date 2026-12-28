@@ -20,6 +20,9 @@ import (
 )
 
 type Service struct {
+	// Post-commit hooks update the central read model outside the transaction.
+	AfterCaseChange           func(context.Context, int64)
+	AfterSettlementChange     func(context.Context, []SettlementInputItem)
 	PaymentCandidates         func(context.Context, string, int64, time.Time, []int64) ([]eve.DeliveryContract, bool, error)
 	ExchangeSettlementSources func(context.Context, string, []int64) ([]SettlementSource, error)
 
@@ -1009,7 +1012,14 @@ func (s *Service) Execute(ctx context.Context, actor string, c Command) (out jso
 		return nil, normalize(e)
 	}
 	out = raw(result)
-	return out, tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		return out, err
+	}
+	// Policy, profile and coin grants do not enter the approval queue.
+	if saved, ok := result.(Case); ok && saved.Kind != "grant" {
+		s.notifyApprovalChange(ctx, saved.ID)
+	}
+	return out, nil
 }
 func (s *Service) qualify(ctx context.Context, tx pgx.Tx, v Case, d Detail) ([]string, error) {
 	keys := []string{}

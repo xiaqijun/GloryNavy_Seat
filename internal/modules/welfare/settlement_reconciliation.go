@@ -131,6 +131,7 @@ func (s *Service) finishAggregateSettlement(ctx context.Context, tx pgx.Tx, b st
 	if err := store.SetSettlementContract(ctx, tx, b.ID, contract.ID, contract.AssigneeID); err != nil {
 		return err
 	}
+	changed := make([]SettlementInputItem, 0, len(items))
 	for _, item := range items {
 		if item.State == "completed" {
 			continue
@@ -150,9 +151,18 @@ func (s *Service) finishAggregateSettlement(ctx context.Context, tx pgx.Tx, b st
 		if err = store.MarkSettlementItem(ctx, tx, item.ID, "completed", ""); err != nil {
 			return err
 		}
+		changed = append(changed, SettlementInputItem{Source: item.Source, ID: item.SourceID})
 	}
 	if _, err := store.RefreshSettlementBatch(ctx, tx, b.ID); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	// Both sources share the receipt. Publish only committed changes together
+	// so an index failure can never roll back or retry the payment.
+	if s.AfterSettlementChange != nil && len(changed) != 0 {
+		s.AfterSettlementChange(ctx, changed)
+	}
+	return nil
 }

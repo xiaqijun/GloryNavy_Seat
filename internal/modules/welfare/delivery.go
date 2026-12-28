@@ -271,7 +271,18 @@ func (s *Service) CheckDelivery(ctx context.Context, id int64) error {
 			return e
 		}
 	}
-	return tx.Commit(ctx)
+	return s.commitDeliveryCheck(ctx, tx, previous, v)
+}
+
+func (s *Service) commitDeliveryCheck(ctx context.Context, tx pgx.Tx, previous, current Case) error {
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	// Repeated checks that only observe the same contract do not publish.
+	if current.Version != previous.Version {
+		s.notifyApprovalChange(ctx, current.ID)
+	}
+	return nil
 }
 
 // CompleteMergedDeliveryTx finalizes one welfare case after the aggregate

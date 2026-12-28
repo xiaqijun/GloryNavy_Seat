@@ -36,29 +36,6 @@ type Binding struct {
 
 type Index struct{ Pool *pgxpool.Pool }
 
-func (s Index) UpsertItem(ctx context.Context, item reviewqueue.Item) error {
-	if s.Pool == nil {
-		return ErrUnavailable
-	}
-	tx, err := s.Pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	// Serialize publication with any other server. A scan that started
-	// before this write cannot know whether an absent item is a deletion.
-	_, err = tx.Exec(ctx, `INSERT INTO approval_projection_runs(source,state)
-		VALUES($1,'stale') ON CONFLICT(source) DO UPDATE SET state='stale'
-		WHERE approval_projection_runs.state='running'`, item.Source)
-	if err != nil {
-		return err
-	}
-	if err = upsert(ctx, tx, item); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
-}
-
 // ReplaceSource installs an already materialized set. For a live scan, mark
 // the source before reading the snapshot and pass that token to PublishSource.
 func (s Index) ReplaceSource(ctx context.Context, source string, items []reviewqueue.Item) error {

@@ -305,6 +305,19 @@ func (s *Service) CreateSettlementBatch(ctx context.Context, actor string, input
 	if e = tx.Commit(ctx); e != nil {
 		return out, e
 	}
+	// Starting delivery changes the exchange receipt even if the order keeps
+	// its version. Welfare membership is checked live and has no case change.
+	if s.AfterSettlementChange != nil {
+		var started []SettlementInputItem
+		for _, item := range input.Items {
+			if item.Source == "exchange" {
+				started = append(started, item)
+			}
+		}
+		if len(started) != 0 {
+			s.AfterSettlementChange(ctx, started)
+		}
+	}
 	return s.settlementView(ctx, actor, b)
 }
 

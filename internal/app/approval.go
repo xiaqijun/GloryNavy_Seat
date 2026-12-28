@@ -35,6 +35,12 @@ func approvalHandler(pool *pgxpool.Pool, dualRead bool, indexAccounts []string, 
 	projection := approval.NewProjection(pool)
 	s.UseIndex = pool != nil && slices.Contains(enabled, "approval")
 	s.IndexReady = projection.Ready
+	if s.UseIndex && w != nil && slices.Contains(enabled, "welfare") {
+		if !slices.Contains(enabled, "exchange") {
+			e = nil
+		}
+		wireWelfareApprovalRefresh(s, projection, w, e)
+	}
 	if s.UseIndex && l != nil && slices.Contains(enabled, "loan") {
 		l.AfterCaseChange = func(ctx context.Context, id int64) {
 			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
@@ -55,4 +61,46 @@ func approvalHandler(pool *pgxpool.Pool, dualRead bool, indexAccounts []string, 
 		h.RestrictActions = w.RestrictMergedActions
 	}
 	return h, projection, nil
+}
+
+func wireWelfareApprovalRefresh(center *approval.Service, projection *approval.Projection, w *welfare.Service, e *exchange.Service) {
+	w.AfterCaseChange = func(ctx context.Context, id int64) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer cancel()
+		if err := projection.RefreshItem(ctx, id, w.ApprovalCaseSnapshot); err != nil {
+			slog.Warn("approval welfare refresh deferred to reconciliation", "case_id", id)
+		}
+	}
+	w.AfterSettlementChange = func(ctx context.Context, items []welfare.SettlementInputItem) {
+		refs := make([]approval.ItemRefresh, 0, len(items))
+		hasExchange := false
+		for _, item := range items {
+			ref := approval.ItemRefresh{Source: item.Source, ID: item.ID}
+			switch item.Source {
+			case "welfare":
+				ref.Read = w.ApprovalCaseSnapshot
+			case "exchange":
+				if e == nil {
+					continue
+				}
+				ref.Read = e.ApprovalOrderSnapshot
+				hasExchange = true
+			default:
+				slog.Warn("unrecognized approval settlement source")
+				return
+			}
+			refs = append(refs, ref)
+		}
+		if hasExchange {
+			// Exchange access includes recipients derived from current orders.
+			defer center.InvalidateAccess()
+		}
+		// Bound the whole batch, including any retry, independently of the
+		// caller's connection. The business transaction has already committed.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer cancel()
+		if err := projection.RefreshItems(ctx, refs); err != nil {
+			slog.Warn("approval settlement refresh deferred to reconciliation", "count", len(refs))
+		}
+	}
 }

@@ -658,6 +658,13 @@ export function useRequestData(
   );
   return {
     rows,
+    // An order alone cannot tell us whether it is already in a merged batch.
+    // Wait for this visit's reads, without interrupting normal polling.
+    actionsReady: (r: Ticket) => {
+      if (r.source !== "exchange" && r.source !== "welfare") return true;
+      if (enabled("/welfare") && !(welfare.isSuccess && welfare.isFetchedAfterMount)) return false;
+      return r.source !== "exchange" || (exchange.isSuccess && exchange.isFetchedAfterMount);
+    },
     lockedRecipient: (r: Ticket) => r.contractRecipientId ? names.get(r.contractRecipientId) : undefined,
     busy: sources.some((s) => s.q.isPending),
     refreshing: sources.some((s) => s.q.isFetching),

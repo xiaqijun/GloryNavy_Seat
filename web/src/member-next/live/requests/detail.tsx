@@ -6,6 +6,7 @@ import { RewardSummary } from "@/components/reward-summary";
 import { useToast } from "@/components/ui/toast-context";
 import { Button, Modal, Segments, Status } from "../../ui";
 import { APIError } from "@/lib/http";
+import { refreshApprovalQueue } from "@/modules/approval/cache";
 import { msg, getLocale } from "@/lib/i18n";
 import { isSaved, write } from "@/modules/exchange/api";
 import { post, isCase } from "@/modules/welfare/api";
@@ -15,6 +16,7 @@ import { LoanActions } from "./loan-detail";
 import { caption, money, stamp, ticketPhase, type Ticket } from "./model";
 type Props = {
   row: Ticket;
+  actionsReady: boolean;
   rows: Ticket[];
   history: boolean;
   user: string;
@@ -212,8 +214,9 @@ function LoanPanel({
 
 export function Detail(props: Props) {
   const { row: r, rows, history, close, user, csrf, onSuccess, recipient } = props;
+  const client = useQueryClient();
   const [tab, change] = useState(history ? "record" : "detail");
-  const [mode, setMode] = useState<"withdraw" | "cancel">();
+  const [selection, setMode] = useState<"withdraw" | "cancel">();
   const [text, edit] = useState("");
   const [reason, explain] = useState("");
   const [error, warn] = useState("");
@@ -243,8 +246,9 @@ export function Detail(props: Props) {
     r.reference ||
     (r.source === "contribution" ? "DEP-" + r.id : "");
   const fields = facts(r, recipient);
-  const allowed = cancellation(r);
-  const canRespond = r.source === "welfare" && r.state === "info";
+  const allowed = props.actionsReady ? cancellation(r) : undefined;
+  const mode = selection === allowed ? selection : undefined;
+  const canRespond = props.actionsReady && r.source === "welfare" && r.state === "info";
   const decision =
     allowed === "cancel"
       ? msg("申请取消")
@@ -313,6 +317,12 @@ export function Detail(props: Props) {
       } else return;
       onSuccess();
     } catch (e) {
+      // Reconcile a conflicting or unconfirmed write by reading, never replay it.
+      if (!(e instanceof APIError) || ![400, 422].includes(e.status)) {
+        void client.invalidateQueries({ queryKey: ["requests", user] });
+        void client.invalidateQueries({ queryKey: ["exchange", "orders", user] });
+        refreshApprovalQueue(client, user);
+      }
       warn(
         e instanceof APIError
           ? msg(e.message)

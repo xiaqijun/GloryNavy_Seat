@@ -6,6 +6,7 @@ import { SortButton, type SortDirection } from "@/components/ui/sort-button";
 import { ReviewContext } from "@/components/review-context";
 import { ReviewDialog } from "@/components/review-dialog";
 import { PageTitle } from "@/app/page-title";
+import { refreshApprovalQueue } from "./cache";
 import { SearchInput } from "@/components/search-input";
 import { normalizeSearch, useSearchDraft } from "@/lib/use-search-draft";
 import { RepaymentSummary } from "@/modules/loan/repayment";
@@ -225,10 +226,13 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
     refetchOnWindowFocus: false,
   });
   const people = useQuery({
-    queryKey: ["approval", "context", user, "people"],
+    queryKey: ["approval", "context", user, "people", context.data?.sources,
+      context.data?.corporations.map((corp) => corp.id), context.data?.unavailable],
     queryFn: ({ signal }) => getContext(true, signal),
-    enabled: moreOpen && context.data?.allowed === true,
-    staleTime: 5 * 60_000,
+    enabled: moreOpen && context.isSuccess && context.data.allowed,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
     refetchOnWindowFocus: false,
   });
   const query = new URLSearchParams(params);
@@ -354,7 +358,10 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
         toast.error(msg("操作已完成，列表同步失败，请稍后刷新"));
       }
     }
-    for (const key of ["approval", "welfare", "exchange", "loan", "requests"])
+    refreshApprovalQueue(client, user);
+    void client.invalidateQueries({ queryKey: ["approval", "context", user] });
+    void client.invalidateQueries({ queryKey: ["approval", "detail", user] });
+    for (const key of ["welfare", "exchange", "loan", "requests"])
       void client.invalidateQueries({ queryKey: [key] });
   };
   const checkingBatches = access.isPending || (administer &&
@@ -417,6 +424,12 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
       ? selectable.filter((v) => v.account_id === selectable[0].account_id)
       : [];
   const allSelected = batchItems.length > 0 && batchItems.every((v) => selected.has(`${v.source}:${v.id}`));
+  const refreshSettlements = () => {
+    refreshApprovalQueue(client, user);
+    void client.invalidateQueries({ queryKey: ["welfare", "settlements", user] });
+    void client.invalidateQueries({ queryKey: ["requests", user] });
+    void client.invalidateQueries({ queryKey: ["exchange", "orders", user] });
+  };
   const submitSettlement = async () => {
     if (!administer || blockHandoff || !selectedItems.length || settling) return;
     setSettling(true);
@@ -428,8 +441,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
       setSelected(new Set());
       toast.success(msg("已创建合并批次"));
       openBatch(created.batch.id);
-      void client.invalidateQueries({ queryKey: ["approval", "queue", user] });
-      void client.invalidateQueries({ queryKey: ["welfare", "settlements", user] });
+      refreshSettlements();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : msg("批量结算失败，请重试"));
     } finally {
@@ -541,19 +553,20 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
       {msg("我处理的")}
     </FormChoice>
   );
+  const peopleAvailable = people.isSuccess && people.data.allowed && !people.isFetching;
   const applicant = {
     label: msg("申请人"),
     value: params.get("account") || "",
     options: [
       { value: "", label: member ? msg("全部申请人") : msg("全部人员") },
-      ...(people.data?.people ?? []).map((person) => ({ value: person.id, label: person.name })),
+      ...(peopleAvailable ? people.data.people : []).map((person) => ({ value: person.id, label: person.name })),
     ],
     onValueChange: (value: string) => change("account", value),
   };
   const applicantHint = (
     <>
       {people.isFetching && <span className="approval-filter-hint" role="status">{msg("正在读取申请人")}</span>}
-      {people.isError && <span className="approval-filter-hint approval-filter-error" role="alert">{msg("申请人筛选暂不可用")}</span>}
+      {(people.isError || (people.isSuccess && !people.data.allowed)) && <span className="approval-filter-hint approval-filter-error" role="alert">{msg("申请人筛选暂不可用")}</span>}
     </>
   );
   const refresh = (
@@ -563,12 +576,12 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
       aria-busy={q.isFetching || context.isFetching}
       label={msg("刷新")}
       onClick={() => {
-        void client.invalidateQueries({ queryKey: ["approval", "queue", user] });
+        refreshApprovalQueue(client, user);
         if (showSettlements) {
           void access.refetch();
           void client.invalidateQueries({ queryKey: ["welfare", "settlements", user] });
         }
-        void context.refetch();
+        void client.invalidateQueries({ queryKey: ["approval", "context", user] });
       }}
     >
       <RefreshCw size={17} />
@@ -889,7 +902,7 @@ export function Workspace({ user, csrf, member = false }: { user: string; csrf: 
             try {
               await settlement.retry(batchID, csrf);
               toast.success(msg("已加入重试队列"));
-              void client.invalidateQueries({ queryKey: ["welfare", "settlements", user] });
+              refreshSettlements();
             } catch (e) {
               toast.error(e instanceof Error ? e.message : msg("重试失败，请重试"));
             }

@@ -213,7 +213,7 @@ func (s *Service) checkLossPayment(ctx context.Context, previous Case, pd Detail
 			return err
 		}
 	}
-	return tx.Commit(ctx)
+	return s.commitDeliveryCheck(ctx, tx, previous, v)
 }
 
 // observedRetirement explains a blocked delivery without rewriting the original

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -83,9 +84,44 @@ func (p *Projection) Reconcile(ctx context.Context, sources []reviewqueue.Source
 	return errors.Join(failures...)
 }
 
-// RefreshItem shares the reconciliation lock so an older full snapshot cannot
-// replace a newer item. The caller bounds the wait after the business commit.
+// ItemRefresh reads an actor-independent snapshot from the owning module.
+// Read must be safe to repeat if a different server publishes concurrently.
+type ItemRefresh struct {
+	Source string
+	ID     int64
+	Read   func(context.Context, int64) (reviewqueue.Item, error)
+}
+
+// RefreshItem retains compatibility with callbacks that identify their
+// source only in the result. A retry must still identify the same source.
 func (p *Projection) RefreshItem(ctx context.Context, id int64, read func(context.Context, int64) (reviewqueue.Item, error)) error {
+	return p.refreshItems(ctx, []ItemRefresh{{ID: id, Read: read}}, true)
+}
+
+// RefreshItems publishes every affected summary or none. The caller bounds
+// the wait after the business commit. No business writes are retried here.
+func (p *Projection) RefreshItems(ctx context.Context, refs []ItemRefresh) error {
+	return p.refreshItems(ctx, refs, false)
+}
+
+func (p *Projection) refreshItems(ctx context.Context, refs []ItemRefresh, inferSource bool) error {
+	if len(refs) == 0 {
+		return nil
+	}
+	type key struct {
+		source string
+		id     int64
+	}
+	seen := make(map[key]bool, len(refs))
+	ids := make([]int64, len(refs))
+	for i, ref := range refs {
+		k := key{ref.Source, ref.ID}
+		if ref.ID <= 0 || ref.Read == nil || (!inferSource && strings.TrimSpace(ref.Source) == "") || seen[k] {
+			return errors.New("invalid approval refresh target")
+		}
+		seen[k] = true
+		ids[i] = ref.ID
+	}
 	if !p.mu.TryLock() {
 		ticker := time.NewTicker(10 * time.Millisecond)
 		defer ticker.Stop()
@@ -101,11 +137,38 @@ func (p *Projection) RefreshItem(ctx context.Context, id int64, read func(contex
 		}
 	}
 	defer p.mu.Unlock()
-	item, err := read(ctx, id)
-	if err != nil {
-		return err
+	var inferred string
+	for attempt := 0; attempt < 2; attempt++ {
+		stamp, err := p.Index.RefreshStamp(ctx, ids)
+		if err != nil {
+			return err
+		}
+		items := make([]reviewqueue.Item, len(refs))
+		for i, ref := range refs {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			item, err := ref.Read(ctx, ref.ID)
+			if err != nil {
+				return err
+			}
+			want := ref.Source
+			if inferSource {
+				if inferred == "" {
+					inferred = item.Source
+				}
+				want = inferred
+			}
+			if strings.TrimSpace(item.Source) == "" || item.Source != want || item.ID != ref.ID {
+				return errors.New("approval refresh target mismatch")
+			}
+			items[i] = item
+		}
+		if err = p.Index.PublishItems(ctx, stamp, items); !errors.Is(err, store.ErrRefreshSuperseded) {
+			return err
+		}
 	}
-	return p.Index.UpsertItem(ctx, item)
+	return store.ErrRefreshSuperseded
 }
 
 func scopes(access map[string]reviewqueue.Access) []store.Scope {
