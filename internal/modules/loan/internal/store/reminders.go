@@ -16,6 +16,17 @@ const guaranteeReminderEligible = `(
 
 const collateralReminderEligible = `r.state='awaiting_delivery' AND c.state IN ('submitted','awaiting_acceptance','approved')`
 
+// Discovery and rendering run in separate snapshots. Recheck the window and
+// outstanding balance when rendering an already selected installment key.
+func installmentReminderEligible(kind string) string {
+	const outstanding = `c.state IN ('active','defaulted') AND i.state IN ('pending','partial','overdue')
+ AND (i.principal_minor>i.paid_principal_minor OR i.interest_minor>i.paid_interest_minor)`
+	if kind == "loan_overdue" {
+		return outstanding + ` AND i.due_at < now()`
+	}
+	return outstanding + ` AND i.due_at BETWEEN now() AND now()+interval '3 days'`
+}
+
 // ReminderKeys returns only opaque references owned by this module.
 func ReminderKeys(ctx context.Context, db *pgxpool.Pool, account, kind string, since time.Time) ([]string, error) {
 	var query string
@@ -24,10 +35,9 @@ func ReminderKeys(ctx context.Context, db *pgxpool.Pool, account, kind string, s
 		query = `SELECT id::text||':'||state FROM loan_cases WHERE borrower_account_id=$1 AND updated_at >= $2 AND state IN ('awaiting_acceptance','approved','funding','active','settled','rejected','cancelled','defaulted','disputed')`
 	case "guarantee_pending":
 		query = `SELECT g.id::text||':'||g.state FROM loan_guarantees g JOIN loan_cases c ON c.id=g.case_id WHERE g.guarantor_account_id=$1 AND $2::timestamptz IS NOT NULL AND ` + guaranteeReminderEligible
-	case "loan_due":
-		query = `SELECT i.id::text||':'||i.due_at::text FROM loan_installments i JOIN loan_cases c ON c.id=i.case_id WHERE c.borrower_account_id=$1 AND c.state IN ('active','defaulted') AND i.state IN ('pending','partial','overdue') AND i.due_at BETWEEN now() AND now()+interval '3 days' AND $2::timestamptz IS NOT NULL`
-	case "loan_overdue":
-		query = `SELECT i.id::text||':'||i.due_at::text FROM loan_installments i JOIN loan_cases c ON c.id=i.case_id WHERE c.borrower_account_id=$1 AND c.state IN ('active','defaulted') AND i.state IN ('pending','partial','overdue') AND i.due_at < now() AND $2::timestamptz IS NOT NULL`
+	case "loan_due", "loan_overdue":
+		query = `SELECT i.id::text||':'||i.due_at::text FROM loan_installments i JOIN loan_cases c ON c.id=i.case_id
+ WHERE c.borrower_account_id=$1 AND $2::timestamptz IS NOT NULL AND ` + installmentReminderEligible(kind)
 	case "collateral_pending":
 		query = `SELECT r.id::text FROM loan_collateral_requests r JOIN loan_cases c ON c.id=r.case_id WHERE c.borrower_account_id=$1 AND $2::timestamptz IS NOT NULL AND ` + collateralReminderEligible
 	case "contribution_result":

@@ -4,6 +4,7 @@ import { Copy } from "lucide-react";
 import { FormSelect } from "@/components/ui/form-select";
 import { useToast } from "@/components/ui/toast-context";
 import { msg, getLocale } from "@/lib/i18n";
+import { LoanPayment } from "@/modules/loan/payment-panel";
 import { getContracts, type Contract } from "@/modules/eve/contracts-api";
 import * as api from "@/modules/loan/api";
 import { CollateralItems, InstallmentList } from "@/modules/loan/case-detail";
@@ -142,7 +143,10 @@ function Actions({
           </div>
         </div>
       ) : record.kind === "loan" ? (
-        <Borrower {...operation} detail={record.data} ask={ask} />
+        <>
+          <LoanPayment detail={record.data} user={user} csrf={csrf} busy={action.busy} onBusyChange={onBusyChange} />
+          <Borrower {...operation} detail={record.data} ask={ask} />
+        </>
       ) : record.kind === "guarantee" ? (
         <Decision {...operation} item={record.data} ask={ask} />
       ) : (

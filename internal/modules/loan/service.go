@@ -16,7 +16,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"glorynavy.local/seat/internal/contractamount"
 	"glorynavy.local/seat/internal/modules/loan/internal/store"
 )
 
@@ -533,14 +532,6 @@ func (s *Service) Review(ctx context.Context, actor string, id int64, in ReviewI
 	return out, nil
 }
 
-func contractMatches(c Contract, expected int64) bool {
-	return contractamount.Matches(expected, c.Price) || contractamount.Matches(expected, c.Reward)
-}
-
-func hasParty(c Contract, characterID int64) bool {
-	return characterID > 0 && (c.IssuerID == characterID || c.AssigneeID == characterID || c.AcceptorID == characterID)
-}
-
 func sameJSON(a, b []byte) bool {
 	var left, right any
 	if json.Unmarshal(a, &left) != nil || json.Unmarshal(b, &right) != nil {
@@ -551,163 +542,9 @@ func sameJSON(a, b []byte) bool {
 	return bytes.Equal(la, lb)
 }
 
-func (s *Service) contractOwnerMatchesPool(ctx context.Context, p store.Pool, kind string, owner int64) (bool, error) {
-	if owner <= 0 {
-		return false, nil
-	}
-	if p.LenderKind == "corporation" {
-		return kind == "corporation" && p.CorporationID != nil && *p.CorporationID == owner, nil
-	}
-	if kind != "character" || p.LenderUserID == nil || s.Characters == nil {
-		return false, nil
-	}
-	chars, err := s.Characters(ctx, *p.LenderUserID)
-	if err != nil {
-		return false, err
-	}
-	for _, ch := range chars {
-		if ch.ID == owner {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
+// CreatePayment uses the same transaction and authorization as the HTTP path.
 func (s *Service) CreatePayment(ctx context.Context, actor string, id int64, in PaymentInput) (store.Payment, error) {
-	if id <= 0 || in.Version <= 0 || (in.Kind != "disbursement" && in.Kind != "repayment") || in.ContractKind != "character" && in.ContractKind != "corporation" || in.ContractOwnerID <= 0 || in.ContractID <= 0 || s.Contracts == nil {
-		return store.Payment{}, ErrInvalid
-	}
-	c, e := store.GetCase(ctx, s.db(), id)
-	if e != nil {
-		return store.Payment{}, e
-	}
-	p, e := store.GetPool(ctx, s.db(), c.PoolID)
-	if e != nil {
-		return store.Payment{}, e
-	}
-	payer, recipient := "", ""
-	recipientCharacter := c.BorrowerCharacterID
-	if in.Kind == "disbursement" {
-		if c.State != "approved" && c.State != "funding" {
-			return store.Payment{}, ErrConflict
-		}
-		if p.LenderKind == "personal" && p.LenderUserID != nil {
-			payer = *p.LenderUserID
-		}
-		recipient = c.BorrowerAccountID
-	} else {
-		if c.State != "active" || in.RecipientCharacterID <= 0 {
-			return store.Payment{}, ErrConflict
-		}
-		payer = c.BorrowerAccountID
-		if p.LenderKind == "personal" && p.LenderUserID != nil {
-			recipient = *p.LenderUserID
-		}
-		recipientCharacter = in.RecipientCharacterID
-	}
-	if payer == actor || recipient == actor || in.Kind == "repayment" && actor == c.BorrowerAccountID { /* allowed participant */
-	} else if in.Kind == "disbursement" {
-		ok, e := s.canManage(ctx, actor, p)
-		if e != nil || !ok {
-			return store.Payment{}, ErrForbidden
-		}
-	} else {
-		return store.Payment{}, ErrForbidden
-	}
-	expected := in.ExpectedMinor
-	if in.Kind == "disbursement" {
-		expected = c.PrincipalMinor
-	} else if expected <= 0 || expected > c.TotalDueMinor {
-		return store.Payment{}, ErrInvalid
-	}
-	tx, e := s.Pool.Begin(ctx)
-	if e != nil {
-		return store.Payment{}, e
-	}
-	defer tx.Rollback(ctx)
-	payment, e := store.CreatePayment(ctx, tx, publicID("LNP"), id, in.Kind, payer, recipient, recipientCharacter, expected, in.ContractKind, in.ContractOwnerID, in.ContractID, actor)
-	if e != nil {
-		return store.Payment{}, e
-	}
-	contract, e := s.Contracts.Read(ctx, actor, in.ContractKind, in.ContractOwnerID, in.ContractID)
-	if e != nil {
-		return store.Payment{}, e
-	}
-	if contract.Status != "finished" || !contractMatches(contract, payment.ExpectedMinor) || contract.Type == "courier" {
-		return store.Payment{}, ErrContract
-	}
-	ownerMatches, e := s.contractOwnerMatchesPool(ctx, p, contract.OwnerKind, contract.OwnerID)
-	if in.Kind == "disbursement" {
-		if !ownerMatches || !hasParty(contract, c.BorrowerCharacterID) {
-			return store.Payment{}, ErrContract
-		}
-	} else if contract.OwnerKind != "character" || contract.OwnerID != c.BorrowerCharacterID || !hasParty(contract, c.BorrowerCharacterID) || !hasParty(contract, in.RecipientCharacterID) {
-		return store.Payment{}, ErrContract
-	}
-	if e = s.Contracts.Claim(ctx, tx, in.ContractID, "loan", id); e != nil {
-		return store.Payment{}, e
-	}
-	evidence, _ := json.Marshal(map[string]any{"contract_id": contract.ID, "owner_kind": contract.OwnerKind, "owner_id": contract.OwnerID, "status": contract.Status, "price": contract.Price, "reward": contract.Reward, "completed": contract.Completed})
-	payment, e = store.VerifyPayment(ctx, tx, payment.ID, payment.Version, evidence)
-	if e != nil {
-		return store.Payment{}, e
-	}
-	if in.Kind == "disbursement" {
-		c, e = activateFundedCase(ctx, tx, c, actor, contract, time.Now().UTC())
-	} else {
-		inst, e2 := store.Installments(ctx, tx, id)
-		if e2 != nil {
-			return store.Payment{}, e2
-		}
-		remaining := payment.ExpectedMinor
-		alloc := []struct{ ID, Principal, Interest int64 }{}
-		for _, i := range inst {
-			if remaining <= 0 {
-				break
-			}
-			pneed := i.PrincipalMinor - i.PaidPrincipalMinor
-			ineed := i.InterestMinor - i.PaidInterestMinor
-			take := pneed
-			if take > remaining {
-				take = remaining
-			}
-			remaining -= take
-			itake := ineed
-			if itake > remaining {
-				itake = remaining
-			}
-			remaining -= itake
-			if take > 0 || itake > 0 {
-				alloc = append(alloc, struct{ ID, Principal, Interest int64 }{i.ID, take, itake})
-			}
-		}
-		if remaining > 0 {
-			return store.Payment{}, ErrContract
-		}
-		if e = store.ApplyRepayment(ctx, tx, id, alloc); e != nil {
-			return store.Payment{}, e
-		}
-		paid, e2 := store.CasePaid(ctx, tx, id)
-		if e2 != nil {
-			return store.Payment{}, e2
-		}
-		if paid {
-			_, e = store.TransitionCase(ctx, tx, id, c.Version, "settled", actor, "合同已核验还款")
-			if e == nil {
-				e = store.ReleaseSecurity(ctx, tx, id)
-			}
-		}
-	}
-	if e != nil {
-		return store.Payment{}, e
-	}
-	if e = store.Audit(ctx, tx, id, actor, "payment_verified", c, payment); e != nil {
-		return store.Payment{}, e
-	}
-	if e = tx.Commit(ctx); e != nil {
-		return store.Payment{}, e
-	}
-	return payment, nil
+	return s.createSharedPayment(ctx, actor, id, in)
 }
 
 func (s *Service) AddGuarantee(ctx context.Context, actor string, id int64, in GuaranteeInput) (store.Guarantee, error) {
@@ -1177,18 +1014,18 @@ func (s *Service) Detail(ctx context.Context, actor string, id int64) (map[strin
 	if e != nil {
 		return nil, e
 	}
-	visible := actor == c.BorrowerAccountID
-	if !visible {
-		p, er := store.GetPool(ctx, s.db(), c.PoolID)
-		if er != nil {
-			return nil, er
-		}
-		visible, _ = s.canManage(ctx, actor, p)
-		if !visible && c.LenderKind == "personal" && c.LenderUserID != nil {
-			visible = *c.LenderUserID == actor
+	pool, e := store.GetPool(ctx, s.db(), c.PoolID)
+	if e != nil {
+		return nil, e
+	}
+	manager := false
+	if actor != c.BorrowerAccountID {
+		manager, e = s.canManage(ctx, actor, pool)
+		if e != nil {
+			return nil, e
 		}
 	}
-	if !visible {
+	if actor != c.BorrowerAccountID && !manager {
 		return nil, ErrForbidden
 	}
 	ins, e := store.Installments(ctx, s.db(), id)
@@ -1209,6 +1046,18 @@ func (s *Service) Detail(ctx context.Context, actor string, id int64) (map[strin
 	}
 	guarantees, borrowerName := s.guaranteeDetails(ctx, gs, c.BorrowerCharacterID)
 	out := map[string]any{"case": c, "installments": ins, "guarantees": guarantees, "collateral": cs, "collateral_requests": requests}
+	payments, e := store.VerifiedPayments(ctx, s.db(), id)
+	if e != nil {
+		return nil, e
+	}
+	out["payments"] = payments
+	actions := s.paymentActions(ctx, pool, c, manager, payments)
+	out["can_disburse"] = actions.disburse
+	out["can_repay"] = actions.repay
+	out["payment_officer_unavailable"] = actions.officerUnavailable
+	if len(actions.officers) > 0 {
+		out["payment_officers"] = actions.officers
+	}
 	if borrowerName != "" {
 		out["borrower_character_name"] = borrowerName
 	}
@@ -1218,27 +1067,17 @@ func (s *Service) Detail(ctx context.Context, actor string, id int64) (map[strin
 			return nil, err
 		}
 		out["security"] = security
-		if actor != c.BorrowerAccountID {
-			pool, err := store.GetPool(ctx, s.db(), c.PoolID)
-			if err != nil {
-				return nil, err
-			}
-			allowed, err := s.canManage(ctx, actor, pool)
-			if err != nil {
-				return nil, err
-			}
-			if allowed {
-				e, ee := store.LatestCreditEvaluation(ctx, s.db(), c.BorrowerAccountID)
-				p, pe := store.ReadCreditPolicy(ctx, s.db())
-				if ee == nil && pe == nil && creditFromEvaluation(e).State == "active" && creditFresh(creditFromEvaluation(e), p, time.Now().UTC()) {
-					obligations, unknown, err := store.OtherRepaymentObligations(ctx, s.db(), c.BorrowerAccountID, c.ID)
-					if err != nil {
-						return nil, err
-					}
-					out["repayment_risk"] = repaymentRisk(c, e, p, obligations, unknown, time.Now().UTC())
-				} else {
-					out["repayment_risk"] = RepaymentRisk{Status: "unavailable"}
+		if manager {
+			e, ee := store.LatestCreditEvaluation(ctx, s.db(), c.BorrowerAccountID)
+			p, pe := store.ReadCreditPolicy(ctx, s.db())
+			if ee == nil && pe == nil && creditFromEvaluation(e).State == "active" && creditFresh(creditFromEvaluation(e), p, time.Now().UTC()) {
+				obligations, unknown, err := store.OtherRepaymentObligations(ctx, s.db(), c.BorrowerAccountID, c.ID)
+				if err != nil {
+					return nil, err
 				}
+				out["repayment_risk"] = repaymentRisk(c, e, p, obligations, unknown, time.Now().UTC())
+			} else {
+				out["repayment_risk"] = RepaymentRisk{Status: "unavailable"}
 			}
 		}
 	}

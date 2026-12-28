@@ -1,0 +1,30 @@
+.loan-payment,
+.loan-payment-history,
+.loan-payment-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.loan-payment {
+  width: 100%;
+  padding-block: 12px;
+  border-block: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.loan-payment-head,
+.loan-payment-preview,
+.loan-payment-history > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.loan-payment-field > span,
+.loan-payment-preview time { font-size: 12px; opacity: .8; }
+.loan-payment-field > :last-child { min-width: 0; max-width: 100%; width: 100%; }
+.loan-payment :is(p, b) { margin: 0; }
+.loan-payment [role="alert"] { color: var(--destructive, currentColor); }

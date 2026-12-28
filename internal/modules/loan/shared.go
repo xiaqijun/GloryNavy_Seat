@@ -372,6 +372,9 @@ func (s *Service) verifyContributionContract(ctx context.Context, actor string, 
 	if e != nil {
 		return c, e
 	}
+	if c.LenderKind == "personal" && (officer.AccountID == "" || officer.AccountID == c.AccountID) {
+		return c, ErrContract
+	}
 	if e = s.guardOfficer(ctx, tx, p, officer.ID); e != nil {
 		return c, e
 	}
@@ -431,6 +434,10 @@ func (s *Service) AutoVerifyContribution(ctx context.Context, actor string, id, 
 }
 
 func checkPaymentContract(ctx context.Context, tx pgx.Tx, c store.Case, kind string, contract Contract) error {
+	// Deposits and repayments can have identical amounts, parties and direction.
+	if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(contract.Title)), "GNV-LOAN-DEPOSIT-") {
+		return ErrContract
+	}
 	// A delivery claim is idempotent for the same loan. It cannot, by itself,
 	// distinguish a second attempt to credit the same partial repayment.
 	used, err := store.HasPaymentContract(ctx, tx, c.ID, contract.ID)
@@ -473,7 +480,7 @@ func checkPaymentContract(ctx context.Context, tx pgx.Tx, c store.Case, kind str
 }
 
 func (s *Service) createSharedPayment(ctx context.Context, actor string, id int64, in PaymentInput) (store.Payment, error) {
-	if in.Version <= 0 || in.ContractID <= 0 || in.ContractOwnerID <= 0 || in.ContractKind != "character" && in.ContractKind != "corporation" || in.Kind != "disbursement" && in.Kind != "repayment" || s.ReadContractTx == nil || s.Contracts == nil {
+	if id <= 0 || in.Version <= 0 || in.ContractID <= 0 || in.ContractOwnerID <= 0 || in.ContractKind != "character" && in.ContractKind != "corporation" || in.Kind != "disbursement" && in.Kind != "repayment" || s.ReadContractTx == nil || s.Contracts == nil {
 		return store.Payment{}, ErrInvalid
 	}
 	c, e := store.GetCase(ctx, s.db(), id)
@@ -484,6 +491,15 @@ func (s *Service) createSharedPayment(ctx context.Context, actor string, id int6
 	if e != nil {
 		return store.Payment{}, e
 	}
+	// Reject unrelated callers before exposing the loan version or officer
+	// availability, and before acquiring shared locks. Recheck before claiming.
+	if actor == c.BorrowerAccountID {
+		if in.Kind == "disbursement" {
+			return store.Payment{}, ErrForbidden
+		}
+	} else if allowed, err := s.canManage(ctx, actor, p); err != nil || !allowed {
+		return store.Payment{}, ErrForbidden
+	}
 	tx, e := s.Pool.Begin(ctx)
 	if e != nil {
 		return store.Payment{}, e
@@ -492,25 +508,27 @@ func (s *Service) createSharedPayment(ctx context.Context, actor string, id int6
 	if e = s.lockOfficerAccounts(ctx, tx, p, actor, c.BorrowerAccountID); e != nil {
 		return store.Payment{}, e
 	}
+	if e = store.LockCreditAccounts(ctx, tx, c.BorrowerAccountID); e != nil {
+		return store.Payment{}, e
+	}
 	p, e = store.SharedPool(ctx, tx, true)
 	if e != nil {
 		return store.Payment{}, e
 	}
-	c, e = store.GetCase(ctx, tx, id)
+	// Match review/reopen order. Do not let a stale partial repayment advance
+	// the case after a reversal or a simultaneous account merge.
+	locked, e := store.LockCase(ctx, tx, id)
 	if e != nil {
 		return store.Payment{}, e
 	}
-	if c.PoolID != p.ID || c.Version != in.Version {
+	if locked.PoolID != p.ID || locked.Version != in.Version || locked.BorrowerAccountID != c.BorrowerAccountID || locked.BorrowerCharacterID != c.BorrowerCharacterID {
 		return store.Payment{}, ErrConflict
 	}
+	c = locked
 	amount := c.PrincipalMinor
 	if in.Kind == "disbursement" {
-		ok, e := s.canManage(ctx, actor, p)
-		if e != nil || !ok || actor == c.BorrowerAccountID {
-			return store.Payment{}, ErrForbidden
-		}
-		if c.State != "approved" {
-			return store.Payment{}, ErrConflict
+		if err := fundingReady(ctx, tx, c); err != nil {
+			return store.Payment{}, err
 		}
 		summary, e := store.Summary(ctx, tx, p.ID)
 		if e != nil {
@@ -520,12 +538,6 @@ func (s *Service) createSharedPayment(ctx context.Context, actor string, id int6
 			return store.Payment{}, ErrLimit
 		}
 	} else {
-		if actor != c.BorrowerAccountID {
-			ok, e := s.canManage(ctx, actor, p)
-			if e != nil || !ok {
-				return store.Payment{}, ErrForbidden
-			}
-		}
 		if c.State != "active" && c.State != "defaulted" {
 			return store.Payment{}, ErrConflict
 		}
@@ -549,8 +561,16 @@ func (s *Service) createSharedPayment(ctx context.Context, actor string, id int6
 	if e != nil {
 		return store.Payment{}, e
 	}
+	if !independentOfficer(officer, c) {
+		return store.Payment{}, ErrContract
+	}
 	if e = s.guardOfficer(ctx, tx, p, officer.ID); e != nil {
 		return store.Payment{}, e
+	}
+	if actor != c.BorrowerAccountID {
+		if allowed, err := s.canManage(ctx, actor, p); err != nil || !allowed {
+			return store.Payment{}, ErrForbidden
+		}
 	}
 	if e = checkPaymentContract(ctx, tx, c, in.Kind, contract); e != nil {
 		return store.Payment{}, e
@@ -614,7 +634,10 @@ func (s *Service) createSharedPayment(ctx context.Context, actor string, id int6
 				e = store.ReleaseSecurity(ctx, tx, id)
 			}
 		} else {
-			_, e = tx.Exec(ctx, `UPDATE loan_cases SET version=version+1,updated_at=now() WHERE id=$1`, id)
+			e = store.AdvancePartialPayment(ctx, tx, id, c.Version)
+			if errors.Is(e, pgx.ErrNoRows) {
+				e = ErrConflict
+			}
 		}
 	}
 	if e != nil {
@@ -625,6 +648,13 @@ func (s *Service) createSharedPayment(ctx context.Context, actor string, id int6
 	}
 	if e = store.Audit(ctx, tx, id, actor, "payment_verified", c, payment); e != nil {
 		return payment, e
+	}
+	// Keep both parties in the audit record, not in the other party's response.
+	if payment.PayerAccountID != nil && *payment.PayerAccountID != actor {
+		payment.PayerAccountID = nil
+	}
+	if payment.RecipientAccountID != nil && *payment.RecipientAccountID != actor {
+		payment.RecipientAccountID = nil
 	}
 	return payment, tx.Commit(ctx)
 }

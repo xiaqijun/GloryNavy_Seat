@@ -1,5 +1,16 @@
 # Loan module
 
+## 12.2.9 Disbursement, partial repayment and settlement
+
+After paying in game, select a readable, synced, completed ISK-only exchange contract in [loan details](../ui/loan.md). Verification never creates a payment in game. Details expose `can_disburse`, `can_repay` and `payment_officer_unavailable`. Verified `payments` list only the contract ID, kind and amount, most recent first. Access is restricted to the borrower and current pool managers.
+
+- A manager other than the borrower verifies disbursement on an approved shared loan with no payment intent or outstanding collateral delivery or review. The officer must pay the full principal to the borrower character no earlier than the application.
+- The borrower or a manager can verify repayment on an active or defaulted loan. The borrower character pays the officer no earlier than disbursement. Amounts use hundredths of ISK. Partial repayment is supported, overpayment is rejected and full repayment releases security.
+- An officer must belong to another account. Personal deposits also reject a recipient on the lender's account. The trimmed case-insensitive prefix `GNV-LOAN-DEPOSIT-` is reserved for deposits.
+- Authorization is checked before processing and rechecked before posting. The transaction checks the current version, parties, direction and contract claim. Payment, installments, case revision, ledger and audit commit together. Reusing a contract from another owner cache cannot post a second payment. If a response is uncertain, reload the case and compare contract IDs and balance before retrying.
+
+Only actionable cases expose `payment_officers` with each independent officer's character ID, name and main-character flag. Funding reminders still reach eligible managers if officer assignment needs attention. Assign the officer role and verify character bindings when no independent officer is available. Detail flags do not authorize mutations.
+
 ## 12.2.8 Deposit verification
 
 Automatic matching first looks for the exact trimmed memo `GNV-LOAN-DEPOSIT-<contribution ID>`. Both automatic and explicit verification reject a different nonempty memo. Legacy blank memos require one eligible contract, no other pending contribution for the same payer and amount, and no potential personal repayment. Officer, amount and cash direction checks still apply.

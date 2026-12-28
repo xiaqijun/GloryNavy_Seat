@@ -113,7 +113,7 @@ export default function Lending({
   const contributions = useQuery({
     queryKey: ["loan", "contributions", user],
     queryFn: ({ signal }) => api.contributions(signal),
-    enabled: enabled && business,
+    enabled: enabled && business && ledger === "lending",
     staleTime: 15000,
   });
   const guarantees = useQuery({

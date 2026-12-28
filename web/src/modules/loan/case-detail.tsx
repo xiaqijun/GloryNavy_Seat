@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { getLocale, msg } from "@/lib/i18n";
 import type { CaseDetail, Collateral, Pool, Character } from "./api";
+import type { PaymentDetail } from "./payment";
 import { LoanOfficerSelect } from "./officer-select";
 import { SecuritySummaryView } from "./security-summary";
 import { RepaymentSummary } from "./repayment";
@@ -52,7 +53,7 @@ export function CollateralItems({ items }: { items: unknown }) {
   return rows.length ? <ul className="loan-collateral-items">{rows.map((item, i) => <li key={String(item.record_id ?? item.item_id ?? i)}><span>{typeof item.name === "string" && item.name || msg("物品 {0}", String(item.type_id ?? "—"))}</span><strong>× {String(item.quantity ?? "—")}</strong></li>)}</ul> : <p className="loan-detail-empty">{msg("暂无物品明细")}</p>;
 }
 
-export function LoanCaseDetail({ detail, pool, officers, status, collateralAction, requests }: { detail: CaseDetail; pool?: Pool; officers: Character[]; status: string; collateralAction: (item: Collateral) => ReactNode; requests: ReactNode }) {
+export function LoanCaseDetail({ detail, pool, officers, status, payment, collateralAction, requests }: { detail: PaymentDetail; pool?: Pool; officers: Character[]; status: string; payment?: ReactNode; collateralAction: (item: Collateral) => ReactNode; requests: ReactNode }) {
   const item = detail.case;
   const source = pool?.id === item.pool_id ? pool : undefined;
   const lender = item.pool_name?.trim() || source?.name?.trim() || msg("贷款池 #{0}", item.pool_id);
@@ -61,9 +62,12 @@ export function LoanCaseDetail({ detail, pool, officers, status, collateralActio
     <div className="loan-detail-identity"><strong>{item.public_id}</strong><span className="loan-state">{status}</span></div>
     <dl className="loan-detail-facts loan-detail-parties">
       <div><dt>{msg("出借方")}</dt><dd>{lender}{source?.is_shared && lender !== msg("统一贷款池") && <small>{msg("统一贷款池")}</small>}</dd></div>
-      <div><dt>{msg("贷款专员")}</dt><dd><LoanOfficerSelect officers={officers.filter(c => c.id !== item.borrower_character_id)} value={officer} onChange={setOfficer} /></dd></div>
+      {detail.can_disburse || detail.can_repay || detail.payment_officer_unavailable
+        ? <div><dt>{msg("借款角色")}</dt><dd>{detail.borrower_character_name || "#" + item.borrower_character_id}</dd></div>
+        : <div><dt>{msg("贷款专员")}</dt><dd><LoanOfficerSelect officers={officers.filter(c => c.id !== item.borrower_character_id)} value={officer} onChange={setOfficer} /></dd></div>}
     </dl>
     <dl className="loan-detail-metrics"><div><dt>{msg("本金")}</dt><dd>{exactMoney(item.principal_minor)}</dd></div><div><dt>{msg("利息")}</dt><dd>{exactMoney(item.interest_minor)}</dd></div><div><dt>{msg("总应还")}{item.requested_due_at && !item.first_due_at && msg("（预计）")}</dt><dd>{exactMoney(item.total_due_minor)}</dd></div></dl>
+    {payment}
     {detail.security && <SecuritySummaryView value={detail.security} />}
     <section className="loan-detail-section"><h3>{msg("还款安排")}</h3><div className="loan-detail-terms"><RepaymentSummary item={item} /></div><dl className="loan-detail-facts"><div><dt>{msg("年利率")}</dt><dd>{item.interest_rate_bps == null ? "—" : `${item.interest_rate_bps / 100}%`}</dd></div><div><dt>{msg("申请时间")}</dt><dd>{new Date(item.created_at).toLocaleString(getLocale())}</dd></div></dl>
       <InstallmentList rows={detail.installments} fixedDate={!!item.requested_due_at} />

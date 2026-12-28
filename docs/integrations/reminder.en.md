@@ -24,7 +24,7 @@ There are 20 categories, offered only when their source module is enabled. Upgra
 | Welfare, redemption and loan progress | Owning account; latest actionable/approved/completed/rejected/cancelled stage; redemptions include fulfillment/cancellation |
 | Contracts awaiting acceptance | Currently bound personal character explicitly named as assignee; outstanding, unexpired, current grant generation and successful sync within two hours; no public corporation contracts |
 | Guarantees and collateral to handle | Invited/called/disputed guarantor, or borrower awaiting selected collateral delivery; terminal loans excluded |
-| Loans awaiting funding; lending deposit received | Currently authorized pool manager, excluding own borrowing; lender with verified funding |
+| Loans awaiting funding and deposits received | Authorized shared pool managers other than the borrower receive approved, unfunded cases without pending collateral. Lenders receive their own verified deposits. |
 | Upcoming/overdue loan payments | Borrower of a funded loan, within three days of due date or unpaid past due; each installment/deadline independently deduplicated |
 | PAP target and PAP changes | Last seven days of the UTC month, complete current-month alliance snapshot no older than 24 hours, below configured target; changes use the recipient's corporation PAP ledger. Unknown data is not zero |
 | Guoke coin changes | Own new ledger entries, including awards, spending, refunds and reversals |
@@ -50,7 +50,7 @@ All 20 categories use ephemeral details read under the source module's current a
 | Approvals | Request/cancellation type, reference, applicant, item, receiving character, request time and amount when its unit is known |
 | Welfare and redemptions | Reference, project/reward, recipient, outcome, decision note and time; recorded ISK, Guoke coins and physical reward summary. Cancellations identify refunded coins |
 | Loan progress | Reference, pool, principal, principal plus interest, decision note, update time and confirmed first due date |
-| Upcoming/overdue payments | Loan, pool, installment, remaining principal/interest/total after partial repayments, and deadline |
+| Upcoming/overdue payments | Loan, pool, installment, remaining principal/interest/total after partial repayments, and deadline. Rendering rechecks the unpaid balance and distinguishes payments due within three days from overdue payments. |
 | Guarantees/collateral | Borrower, guarantee amount and invitation/call/dispute; collateral delivery reference, source/recipient characters, item-kind count and contract instructions |
 | Funding/contributions | Borrower, receiving character, pool, loan principal and review note; verified contribution amount, source character, contract and funding time. Funding links go to Loans, including personal pools |
 | Personal contracts | ID, title, type, receiving character, price, reward, applicable collateral and expiration |

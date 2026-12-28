@@ -137,7 +137,12 @@ func TestReminderSourceOwnershipCurrentStateAndWiring(t *testing.T) {
 		t.Fatal("admin details", items, e)
 	}
 	admin = false
-	execute(`UPDATE loan_cases SET state='approved'`)
+	execute(`UPDATE loan_pools SET is_shared=true`)
+	execute(`UPDATE loan_cases SET state='approved', funded_at=NULL`)
+	if keys, e := lo.FundingReminderKeys(ctx, two.UserID, since); e != nil || len(keys) != 0 {
+		t.Fatal("funding while collateral delivery is pending", keys, e)
+	}
+	execute(`UPDATE loan_collateral_requests SET state='cancelled' WHERE state='awaiting_delivery'`)
 	if keys, e := lo.FundingReminderKeys(ctx, two.UserID, since); e != nil || len(keys) != 1 {
 		t.Fatal("pool owner funding", keys, e)
 	}

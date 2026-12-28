@@ -38,6 +38,7 @@ import type { ApprovalDensity } from "@/member-next/live/operations/approval-too
 import { queueRewardSummary } from "./reward-summary";
 import { RequestAction, RequestStatus, RequestTime, RequestTitle, RequestValue } from "./list-cells";
 import * as loan from "@/modules/loan/api";
+import { LoanPayment } from "@/modules/loan/payment-panel";
 import { getContext, getQueue, getItem, refreshSource, lossQueueAmount, type QueueItem } from "./api";
 import { capitalAmount } from "@/modules/welfare/capital-api";
 import { settlementContractTitle } from "@/modules/welfare/contract-title";
@@ -1148,6 +1149,12 @@ function LoanDetail({
           tabs={[
             { id: "terms", icon: ClipboardCheck, label: msg("还款安排"), content: (
               <div className="review-detail">
+                {detail.isSuccess && detail.data.case.id === item.id &&
+                  String(detail.data.case.version) === String(item.version) &&
+                  detail.data.case.state === item.state && (
+                    <LoanPayment detail={detail.data} user={user} csrf={csrf} busy={busy || detail.isFetching}
+                      onBusyChange={setBusy} done={done} />
+                  )}
                 <RepaymentSummary item={payload} review />
                 {(detail.data?.installments ?? []).map(part => (
                   <div key={part.id} className="rv-line">

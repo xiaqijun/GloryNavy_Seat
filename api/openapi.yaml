@@ -9051,7 +9051,45 @@ paths:
       description: Includes authorized case and security details and an optional borrower_character_name for display. For a non-borrower with management permission, submitted/awaiting_acceptance details also include repayment_risk with status, duration, projected capacity and, for insufficient/unknown capacity, an acknowledgment token bound to the case, evaluation, policy and other outstanding repayment obligations. Pending security never counts as effective approval coverage.
       parameters: [{name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}]
       responses:
-        '200': {description: Loan case, installments, guarantees and collateral}
+        '200':
+          description: Visible loan details. Payment fields are only available to the borrower and authorized pool managers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id]
+                properties:
+                  request_id: {type: string}
+                  data:
+                    type: object
+                    required: [case, can_disburse, can_repay, payment_officer_unavailable, payments]
+                    properties:
+                      case: {type: object, description: Current loan and revision.}
+                      can_disburse: {type: boolean, description: The current non-borrower manager may submit a disbursement for verification.}
+                      can_repay: {type: boolean, description: The borrower or current manager may submit a repayment for verification.}
+                      payment_officer_unavailable: {type: boolean, description: No eligible officer from a separate account was found for this action.}
+                      payment_officers:
+                        type: array
+                        description: Eligible characters outside the borrower account. Only returned when either payment action is enabled.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [id, name, is_main]
+                          properties:
+                            id: {type: string, pattern: '^[1-9][0-9]*$'}
+                            name: {type: string}
+                            is_main: {type: boolean}
+                      payments:
+                        type: array
+                        description: Verified payments for this loan in reverse verification order. No account IDs or contract payloads.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [contract_id, kind, expected_minor]
+                          properties:
+                            contract_id: {type: string, pattern: '^[1-9][0-9]*$'}
+                            kind: {type: string, enum: [disbursement, repayment]}
+                            expected_minor: {type: integer, format: int64, minimum: 1, description: Verified amount in hundredths of ISK.}
         '403': {description: Case is outside the caller's object scope}
   /api/v1/loan/cases/{id}/revert-review:
     post:
@@ -9112,7 +9150,7 @@ paths:
     post:
       operationId: loanVerifyPayment
       summary: Verify a completed cash-only contract against a shared-pool loan
-      description: Requires loan.self. Only a pool manager other than the borrower may disburse an approved loan. The borrower or a pool manager may record repayment of an active or defaulted loan. The service checks the borrower, loan officer, contract parties, direction and amount, claims the contract and records the payment in one transaction. Disbursement cannot predate the application. Repayment cannot predate verified disbursement. Reject invalid or future completion timestamps and reuse of a payment contract from another owner cache.
+      description: Requires loan.self. A non-borrower manager can verify the full principal of an approved loan once no collateral is awaiting delivery or review. The borrower or a manager can verify full or partial repayment of an active or defaulted loan. The officer and borrower must have different accounts. Deposit memos starting with GNV-LOAN-DEPOSIT- are reserved. Disbursement cannot predate the application. Repayment cannot predate verified disbursement. Reject invalid or future completion timestamps and reuse through another owner cache. Check permissions, version, direction and amount again when claiming the contract and posting the payment. No game contract is created.
       security: [{SessionCookie: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
@@ -9143,7 +9181,7 @@ paths:
           description: Loan or contract not found or outside the current scope
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: Version or state conflict, insufficient pool funds, officer unavailable, invalid or previously claimed contract, or excess repayment
+          description: Version or state conflict, unresolved collateral, insufficient funds, officer unavailable, invalid or previously claimed contract, or excess repayment
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '503':
           description: Contract verification or loan storage unavailable
@@ -9697,6 +9735,7 @@ components:
             expected_minor: {type: integer, format: int64, minimum: 1, maximum: 9007199254740900}
     LoanVerifiedPayment:
       type: object
+      description: A payer or recipient account ID is null when it does not belong to the caller. The audit record retains the original parties.
       required: [id, public_id, case_id, kind, payer_account_id, recipient_account_id, recipient_character_id, expected_minor, contract_kind, contract_owner_id, contract_id, state, evidence, version]
       properties:
         id: {type: string, pattern: '^[1-9][0-9]*$'}

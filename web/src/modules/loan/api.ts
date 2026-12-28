@@ -1,5 +1,7 @@
 import { msg } from "@/lib/i18n";
 import { apiFetch, APIError, getData } from "@/lib/http";
+import type { Owner } from "@/modules/eve/contracts-api";
+import { paymentInput, confirmedPayment, type PaymentKind, type PaymentMatch } from "./payment";
 
 export type Pool = { id: string; is_shared: boolean; lender_kind: "personal" | "corporation"; lender_user_id?: string; corporation_id?: string; name: string; state: string; config: Record<string, unknown>; version: number };
 export type PoolSummary = { pending_minor: number; funded_minor: number; disbursed_minor?: number; cash_minor: number; reserved_minor: number; available_minor: number };
@@ -80,6 +82,18 @@ async function mutate<T>(
     throw new LoanWriteError(msg("响应格式异常，请刷新核对结果"), r.status, requestId);
   }
   return data as T;
+}
+
+export async function verifyPayment(
+  csrf: string, caseId: string, version: number, kind: PaymentKind, owner: Owner, match: PaymentMatch,
+) {
+  const body = paymentInput(kind, version, owner, match);
+  if (!body) throw new LoanWriteError(msg("合同信息异常"), 400);
+  const receipt = await mutate<Record<string, unknown>>(
+    csrf, `/api/v1/loan/cases/${encodeURIComponent(caseId)}/payments`, "POST", body, msg("合同核验失败"),
+  );
+  if (!confirmedPayment(receipt, caseId, kind, owner, match))
+    throw new LoanWriteError(msg("响应格式异常，请刷新核对结果"), 200);
 }
 
 export async function createApplication(csrf: string, body: Record<string, unknown>) {
