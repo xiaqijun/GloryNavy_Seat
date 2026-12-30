@@ -82,6 +82,8 @@ CSV 使用中文列名、UTF-8 BOM，包含标题及原始描述、方向、双�
 
 ## 验证
 
+2026-12-30 归档的截图记录了原入口「合同类型」下拉菜单的布局。文件名中的 `mobile` 指 Playwright 移动端测试项目，数字表示视口宽度。由于[测试用例](../../web/e2e/contracts.spec.ts)在不同宽度下切换了模拟角色，[320px](reviews/contracts-select/mobile-type-320.png) 和 [1440px](reviews/contracts-select/mobile-type-1440.png) 截图中可选「快递」，[375px](reviews/contracts-select/mobile-type-375.png) 截图中可选「物品交换」。
+
 浏览器夹具覆盖个人／军团切换、列表分页、详情返回、错误不保留旧明细、拍卖等待状态和精确金额；截图覆盖 1440、375、320px。摘要与方向另检查 1440、1024、375、320px，截图见 [contract-summary](reviews/contract-summary/)。原截图目录 [contract-view](reviews/contract-view/) 使用测试数据，不代表真实 ESI 合同数量或内容。实际验证结果见 [项目状态](../project-status.md)。
 
 对应接口及权限说明：[合同接入](../integrations/contracts.zh-CN.md)。物品名称遵循 [SDE 中文优先](../integrations/sde-names.zh-CN.md)，不增加多余说明文字。合同地点按空间站／玩家建筑分别解析，详情、快递摘要和导出显示已有名称；查询失败保留 ID，不增加常驻解释文案。2026-09-17 本地真实建筑名称与缓存复用已验证；不改变页面排版。
