@@ -188,7 +188,7 @@ for (const language of ['zh-CN','en']) {
   expect(reads).toContain('/api/v1/welfare/cases/9/battle-report');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await panel.scrollIntoViewIfNeeded();
-  await page.screenshot({path:`../.local/pvp-report/${review?'approval':'claim'}-${language}-${info.project.name}.png`,fullPage:true});
+  await page.screenshot({path:info.outputPath(`${review?'approval':'claim'}-${language}-${info.project.name}.png`),fullPage:true});
  });
  test(`${language} unavailable can retry without blocking review`,async({page})=>{
   const control=await setup(page,language,true,'unavailable');

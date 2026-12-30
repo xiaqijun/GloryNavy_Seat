@@ -139,7 +139,7 @@ for (const mode of ["pending", "requested"] as const) {
     ).toBe(true);
     if (mode === "requested")
       await page.screenshot({
-        path: `.local/exchange-withdraw/${info.project.name}-withdraw.png`,
+        path: info.outputPath(`${info.project.name}-withdraw.png`),
       });
     await page.getByRole("button", { name: "确认撤销", exact: true }).click();
     await expect(page.getByText("#1 · 已取消")).toBeVisible();

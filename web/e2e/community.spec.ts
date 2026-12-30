@@ -101,7 +101,7 @@ test("QQ and nickname details are shared, editable and separate from confirmatio
   expect(writes).toBe(0);
   await qq.fill("123456789");
   await page.screenshot({
-    path: `../.local/community-form-${info.project.name}.png`,
+    path: info.outputPath(`community-form-${info.project.name}.png`),
     fullPage: true,
   });
   await page.getByRole("button", { name: "保存资料", exact: true }).click();
@@ -194,7 +194,7 @@ test("QQ and nickname details are shared, editable and separate from confirmatio
     ),
   ).toBe(true);
   await page.screenshot({
-    path: `../.local/community-saved-${info.project.name}.png`,
+    path: info.outputPath(`community-saved-${info.project.name}.png`),
     fullPage: true,
   });
   if (info.project.name === "desktop") {
@@ -206,7 +206,7 @@ test("QQ and nickname details are shared, editable and separate from confirmatio
         ),
       ).toBe(true);
       await page.screenshot({
-        path: `../.local/community-${width}.png`,
+        path: info.outputPath(`community-${width}.png`),
         fullPage: true,
       });
     }

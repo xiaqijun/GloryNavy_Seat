@@ -1,5 +1,4 @@
-import { expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
 
 export async function captureDialogLayout(
   page: Page,
@@ -8,8 +7,6 @@ export async function captureDialogLayout(
 ) {
   const dialog = page.getByRole("dialog", { name: title, exact: true });
   await expect(dialog).toBeVisible();
-  const dir = "../.local/short-operation-dialogs/screenshots";
-  mkdirSync(dir, { recursive: true });
   for (const width of [1440, 375, 320]) {
     await page.setViewportSize({ width, height: 720 });
     await expect
@@ -18,6 +15,6 @@ export async function captureDialogLayout(
     await expect(
       dialog.getByRole("button", { name: /^(取消|Cancel)$/ }),
     ).toBeInViewport();
-    await page.screenshot({ path: `${dir}/${name}-${width}.png` });
+    await page.screenshot({ path: test.info().outputPath(`${name}-${width}.png`) });
   }
 }

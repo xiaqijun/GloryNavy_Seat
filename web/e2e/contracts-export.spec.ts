@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 const entity = { id: "0", name: "", category: "character" };
 const contract = (id: string) => ({
   id,
@@ -217,9 +217,8 @@ test("export toolbar fits narrow screens", async ({ page }) => {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    mkdirSync("../docs/ui/reviews/contracts-export", { recursive: true });
     await page.screenshot({
-      path: `../docs/ui/reviews/contracts-export/toolbar-${test.info().project.name}-${width}.png`,
+      path: test.info().outputPath(`toolbar-${test.info().project.name}-${width}.png`),
       fullPage: true,
     });
   }

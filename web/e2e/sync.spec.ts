@@ -1,7 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
 import { stateLayouts } from "./state-layout";
-import { mkdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 async function setup(page: Page, allowed = true) {
   await page.route("https://images.evetech.net/**", (r) => r.abort());
   await page.route("**/api/v1/modules", (r) =>
@@ -258,10 +256,6 @@ test("token observation remains readable with records and keyboard controls", as
     .getByRole("button", { name: "查看荣耀远航后勤与工业支援舰长的令牌记录" })
     .click();
   await expect(page.getByText("刷新成功", { exact: true })).toBeVisible();
-  const screenshots = fileURLToPath(
-    new URL("../../docs/ui/reviews/tokens/", import.meta.url),
-  );
-  mkdirSync(screenshots, { recursive: true });
   for (const width of info.project.name === "desktop"
     ? [1440, 375, 320]
     : [375]) {
@@ -275,7 +269,7 @@ test("token observation remains readable with records and keyboard controls", as
       ),
     ).toBe(true);
     await page.screenshot({
-      path: `${screenshots}/${info.project.name}-${width}.png`,
+      path: info.outputPath(`${info.project.name}-${width}.png`),
       fullPage: true,
     });
   }
@@ -397,9 +391,8 @@ test("personal and corporation contract progress remains explicit", async ({
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
-  mkdirSync("../docs/ui/reviews/contracts", { recursive: true });
   await page.screenshot({
-    path: `../docs/ui/reviews/contracts/${info.project.name}-320.png`,
+    path: info.outputPath(`${info.project.name}-320.png`),
     fullPage: true,
   });
 });
@@ -417,7 +410,6 @@ test("sync status, records and retry remain usable at narrow widths", async ({
       .getByRole("link", { name: "权限管理", exact: true }),
   ).toHaveCount(0);
   await expect(page.getByText("需要重新授权", { exact: true })).toBeVisible();
-  mkdirSync("../docs/ui/reviews/sync", { recursive: true });
   for (const width of info.project.name === "desktop"
     ? [1440, 375, 320]
     : [375]) {
@@ -428,7 +420,7 @@ test("sync status, records and retry remain usable at narrow widths", async ({
       ),
     ).toBe(true);
     await page.screenshot({
-      path: `../docs/ui/reviews/sync/${info.project.name}-${width}.png`,
+      path: info.outputPath(`${info.project.name}-${width}.png`),
       fullPage: true,
     });
   }
@@ -564,10 +556,6 @@ test("rate buckets show endpoint consumption and responsive snapshots", async ({
   await expect(page.getByText("未识别分组", { exact: true })).toHaveCount(0);
   const chart = page.getByRole("img", { name: /合同列表\s+未计量：未计量/ });
   await expect(chart).toBeVisible();
-  const screenshots = fileURLToPath(
-    new URL("../../docs/ui/reviews/rate-limits/", import.meta.url),
-  );
-  mkdirSync(screenshots, { recursive: true });
   for (const width of info.project.name === "desktop"
     ? [1440, 375, 320]
     : [375]) {
@@ -578,7 +566,7 @@ test("rate buckets show endpoint consumption and responsive snapshots", async ({
         document.documentElement.scrollWidth <= innerWidth;
     })).toBe(true);
     await page.screenshot({
-      path: `${screenshots}/${info.project.name}-${width}.png`,
+      path: info.outputPath(`${info.project.name}-${width}.png`),
       fullPage: true,
     });
   }

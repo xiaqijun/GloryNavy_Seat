@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { join } from "node:path";
+import { captureMemberPage } from "./member-capture";
 
 test.use({ timezoneId: "UTC" });
 const now = "2026-12-14T06:20:00Z";
@@ -86,13 +86,6 @@ async function openActivity(page: Page, manage = true) {
   return reads;
 }
 
-async function capture(page: Page, name: string) {
-  const folder = process.env.SEAT_CAPTURE_DIR;
-  if (folder) await page.screenshot({
-    path: join(folder, name + ".png"), animations: "disabled", scale: "css",
-  });
-}
-
 test("attendance displays the connected agenda, notice, PAP progress and ship composition", async ({ page, hasTouch }) => {
   const width = hasTouch ? 375 : 1920;
   await page.setViewportSize({ width, height: hasTouch ? 812 : 1080 });
@@ -103,13 +96,13 @@ test("attendance displays the connected agenda, notice, PAP progress and ship co
   await expect(page.locator(".co-brief")).toContainText("14:00");
   await expect(page.getByRole("button", { name: "点名并发放 PAP" })).toBeEnabled();
   await expect(page.getByRole("tab")).toHaveCount(4);
-  await capture(page, "attendance-" + width);
+  await captureMemberPage(page, `attendance-${width}.png`);
   await page.getByRole("button", { name: "舰队公告", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "舰队公告" });
   await expect(dialog.getByRole("button", { name: "保存公告" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "同步舰队置顶" })).toBeEnabled();
   await expect(dialog.locator(".fleet-notice-preview")).toContainText(note);
-  await capture(page, "attendance-notice-" + width);
+  await captureMemberPage(page, `attendance-notice-${width}.png`);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   for (const [w, h] of hasTouch ? [[320, 720], [375, 812]] : [[1536, 760], [1920, 1080], [2560, 1440], [3840, 2160]]) {
@@ -141,15 +134,15 @@ test("an attendee can inspect the roster without manager controls or notice quer
   await expect(page.getByText("暂无已绑定角色", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "显示每日明细" }).click();
   await expect(page.getByRole("table", { name: "每日在线时长" })).toBeVisible();
-  await capture(page, "attendance-online-" + width);
+  await captureMemberPage(page, `attendance-online-${width}.png`);
   await page.getByRole("tab", { name: "军团 PAP" }).click();
   await expect(page).toHaveURL(/view=pap/);
   await expect(page.getByText("暂无军团 PAP", { exact: true })).toBeVisible();
-  await capture(page, "attendance-pap-" + width);
+  await captureMemberPage(page, `attendance-pap-${width}.png`);
   await page.getByRole("tab", { name: "联盟 PAP" }).click();
   await expect(page).toHaveURL(/view=alliance-pap/);
   await expect(page.getByText("联盟 PAP 明细", { exact: true })).toBeVisible();
-  await capture(page, "attendance-alliance-" + width);
+  await captureMemberPage(page, `attendance-alliance-${width}.png`);
 });
 
 test("PAP batch counts, previews and issues only the selected corporation", async ({ page, hasTouch }) => {

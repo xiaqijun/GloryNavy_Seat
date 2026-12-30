@@ -566,7 +566,7 @@ for (const language of ["zh-CN", "en"]) {
       .check();
     await expect(submit).toBeEnabled();
     await page.screenshot({
-      path: `../.local/purchase-evidence/picker-${language}-${info.project.name}.png`,
+      path: info.outputPath(`picker-${language}-${info.project.name}.png`),
       fullPage: true,
     });
     expect(
@@ -645,7 +645,7 @@ for (const language of ["zh-CN", "en"]) {
       }),
     ).toContainText("1.25B ISK");
     await page.screenshot({
-      path: `../.local/purchase-evidence/preview-${language}-${info.project.name}.png`,
+      path: info.outputPath(`preview-${language}-${info.project.name}.png`),
       fullPage: true,
     });
     await page
@@ -689,7 +689,7 @@ for (const language of ["zh-CN", "en"]) {
       await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);
     await page.screenshot({
-      path: `../.local/purchase-evidence/detail-${language}-${info.project.name}.png`,
+      path: info.outputPath(`detail-${language}-${info.project.name}.png`),
       fullPage: true,
     });
     await expect(
@@ -750,7 +750,7 @@ for (const language of ["zh-CN", "en"]) {
     expect(ctl.searches).toHaveLength(0);
     expect(ctl.commands).toHaveLength(0);
     await page.screenshot({
-      path: `../.local/purchase-evidence/evidence-${language}-${info.project.name}.png`,
+      path: info.outputPath(`evidence-${language}-${info.project.name}.png`),
       fullPage: true,
     });
   });
@@ -803,7 +803,7 @@ for (const language of ["zh-CN", "en"]) {
       }),
     ).toHaveCount(0);
     await page.screenshot({
-      path: `../.local/purchase-evidence/payout-${language}-${info.project.name}.png`,
+      path: info.outputPath(`payout-${language}-${info.project.name}.png`),
       fullPage: true,
     });
   });

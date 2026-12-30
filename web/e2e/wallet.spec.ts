@@ -1,6 +1,5 @@
 import { stateLayouts } from "./state-layout";
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 async function setup(page: Page, refType = "player_donation") {
   await page.route("https://images.evetech.net/**", (r) => r.abort());
   await page.route("**/api/v1/**", (r) => {
@@ -132,9 +131,8 @@ test("narrow wallet rows keep large amounts, balance and details in view", async
 test("钱包筛选、精确金额和统一详情弹窗", async ({ page }, info) => {
   await setup(page);
   await page.goto("/wallet");
-  mkdirSync("../docs/ui/reviews/wallet", { recursive: true });
   await page.screenshot({
-    path: `../docs/ui/reviews/wallet/initial-${info.project.name}.png`,
+    path: info.outputPath(`initial-${info.project.name}.png`),
     fullPage: true,
   });
   await expect(
@@ -161,9 +159,8 @@ test("钱包筛选、精确金额和统一详情弹窗", async ({ page }, info) 
   await page.getByRole("button", { name: "查询记录", exact: true }).click();
   await query;
   await page.getByRole("button", { name: "更多筛选", exact: true }).click();
-  mkdirSync("../docs/ui/reviews/wallet", { recursive: true });
   await page.screenshot({
-    path: `../docs/ui/reviews/wallet/${info.project.name}.png`,
+    path: info.outputPath(`${info.project.name}.png`),
     fullPage: true,
   });
   await page.getByRole("button", { name: "市场交易", exact: true }).click();
@@ -193,7 +190,7 @@ test("钱包筛选、精确金额和统一详情弹窗", async ({ page }, info) 
       )
       .toBe(true);
     await page.screenshot({
-      path: `../docs/ui/reviews/wallet/${info.project.name}-${width}.png`,
+      path: info.outputPath(`${info.project.name}-${width}.png`),
       fullPage: true,
     });
   }
@@ -280,7 +277,7 @@ test("中英文切换保留路由和原始数据，钱包弹窗及菜单同步�
       )
       .toBe(true);
     await page.screenshot({
-      path: `../.local/i18n-wallet-${info.project.name}-${width}.png`,
+      path: info.outputPath(`i18n-wallet-${info.project.name}-${width}.png`),
       fullPage: true,
     });
   }
@@ -334,9 +331,8 @@ test("官方术语中英展示保留原始流水代码且窄屏不溢出", async
     element.scrollLeft = 0;
   });
   await page.mouse.move(0, 0);
-  mkdirSync("../.local/terminology", { recursive: true });
   await page.screenshot({
-    path: `../.local/terminology/wallet-zh-${info.project.name}.png`,
+    path: info.outputPath(`wallet-zh-${info.project.name}.png`),
     fullPage: true,
   });
   await page.getByRole("button", { name: "查看记录 9007199254740993" }).click();
@@ -361,7 +357,7 @@ test("官方术语中英展示保留原始流水代码且窄屏不溢出", async
     )
     .toBe(true);
   await page.screenshot({
-    path: `../.local/terminology/wallet-en-${info.project.name}.png`,
+    path: info.outputPath(`wallet-en-${info.project.name}.png`),
     fullPage: true,
   });
 });

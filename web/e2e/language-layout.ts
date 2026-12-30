@@ -1,5 +1,4 @@
-import { expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
 
 export async function englishLayout(
   page: Page,
@@ -18,9 +17,8 @@ export async function englishLayout(
         page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       )
       .toBe(true);
-    mkdirSync("../.local/i18n/screenshots", { recursive: true });
     await page.screenshot({
-      path: `../.local/i18n/screenshots/${artifact}-${width}.png`,
+      path: test.info().outputPath(`${artifact}-${width}.png`),
       fullPage: true,
     });
   }

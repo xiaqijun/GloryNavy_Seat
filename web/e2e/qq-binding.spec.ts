@@ -51,7 +51,7 @@ for (const locale of ["zh-CN", "en"]) {
       await page.setViewportSize({ width, height: 850 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(page.locator(".community-qq-command code")).toBeVisible();
-      await page.locator(".community-card").screenshot({ path: `../.local/qq-group-code/binding-${locale}-${width}.png` });
+      await page.locator(".community-card").screenshot({ path: info.outputPath(`binding-${locale}-${width}.png`) });
     }
     expire = true;
     await page.getByRole("button", { name: en ? "Generate again" : "重新生成", exact: true }).click();

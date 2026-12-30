@@ -2,8 +2,6 @@ import { stateLayouts } from "./state-layout";
 import { captureDialogLayout } from "./dialog-layout";
 import { test, expect, type Page } from "@playwright/test";
 import { englishLayout } from "./language-layout";
-import { mkdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 async function setup(page: Page, manage = true, pap = false) {
   await page.route("https://images.evetech.net/**", (r) => r.abort());
   await page.route("**/api/v1/community/profile", (r) => r.fulfill({json: {data: {version: "1", complete: true, qq: {value: "10000", version: "1", confirmation: "confirmed"}, kook: {value: "Pilot", version: "1", confirmation: "confirmed"}}}}));
@@ -702,10 +700,6 @@ test("attendance layouts 1440 375 320 and enlarged text", async ({
   page,
 }, info) => {
   await setup(page);
-  const dir = fileURLToPath(
-    new URL("../../docs/ui/reviews/attendance/", import.meta.url),
-  );
-  mkdirSync(dir, { recursive: true });
   for (const width of [1440, 375, 320]) {
     await page.setViewportSize({ width, height: 950 });
     await page.goto("/attendance");
@@ -718,7 +712,7 @@ test("attendance layouts 1440 375 320 and enlarged text", async ({
       ),
     ).toBe(true);
     await page.screenshot({
-      path: `${dir}/${info.project.name}-events-${width}.png`,
+      path: info.outputPath(`${info.project.name}-events-${width}.png`),
       fullPage: true,
     });
     await page.getByRole("button", { name: /荣耀远航 · 周末联合舰队/ }).click();
@@ -730,7 +724,7 @@ test("attendance layouts 1440 375 320 and enlarged text", async ({
       ),
     ).toBe(true);
     await page.screenshot({
-      path: `${dir}/${info.project.name}-roster-${width}.png`,
+      path: info.outputPath(`${info.project.name}-roster-${width}.png`),
       fullPage: true,
     });
     await page.getByRole("tab", { name: "在线时长", exact: true }).click();
@@ -743,7 +737,7 @@ test("attendance layouts 1440 375 320 and enlarged text", async ({
       ),
     ).toBe(true);
     await page.screenshot({
-      path: `${dir}/${info.project.name}-online-${width}.png`,
+      path: info.outputPath(`${info.project.name}-online-${width}.png`),
       fullPage: true,
     });
   }
@@ -802,12 +796,8 @@ test("ship fitting and loss evidence remain readable on narrow screens", async (
       ),
     )
     .toBe(true);
-  const dir = fileURLToPath(
-    new URL("../../docs/ui/reviews/attendance", import.meta.url),
-  );
-  mkdirSync(dir, { recursive: true });
   await page.screenshot({
-    path: `${dir}/${testInfo.project.name}-battle.png`,
+    path: testInfo.outputPath(`${testInfo.project.name}-battle.png`),
     fullPage: true,
   });
   await page.setViewportSize({ width: 320, height: 900 });
@@ -841,18 +831,15 @@ test("PAP issues per character, sums alts, and revokes with history", async ({
     width: testInfo.project.name === "mobile" ? 375 : 1440,
     height: 1100,
   });
-  const dir = fileURLToPath(
-    new URL("../../docs/ui/reviews/attendance", import.meta.url),
-  );
   await page.screenshot({
-    path: `${dir}/${testInfo.project.name}-pap-event.png`,
+    path: testInfo.outputPath(`${testInfo.project.name}-pap-event.png`),
     fullPage: true,
   });
   await page.getByRole("tab", { name: "军团 PAP", exact: true }).click();
   await expect(page.getByRole("heading", { name: "军团 PAP 明细" })).toBeVisible();
   await expect(page.locator(".attendance-metric").first()).toContainText("4");
   await page.screenshot({
-    path: `${dir}/${testInfo.project.name}-pap-report.png`,
+    path: testInfo.outputPath(`${testInfo.project.name}-pap-report.png`),
     fullPage: true,
   });
   await page.setViewportSize({ width: 320, height: 1000 });
@@ -921,7 +908,7 @@ test("administrator previews and converts pending PAP once", async ({
     );
     expect(overflow).toBe(false);
     await page.screenshot({
-      path: `../.local/welfare/conversion-${testInfo.project.name}-${width}.png`,
+      path: testInfo.outputPath(`conversion-${testInfo.project.name}-${width}.png`),
       fullPage: true,
     });
   }

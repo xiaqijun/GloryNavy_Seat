@@ -1,6 +1,5 @@
 import { stateLayouts, assertLayout } from "./state-layout";
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 
 test("English reward library editor supports ISK but excludes site coins", async ({
   page,
@@ -25,9 +24,8 @@ test("English reward library editor supports ISK but excludes site coins", async
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  mkdirSync("../.local/catalog", { recursive: true });
   await page.screenshot({
-    path: `../.local/catalog/english-${info.project.name}.png`,
+    path: info.outputPath(`english-${info.project.name}.png`),
   });
 });
 async function setup(page: Page) {
@@ -201,9 +199,8 @@ test("physical reward library composes a pack, retries and supplies exchange lis
   await expect(dialog.getByRole("textbox", { name: "奖励名称" })).toHaveValue(
     "入门礼包",
   );
-  mkdirSync("../.local/catalog", { recursive: true });
   await page.screenshot({
-    path: `../.local/catalog/editor-${info.project.name}.png`,
+    path: info.outputPath(`editor-${info.project.name}.png`),
   });
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await expect(dialog).toHaveCount(0);

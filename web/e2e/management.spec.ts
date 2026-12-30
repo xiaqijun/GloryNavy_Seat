@@ -181,7 +181,7 @@ test("shipped permissions, assignment, concurrency recovery and deletion", async
   ]);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
-    path: `../.local/permissions-roles-${info.project.name}.png`,
+    path: info.outputPath(`permissions-roles-${info.project.name}.png`),
     fullPage: true,
   });
   if (info.project.name === "desktop") {
@@ -194,7 +194,7 @@ test("shipped permissions, assignment, concurrency recovery and deletion", async
       ).toBe(true);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({
-        path: `../.local/permissions-roles-${width}.png`,
+        path: info.outputPath(`permissions-roles-${width}.png`),
         fullPage: true,
       });
     }
@@ -225,7 +225,7 @@ test("shipped permissions, assignment, concurrency recovery and deletion", async
   await expect(page.locator(".toast-success").getByText("角色已授予", {exact:true})).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
-    path: `../.local/permissions-members-${info.project.name}.png`,
+    path: info.outputPath(`permissions-members-${info.project.name}.png`),
     fullPage: true,
   });
   await page.getByRole("button", { name: "撤销其他管理员的修改" }).click();

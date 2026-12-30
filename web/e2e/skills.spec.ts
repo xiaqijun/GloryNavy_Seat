@@ -1,7 +1,6 @@
 import { stateLayouts } from "./state-layout";
 import { navigate } from "./navigation";
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 
 test("legitimate nested overlays do not report an orphan interaction lock", async ({
   page,
@@ -268,7 +267,7 @@ test("English skills and editable requirement dialog preserve original plan name
     )
     .toBe(true);
   await page.screenshot({
-    path: `../.local/i18n-skills-${info.project.name}.png`,
+    path: info.outputPath(`i18n-skills-${info.project.name}.png`),
     fullPage: true,
   });
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
@@ -291,9 +290,8 @@ test("skills overview, queue and responsive layouts", async ({
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBeTruthy();
-    mkdirSync(".local/skills/screenshots", { recursive: true });
     await page.screenshot({
-      path: `.local/skills/screenshots/${info.project.name}-${width}.png`,
+      path: info.outputPath(`${info.project.name}-${width}.png`),
       fullPage: true,
     });
   }
@@ -517,9 +515,8 @@ test("skill check shows total and individual SP gaps with responsive unknown and
     await expect(rows.first().locator("summary")).toContainText(
       "还差 25,505 SP",
     );
-    mkdirSync(".local/skills/screenshots", { recursive: true });
     await page.screenshot({
-      path: `.local/skills/screenshots/sp-gap-${info.project.name}-${width}.png`,
+      path: info.outputPath(`sp-gap-${info.project.name}-${width}.png`),
     });
   }
   await page.getByRole("button", { name: "刷新技能数据" }).click();
@@ -628,7 +625,7 @@ test("shared skill dialogs keep actions visible and restore keyboard focus", asy
       (value) => value.scrollWidth <= value.clientWidth,
     )).toBe(true);
     await page.screenshot({
-      path: `.local/skills/screenshots/dialog-${info.project.name}-${width}.png`,
+      path: info.outputPath(`dialog-${info.project.name}-${width}.png`),
     });
   }
   await dialog.getByRole("combobox").first().click();
@@ -644,7 +641,7 @@ test("shared skill dialogs keep actions visible and restore keyboard focus", asy
   const confirm = page.getByRole("alertdialog", { name: "删除技能要求" });
   await expect(confirm.getByRole("button", { name: "取消" })).toBeFocused();
   await page.screenshot({
-    path: `.local/skills/screenshots/confirm-${info.project.name}.png`,
+    path: info.outputPath(`confirm-${info.project.name}.png`),
   });
   await page.keyboard.press("Escape");
   await expect(confirm).toHaveCount(0);

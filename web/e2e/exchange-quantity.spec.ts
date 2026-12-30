@@ -1,5 +1,4 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 
 async function quantityShop(
   page: Page,
@@ -211,9 +210,8 @@ for (const locale of ["zh-CN", "en"] as const) {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    mkdirSync("../.local/exchange-quantity/screenshots", { recursive: true });
     await page.screenshot({
-      path: `../.local/exchange-quantity/screenshots/claim-${locale}-${info.project.name}.png`,
+      path: info.outputPath(`claim-${locale}-${info.project.name}.png`),
       fullPage: true,
     });
     await dialog.getByRole("button", { name: confirm, exact: true }).click();

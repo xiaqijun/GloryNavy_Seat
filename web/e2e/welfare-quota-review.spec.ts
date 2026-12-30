@@ -200,7 +200,7 @@ for(const language of ['zh-CN','en']) {
   await expect(submit).toBeEnabled();
   const panel=page.getByRole('region',{name:en?'Quota confirmation':'额度确认'});
   expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-  await panel.scrollIntoViewIfNeeded();await page.screenshot({path:`../.local/quota-confirm/weekly-${language}-${info.project.name}.png`,fullPage:true});
+  await panel.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath(`weekly-${language}-${info.project.name}.png`),fullPage:true});
   await submit.click();await expect.poll(()=>ctl.commands.length).toBe(1);
   expect(ctl.commands[0]).toMatchObject({action:'approve',manual_pricing:true,note:'Reviewed',loss_quota_consent:'weekly',loss_policy_version:'1',detail:{base_minor:4000000000}});
  });
@@ -232,7 +232,7 @@ for(const language of ['zh-CN','en']) {
   await expect(start).toHaveValue('30');
   await start.fill('14');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.screenshot({path:`../.local/loss-age/settings-${language}-${info.project.name}.png`,fullPage:true});
+  await page.screenshot({path:info.outputPath(`settings-${language}-${info.project.name}.png`),fullPage:true});
   await page.getByRole('button',{name:en?'Save':'保存',exact:true}).click();
   await expect.poll(()=>ctl.commands.length).toBe(1);
   expect(ctl.commands[0].config.loss_application_days).toBe(14);

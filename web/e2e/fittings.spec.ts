@@ -1,7 +1,6 @@
 import { stateLayouts } from "./state-layout";
 import { test, expect, type Page } from "@playwright/test";
 import { englishLayout } from "./language-layout";
-import { mkdirSync } from "node:fs";
 const now = new Date().toISOString();
 const entry = {
   id: "1",
@@ -215,9 +214,8 @@ test("方案库筛选、个人方案与响应式，无模拟资源", async ({ pa
   await detail(page);
   await expect(page.getByText("损伤控制 II", { exact: true })).toBeVisible();
   await expect(page.getByText("CPU", { exact: true })).toHaveCount(0);
-  mkdirSync(".local/library-review", { recursive: true });
   await page.screenshot({
-    path: `.local/library-review/${info.project.name}.png`,
+    path: info.outputPath(`${info.project.name}.png`),
     fullPage: true,
   });
   expect(
@@ -232,7 +230,7 @@ test("方案库筛选、个人方案与响应式，无模拟资源", async ({ pa
     ),
   ).toBeTruthy();
   await page.screenshot({
-    path: `.local/library-review/${info.project.name}-320.png`,
+    path: info.outputPath(`${info.project.name}-320.png`),
     fullPage: true,
   });
   await page.getByRole("button", { name: "返回方案列表" }).click();

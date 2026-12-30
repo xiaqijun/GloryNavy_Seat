@@ -1,7 +1,6 @@
 import { stateLayouts } from "./state-layout";
 import { openNavigation } from "./navigation";
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 const actor = "00000000-0000-4000-8000-000000000001",
   member = "00000000-0000-4000-8000-000000000002",
   second = "00000000-0000-4000-8000-000000000003";
@@ -261,7 +260,6 @@ test("member layout and keyboard at desktop and narrow widths", async ({
   page,
 }, info) => {
   await setup(page);
-  mkdirSync("../docs/ui/reviews/members", { recursive: true });
   for (const width of [1440, 375, 320]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto(`/members?member=${member}`);
@@ -281,7 +279,7 @@ test("member layout and keyboard at desktop and narrow widths", async ({
       ),
     ).toBeTruthy();
     await page.screenshot({
-      path: `../docs/ui/reviews/members/detail-${info.project.name}-${width}.png`,
+      path: info.outputPath(`detail-${info.project.name}-${width}.png`),
       fullPage: true,
     });
   }

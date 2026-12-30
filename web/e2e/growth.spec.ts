@@ -1,5 +1,4 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 
 async function setup(
   page: Page,
@@ -258,7 +257,6 @@ test("growth projects use fittings and configurable reward combinations", async 
   await expect(
     edit.getByRole("spinbutton", { name: "果壳币奖励" }),
   ).toHaveValue("1.25");
-  mkdirSync("../.local/growth/screenshots", { recursive: true });
   for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
@@ -270,7 +268,7 @@ test("growth projects use fittings and configurable reward combinations", async 
       edit.getByRole("button", { name: "保存", exact: true }),
     ).toBeInViewport();
     await page.screenshot({
-      path: `../.local/growth/screenshots/editor-${info.project.name}-${width}.png`,
+      path: info.outputPath(`editor-${info.project.name}-${width}.png`),
     });
   }
   await edit.getByRole("button", { name: "取消", exact: true }).click();
@@ -450,9 +448,8 @@ test("English growth configuration remains usable on narrow screens", async ({
   await expect(
     dialog.getByRole("button", { name: "Save", exact: true }),
   ).toBeInViewport();
-  mkdirSync("../.local/growth/screenshots", { recursive: true });
   await page.screenshot({
-    path: `../.local/growth/screenshots/english-${info.project.name}-375.png`,
+    path: info.outputPath(`english-${info.project.name}-375.png`),
   });
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 });
@@ -475,9 +472,8 @@ for (const language of ["zh-CN", "en"]) {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-      mkdirSync("../.local/growth-simple-layout", { recursive: true });
       await page.screenshot({
-        path: `../.local/growth-simple-layout/${language}-${info.project.name}-${width}.png`,
+        path: info.outputPath(`${language}-${info.project.name}-${width}.png`),
       });
     }
     await page
@@ -500,9 +496,8 @@ for (const language of ["zh-CN", "en"]) {
       width: info.project.name === "mobile" ? 375 : 1280,
       height: 900,
     });
-    mkdirSync("../.local/growth/screenshots", { recursive: true });
     await page.screenshot({
-      path: `../.local/growth/screenshots/simple-${language}-${info.project.name}.png`,
+      path: info.outputPath(`simple-${language}-${info.project.name}.png`),
     });
     const submit = dialog.getByRole("button", {
       name: en ? "Submit application" : "提交申请",
@@ -571,7 +566,6 @@ for (const language of ["zh-CN", "en"])
       await expect(page.getByRole("dialog").getByRole("status")).toContainText(
         en ? "Qualified" : "达标",
       );
-      mkdirSync("../.local/growth-hull/screenshots", { recursive: true });
       for (const width of [1440, 375, 320]) {
         await page.setViewportSize({ width, height: 800 });
         await expect
@@ -582,7 +576,7 @@ for (const language of ["zh-CN", "en"])
           )
           .toBe(true);
         await page.screenshot({
-          path: `../.local/growth-hull/screenshots/${language}-${info.project.name}-${width}.png`,
+          path: info.outputPath(`${language}-${info.project.name}-${width}.png`),
         });
       }
     },

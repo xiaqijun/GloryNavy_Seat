@@ -3,8 +3,6 @@ import { captureDialogLayout } from "./dialog-layout";
 import { navigate, openNavigation } from "./navigation";
 import { test, expect, type Page } from "@playwright/test";
 import { englishLayout } from "./language-layout";
-import { mkdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 async function setup(page: Page, manage = true) {
   await page.route("https://images.evetech.net/**", (r) => r.abort());
   await page.route("**/api/v1/modules", (r) =>
@@ -443,12 +441,8 @@ test("rewards debt and responsive layout", async ({ page }, info) => {
         page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       )
       .toBe(true);
-    const dir = fileURLToPath(
-      new URL("../../docs/ui/reviews/exchange/", import.meta.url),
-    );
-    mkdirSync(dir, { recursive: true });
     await page.screenshot({
-      path: `${dir}/rewards-${info.project.name}-${width}.png`,
+      path: info.outputPath(`rewards-${info.project.name}-${width}.png`),
       fullPage: true,
     });
   }
@@ -693,7 +687,6 @@ test("cancellation dialogs retain input, block pending dismissal and restore foc
  await expect(dialog.getByRole('button',{name:'关闭',exact:true})).toBeDisabled();
  await page.keyboard.press('Escape');await expect(dialog).toBeVisible();
  release();await expect(dialog).toHaveCount(0);expect(attempts).toBe(2);expect(keys[0]).toBe(keys[1]);
- const dir='../.local/exchange-decision-dialogs/screenshots';mkdirSync(dir,{recursive:true});
  for(const title of ['驳回取消','同意取消']){
    const opener=page.getByRole('button',{name:title,exact:true});await opener.click();
    const modal=page.getByRole('dialog',{name:title,exact:true});
@@ -706,7 +699,7 @@ test("cancellation dialogs retain input, block pending dismissal and restore foc
      await page.setViewportSize({width,height:720});
      await expect.poll(()=>modal.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
      await expect(modal.getByRole('button',{name:title==='同意取消'?'确认取消':'确认驳回',exact:true})).toBeInViewport();
-     await page.screenshot({path:`${dir}/${info.project.name}-${title}-${width}.png`});
+     await page.screenshot({path:info.outputPath(`${info.project.name}-${title}-${width}.png`)});
    }
    await modal.getByRole('button',{name:'取消',exact:true}).click();await expect(opener).toBeFocused();
  }
@@ -714,7 +707,7 @@ test("cancellation dialogs retain input, block pending dismissal and restore foc
  await page.getByRole('button',{name:'Approve cancellation',exact:true}).click();
  await expect(page.getByRole('dialog')).toContainText('Coin refund');
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.screenshot({path:`${dir}/${info.project.name}-approve-en-320.png`});
+ await page.screenshot({path:info.outputPath(`${info.project.name}-approve-en-320.png`)});
 });
 
 test("claim dialog preserves selection and separates dropdown dismissal", async({page},info)=>{
@@ -732,12 +725,11 @@ test("claim dialog preserves selection and separates dropdown dismissal", async(
  }
  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
  await opener.click();
- const dir='../.local/exchange-claim-dialog/screenshots';mkdirSync(dir,{recursive:true});
  for(const width of [1440,375,320]){
    await page.setViewportSize({width,height:720});
    await expect.poll(()=>dialog.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
    await expect(dialog.getByRole('button',{name:'确认兑换',exact:true})).toBeInViewport();
-   await page.screenshot({path:`${dir}/${info.project.name}-${width}.png`});
+   await page.screenshot({path:info.outputPath(`${info.project.name}-${width}.png`)});
  }
  let attempts=0; const keys:string[]=[];
  let release!:()=>void; const gate=new Promise<void>(resolve=>{release=resolve});
@@ -758,7 +750,7 @@ test("claim dialog preserves selection and separates dropdown dismissal", async(
  await page.getByRole('button',{name:'Redeem',exact:true}).click();
  const english=page.getByRole('dialog',{name:'Confirm conversion',exact:true});
  await expect(english).toBeVisible();await expect.poll(()=>english.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
- await page.screenshot({path:`${dir}/${info.project.name}-en-320.png`});
+ await page.screenshot({path:info.outputPath(`${info.project.name}-en-320.png`)});
 });
 
 test("reward settings dialogs keep focus and footer on narrow screens", async({page},info)=>{

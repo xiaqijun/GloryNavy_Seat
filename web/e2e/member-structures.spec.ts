@@ -1,5 +1,5 @@
-import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { captureMemberPage } from "./member-capture";
 
 test.use({ timezoneId: "UTC" });
 const now = "2026-11-02T00:15:00Z";
@@ -129,8 +129,8 @@ test("structure grid retains its columns and fits phone, laptop and wide desktop
     if (hasTouch) expect(columns).toBe(1);
     if (width === 1920) expect(columns).toBe(4);
     if (width === 3840) expect(columns).toBeGreaterThanOrEqual(6);
-    if (process.env.SEAT_CAPTURE_DIR && [375, 1920].includes(width)) {
-      await page.screenshot({ path: join(process.env.SEAT_CAPTURE_DIR, "structures-" + width + ".png"), animations: "disabled", scale: "css" });
+    if ([375, 1920].includes(width)) {
+      await captureMemberPage(page, `structures-${width}.png`);
     }
   }
 });

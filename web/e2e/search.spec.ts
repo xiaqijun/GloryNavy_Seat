@@ -1,5 +1,4 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 
 async function setup(page: Page) {
   const reads: URL[] = [];
@@ -69,8 +68,7 @@ for (const lang of ["zh-CN", "en"]) {
       if (entry.path === "approvals") expect(new URL(page.url()).searchParams.get("kind")).toBe("solo");
       await input.fill("三钛合金");
       await input.press("Enter");
-      mkdirSync(".local/search/screenshots", { recursive: true });
-      await page.screenshot({ path: `.local/search/screenshots/${entry.path}-${lang}-${info.project.name}.png`, fullPage: true });
+      await page.screenshot({ path: info.outputPath(`${entry.path}-${lang}-${info.project.name}.png`), fullPage: true });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
       const clear = page.getByRole("button", { name: lang === "en" ? "Clear search" : "清除搜索", exact: true });
       expect((await clear.boundingBox())!.width).toBeGreaterThanOrEqual(44);
@@ -95,8 +93,7 @@ for (const lang of ["zh-CN", "en"]) {
     await expect(input).toHaveValue("");
     await expect.poll(() => reads.some((u) => u.pathname.endsWith("/records") && !u.searchParams.get("search") && !!u.searchParams.get("from"))).toBe(true);
     await input.fill("三钛合金");
-    mkdirSync(".local/search/screenshots", { recursive: true });
-    await page.screenshot({ path: `.local/search/screenshots/wallet-${lang}-${info.project.name}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath(`wallet-${lang}-${info.project.name}.png`), fullPage: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   });
 }

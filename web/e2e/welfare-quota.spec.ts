@@ -35,7 +35,7 @@ for(const language of ['zh-CN','en']) {
   await expect(future).toContainText('100,000,000');
   await expect(future).toHaveCount(1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
-  await page.screenshot({path:`../.local/loss-quota/summary-${language}-${info.project.name}.png`,fullPage:true});
+  await page.screenshot({path:info.outputPath(`summary-${language}-${info.project.name}.png`),fullPage:true});
  });
  test(`${language} quota configuration retains weekly and monthly ceilings`,async({page},info)=>{
   const requests=await setup(page,language,true);
@@ -46,7 +46,7 @@ for(const language of ['zh-CN','en']) {
   await page.getByLabel(language==='en'?'Weekly cap per account / ISK':'每人每周上限 / ISK').fill('600000000');
   await page.getByLabel(language==='en'?'Monthly cap per account / ISK':'每人每月上限 / ISK').fill('2000000000');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
-  await page.screenshot({path:`../.local/loss-quota/settings-${language}-${info.project.name}.png`,fullPage:true});
+  await page.screenshot({path:info.outputPath(`settings-${language}-${info.project.name}.png`),fullPage:true});
   await page.getByRole('button',{name:language==='en'?'Save':'保存',exact:true}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(requests[0]).toMatchObject({action:'configure',config:{loss_daily_cap_minor:20000000000,loss_weekly_cap_minor:60000000000,loss_monthly_cap_minor:200000000000}});
@@ -78,7 +78,7 @@ for (const language of ['zh-CN','en']) {
   await weekly.fill('');
   await expect(weekly).toHaveValue('1400000000');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
-  await page.screenshot({path:`../.local/loss-quota-defaults/auto-${language}-${info.project.name}.png`,fullPage:true});
+  await page.screenshot({path:info.outputPath(`auto-${language}-${info.project.name}.png`),fullPage:true});
   await save.click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(requests[0]).toMatchObject({config:{loss_daily_cap_minor:20000000000,loss_weekly_cap_minor:0,loss_monthly_cap_minor:0}});

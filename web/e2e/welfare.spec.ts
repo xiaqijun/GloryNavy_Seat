@@ -2,7 +2,6 @@ import { stateLayouts } from "./state-layout";
 import { navigate } from "./navigation";
 import { test, expect, type Page } from "@playwright/test";
 import { englishLayout } from "./language-layout";
-import { mkdirSync } from "node:fs";
 const user = "00000000-0000-4000-8000-000000000001",
   member = "00000000-0000-4000-8000-000000000002";
 const config = {
@@ -235,7 +234,7 @@ test("旗舰 ISK 审批金额只读并通过发放合同结算", async ({ page }
   );
   await expect(page.getByText("等待合同同步", { exact: true })).toBeVisible();
   await page.screenshot({
-    path: `../docs/ui/reviews/welfare/capital-delivery-${info.project.name}.png`,
+    path: info.outputPath(`capital-delivery-${info.project.name}.png`),
     fullPage: true,
   });
   expect(
@@ -336,14 +335,13 @@ test("PVP 核价缺失禁止按小计批准，可刷新核价或明确人工核�
   await page.getByRole("button", { name: "重新核价", exact: true }).click();
   await expect(page.getByText("800 ISK", { exact: true }).first()).toBeVisible();
   await page.getByText("船体及全部物品 · 1 项", { exact: true }).click();
-  mkdirSync("../docs/ui/reviews/welfare", { recursive: true });
   for (const width of info.project.name === "mobile" ? [375, 320] : [1280]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({
-      path: `../docs/ui/reviews/welfare/valuation-${width}.png`,
+      path: info.outputPath(`valuation-${width}.png`),
     });
   }
   // The new valuation version invalidates the manual override.
@@ -401,12 +399,7 @@ test("旗舰自动发放显示合同复制字段和状态，窄屏不溢出", as
       ),
     ).toBe(true);
     await page.screenshot({
-      path:
-        "../docs/ui/reviews/welfare/unified-capital-" +
-        info.project.name +
-        "-" +
-        width +
-        ".png",
+      path: info.outputPath(`unified-capital-${info.project.name}-${width}.png`),
       fullPage: true,
     });
   }
@@ -544,9 +537,8 @@ test("补损批准后可复制合同信息", async ({ page }, info) => {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  mkdirSync("../docs/ui/reviews/welfare", { recursive: true });
   await page.screenshot({
-    path: `../docs/ui/reviews/welfare/contract-copy-${info.project.name}.png`,
+    path: info.outputPath(`contract-copy-${info.project.name}.png`),
   });
 });
 
@@ -589,9 +581,8 @@ test("补损上限与比例可分别配置，批准显示折算金额", async ({
   await page.getByLabel("每人每日额度 / ISK").fill("1000000");
   await page.getByLabel("每人每周上限 / ISK").fill("5000000");
   await page.getByLabel("每人每月上限 / ISK").fill("10000000");
-  mkdirSync("../docs/ui/reviews/welfare", { recursive: true });
   await page.screenshot({
-    path: `../docs/ui/reviews/welfare/loss-quota-${info.project.name}.png`,
+    path: info.outputPath(`loss-quota-${info.project.name}.png`),
     fullPage: true,
   });
   await page.getByRole("button", { name: "保存", exact: true }).click();
@@ -818,10 +809,10 @@ test("活动福利按项目申请并提交截图，成员看不到项目配置",
   await page.getByRole("button", { name: "活动福利", exact: true }).click();
   await expect(page.getByText("舰队摄影赛")).toBeVisible();
   await expect(page.getByRole("button", { name: "新增项目" })).toHaveCount(0);
-  await page.screenshot({ path: `../docs/ui/reviews/welfare/activity-${info.project.name}.png`, fullPage: true });
+  await page.screenshot({ path: info.outputPath(`activity-${info.project.name}.png`), fullPage: true });
   await page.getByRole("button", { name: "申请", exact: true }).click();
   const modal = page.getByRole("dialog");
-  await page.screenshot({ path: `../docs/ui/reviews/welfare/activity-application-${info.project.name}.png`, fullPage: true });
+  await page.screenshot({ path: info.outputPath(`activity-application-${info.project.name}.png`), fullPage: true });
   await expect(modal.getByRole("button", { name: "提交申请" })).toBeDisabled();
   const description = "参与舰队摄影赛，提交活动截图";
   await modal.getByRole("textbox", { name: /申请说明/ }).fill(description);
@@ -857,7 +848,7 @@ test("活动福利项目编辑弹窗布局", async ({ page }, info) => {
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("dialog").getByText("三钛合金")).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("combobox", { name: "奖励库" })).toContainText("摄影赛礼包");
-  await page.screenshot({ path: `../docs/ui/reviews/welfare/activity-project-${info.project.name}.png`, fullPage: true });
+  await page.screenshot({ path: info.outputPath(`activity-project-${info.project.name}.png`), fullPage: true });
   const saved = page.waitForRequest("**/api/v1/welfare/activity/projects");
   await page.getByRole("dialog").getByRole("button", { name: "保存" }).click();
   expect((await saved).postDataJSON()).toMatchObject({ reward_id: "7", reward_version: "1", coins_minor: 125 });
@@ -900,9 +891,8 @@ test("五个福利项目连接办理区和申请记录", async ({ page }, info) 
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  mkdirSync("../docs/ui/reviews/welfare", { recursive: true });
   await page.screenshot({
-    path: `../docs/ui/reviews/welfare/${info.project.name}.png`,
+    path: info.outputPath(`${info.project.name}.png`),
     fullPage: true,
   });
 });
@@ -1030,7 +1020,7 @@ test("同步损失可查看星系物品并带入补损，手机不溢出", async
   await expect(lossRow.getByText("KM #987", { exact: true })).toBeVisible();
   await expect(lossRow.locator(".eve-image")).toHaveCount(1);
   await page.screenshot({
-    path: `../docs/ui/reviews/welfare/losses-list-${info.project.name}.png`,
+    path: info.outputPath(`losses-list-${info.project.name}.png`),
     fullPage: true,
   });
   await lossRow.click();
@@ -1063,7 +1053,7 @@ test("同步损失可查看星系物品并带入补损，手机不溢出", async
     true,
   );
   await page.screenshot({
-    path: `../docs/ui/reviews/welfare/losses-${info.project.name}.png`,
+    path: info.outputPath(`losses-${info.project.name}.png`),
     fullPage: true,
   });
   if (info.project.name === "desktop") {
@@ -1080,7 +1070,7 @@ test("同步损失可查看星系物品并带入补损，手机不溢出", async
         ),
       ).toBe(true);
       await page.screenshot({
-        path: `../docs/ui/reviews/welfare/losses-${width}.png`,
+        path: info.outputPath(`losses-${width}.png`),
       });
     }
   }
@@ -1186,7 +1176,7 @@ test("未关联出勤的损失仅允许 PVP 补损", async ({ page }, info) => {
   await expect(page.getByRole("option")).toHaveCount(1);
   await page.getByRole("option", { name: "PVP补损", exact: true }).click();
   await page.screenshot({
-    path: `../docs/ui/reviews/welfare/unlinked-attendance-${info.project.name}.png`,
+    path: info.outputPath(`unlinked-attendance-${info.project.name}.png`),
     fullPage: true,
   });
   await region.getByRole("button", { name: "申请补损", exact: true }).click();
@@ -1345,8 +1335,7 @@ test("管理员损失页无规则资格入口，成长旗舰资格仍按业务�
     page.getByRole("button", { name: /补损规则|补损资格/ }),
   ).toHaveCount(0);
   await page.screenshot({
-    path:
-      "../docs/ui/reviews/welfare/manual-review-" + info.project.name + ".png",
+    path: info.outputPath(`manual-review-${info.project.name}.png`),
     fullPage: true,
   });
 });
@@ -1492,7 +1481,7 @@ test("补损取消审核必须确认未付款，待取消隐藏合同复制", as
     ),
   ).toBe(true);
   await page.screenshot({
-    path: `../docs/ui/reviews/welfare/cancellation-${info.project.name}.png`,
+    path: info.outputPath(`cancellation-${info.project.name}.png`),
     fullPage: true,
   });
   await submit.click();
@@ -1564,8 +1553,7 @@ test("成长福利实物自动发放不显示 ISK 和手动完成，历史纯币
     ),
   ).toBe(true);
   await page.screenshot({
-    path:
-      "../docs/ui/reviews/welfare/unified-growth-" + info.project.name + ".png",
+    path: info.outputPath(`unified-growth-${info.project.name}.png`),
     fullPage: true,
   });
   await page.getByRole("button", { name: "关闭", exact: true }).click();

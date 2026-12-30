@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 
 const modules = [
   "system",
@@ -272,9 +271,8 @@ for (const language of ["zh-CN", "en"]) {
         .filter((el) => el.getBoundingClientRect().height < 44)
         .map((el) => el.textContent),
     )).toEqual([]);
-    mkdirSync(".local/navigation/screenshots", { recursive: true });
     await page.screenshot({
-      path: `.local/navigation/screenshots/${language}-${info.project.name}.png`,
+      path: info.outputPath(`${language}-${info.project.name}.png`),
       fullPage: true,
     });
     if (info.project.name !== "desktop") {

@@ -1,6 +1,5 @@
 import { stateLayouts } from "./state-layout";
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 const entity = (id: string, name: string, category = "character") => ({
   id,
   name,
@@ -363,7 +362,6 @@ test("unavailable bookmarked contract filters can still be cleared", async ({ pa
 test("opened contract dropdowns fit desktop and phone screens", async ({ page }, info) => {
   await setup(page);
   await page.goto("/contracts");
-  mkdirSync("../docs/ui/reviews/contracts-select", { recursive: true });
   for (const width of [1440, 375, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const owner = page.getByRole("combobox", { name: "查看角色" });
@@ -380,7 +378,7 @@ test("opened contract dropdowns fit desktop and phone screens", async ({ page },
       expect(rect!.x).toBeGreaterThanOrEqual(0);
       expect(rect!.x + rect!.width).toBeLessThanOrEqual(width);
       expect(rect!.y + rect!.height).toBeLessThanOrEqual(900);
-      await page.screenshot({ path: `../docs/ui/reviews/contracts-select/${info.project.name}-${name}-${width}.png`, animations: "disabled" });
+      await page.screenshot({ path: info.outputPath(`${info.project.name}-${name}-${width}.png`), animations: "disabled" });
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
     }
@@ -422,7 +420,6 @@ test("contract filters, details and pagination survive return", async ({
 test("contract layout desktop and narrow widths", async ({ page }, info) => {
   await setup(page);
   const widths = info.project.name === "desktop" ? [1440] : [375, 320];
-  mkdirSync("../docs/ui/reviews/contract-view", { recursive: true });
   for (const width of widths) {
     await page.setViewportSize({ width, height: 960 });
     await page.goto("/contracts");
@@ -433,7 +430,7 @@ test("contract layout desktop and narrow widths", async ({ page }, info) => {
       )
       .toBe(true);
     await page.screenshot({
-      path: `../docs/ui/reviews/contract-view/list-${width}.png`,
+      path: info.outputPath(`list-${width}.png`),
       fullPage: true,
     });
     await page
@@ -446,7 +443,7 @@ test("contract layout desktop and narrow widths", async ({ page }, info) => {
       )
       .toBe(true);
     await page.screenshot({
-      path: `../docs/ui/reviews/contract-view/detail-${width}.png`,
+      path: info.outputPath(`detail-${width}.png`),
       fullPage: true,
     });
   }
@@ -490,9 +487,8 @@ for (const width of [1440, 1024, 375, 320]) {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBeTruthy();
-    mkdirSync("../docs/ui/reviews/contract-summary", { recursive: true });
     await page.screenshot({
-      path: `../docs/ui/reviews/contract-summary/list-${width}.png`,
+      path: test.info().outputPath(`list-${width}.png`),
       fullPage: true,
     });
     await link.click();
@@ -505,7 +501,7 @@ for (const width of [1440, 1024, 375, 320]) {
       ),
     ).toBeTruthy();
     await page.screenshot({
-      path: `../docs/ui/reviews/contract-summary/detail-${width}.png`,
+      path: test.info().outputPath(`detail-${width}.png`),
       fullPage: true,
     });
   });

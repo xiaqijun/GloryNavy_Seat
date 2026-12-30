@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 
 for (const language of ["zh-CN", "en"]) {
   test(`contract appraisal ${language}: scope, pages, sides and failure recovery`, async ({
@@ -183,11 +182,10 @@ for (const language of ["zh-CN", "en"]) {
         exact: true,
       })
       .click();
-    mkdirSync("../.local/market-contracts", { recursive: true });
     for (const width of info.project.name === "desktop" ? [1440] : [375, 320]) {
       await page.setViewportSize({ width, height: 900 });
       await page.screenshot({
-        path: `../.local/market-contracts/${language}-${width}.png`,
+        path: info.outputPath(`${language}-${width}.png`),
       });
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),

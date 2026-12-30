@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 
 async function setup(
   page: Page,
@@ -123,11 +122,10 @@ for (const locale of ["zh-CN", "en"]) {
       expect(await page.locator(".help-page").innerText()).not.toMatch(
         /[\u3400-\u9fff]/,
       );
-    mkdirSync("../docs/ui/reviews/help-20261020", { recursive: true });
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.mouse.move(0, 0);
     await page.screenshot({
-      path: `../docs/ui/reviews/help-20261020/${locale}-${info.project.name}.png`,
+      path: info.outputPath(`${locale}-${info.project.name}.png`),
       fullPage: true,
     });
     await page.emulateMedia({ media: "print" });

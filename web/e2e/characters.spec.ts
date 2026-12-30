@@ -165,7 +165,7 @@ test("multiple characters preserve login identity, main selection and unlink bou
   await page.getByRole("button", { name: "取消", exact: true }).click();
   await roster.getByRole("button", { name: names["202"] }).click();
   await page.screenshot({
-    path: `../.local/multi-character-${testInfo.project.name}.png`,
+    path: testInfo.outputPath(`multi-character-${testInfo.project.name}.png`),
     fullPage: true,
   });
   if (testInfo.project.name === "desktop") {
@@ -191,7 +191,7 @@ test("multiple characters preserve login identity, main selection and unlink bou
         page.getByRole("button", { name: "添加角色", exact: true }),
       ).toBeVisible();
       await page.screenshot({
-        path: `../.local/multi-character-${width}.png`,
+        path: testInfo.outputPath(`multi-character-${width}.png`),
         fullPage: true,
       });
     }

@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { captureMemberPage } from "./member-capture";
 
 const uid = (n: number) =>
   "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
@@ -158,17 +157,6 @@ async function directory(page: Page, withStats = true) {
   return requests;
 }
 
-async function capture(page: Page, width: number) {
-  const dir = process.env.SEAT_CAPTURE_DIR;
-  if (!dir) return;
-  mkdirSync(dir, { recursive: true });
-  await page.screenshot({
-    path: join(dir, "members-" + width + ".png"),
-    animations: "disabled",
-    scale: "css",
-  });
-}
-
 test("member title distinguishes loading and access failure from denial", async ({ page }) => {
   await directory(page);
   const title = page.locator(".mn-bar h1");
@@ -223,7 +211,7 @@ test("member directory keeps the selected account and handles filtering, search 
       page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     )
     .toBe(true);
-  await capture(page, width);
+  await captureMemberPage(page, `members-${width}.png`);
   const initial = page.viewportSize()!;
   for (const [w, h] of hasTouch
     ? [[320, 680]]

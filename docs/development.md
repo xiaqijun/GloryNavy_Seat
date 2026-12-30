@@ -199,6 +199,21 @@ npm --prefix web run preview:local
 
 恢复开发时停止 preview，再执行 `npm --prefix web run dev`；两者不能同时占用 5173。不用于正式生产托管，不执行迁移或部署。诊断专项依赖 Vite 开发接收器，须恢复 dev 后执行；普通业务夹具导航测试可用于 preview 对照。
 
+## 端到端测试截图
+
+在 `web/e2e` 中用 `testInfo.outputPath("文件名.png")` 生成截图路径。Playwright 按项目、用例和运行次数隔离输出，默认保存在 Git 已忽略的 `web/test-results/`。下次运行会清理对应的输出目录。需要保留某次结果时，用 `--output` 指向单独的临时目录。不要把输出目录设为文档目录。
+
+在仓库根目录用 PowerShell 单独检查合同下拉菜单时，可以这样指定临时目录。
+
+```powershell
+$results = Join-Path $env:TEMP ("glorynavy-e2e-" + [guid]::NewGuid())
+npm --prefix web run test:e2e -- contracts.spec.ts --grep "opened contract dropdowns fit" --output "$results"
+```
+
+[成员目录、出勤与建筑的可选截图](../web/e2e/member-capture.ts)仅在设置 `SEAT_CAPTURE_DIR` 时生成。指定仓库外的目录时会额外导出一份，指定仓库内的目录时只保留 Playwright 临时结果。
+
+正式归档时，先核对画面、模拟数据和敏感信息，再手动将选定的图片复制到 [UI 审查目录](ui/reviews/)，并在对应页面文档注明日期、视口和适用版本。日常测试不得直接写入归档目录。
+
 ## 浏览器测试的接口模拟
 
 - 权限和角色授权用例复用 [账户模拟](../web/e2e/account-modules-fixture.ts)，包含 QQ 群选项和当前申请。各场景再登记自己的权限响应，避免账户页额外请求落到真实接口。授权测试在点击前监听回调地址，等页面加载后再核对错误提示。

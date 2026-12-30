@@ -1,5 +1,4 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 const admin = "00000000-0000-4000-8000-000000000001",
   member = "00000000-0000-4000-8000-000000000002";
 const reference = "EX-20260921-11111111-1111-4111-8111-111111111111";
@@ -503,7 +502,6 @@ test("审批列表、双语和响应式", async ({ page }, info) => {
   await expect(exchangeRow).toContainText("1,500 ISK");
   await expect(exchangeRow).toContainText("123 果壳币");
   await expect(exchangeRow).toContainText("三钛合金 ×10");
-  mkdirSync("../docs/ui/reviews/approval", { recursive: true });
   for (const width of [1440, 375, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const queue = (await page.locator(".approval-tabs").boundingBox())!;
@@ -527,7 +525,7 @@ test("审批列表、双语和响应式", async ({ page }, info) => {
       ),
     ).toBe(true);
     await page.screenshot({
-      path: `../docs/ui/reviews/approval/${info.project.name}-${width}.png`,
+      path: info.outputPath(`${info.project.name}-${width}.png`),
       fullPage: true,
     });
   }
@@ -742,16 +740,15 @@ test("补损审批保留核损金额，在战报、核价和击毁报告之间�
   await expect(equipment).not.toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "处理说明" })).toHaveValue("");
   expect(writes).toHaveLength(0);
-  mkdirSync("../docs/ui/reviews/approval", { recursive: true });
   await page.screenshot({
-    path: `../docs/ui/reviews/approval/loss-review-${info.project.name}.png`,
+    path: info.outputPath(`loss-review-${info.project.name}.png`),
     fullPage: true,
   });
   await report.click();
   await expect(equipment).toBeVisible();
   await expect(equipment).toContainText("三钛合金");
   await page.screenshot({
-    path: `../docs/ui/reviews/approval/loss-km-${info.project.name}.png`,
+    path: info.outputPath(`loss-km-${info.project.name}.png`),
     fullPage: true,
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
