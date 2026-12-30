@@ -252,6 +252,32 @@ npm --prefix web run test:e2e
 
 只检查公开文档时，将最后一行替换为 `npm --prefix web run test:e2e -- home-seo.spec.ts`。预览依赖完整构建，单独启动开发服务器不会生成这些文件。
 
+## GitNexus 索引维护
+
+在仓库根目录运行 `npm run gitnexus:rebuild`。这条命令调用已安装的 GitNexus，固定使用 `analyze --index-only --force --no-parse-cache`，重新解析源码、重建图和全文索引，随后自动执行完整性检查。日常刷新也用这条命令。此前在本机 GitNexus 1.6.12 和 LadybugDB 0.18.3 的增量更新过程中，按名称扫描曾读到空 ID，导致函数评级异常。
+
+已有索引时，`npm run gitnexus:check` 只检查，不触发重建。两条命令均独立于 `npm run check`，不启动应用或运行浏览器测试。任何一步失败都会返回非零退出码。
+
+### 运行环境
+
+[维护脚本](../scripts/gitnexus.mjs)默认复用当前仓库 `.gitnexus/meta.json` 记录的 GitNexus 和 Node 路径。首次建立索引、迁移目录或原工具路径失效时，在当前终端指定可信的绝对路径。以下 PowerShell 示例中的目录需要替换为本机安装位置。
+
+```powershell
+$env:GITNEXUS_CLI = 'C:\Tools\node_modules\gitnexus\dist\cli\index.js'
+$env:GITNEXUS_NODE = 'C:\Tools\node\node.exe'
+npm run gitnexus:rebuild
+```
+
+显式指定 CLI 时，若省略 `GITNEXUS_NODE`，脚本使用当前 Node。已设置的 `GITNEXUS_MAX_FILE_SIZE` 优先，否则沿用本仓库上次索引的文件大小上限。脚本不读取应用的 `.env`，不安装或升级依赖，只加载已有的数据库扩展。此入口针对仓库根目录的 `.gitnexus` 工作区索引。
+
+### 验收与排查
+
+1. 对照 Git HEAD、工作区路径和 `gitnexus status --json`，检查分析器、提交及覆盖文件的内容。提交新改动后，旧索引需要再次刷新。
+2. [图检查脚本](../scripts/gitnexus-graph.mjs)用同一套 GitNexus 自带的驱动只读打开 LadybugDB，按表扫描节点 ID，拒绝空值和重复值，核对文件、节点及关系总数。
+3. 以 [captureDialogLayout](../web/e2e/dialog-layout.ts) 为样本查询上游，包含测试调用方。目标不匹配、结果不完整、无直接调用方或评级未知都视为失败。有效的高风险评级仍须审查。若样本改名或移除，同步更新检查脚本和测试。
+
+检查失败时先看失败步骤。路径或运行时不匹配时核对本机工具，索引过期或出现空 ID 时执行完整重建。若重建后仍失败，保留日志并核对源码调用方，暂停依赖该评级的操作。运行 `node --test scripts/gitnexus.test.mjs` 可单独验证检查逻辑。
+
 ## 常用命令
 
 | 命令 | 功能 |
@@ -263,6 +289,8 @@ npm --prefix web run test:e2e
 | `npm run sde:import -- --resume` | 解除手动回退后的版本固定，使下次自动检查到期 |
 | `npm run db:migrate` | 依次应用 Goose 与 River 自有迁移，可重复执行 |
 | `npm run db:generate` | 使用 sqlc 1.31.1 重新生成查询代码 |
+| `npm run gitnexus:rebuild` | [完整重建并检查 GitNexus 索引](#gitnexus-索引维护) |
+| `npm run gitnexus:check` | 只检查现有索引的新鲜度、完整性与上游查询 |
 | `npm run check` | Go vet、Go 测试、前端 lint、单元测试与生产构建 |
 | `go test -count=1 -v -run '^TestOpenAPIRouteParity$' ./internal/app` | 设置专用测试库 `TEST_DATABASE_URL` 后，[核对全模块路由](../internal/app/openapi_routes_test.go)与 [OpenAPI](../api/openapi.yaml) 的 HTTP 方法和路径。缺少测试库时跳过。新增模块时同步维护测试宿主的 `stageModules`。该检查不会发起业务请求，不验证权限与响应字段 |
 | `npm --prefix web run test:e2e` | 桌面与手机浏览器测试（先迁移数据库并构建前端） |

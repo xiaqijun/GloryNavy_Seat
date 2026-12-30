@@ -17,6 +17,8 @@ npm run dev
 
 脚本会在缺失时创建本机 `.env`，开发启动会先迁移数据库。不要覆盖已有凭据或令牌加密密钥。具体依赖、配置、测试、停止方式和本机数据库说明集中维护在开发指南。
 
+需要更新本地代码索引时，在仓库根目录运行 `npm run gitnexus:rebuild`。只核查已有索引时运行 `npm run gitnexus:check`。首次使用或迁移后请先看 [GitNexus 索引维护](docs/development.md#gitnexus-索引维护)。
+
 ## 项目文档
 
 | 入口 | 内容 |
