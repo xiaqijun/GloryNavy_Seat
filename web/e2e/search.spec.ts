@@ -13,6 +13,7 @@ async function setup(page: Page) {
     else if (p === "/api/v1/identity/session") data = { authenticated: true, session: { user_id: "00000000-0000-4000-8000-000000000001", character: { id: "123", name: "Pilot" }, csrf_token: "test", expires_at: "2099-01-01T00:00:00Z" } };
     else if (p === "/api/v1/access/me") data = { administrator: true, can_manage: true, can_manage_sync: true, site_roles: [], characters: [] };
     else if (p === "/api/v1/eve/contracts/owners") data = { owners: [{ kind: "character", id: "123", name: "Pilot" }] };
+    else if (p === "/api/v1/eve/contracts/character/123/filters") data = { types: ["item_exchange"], statuses: ["outstanding"] };
     else if (p === "/api/v1/eve/contracts/character/123") data = { items: [], next_cursor: "" };
     else if (p === "/api/v1/access/members") data = { items: [], next: "" };
     else if (p === "/api/v1/approval/context") data = { allowed: true, sources: ["welfare"], corporations: [], people: [], unavailable: [] };
@@ -32,9 +33,11 @@ for (const lang of ["zh-CN", "en"]) {
     { path: "approvals", selector: ".approval-search input", filters: "view=pending&kind=solo&cursor=previous", cursor: "cursor" },
   ]) {
     test(`${lang} ${entry.path} 搜索、历史返回、清空与输入法`, async ({ page }, info) => {
-      await setup(page);
+      const reads = await setup(page);
       await page.goto(`/${entry.path}?lang=${lang}&q=旧搜索&${entry.filters}`);
       const input = page.locator(entry.selector);
+      // The route mounts its search field after loading the module and access context.
+      await input.waitFor({ state: "visible" });
       await expect(input).toHaveValue("旧搜索");
       await input.fill("  三钛合金   Pilot  ");
       expect(await input.evaluate((node) => {
@@ -45,6 +48,8 @@ for (const lang of ["zh-CN", "en"]) {
       expect(new URL(page.url()).searchParams.get("q")).toBe("旧搜索");
       await input.press("Enter");
       await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("三钛合金 Pilot");
+      // The URL and trimmed draft can change before the new route commits.
+      await expect.poll(() => reads.some((url) => url.searchParams.get("q") === "三钛合金 Pilot")).toBe(true);
       await expect(input).toHaveValue("三钛合金 Pilot");
       expect(new URL(page.url()).searchParams.has(entry.cursor)).toBe(false);
       if (entry.path !== "approvals") expect(new URL(page.url()).searchParams.has("trail")).toBe(false);

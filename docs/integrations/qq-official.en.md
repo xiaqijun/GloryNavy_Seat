@@ -1,5 +1,9 @@
 # Official QQ bot
 
+Admission checks the verification message and all answers. Pending applications whose QQ number or profile version is outdated are excluded before counting matches. Only a single valid application for this group may match. A pending membership check continues to use the original join request and member identity.
+
+After a QQ number change, both views report applications and bindings from the previous profile version as expired. A new request releases only that user's stale binding in that group. The original application keeps the member identifier and binding time. This does not remove a group member.
+
 ## Member admission requests (9.9, locally tested)
 
 [Phase 9.12.3](../ui/member-integration-9123.md) aligns status queries for applicants and administrators. Unused codes expire after 15 minutes. A request already received by SeAT can still wait for corporation membership. Changing the profile's QQ number invalidates pending codes and requests waiting for membership. The administrator list filters by effective status before applying the result limit. Reading a request preserves the original audit record.

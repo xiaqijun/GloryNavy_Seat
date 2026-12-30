@@ -562,9 +562,8 @@ test("rate buckets show endpoint consumption and responsive snapshots", async ({
     page.getByRole("img", { name: /^本页接口已计量消耗/ }).locator("svg"),
   ).toBeVisible();
   await expect(page.getByText("未识别分组", { exact: true })).toHaveCount(0);
-  await expect(
-    page.getByRole("img", { name: /合同列表\s+未计量：未计量/ }),
-  ).toBeVisible();
+  const chart = page.getByRole("img", { name: /合同列表\s+未计量：未计量/ });
+  await expect(chart).toBeVisible();
   const screenshots = fileURLToPath(
     new URL("../../docs/ui/reviews/rate-limits/", import.meta.url),
   );
@@ -573,11 +572,11 @@ test("rate buckets show endpoint consumption and responsive snapshots", async ({
     ? [1440, 375, 320]
     : [375]) {
     await page.setViewportSize({ width, height: 960 });
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    await expect.poll(() => chart.evaluate((el) => {
+      const svg = el.querySelector("svg");
+      return svg !== null && svg.clientWidth === el.clientWidth &&
+        document.documentElement.scrollWidth <= innerWidth;
+    })).toBe(true);
     await page.screenshot({
       path: `${screenshots}/${info.project.name}-${width}.png`,
       fullPage: true,

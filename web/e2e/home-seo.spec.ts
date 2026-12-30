@@ -1,4 +1,30 @@
-import { test, expect, type Page } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { test as base, expect, type Page } from "@playwright/test";
+
+// Vite dev serves the app shell, not the generated documents. Share a local
+// preview per worker and use its origin for both page and request fixtures.
+const test = base.extend<{}, { publicOrigin: string }>({
+  publicOrigin: [async ({ browserName }, provide) => {
+    const root = new URL("../", import.meta.url);
+    if (!existsSync(new URL("dist/en/index.html", root))) {
+      throw new Error(`${browserName} SEO 测试需要预渲染页面，请先在仓库根目录运行 npm --prefix web run build`);
+    }
+    const { preview } = await import("vite");
+    const server = await preview({
+      root: fileURLToPath(root),
+      preview: { host: "127.0.0.1", port: 0, open: false },
+    });
+    try {
+      const address = server.httpServer.address();
+      if (!address || typeof address === "string") throw new Error("构建预览未监听 TCP 端口");
+      await provide(`http://127.0.0.1:${address.port}`);
+    } finally {
+      await server.close();
+    }
+  }, { scope: "worker" }],
+  baseURL: async ({ publicOrigin }, provide) => provide(publicOrigin),
+});
 
 async function publicAPI(page: Page, signedIn = false) {
   await page.route("**/api/v1/**", (route) => {

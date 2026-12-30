@@ -1,5 +1,7 @@
 # LP exchange lookup
 
+The unreleased timeout fix gives `GET /api/v1/lp/offers` and `GET /api/v1/lp/prices` a 30-second response write deadline to cover the 20-second offer lookup and up to 25 seconds for batch pricing. Catalog lookup retains the standard 15-second deadline.
+
 `/lp`, under Tools, is a read-only NPC loyalty-store comparison. It never creates site orders, debits LP or coins, issues rewards, creates contracts or enters approvals. No personal LP scopes or balances are used. Independently implemented from the behavior of glory-navy 955c2ded; no unlicensed source or assets copied.
 
 Select a faction, NPC corporation and one of Jita, Amarr, Dodixie, Rens or Hek. Search Chinese/English names or IDs; sort and paginate 25 offers per page. All non-deleted NPC corporations come from the active SDE; corporations without offers show an empty state. Player corporations are excluded.

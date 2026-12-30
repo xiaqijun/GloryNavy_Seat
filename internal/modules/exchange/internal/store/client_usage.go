@@ -2,10 +2,39 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type MergedChargeReplay struct {
+	OriginalAccount, GrantID, RequestKey, IntervalKey, SettleKey pgtype.UUID
+	SystemID, IntervalID                                         string
+	Seconds                                                      int64
+	Start, End                                                   time.Time
+}
+
+// MatchesMergedCharge checks the original ownership of both records. A
+// reservation or refund is not a settled interval, even if all keys match.
+func (q *Queries) MatchesMergedCharge(ctx context.Context, r MergedChargeReplay) (bool, error) {
+	var start, end time.Time
+	err := q.db.QueryRow(ctx, `SELECT c.started_at, c.ended_at
+		FROM exchange_alert_grants g JOIN exchange_alert_charges c ON c.grant_id=g.id
+		WHERE g.id=$1 AND c.interval_id=$2 AND c.state='settled'
+		  AND g.original_account_id=$3 AND c.original_account_id=$3
+		  AND g.account_id=c.account_id AND g.account_id<>$3
+		  AND g.request_key=$4 AND c.reserve_key=$5 AND c.settle_key=$6
+		  AND g.system_id=$7 AND c.system_id=$7
+		  AND g.reserved_seconds=$8 AND c.duration_seconds=$8`,
+		r.GrantID, r.IntervalID, r.OriginalAccount, r.RequestKey, r.IntervalKey, r.SettleKey,
+		r.SystemID, r.Seconds).Scan(&start, &end)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return start.Equal(r.Start) && end.Equal(r.End), err
+}
 
 // LegacyAlertUsageCoverage prevents re-reading a page under its original raw
 // IDs from charging intervals already settled under a legacy merged batch ID.

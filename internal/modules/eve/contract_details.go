@@ -242,13 +242,15 @@ func (s *SyncService) workContractDetail(parent context.Context, a contractDetai
 	if e = tq.FinishContractDetail(ctx, store.FinishContractDetailParams{OwnerKind: a.OwnerKind, OwnerID: a.OwnerID, ContractID: a.ContractID, Part: a.Part, State: state, Reason: reason, NextDueAt: timestamp(next), Page: page, Pages: pages}); e != nil {
 		return e
 	}
-	if e = tx.Commit(ctx); e != nil {
-		return e
-	}
 	if reauthorize {
-		if e = s.auth.Revoke(ctx, a.CharacterID); e != nil {
+		// Keep the credential row locked from the generation check through
+		// revocation. A subsequent SSO grant must never be revoked by this job.
+		if e = revokeCredentialTx(ctx, tq, a.CharacterID); e != nil {
 			return e
 		}
+	}
+	if e = tx.Commit(ctx); e != nil {
+		return e
 	}
 	if snooze > 0 {
 		// Snooze does not consume River attempts; temporary HTTP failures do.

@@ -1,5 +1,13 @@
 # EVE Sentry keys and time billing
 
+Charges follow the original usage order for each account, regardless of the letter case of its UUID. If an additional page contains an unpaid interval, later intervals for that account wait until a new scan retries the outstanding interval.
+
+After an account merge, a retired source may replay only previously settled or excluded usage. The original account, usage ID, system, timestamps and duration must match. A settled charge also requires the original grant and idempotency keys. The retired account cannot incur a new charge or create a new exclusion. Reusing a `before_first_price` contribution ID with a different interval or other conflicting identity fields stops processing without advancing the cursor.
+
+An insufficient balance holds the durable cursor at the unpaid page. Cumulative settlement continues for other accounts on that page and scans at most one additional page per run. A restart resets the temporary scan position. Retries after a top-up use the original usage IDs and do not bill settled intervals again. Other errors still stop processing.
+
+The monitor feed waits while pricing has never been configured. Intervals ending at or before the first effective price are recorded as `excluded` with `before_first_price` and the first effective timestamp in the price snapshot. Finalizing or replaying this exclusion checks the client, system ID and name, primary generation, timestamps and duration individually so that separators inside a field cannot mask changes. Later eligible intervals on the same page still earn rewards. This does not backfill historical rewards.
+
 The 2026-10-20 production audit found a billing failure: an outdated unique index blocks remote usage inserts, and per-interval upward rounding inflates accumulated charges. The contract below is not evidence of completed ledger acceptance. See the [read-only audit and repair boundaries](../history/sentry-billing-audit-20261020.md).
 
 Seat owns key creation/rotation, account ownership, hourly prices, and the administrator charging switch. Plaintext is encrypted at rest with a key derived from the server `EVE_TOKEN_KEY` and returned only in the protected list response for the owning account; it is never stored in browser storage, URLs, or logs. The page exposes copy and rotate actions and never rotates automatically.

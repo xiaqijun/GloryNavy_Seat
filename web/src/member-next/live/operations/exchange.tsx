@@ -1,7 +1,7 @@
 import { FormChoice } from "@/components/ui/form-choice";
 import { useState, type ComponentProps } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Coins, Gift, ReceiptText, ScrollText, Settings2 } from "lucide-react";
 import { msg } from "@/lib/i18n";
 import { EveImage } from "@/components/eve-image";
@@ -47,6 +47,9 @@ export default function Exchange(props: BusinessProps) {
   const user = props.session.user_id;
   const { params, patch } = useBusinessParams();
   const view = tabs.find((t) => t.id === params.get("view"))?.id ?? "shop";
+  const client = useQueryClient();
+  const wallet = { queryKey: ["exchange", "wallet", user], type: "active" } as const;
+  const walletFetching = useIsFetching(wallet);
   const q = useQuery({
     queryKey: ["exchange", "listed", user],
     queryFn: ({ signal }) => listedShop((after) => getShop(after, signal)),
@@ -77,7 +80,13 @@ export default function Exchange(props: BusinessProps) {
               {msg("1 果壳币 = {0} ISK", formatNumber(info.isk_per_coin))}
             </small>
           ) : null}
-          <Refresh pending={q.isFetching} onClick={() => void q.refetch()} />
+          <Refresh
+            pending={q.isFetching || (view === "wallet" && walletFetching > 0)}
+            onClick={() => {
+              void q.refetch();
+              if (view === "wallet") void client.refetchQueries(wallet);
+            }}
+          />
         </div>
       </div>
       {q.isError ? (

@@ -162,7 +162,9 @@ async function setup(
     unit: "isk",
     time: item.created_at,
     action: "",
-    actions: ["approve", "reject", "information"],
+    actions: caseState === "approved"
+      ? ["revert_approval", "handoff"]
+      : ["approve", "reject", "information"],
     payload: item,
   };
   await page.addInitScript(
@@ -353,6 +355,7 @@ async function setup(
         unavailable: [],
       };
     else if (path === "/api/v1/approval/items/welfare/99") data = row;
+    else if (path === "/api/v1/welfare/settlements") data = { items: [], resolved: true };
     else if (path === "/api/v1/welfare/commands") {
       commands.push(r.request().postDataJSON());
       data = { ok: true };
@@ -360,13 +363,16 @@ async function setup(
     return r.fulfill({ json: { data } });
   });
   await page.goto(review ? "/approvals?source=welfare&id=99" : "/welfare");
-  if (!review)
+  if (review) {
+    await page.getByRole("dialog").getByRole("heading", { name: /#99\b/ }).waitFor();
+  } else {
     await page
       .getByRole("button", {
         name: language === "en" ? "Capital subsidies" : "旗舰补贴",
         exact: true,
       })
       .click();
+  }
   return {
     commands,
     searches,
@@ -694,7 +700,9 @@ for (const language of ["zh-CN", "en"]) {
     page,
   }) => {
     const ctl = await setup(page, language, true);
-    await expect(page.getByRole("dialog")).toContainText("1.25B ISK");
+    await expect(
+      page.getByRole("dialog").getByText("1,250,000,000 ISK", { exact: true }),
+    ).toBeVisible();
     await page
       .getByLabel(en ? "Action note" : "处理说明", { exact: true })
       .fill("Reviewed purchase");
@@ -786,8 +794,8 @@ for (const language of ["zh-CN", "en"]) {
       }),
     ).toHaveValue(baseItem.reference);
     await expect(
-      page.locator('.welfare-capital-progress [aria-current="step"]'),
-    ).toContainText(en ? "Approved" : "审批通过");
+      page.getByRole("dialog").getByText(en ? "Pending delivery" : "待交付", { exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByRole("button", {
         name: en ? "Copy contract ID" : "复制合同 ID",

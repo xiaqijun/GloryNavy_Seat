@@ -182,23 +182,26 @@ func (s *AuthorizationService) Revoke(ctx context.Context, id int64) error {
 		return err
 	}
 	defer tx.Rollback(context.Background())
-	q := store.New(tx)
-	if err = q.RevokeCredential(ctx, id); err != nil {
-		return err
-	}
-	if err = q.InvalidateSnapshot(ctx, id); err != nil {
-		return err
-	}
-	if _, err = q.AdvanceGeneration(ctx, id); err != nil {
-		return err
-	}
-	if err = q.BlockCharacterSync(ctx, store.BlockCharacterSyncParams{CharacterID: id, Reason: "reauthorize"}); err != nil {
-		return err
-	}
-	if err = q.DeletePrivateCache(ctx, id); err != nil {
+	if err = revokeCredentialTx(ctx, store.New(tx), id); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+func revokeCredentialTx(ctx context.Context, q *store.Queries, id int64) error {
+	if err := q.RevokeCredential(ctx, id); err != nil {
+		return err
+	}
+	if err := q.InvalidateSnapshot(ctx, id); err != nil {
+		return err
+	}
+	if _, err := q.AdvanceGeneration(ctx, id); err != nil {
+		return err
+	}
+	if err := q.BlockCharacterSync(ctx, store.BlockCharacterSyncParams{CharacterID: id, Reason: "reauthorize"}); err != nil {
+		return err
+	}
+	return q.DeletePrivateCache(ctx, id)
 }
 
 // Authorization is a token-free DTO; identity ownership must be checked by the host.

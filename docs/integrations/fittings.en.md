@@ -1,5 +1,7 @@
 # Fitting library and saving to EVE
 
+When interrupted-write recovery has already marked a save as `unknown`, a late response leaves the stored outcome unchanged. The member must still check the fitting in game. The late response does not enable another send.
+
 > Status index (2026-09-23): this business capability is deployed; remaining extensions and live verification gaps are tracked in the [backlog](../backlog.md). See [current project status](../project-status.md) for versions. Dated/Goose introduction notes describe their historical stage, not today’s release state. Apply current repository migrations, not only the initial module version.
 
 2026-09-19 bilingual data update: business requests send `Accept-Language: zh-CN|en`; the server selects presentation language in request context and returns `Content-Language` and `Vary: Accept-Language`, retaining private-response `no-store`. Local SDE type/system names prefer the requested language, with the other language, existing type-name cache or ID as fallback. Generated contract summaries and registered server messages follow the locale. Player names/notes/descriptions, business IDs, permissions, prices, content tokens and ESI caches remain unchanged. No new migration, scope or SDE import; local only. See [interface language](../ui/language.en.md).
@@ -21,6 +23,8 @@ All endpoints require session, fittings.self and object checks; mutations requir
 With fittings enabled in MODULES, SSO appends `esi-fittings.write_fittings.v1` to the 57-scope SeAT compatibility baseline (58 total). Enable that scope in the EVE developer application; existing grants require explicit reauthorization. The browser is shown missing scope status. Credentials stay in eve; fitting services receive a host-injected, token-free business callback.
 
 A short transaction reserves a write before network I/O, followed by result recording. Account-scoped UUID request_key detects cross-object reuse. An account/character/library/version combination is saved at most once. States: sending, saved, failed, unknown. Explicit user retry is allowed only after a confirmed failure. Lost responses, timeouts and incomplete success responses are unknown and cannot be blindly resent. Users must inspect EVE; there is currently no automatic reconciliation or force-retry UI. A new library version can be saved separately; deleting the in-game fit does not clear the site's idempotency record.
+
+If a service interruption leaves a write in `sending` for over one minute, a duplicate request or an account merge check persists `unknown` with reason `confirmation_required`. The original request key and version remain reserved. No new ESI write is issued. Merge preview checks both accounts before computing its fingerprint. Recent in-flight writes continue to block a merge. Interrupted writes require no manual resubmission to unblock it.
 
 Writes share the ESI budget and observation pipeline but never use response caching or conditional cache headers. Only HTTP 201 with a positive fitting_id is successful. Scope and ownership are checked before requesting ESI. Database transactions never span the network call.
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"math/rand/v2"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -506,6 +507,17 @@ func (s *SyncService) finish(ctx context.Context, t store.EveSyncTarget, c store
 	if err != nil {
 		return err
 	}
+	if fetchErr == nil && result.structures != nil {
+		// Roles and affiliation can change without a new SSO generation.
+		// Recheck them while holding the credential lock before publication.
+		switch {
+		case (current.State != "ready" && current.State != "retry") || current.RolesNotBefore.Time.After(time.Now()) ||
+			!old.ValidUntil.Time.After(time.Now()) || old.CorporationID.Int64 != result.structures.corporationID:
+			fetchErr = syncFault{Reason: "authorization_pending", Temporary: true}
+		case old.CeoID.Int64 != c.CharacterID && !slices.Contains(old.Roles, "Director"):
+			fetchErr = syncFault{Reason: "missing_role", Temporary: true}
+		}
+	}
 	// Affiliation changes invalidate old facts even if the subsequent role request failed.
 	corporation := int64(0)
 	if result.snapshot != nil {
@@ -588,7 +600,7 @@ func (s *SyncService) finish(ctx context.Context, t store.EveSyncTarget, c store
 			failures = t.Failures
 			next = time.Now().Add(time.Minute)
 		}
-		if isWallet(t.Resource) && reason == "missing_role" {
+		if (isWallet(t.Resource) || t.Resource == "corporation_structures") && reason == "missing_role" {
 			failures = t.Failures
 			next = time.Now().Add(5 * time.Minute)
 		}
@@ -722,7 +734,7 @@ func (s *SyncService) finish(ctx context.Context, t store.EveSyncTarget, c store
 		}
 	}
 	// Waiting for a shared source, authorization cache or budget is not a failed fetch.
-	if state == "deferred" && (reason == "rate_limited" || reason == "shared_source" || reason == "authorization_pending" || reason == "corporation_changed" || (isWallet(t.Resource) && reason == "missing_role")) {
+	if state == "deferred" && (reason == "rate_limited" || reason == "shared_source" || reason == "authorization_pending" || reason == "corporation_changed" || ((isWallet(t.Resource) || t.Resource == "corporation_structures") && reason == "missing_role")) {
 		outcome = "deferred"
 	}
 	if err = q.FinishSyncRun(ctx, store.FinishSyncRunParams{TargetID: t.ID, Fence: t.Fence, Outcome: outcome, Reason: reason, HttpStatus: int32(code)}); err != nil {

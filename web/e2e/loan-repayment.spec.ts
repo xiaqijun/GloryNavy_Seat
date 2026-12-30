@@ -16,9 +16,10 @@ for (const language of ["zh-CN", "en"]) {
       else if (path.endsWith("/identity/characters")) data = { characters: [{ id: "111", name: "Loan Pilot", status: "active", is_main: true }] };
       else if (path.endsWith("/community/profile")) data = { version: "1", complete: true, qq: { value: "10000", version: "1", confirmation: "confirmed" }, kook: { value: "Pilot", version: "1", confirmation: "confirmed" } };
       else if (path.endsWith("/loan/context")) data = { administrator: true, can_manage_pool: true, pools: [{ id: "1", name: "Shared pool", is_shared: true, lender_kind: "corporation", state: "open", config: {}, version: 1 }], credit: { score: 80, total_limit_minor: 100000000, state: "active" }, pool_summary: { pending_minor: 0, funded_minor: 0, cash_minor: 100000000, reserved_minor: 0, available_minor: 100000000 } };
-      else if (path.endsWith("/loan/applications")) {
+      else if (path.endsWith("/loan/applications") && r.request().method() === "POST") {
         expect(r.request().headers()["x-csrf-token"]).toBe("csrf");
         submitted.push(r.request().postDataJSON());
+        data = { id: String(submitted.length) };
       } else if (path.endsWith("/contracts/owners")) data = { owners: [] };
       else if (path.includes("/loan/")) data = { items: [] };
       return r.fulfill({ json: { data } });

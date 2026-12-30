@@ -4,8 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { IconAction } from "@/components/ui/icon-action";
 import type { Owner } from "./contracts-api";
 import {
-  collectContracts,
-  contractsCSV,
+  collectContractsCSV,
   exportFilename,
 } from "./contracts-export";
 
@@ -46,21 +45,18 @@ export function ContractExportButton({
     setError("");
     setMessage(msg("正在导出合同"));
     try {
-      const rows = await collectContracts(
+      const { count: exported, blob } = await collectContractsCSV(
         owner,
         new URLSearchParams(filters),
         controller.signal,
         setCount,
       );
       controller.signal.throwIfAborted();
-      if (!rows.length) {
+      if (!exported) {
         setError(msg("没有可导出的合同。"));
         setMessage("");
         return;
       }
-      const blob = new Blob([contractsCSV(owner, rows)], {
-        type: "text/csv;charset=utf-8",
-      });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -70,7 +66,7 @@ export function ContractExportButton({
       anchor.remove();
       // Keep the object URL alive until the browser has consumed the download.
       window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
-      setMessage(msg("已导出 {0} 条合同", rows.length));
+      setMessage(msg("已导出 {0} 条合同", exported));
     } catch (cause) {
       if (!controller.signal.aborted) {
         setError(

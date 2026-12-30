@@ -13,18 +13,18 @@ import {
 export const exportLimit = 10_000;
 
 // Never use the current UI page's cursor as the beginning of an export.
-export async function collectContracts(
+async function* contractPages(
   owner: Owner,
   filters: URLSearchParams,
   signal: AbortSignal,
-  progress: (count: number) => void = () => {},
 ) {
   const params = new URLSearchParams();
   for (const key of ["q", "type", "status"]) {
     const value = filters.get(key);
     if (value) params.set(key, value);
   }
-  const contracts: Contract[] = [];
+  params.set("page_size", "100");
+  let count = 0;
   let previous: bigint | undefined;
   for (;;) {
     signal.throwIfAborted();
@@ -36,19 +36,54 @@ export async function collectContracts(
         throw new Error(msg("合同分页已变化，请重新导出。"));
       }
       previous = id;
-      contracts.push(contract);
-      if (contracts.length > exportLimit)
+      if (++count > exportLimit)
         throw new Error(msg("合同超过 10,000 条，请缩小筛选范围。"));
     }
-    progress(contracts.length);
-    if (!batch.next_cursor) return contracts;
-    if (!batch.items.length || batch.next_cursor !== batch.items.at(-1)?.id) {
-      throw new Error(msg("合同分页异常，请重新导出。"));
+    if (batch.next_cursor) {
+      if (!batch.items.length || batch.next_cursor !== batch.items.at(-1)?.id)
+        throw new Error(msg("合同分页异常，请重新导出。"));
+      if (count === exportLimit)
+        throw new Error(msg("合同超过 10,000 条，请缩小筛选范围。"));
     }
-    if (contracts.length === exportLimit)
-      throw new Error(msg("合同超过 10,000 条，请缩小筛选范围。"));
+    yield batch.items;
+    signal.throwIfAborted();
+    if (!batch.next_cursor) return;
     params.set("before", batch.next_cursor);
   }
+}
+
+export async function collectContracts(
+  owner: Owner,
+  filters: URLSearchParams,
+  signal: AbortSignal,
+  progress?: (count: number) => void,
+) {
+  const contracts: Contract[] = [];
+  for await (const items of contractPages(owner, filters, signal)) {
+    contracts.push(...items);
+    progress?.(contracts.length);
+  }
+  return contracts;
+}
+
+// Encode each authorized page before requesting the next one. Only the final
+// Blob can be downloaded, and earlier pages no longer retain their raw objects.
+export async function collectContractsCSV(
+  owner: Owner,
+  filters: URLSearchParams,
+  signal: AbortSignal,
+  progress?: (count: number) => void,
+) {
+  const chunks: Blob[] = [];
+  let count = 0;
+  for await (const items of contractPages(owner, filters, signal)) {
+    if (items.length) {
+      chunks.push(new Blob([contractsCSV(owner, items, count === 0)]));
+      count += items.length;
+    }
+    progress?.(count);
+  }
+  return { count, blob: new Blob(chunks, { type: "text/csv;charset=utf-8" }) };
 }
 
 // Quotes alone do not prevent spreadsheet formulas. Prefix untrusted formula-like
@@ -60,8 +95,8 @@ export function csvCell(value: string | null | undefined) {
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
-export function contractsCSV(owner: Owner, contracts: Contract[]) {
-  const rows = [
+export function contractsCSV(owner: Owner, contracts: Contract[], includeHeader = true) {
+  const rows: string[][] = includeHeader ? [
     [
       msg("范围"),
       msg("所属名称"),
@@ -96,7 +131,7 @@ export function contractsCSV(owner: Owner, contracts: Contract[]) {
       msg("完成于（ISO 8601）"),
       msg("最近同步（ISO 8601）"),
     ],
-  ];
+  ] : [];
   for (const c of contracts) {
     const receiver = c.acceptor.id !== "0" ? c.acceptor : c.assignee;
     rows.push([
@@ -138,7 +173,7 @@ export function contractsCSV(owner: Owner, contracts: Contract[]) {
     ]);
   }
   return (
-    "\uFEFF" +
+    (includeHeader ? "\uFEFF" : "") +
     rows.map((row) => row.map(csvCell).join(",")).join("\r\n") +
     "\r\n"
   );

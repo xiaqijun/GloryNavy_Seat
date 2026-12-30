@@ -109,6 +109,8 @@ test("icon actions never submit, an external submit button targets the form on b
   await save.click();
   await expect(status).toHaveText(tr("已保存"));
   await page.setViewportSize(phone);
+  // The media query replaces the desktop button. Scroll the mounted phone control.
+  await expect(save).toHaveClass(/adm-button/);
   await save.evaluate((el) =>
     el.scrollIntoView({ block: "end", behavior: "instant" }),
   );

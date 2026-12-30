@@ -204,6 +204,9 @@ func (s *Service) SaveToGame(ctx context.Context, user string, id, version, char
 	if errors.Is(e, pgx.ErrNoRows) {
 		e = ErrConflict
 	}
+	if e == nil && job.State == "unknown" {
+		e = store.ResolveInterruptedSends(ctx, s.Pool, user)
+	}
 	if e != nil || !send {
 		return job, e
 	}

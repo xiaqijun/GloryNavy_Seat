@@ -1,4 +1,4 @@
-import { mockAccountModules } from "./account-modules";
+import { mockAccountModules } from "./account-modules-fixture";
 import { mockCharacterSync } from "./sync-fixture";
 import { test, expect } from "@playwright/test";
 
@@ -282,12 +282,18 @@ test("link and reauthorize use authenticated explicit endpoints and show callbac
     }),
   );
   await page.goto("/account");
-  await page.getByRole("button", { name: "添加角色", exact: true }).click();
+  await Promise.all([
+    page.waitForURL("/account?error=character_conflict"),
+    page.getByRole("button", { name: "添加角色", exact: true }).click(),
+  ]);
   await expect(page.getByRole("alert")).toHaveText(
     "该角色已属于其他本站账号，可使用“合并账号”验证后迁入。",
   );
   expect(operation).toContain("/characters/link");
-  await page.getByRole("button", { name: "更新角色授权", exact: true }).click();
+  await Promise.all([
+    page.waitForURL("/account?error=wrong_character"),
+    page.getByRole("button", { name: "更新角色授权", exact: true }).click(),
+  ]);
   await expect(page.getByRole("alert")).toHaveText(
     "选择的角色不符，请选择需要更新授权的角色。",
   );

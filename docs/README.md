@@ -22,6 +22,8 @@
 
 [12.2 合并发放防重](integrations/welfare.zh-CN.md#duplicate-check)说明候选合同范围、管理员核对与单笔交付保护。见[上线与回退记录](history/duplicate-check-20261227.md)。
 
+[12.1 全系统架构审查](plans/system-architecture-12-1.zh-CN.md)汇总 20 个模块的依赖、关键数据流、隔离复现结果和整改顺序。
+
 [合并合同核验状态](history/contract-check-20261226.md)记录四种核验结果的发布、定时复查和回退版本。
 
 [合并发放的原合同复核](history/settlement-recheck-20261225.md)记录后台发布、生产数据核对和回退目标。
@@ -29,6 +31,8 @@
 [申请中心与审批、结算修复上线](history/application-center-release-20261225.md)记录部署版本、验证结果和回退目标。
 
 [11.3 申请中心业务接入](ui/application-center.md#113-正式业务接入)说明九类申请入口、本人待办、来源权限、合并领取及本地验证方式。
+
+[11.2 申请中心设计预览](ui/application-center.md)包含桌面与手机布局、9 类发起表单、个人待办、办理记录和本机预览方法。
 
 [11.1 申请流程盘点](plans/application-flows-11-1.zh-CN.md)梳理 7 类需审批申请、2 类免审批业务、独立工单和入群流程，列出发起入口、经办权限、合同交付、撤销回退及[下一阶段验收项](backlog.md#application-center-112)。
 

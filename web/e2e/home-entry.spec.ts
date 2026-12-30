@@ -1,5 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
 
+async function waitForLanding(page: Page) {
+  // The public document may be visible before hydration installs the controls.
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", "true");
+  await page.waitForFunction(() =>
+    document.documentElement.style.getPropertyValue("--landing-header-height") !== "");
+}
+
 async function expectChapterStart(page: Page, id: string) {
   await expect(page.locator(".public-home")).toHaveAttribute("data-chapter", id);
   await expect.poll(() => page.evaluate((chapter) => {
@@ -113,14 +120,17 @@ test("language switching reloads anchored pages in both directions", async ({ pa
   let documents = 0;
   page.on("request", request => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents++; });
   await page.goto("/?view=public#strength");
+  await waitForLanding(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
   await page.getByRole("button", {name:"切换为英文"}).click();
+  await expect(page).toHaveURL("/en/?view=public#strength");
+  await waitForLanding(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", {name:"About us"})).toBeVisible();
-  await expect(page).toHaveURL(/\?view=public#strength$/);
   await page.getByRole("button", {name:"Switch to Chinese"}).click();
+  await expect(page).toHaveURL("/?view=public#strength");
+  await waitForLanding(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
-  await expect(page).toHaveURL(/\?view=public#strength$/);
   expect(documents).toBe(3);
 });
 
@@ -345,7 +355,14 @@ test("public login uses existing POST flow", async ({ page }) => {
     });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "使用 EVE Online 登录" }).click();
+  await waitForLanding(page);
+  // Both the starting page and the sanitized destination are "/".
+  // Observe the POST redirect first, before React handles the cancellation.
+  await Promise.all([
+    page.waitForURL(/\/login\?error=cancelled$/, { waitUntil: "commit" }),
+    page.getByRole("button", { name: "使用 EVE Online 登录" }).click(),
+  ]);
+  await page.waitForURL("/");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("alert")).toHaveText("已取消登录，可以重新尝试。");
 });
@@ -469,6 +486,8 @@ test("the hologram revolves continuously past the back and across zero", async (
   await setup(page, "anonymous");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
+  await waitForLanding(page);
+  await expect(page.locator("#home")).toHaveAttribute("data-active", "true");
   const emblem = page.locator(".gnv-hologram[data-paused=false] canvas");
   const degrees = async () => Number(await emblem.getAttribute("aria-valuenow"));
   await expect(emblem).toBeVisible();
@@ -613,7 +632,9 @@ test("unavailable public data never displays fabricated zero counts", async ({
 test('wheel and keyboard page forward and backward; route cleanup',async({page})=>{
  await setup(page,'signed-in'); await page.setViewportSize({width:1440,height:900});
  await page.emulateMedia({reducedMotion:'no-preference'}); await page.goto('/');
+ await waitForLanding(page);
  await expect(page.locator('#home')).toHaveAttribute('data-active','true');
+ await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
  await page.mouse.move(700,450); await page.mouse.wheel(0,450);
  await expect(page.locator('#strength')).toHaveAttribute('data-active','true');
  await expect.poll(()=>page.locator('#strength').evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBe(80);
@@ -767,6 +788,16 @@ test("narrow keyboard paging survives a late first image and pageshow", async ({
   await page.emulateMedia({ reducedMotion: "reduce" });
   let releaseImage!: () => void;
   const pending = new Promise<void>(resolve => { releaseImage = resolve; });
+  // In dev the React tree can mount after load. Start the same image during
+  // parsing so both the dev shell and prerendered document have a pending load.
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      const image = new Image();
+      image.hidden = true;
+      image.src = "/images/gnv-join.webp";
+      document.body.append(image);
+    }, { once: true });
+  });
   await page.route("**/images/gnv-join.webp", async route => {
     await pending;
     await route.continue();

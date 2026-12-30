@@ -925,7 +925,15 @@ func New(pool *pgxpool.Pool, logger *slog.Logger, version string, enabled []stri
 		lpService.Request = syncService.ESI().Request
 		lpService.Market.Request = syncService.ESI().Request
 	}
-	registry, err := module.New([]module.Definition{system.Module(status), identityHandler.Module(), eveHandler.Module(), accessHandler.Module(), communityHandler.Module(), attendanceModule.Module(), exchangeModule.Module(), fittingModule.Module(), skillModule.Module(), welfareModule.Module(), walletModule.Module(), marketModule.Module(), sentryHandler.Module(), structureHandler.Module(), loanHandler.Module(), approvalModule.Module(), reminderModule.Module(), feedbackHandler.Module(), (courier.Handler{Service: courier.NewService()}).Module(), (lp.Handler{Service: lpService}).Module()}, enabled, authorize)
+	registry, err := module.New([]module.Definition{
+		system.Module(status), identityHandler.Module(), eveHandler.Module(), accessHandler.Module(),
+		communityHandler.Module(), attendanceModule.Module(), exchangeModule.Module(), fittingModule.Module(),
+		skillModule.Module(), welfareModule.Module(), walletModule.Module(), withQuoteDeadlines(marketModule.Module()),
+		sentryHandler.Module(), structureHandler.Module(), loanHandler.Module(), approvalModule.Module(),
+		reminderModule.Module(), feedbackHandler.Module(),
+		withQuoteDeadlines((courier.Handler{Service: courier.NewService()}).Module()),
+		withQuoteDeadlines((lp.Handler{Service: lpService}).Module()),
+	}, enabled, authorize)
 	if err != nil {
 		return nil, err
 	}

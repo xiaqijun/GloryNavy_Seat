@@ -98,10 +98,20 @@ func (s *Service) SetPAP(ctx context.Context, user string, id int64, c PAPChange
 		}
 	}
 	for char, prior := range balances {
+		if c.Supplement {
+			// A roster edit alone must never reverse an earlier award.
+			if prior.Points > 0 {
+				delete(desired, char)
+			}
+			continue
+		}
 		if _, ok := desired[char]; !ok {
 			prior.Points = 0
 			desired[char] = prior
 		}
+	}
+	if c.Supplement && len(desired) == 0 {
+		return ErrConflict
 	}
 	// Persist changes and ledger in deterministic character order.
 	ids := make([]int64, 0, len(desired))
@@ -150,9 +160,6 @@ func (s *Service) SetPAP(ctx context.Context, user string, id int64, c PAPChange
 			return err
 		}
 		delta += int64(diff)
-	}
-	if c.Supplement && delta == 0 {
-		return ErrConflict
 	}
 	if err = q.SetEventPAP(ctx, store.SetEventPAPParams{ID: id, PapPoints: c.Points, PapIssued: !c.Revoke}); err != nil {
 		return err

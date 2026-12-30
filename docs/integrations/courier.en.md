@@ -1,5 +1,7 @@
 # Courier service
 
+The unreleased timeout fix gives `POST /api/v1/courier/appraisal` a 30-second response write deadline to cover the 28-second upstream appraisal budget and leave time to return the result. Route lookup retains the standard 15-second deadline.
+
 Courier appraisal accepts up to 100,000 Unicode code points and 5,000 lines after trimming leading and trailing whitespace. Interior blank lines count. These limits also apply when importing a contract or transferring an item appraisal.
 
 Destination options display the provider's location name only, without appending a transport type or adding a transport-type selector. Quotes and contract parameters remain tied to the selected route ID.

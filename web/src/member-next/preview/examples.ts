@@ -53,6 +53,7 @@ export const examples = requests.map(([id, name, kind, amount, state], i) => {
     ...kinds[kind],
     id,
     name,
+    recipient: "Pilot " + String.fromCharCode(65 + i),
     kind: String(kind),
     state,
     value,

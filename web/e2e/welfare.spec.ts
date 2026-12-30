@@ -449,17 +449,15 @@ test("关联合同不可用时标明上次同步状态，恢复后只显示当�
   }
 });
 
-test("补损批准后可复制合同信息，未批准与本人记录不显示", async ({
-  page,
-}, info) => {
+async function openLossContract(page: Page, state: string, kind = "solo", accountId = member) {
   await setup(page);
   const item = {
     id: "1",
     reference: "PVP-20260921-A2C49E70-91F6-4AF1-8B52-3D8AE61C2097",
-    account_id: member,
+    account_id: accountId,
     corporation_id: "10",
-    kind: "solo",
-    state: "approved",
+    kind,
+    state,
     version: "2",
     detail: { ...detail, base_minor: 5352666651 },
     award_minor: 5352666651,
@@ -472,6 +470,14 @@ test("补损批准后可复制合同信息，未批准与本人记录不显示",
   await page.route("**/api/v1/welfare/cases/1", (r) =>
     r.fulfill({ json: { data: { item, history: [] } } }),
   );
+  await page.reload();
+  await page.getByRole("button", { name: /测试成员 · #1/ }).click();
+  const modal = page.getByRole("dialog");
+  await expect(modal).toBeVisible();
+  return modal;
+}
+
+test("补损批准后可复制合同信息", async ({ page }, info) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -483,9 +489,7 @@ test("补损批准后可复制合同信息，未批准与本人记录不显示",
       },
     });
   });
-  await page.reload();
-  await page.getByRole("button", { name: /测试成员 · #1/ }).click();
-  const modal = page.getByRole("dialog");
+  const modal = await openLossContract(page, "approved");
   await expect(modal.getByLabel("接收角色", { exact: true })).toHaveValue(
     "测试成员",
   );
@@ -544,27 +548,29 @@ test("补损批准后可复制合同信息，未批准与本人记录不显示",
   await page.screenshot({
     path: `../docs/ui/reviews/welfare/contract-copy-${info.project.name}.png`,
   });
-  for (const state of ["submitted", "rejected", "completed"]) {
-    item.state = state;
-    await page.reload();
-    await page.getByRole("button", { name: /测试成员 · #1/ }).click();
+});
+
+for (const state of ["submitted", "rejected", "completed"]) {
+  test(`补损合同在 ${state} 状态下隐藏复制操作`, async ({ page }) => {
+    await openLossContract(page, state);
     await expect(
       page.getByRole("button", { name: "复制合同结算 ID", exact: true }),
     ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "复制支付金额", exact: true }),
     ).toHaveCount(0);
-  }
-  item.state = "executing";
-  item.kind = "srp";
-  await page.reload();
-  await page.getByRole("button", { name: /测试成员 · #1/ }).click();
+  });
+}
+
+test("执行中的补损合同可复制结算 ID", async ({ page }) => {
+  await openLossContract(page, "executing", "srp");
   await expect(
     page.getByRole("button", { name: "复制合同结算 ID", exact: true }),
   ).toBeVisible();
-  item.account_id = user;
-  await page.reload();
-  await page.getByRole("button", { name: /测试成员 · #1/ }).click();
+});
+
+test("本人的补损合同不显示复制操作", async ({ page }) => {
+  await openLossContract(page, "executing", "srp", user);
   await expect(
     page.getByRole("button", { name: "复制合同结算 ID", exact: true }),
   ).toHaveCount(0);
@@ -589,6 +595,8 @@ test("补损上限与比例可分别配置，批准显示折算金额", async ({
     fullPage: true,
   });
   await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(requests).toHaveLength(1);
   expect(requests[0]).toMatchObject({
     action: "configure",
     kind: "srp",
@@ -614,6 +622,8 @@ test("补损上限与比例可分别配置，批准显示折算金额", async ({
   await expect(page.getByLabel("每人每周上限 / ISK")).toHaveValue("");
   await expect(page.getByLabel("每人每月上限 / ISK")).toHaveValue("");
   await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(requests).toHaveLength(2);
   expect(requests[1]).toMatchObject({
     action: "configure",
     kind: "solo",
@@ -638,6 +648,8 @@ test("补损上限与比例可分别配置，批准显示折算金额", async ({
   ).toBeVisible();
   await page.getByLabel("处理说明").fill("核价通过");
   await page.getByRole("button", { name: "批准", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(requests).toHaveLength(3);
   expect(requests.at(-1)).toMatchObject({
     action: "approve",
     loss_policy_version: "1",
@@ -1286,7 +1298,9 @@ test("管理员损失页无规则资格入口，成长旗舰资格仍按业务�
   await page.route("**/api/v1/welfare/profile?**", (r) =>
     r.fulfill({ json: { data: profile } }),
   );
-  for (const [tab, title, count] of [["旗舰补贴", "旗舰资格", 2]] as const) {
+  for (const [tab, title, count, ruleButton] of [
+    ["旗舰补贴", "旗舰资格", 2, "旗舰补贴规则"],
+  ] as const) {
     await page.getByRole("button", { name: tab, exact: true }).click();
     await page.getByRole("button", { name: title, exact: true }).click();
     const modal = page.getByRole("dialog", { name: title, exact: true });
@@ -1305,7 +1319,7 @@ test("管理员损失页无规则资格入口，成长旗舰资格仍按业务�
     await expect(modal).toHaveCount(0);
     await page
       .getByRole("button", {
-        name: tab === "成长福利" ? "项目配置" : tab + "规则",
+        name: ruleButton,
         exact: true,
       })
       .click();
@@ -1482,6 +1496,8 @@ test("补损取消审核必须确认未付款，待取消隐藏合同复制", as
     fullPage: true,
   });
   await submit.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(writes).toHaveLength(1);
   expect(writes[0]).toMatchObject({
     action: "approve_cancel",
     version: "3",
@@ -1492,6 +1508,8 @@ test("补损取消审核必须确认未付款，待取消隐藏合同复制", as
   await page.getByRole("button", { name: "驳回取消", exact: true }).click();
   await page.getByLabel("驳回原因", { exact: true }).fill("已创建发放合同");
   await page.getByRole("button", { name: "确认", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(writes).toHaveLength(2);
   expect(writes[1]).toMatchObject({
     action: "reject_cancel",
     note: "已创建发放合同",

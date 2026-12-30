@@ -1,5 +1,16 @@
 import { test, expect, type Page } from "@playwright/test";
 
+type WorkspaceOptions = {
+  allowed?: boolean;
+  administrator?: boolean;
+  partial?: boolean;
+  exchange?: boolean;
+  metrics?: boolean;
+  empty?: boolean;
+  emptyApprovalView?: string;
+  language?: string;
+};
+
 async function setup(
   page: Page,
   {
@@ -11,7 +22,7 @@ async function setup(
     empty = false,
     emptyApprovalView = "",
     language = "zh-CN",
-  } = {},
+  }: WorkspaceOptions = {},
 ) {
   const reads: string[] = [];
   await page.addInitScript(
@@ -390,9 +401,18 @@ test("审批权限确认前保留工作台入口，授权后才读取待办", as
   await expect(page.getByRole("button", { name: "待审批 27" })).toBeVisible();
 });
 
+async function openPendingQueue(page: Page) {
+  await Promise.all([
+    page.waitForResponse((response) =>
+      response.url().endsWith("/api/v1/approval/items?view=pending") && response.ok(),
+    ),
+    page.goto("/workspace"),
+  ]);
+}
+
 test("工作台预读审批分类，切换复用缓存", async ({ page }) => {
   const reads = await setup(page);
-  await page.goto("/workspace");
+  await openPendingQueue(page);
   await expect(page.getByRole("button", { name: "待审批 27" })).toBeVisible();
   await expect.poll(() =>
     ["fulfillment", "exceptions", "information"].every((view) =>
@@ -565,9 +585,8 @@ async function mockCompleteWalletCharacters(page: Page) {
 }
 
 for (const reviewer of [true, false]) {
-  test(`工作台桌面首屏展示钱包，常用操作在栏内可达（${reviewer ? "审批员" : "普通成员"}）`, async ({ page, isMobile }) => {
-    test.skip(isMobile, "Desktop viewport layout");
-    await setup(page, { allowed: reviewer });
+  test(`工作台钱包和常用入口在桌面首屏或手机滚动后可达（${reviewer ? "审批员" : "普通成员"}）`, async ({ page, isMobile }) => {
+    const reads = await setup(page, { allowed: reviewer });
     await mockCompleteWalletCharacters(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/workspace");
@@ -575,6 +594,28 @@ for (const reviewer of [true, false]) {
     await expect(page.locator(".desk-wallet-speed strong")).toHaveCount(2);
     await expect(page.locator(".desk-shortcuts a")).toHaveCount(6);
     await expect(page.locator(".desk-orders li")).toHaveCount(1);
+    if (isMobile) {
+      await expect(page.locator(".desk-body h2")).toHaveText([
+        ...(reviewer ? ["审批待办"] : []), "常用入口", "最近兑换", "个人钱包",
+      ]);
+      await expect(page.locator(".desk-queue a")).toHaveCount(reviewer ? 5 : 0);
+      if (!reviewer) {
+        await expect(page.locator(".desk-review")).toHaveCount(0);
+        expect(reads.some(path => path.startsWith("/api/v1/approval/items"))).toBe(false);
+      }
+      for (const link of await page.locator(".desk-shortcuts a").all()) {
+        expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      const wallet = page.locator(".desk-wallet-tally");
+      await wallet.scrollIntoViewIfNeeded();
+      await expect(wallet).toBeInViewport({ ratio: 0.99 });
+      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+      const shortcut = page.locator(".desk-shortcuts a").last();
+      await expect(shortcut).toHaveAttribute("href", "/wallet");
+      await shortcut.tap();
+      await expect(page).toHaveURL("/wallet");
+      return;
+    }
     await expect(page.locator(".desk-queue a")).toHaveCount(reviewer ? 12 : 0);
 
     const essentials = page.locator([
@@ -747,13 +788,17 @@ for (const reviewer of [true, false]) {
   });
 }
 
-test.describe("笔记本 1080p 系统 120% 缩放", () => {
-  // Physical 1920×1080 becomes 1600×900 CSS pixels before browser and taskbar chrome.
-  test.use({ viewport: { width: 1600, height: 780 }, deviceScaleFactor: 1.2 });
+test.describe("笔记本 1080p 系统 120% 缩放与手机短屏", () => {
+  // Apply laptop scaling only on desktop. Keep the phone project's device metrics.
+  test.use({
+    viewport: async ({ isMobile, viewport }, provide) =>
+      provide(isMobile ? viewport : { width: 1600, height: 780 }),
+    deviceScaleFactor: async ({ isMobile, deviceScaleFactor }, provide) =>
+      provide(isMobile ? deviceScaleFactor : 1.2),
+  });
 
   for (const reviewer of [true, false]) {
-    test(`卡片与常用入口无需滚动即可看到（${reviewer ? "审批员" : "普通成员"}）`, async ({ page, isMobile }) => {
-      test.skip(isMobile, "Laptop viewport layout");
+    test(`笔记本首屏容纳卡片，手机可滚动查看全部兑换记录（${reviewer ? "审批员" : "普通成员"}）`, async ({ page, isMobile }) => {
       await setup(page, { allowed: reviewer });
       await mockCompleteWalletCharacters(page);
       await page.route("**/api/v1/exchange/rewards/orders?**", route => route.fulfill({ json: { data: {
@@ -768,6 +813,28 @@ test.describe("笔记本 1080p 系统 120% 缩放", () => {
       await expect(page.locator(".desk-wallet-tally strong")).toHaveText("2,000,000,000");
       await expect(page.locator(".desk-orders li")).toHaveCount(5);
       await expect(page.locator(".desk-shortcuts a")).toHaveCount(6);
+
+      if (isMobile) {
+        const orders = page.locator(".desk-orders");
+        const last = orders.locator("li").last();
+        await expect(last).toContainText("GNV.救世两套炮与舰船配装奖励");
+        await expect(last.locator(".desk-order-state")).toHaveText("已发放");
+        await expect(page.locator(".desk-queue a")).toHaveCount(reviewer ? 5 : 0);
+        for (const [width, height] of [[320, 568], [667, 375]]) {
+          await page.setViewportSize({ width, height });
+          await expect(page.locator(".desk-body")).toHaveAttribute("data-layout", reviewer ? "review" : "member");
+          await expect.poll(() => orders.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+          await last.scrollIntoViewIfNeeded();
+          await expect(last).toBeInViewport({ ratio: 0.99 });
+          expect(await orders.locator("li").evaluateAll(rows =>
+            rows.every(row => row.scrollWidth <= row.clientWidth + 1),
+          )).toBe(true);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        }
+        await page.locator(".desk-wallet .desk-more").tap();
+        await expect(page).toHaveURL("/wallet");
+        return;
+      }
 
       for (const [width, height] of [[1600, 900], [1600, 860], [1600, 820], [1600, 780], [1600, 740], [1600, 700], [1536, 740], [1440, 760], [1280, 720]]) {
         await page.setViewportSize({ width, height });
@@ -802,7 +869,7 @@ test.describe("笔记本 1080p 系统 120% 缩放", () => {
 test("宽屏和手机的键盘顺序跟随卡片排布", async ({ page }) => {
   await setup(page);
   await page.setViewportSize({ width: 2560, height: 1350 });
-  await page.goto("/workspace");
+  await openPendingQueue(page);
   const records = page.locator(".desk-queue a");
   await expect(records).toHaveCount(12);
   await records.last().focus();
@@ -833,18 +900,19 @@ test("宽屏和手机的键盘顺序跟随卡片排布", async ({ page }) => {
 });
 
 test("切换成员菜单时侧栏与正文宽度保持一致", async ({ page, isMobile }) => {
-  test.skip(isMobile, "Desktop sidebar layout");
   await setup(page);
-  await page.setViewportSize({ width: 1360, height: 640 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  // Use a classic scrollbar even when Chromium would normally overlay it.
-  await page.addInitScript(() => {
-    const css = document.createElement("style");
-    css.textContent = "::-webkit-scrollbar { width: 16px; }";
-    document.documentElement.append(css);
-  });
+  if (!isMobile) {
+    await page.setViewportSize({ width: 1360, height: 640 });
+    // Use a classic scrollbar even when Chromium would normally overlay it.
+    await page.addInitScript(() => {
+      const css = document.createElement("style");
+      css.textContent = "::-webkit-scrollbar { width: 16px; }";
+      document.documentElement.append(css);
+    });
+  }
   await page.goto("/workspace");
-  await expect(page.locator(".desk-queue li")).toHaveCount(12);
+  await expect(page.locator(".desk-queue li")).toHaveCount(isMobile ? 5 : 12);
 
   const sidebar = page.locator("#member-sidebar");
   const nav = page.getByRole("navigation", { name: "主导航" });
@@ -855,18 +923,33 @@ test("切换成员菜单时侧栏与正文宽度保持一致", async ({ page, is
     contentWidth: (await shell.boundingBox())!.width,
   });
   const initial = await measure();
+  const menu = sidebar.getByRole("button", { name: "菜单", exact: true });
+  if (isMobile) {
+    await menu.tap();
+    await expect(nav).toBeVisible();
+    expect(await measure()).toEqual(initial);
+  }
 
   const finance = nav.getByRole("button", { name: "资产服务" });
-  await finance.click();
+  if (isMobile) await finance.tap();
+  else await finance.click();
   await expect(finance).toHaveAttribute("aria-expanded", "true");
   expect(await measure()).toEqual(initial);
 
-  await nav.getByRole("link", { name: "使用帮助" }).click();
+  const help = nav.getByRole("link", { name: "使用帮助" });
+  if (isMobile) await help.tap();
+  else await help.click();
   await expect(page.getByRole("heading", { level: 1, name: "使用帮助" })).toBeVisible();
+  if (isMobile) await expect(nav).toBeHidden();
   expect(await measure()).toEqual(initial);
 
-  await nav.getByRole("link", { name: "工作台" }).click();
-  await expect(page.locator(".desk-queue li")).toHaveCount(12);
+  const workspace = nav.getByRole("link", { name: "工作台" });
+  if (isMobile) {
+    await menu.tap();
+    await workspace.tap();
+    await expect(nav).toBeHidden();
+  } else await workspace.click();
+  await expect(page.locator(".desk-queue li")).toHaveCount(isMobile ? 5 : 12);
   expect(await measure()).toEqual(initial);
 });
 
@@ -887,10 +970,10 @@ test("审批待办为空时桌面两栏对齐", async ({ page }, info) => {
   await page.locator(".desk-body").screenshot({ path: info.outputPath("short-review.png") });
 });
 
-test("切换待办分类时桌面审批卡和后续卡片固定，手机按当前内容排版", async ({ page }) => {
+async function setupQueueLayout(page: Page, initialCount: number) {
   await setup(page);
   await mockCompleteWalletCharacters(page);
-  let maximum = 0;
+  let maximum = initialCount;
   await page.route("**/api/v1/approval/items?**", route => {
     const view = new URL(route.request().url()).searchParams.get("view");
     const pending = Math.min(maximum, 2);
@@ -906,8 +989,12 @@ test("切换待办分类时桌面审批卡和后续卡片固定，手机按当�
       next_cursor: "", unavailable: [],
     } } });
   });
-  for (const count of [10, 2, 1, 0]) {
-    maximum = count;
+  return (count: number) => { maximum = count; };
+}
+
+for (const count of [10, 2, 1, 0]) {
+  test(`切换待办分类时桌面审批卡和后续卡片固定，手机按当前内容排版（${count} 条异常）`, async ({ page }) => {
+    await setupQueueLayout(page, count);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/workspace");
     const review = page.getByRole("region", { name: "审批待办" });
@@ -937,10 +1024,12 @@ test("切换待办分类时桌面审批卡和后续卡片固定，手机按当�
     await review.getByRole("button", { name: `异常 ${count}` }).click();
     await expect(review.locator(".desk-queue li")).toHaveCount(Math.min(count, 5));
     expect(await review.locator(".desk-queue").evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-  }
+  });
+}
 
-  for (const [width, height] of [[1920, 990], [2560, 1350], [3840, 2070]]) {
-    maximum = 24;
+for (const [width, height] of [[1920, 990], [2560, 1350], [3840, 2070]]) {
+  test(`切换待办分类时长列表可滚动，审批卡和最近兑换位置固定（${width}px）`, async ({ page }) => {
+    const setMaximum = await setupQueueLayout(page, 24);
     await page.setViewportSize({ width, height });
     await page.goto("/workspace");
     const review = page.getByRole("region", { name: "审批待办" });
@@ -970,7 +1059,7 @@ test("切换待办分类时桌面审批卡和后续卡片固定，手机按当�
       expect(await queue.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
       expect(await page.evaluate(() => scrollY)).toBe(0);
       for (const remaining of [2, 0]) {
-        maximum = remaining;
+        setMaximum(remaining);
         await page.reload();
         await review.getByRole("button", { name: `异常 ${remaining}` }).click();
         await expect(queue.locator("li")).toHaveCount(remaining);
@@ -979,8 +1068,8 @@ test("切换待办分类时桌面审批卡和后续卡片固定，手机按当�
         expect((await orders.boundingBox())!.y, `刷新后剩余 ${remaining} 条时的最近兑换位置`).toBeCloseTo(ordersTop, 0);
       }
     }
-  }
-});
+  });
+}
 
 test("钱包无快照与PAP失败不冒充零值", async ({ page }) => {
   await setup(page);
@@ -1109,7 +1198,10 @@ test("窄栏中的兑换名称、金额和状态留在卡片内", async ({ page 
   await expect(list.locator("li")).toHaveCount(5);
   await expect(order).toContainText(longName);
   await page.setViewportSize({ width: 1920, height: 990 });
-  expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  // ResizeObserver moves the orders into a new column after the viewport changes.
+  await expect(page.locator(".desk-body")).toHaveAttribute("data-layout", "wide");
+  await expect(list.locator("li")).toHaveCount(5);
+  await expect.poll(() => list.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
   const lastState = list.locator(".desk-order-state").last();
   await lastState.scrollIntoViewIfNeeded();
   await expect(lastState).toBeInViewport({ ratio: 0.99 });

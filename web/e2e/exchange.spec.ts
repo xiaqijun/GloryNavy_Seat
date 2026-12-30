@@ -292,11 +292,7 @@ test("兑换订单不等待奖励列表响应", async ({ page }) => {
   await expect.poll(() => ordersBeforeShop).toBe(true);
 });
 
-test("连续鼠标切换不逐次等待 DOM 稳定", async ({ page, isMobile }) => {
-  test.skip(
-    isMobile,
-    "Desktop mouse reproduction; mobile uses a different navigation layout.",
-  );
+test("连续鼠标切换或手机触摸切换不等待业务内容加载", async ({ page, isMobile }) => {
   test.setTimeout(90000);
   const errors: string[] = [];
   const interventions: string[] = [];
@@ -307,29 +303,43 @@ test("连续鼠标切换不逐次等待 DOM 稳定", async ({ page, isMobile }) 
     }
   });
   await navigationSetup(page);
-  // Accordion groups change link positions. Read each expanded group's bounds,
-  // then send mouse input without waiting for destination content to settle.
+  const menu = page.getByRole("button", { name: "菜单", exact: true });
+  const mobileNav = page.getByRole("navigation", { name: "主导航" });
   for (let i = 0; i < 30; i++) {
-    for (const [group, name] of [
-      ["作战训练", "舰船配置"],
-      ["福利兑换", "兑换中心"],
+    for (const [group, name, path] of [
+      ["作战训练", "舰船配置", "/fittings"],
+      ["福利兑换", "兑换中心", "/exchange"],
     ]) {
-      const nav = await openNavigation(page, group);
-      const bounds = await nav
-        .getByRole("link", { name, exact: true })
-        .boundingBox();
-      expect(bounds).not.toBeNull();
-      await page.mouse.click(
-        bounds!.x + bounds!.width / 2,
-        bounds!.y + bounds!.height / 2,
-      );
+      if (isMobile) {
+        // Following a link closes the phone menu. Reopen it for every tap.
+        await menu.tap();
+        const trigger = mobileNav.getByRole("button", { name: group, exact: true });
+        if ((await trigger.getAttribute("aria-expanded")) !== "true")
+          await trigger.tap();
+        await mobileNav.getByRole("link", { name, exact: true }).tap();
+        await expect(menu).toHaveAttribute("aria-expanded", "false");
+        await expect(page).toHaveURL(path);
+      } else {
+        // Expanding a different group moves the desktop link under the pointer.
+        const nav = await openNavigation(page, group);
+        const bounds = await nav
+          .getByRole("link", { name, exact: true })
+          .boundingBox();
+        expect(bounds).not.toBeNull();
+        await page.mouse.click(
+          bounds!.x + bounds!.width / 2,
+          bounds!.y + bounds!.height / 2,
+        );
+      }
       await page.waitForTimeout(100);
     }
   }
   await expect(
     page.getByRole("heading", { name: "兑换中心", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "兑换", exact: true }).click();
+  const redeem = page.getByRole("button", { name: "兑换", exact: true });
+  if (isMobile) await redeem.tap();
+  else await redeem.click();
   await expect(page.getByRole("form", { name: "确认兑换" })).toBeVisible();
   expect(errors).toEqual([]);
   expect(interventions).toEqual([]);

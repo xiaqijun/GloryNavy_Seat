@@ -293,10 +293,12 @@ test("anonymous contract deep links never prefetch private contract data", async
 test("changing contract scope drops owner filters but keeps the search", async ({ page }) => {
   await setup(page);
   await page.goto("/contracts?kind=character&owner=123&type=item_exchange&status=outstanding&q=9001");
+  const filters = page.waitForResponse("**/api/v1/eve/contracts/character/456/filters");
   await page.getByRole("combobox", { name: "查看角色" }).selectOption("456");
   await expect(page).toHaveURL(/owner=456/);
   await expect(page).not.toHaveURL(/[?&](type|status)=/);
   await expect(page).toHaveURL(/q=9001/);
+  expect((await filters).ok()).toBe(true);
   await page.getByRole("combobox", { name: "合同类型" }).click();
   await page.getByRole("option", { name: "快递", exact: true }).click();
   await expect(page).toHaveURL(/type=courier/);
@@ -311,8 +313,12 @@ test("contract selects show available filters and support keyboard dismissal", a
   await page.goto("/contracts");
   const owner = page.getByRole("combobox", { name: "查看角色" });
   await expect(owner).toHaveValue("123");
+  // The URL can change while the previous owner's enabled controls are still mounted.
+  const filters = page.waitForResponse("**/api/v1/eve/contracts/character/456/filters");
   await owner.selectOption("456");
   await expect(page).toHaveURL(/owner=456/);
+  expect((await filters).ok()).toBe(true);
+  await expect(owner).toHaveValue("456");
   const type = page.getByRole("combobox", { name: "合同类型" });
   await expect(type).toBeEnabled();
   if (isMobile) await type.tap();
@@ -342,7 +348,9 @@ test("contract selects show available filters and support keyboard dismissal", a
 
 test("unavailable bookmarked contract filters can still be cleared", async ({ page }) => {
   await setup(page);
+  const filters = page.waitForResponse("**/api/v1/eve/contracts/character/123/filters");
   await page.goto("/contracts?kind=character&owner=123&type=loan&status=reversed");
+  expect((await filters).ok()).toBe(true);
   const type = page.getByRole("combobox", { name: "合同类型" });
   await expect(type).toHaveText("借贷");
   await type.click();

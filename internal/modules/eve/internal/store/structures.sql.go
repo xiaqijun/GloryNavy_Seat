@@ -19,6 +19,7 @@ JOIN eve_credentials c ON c.character_id=ss.character_id
 JOIN eve_role_snapshots s ON s.character_id=ss.character_id
 WHERE c.state IN ('ready','retry')
   AND s.valid_until>now()
+  AND s.corporation_id=ss.corporation_id
   AND s.owner_hash=c.owner_hash
   AND ss.generation=c.grant_generation
   AND ss.owner_hash=c.owner_hash

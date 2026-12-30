@@ -35,7 +35,7 @@ AND (sqlc.arg(search)::text='' OR NOT EXISTS (
   AND (i.type_id::text=t.term OR EXISTS(SELECT 1 FROM search_types n WHERE n.term=t.term AND n.type_id=i.type_id))
  )
 ))
-ORDER BY c.contract_id DESC LIMIT 26;
+ORDER BY c.contract_id DESC LIMIT sqlc.arg(fetch_limit)::int;
 
 -- name: ReadContractFilterOptions :one
 SELECT coalesce(array_agg(DISTINCT contract_type ORDER BY contract_type), '{}'::text[])::text[] AS types,

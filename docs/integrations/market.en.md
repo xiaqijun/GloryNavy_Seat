@@ -1,5 +1,7 @@
 # Item appraisal
 
+The unreleased timeout fix gives `POST /api/v1/market/estimate` and `POST /api/v1/market/estimate-contract` a 30-second response write deadline to cover the 25-second market quote budget. Settings retain the standard 15-second deadline. Pricing budgets in other modules, including reimbursement, are unchanged.
+
 The limit is 100 non-empty lines and 32 KiB of UTF-8 text. Blank lines count toward the byte limit. The JSON request including escapes must fit in 64 KiB. Oversized text remains editable.
 
 2026-10-18: Pasted lists accept a single trailing `*` marker, such as `23rd Tier Overseer's Personal Effects*\t3`. Exact full-name matches take priority. Only an unresolved name retries against active SDE after removing one trailing asterisk and adjacent whitespace. Internal/repeated asterisks and unknown or ambiguous names are not guessed. Original input, quantities and row order remain intact; repeated types share one quote request. No migration, pricing-policy change or change to type-ID-based contract/collateral estimates.

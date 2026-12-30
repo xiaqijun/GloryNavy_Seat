@@ -230,6 +230,8 @@ test("physical reward library composes a pack, retries and supplies exchange lis
     .getByRole("dialog")
     .getByRole("button", { name: "保存", exact: true })
     .click();
+  await expect(form).toHaveCount(0);
+  expect(writes).toHaveLength(3);
   expect(writes[2]).toMatchObject({
     id: "5",
     stock: 3,

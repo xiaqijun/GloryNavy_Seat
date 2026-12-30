@@ -267,6 +267,8 @@ test("member directory keeps the selected account and handles filtering, search 
   await filter("多角色").click();
   await expect(rows).toHaveCount(4);
   await filter("全部").click();
+  await expect(filter("全部")).toHaveAttribute("aria-pressed", "true");
+  await expect(rows).toHaveCount(6);
   await roster.locator('[data-grid-sort="pap"]').click();
   await expect(rows.nth(1)).toContainText("千珏");
   await roster.getByRole("button", { name: "下一页" }).click();

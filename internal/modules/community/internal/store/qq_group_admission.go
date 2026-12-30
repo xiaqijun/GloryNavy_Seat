@@ -9,13 +9,18 @@ import (
 
 // QQGroupApprovalCandidate lets the caller lock the account before rereading the
 // application row. After intake, only the exact QQ request can advance it.
-func (q *Queries) QQGroupApprovalCandidate(ctx context.Context, group, member, request string, hash []byte) (int64, pgtype.UUID, error) {
+func (q *Queries) QQGroupApprovalCandidate(ctx context.Context, group, member, request string, hashes [][]byte) (int64, pgtype.UUID, error) {
 	var id int64
 	var owner pgtype.UUID
-	err := q.db.QueryRow(ctx, `SELECT id,user_id FROM community_qq_group_applications WHERE group_openid=$1
+	err := q.db.QueryRow(ctx, `WITH candidates AS (
+		SELECT id,user_id,status,count(*) OVER (PARTITION BY status) AS matches
+		FROM community_qq_group_applications a WHERE group_openid=$1
 		AND ((status='waiting_membership' AND member_openid=$2 AND join_request_id=$3)
-		  OR (status='pending' AND code_hash=$4 AND expires_at>now()))
-		ORDER BY (status='waiting_membership') DESC, id DESC LIMIT 1`, group, member, request, hash).Scan(&id, &owner)
+		  OR (status='pending' AND code_hash=ANY($4::bytea[]) AND expires_at>now()
+		    AND EXISTS (SELECT 1 FROM community_profiles p WHERE p.user_id=a.user_id
+		      AND p.qq_version=a.qq_version AND p.qq_number=a.qq_number))))
+		SELECT id,user_id FROM candidates WHERE matches=1
+		ORDER BY (status='waiting_membership') DESC LIMIT 1`, group, member, request, hashes).Scan(&id, &owner)
 	return id, owner, err
 }
 
@@ -68,8 +73,15 @@ func (q *Queries) QQGroupIdentityReserved(ctx context.Context, user pgtype.UUID,
 }
 
 func (q *Queries) ExpireStaleQQGroupApplications(ctx context.Context, user pgtype.UUID, group string, version int64) error {
-	_, err := q.db.Exec(ctx, `UPDATE community_qq_group_applications SET status='expired',updated_at=now()
-		WHERE user_id=$1 AND group_openid=$2 AND qq_version<>$3 AND status IN ('pending','waiting_membership','approving','approved')`, user, group, version)
+	// Retain the historical application (including bound_at and the old identity).
+	// Only its current binding projection must release the unique slot.
+	_, err := q.db.Exec(ctx, `WITH stale AS (
+		UPDATE community_qq_group_applications SET status='expired',updated_at=now()
+		WHERE user_id=$1 AND group_openid=$2 AND qq_version<>$3
+		  AND status IN ('pending','waiting_membership','approving','approved','bound')
+		RETURNING id)
+		DELETE FROM community_qq_group_bindings b USING stale
+		WHERE b.user_id=$1 AND b.group_openid=$2 AND b.application_id=stale.id`, user, group, version)
 	return err
 }
 

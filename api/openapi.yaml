@@ -7130,6 +7130,7 @@ paths:
                                       "authorization",
                                       "character_contracts",
                                       "corporation_contracts",
+                                      "corporation_structures",
                                       "fittings",
                                       "skills",
                                       "skillqueue",
@@ -7636,6 +7637,7 @@ paths:
                                       "authorization",
                                       "character_contracts",
                                       "corporation_contracts",
+                                      "corporation_structures",
                                       "fittings",
                                       "skills",
                                       "skillqueue",
@@ -7838,7 +7840,7 @@ paths:
       "get":
         {
           "operationId": "getContracts",
-          "summary": "Read 25 contracts ordered by descending contract ID; corporation results require own issuance, assignment or acceptance",
+          "summary": "Read contracts in descending ID order, limited to issued, assigned or accepted contracts for corporations",
           "description": "Requires an authenticated, profile-complete account. eve.contracts.read only admits the route; every request also checks an active personal binding (owner or current site administrator) or corporation.contract policy on a fresh server-resolved corporation. eve.sync.manage does not grant content access. Unauthorized owners and unknown contracts both return 404. No upstream contract synchronization is triggered.",
           "security": [{ "SessionCookie": [] }],
           "parameters":
@@ -7861,6 +7863,13 @@ paths:
                 "in": "query",
                 "required": false,
                 "schema": { "type": "string", "pattern": "^[0-9]+$" },
+              },
+              {
+                "name": "page_size",
+                "in": "query",
+                "required": false,
+                "description": "Specify once. Lists default to 25 contracts. CSV exports request 100 per authorized page. Invalid or repeated values return 400.",
+                "schema": { "type": "integer", "enum": [25, 100], "default": 25 },
               },
               {
                 "name": "q",
@@ -11099,6 +11108,7 @@ components:
                     "authorization",
                     "character_contracts",
                     "corporation_contracts",
+                    "corporation_structures",
                     "fittings",
                     "skills",
                     "skillqueue",

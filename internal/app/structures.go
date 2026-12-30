@@ -110,7 +110,8 @@ func structuresHandler(accounts structureAccounts, acl structureAccess, data str
 				return false, e
 			}
 			for _, b := range bindings {
-				if b.ID == source.CharacterID && len(b.OwnerHash) > 0 && subtle.ConstantTimeCompare(b.OwnerHash, source.OwnerHash) == 1 {
+				if user != "" && b.UserID == user && b.ID == source.CharacterID &&
+					len(b.OwnerHash) > 0 && subtle.ConstantTimeCompare(b.OwnerHash, source.OwnerHash) == 1 {
 					return true, nil
 				}
 			}

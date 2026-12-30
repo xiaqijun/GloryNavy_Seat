@@ -57,7 +57,7 @@ func (w *monitorRewardWorker) Work(ctx context.Context, _ *river.Job[monitorRewa
 		return err
 	}
 	next := monitorContributionPageCursor(page)
-	if err := s.settleMonitorContributions(ctx, page.Contributions, cursor, next); errors.Is(err, errMonitorRewardUnpriced) {
+	if err := s.settleMonitorBatch(ctx, page.Contributions, cursor, next, true); errors.Is(err, errMonitorRewardUnpriced) {
 		return river.JobSnooze(time.Hour)
 	} else if err != nil {
 		return err
@@ -155,6 +155,12 @@ func monitorSystemID(c MonitorContribution) string {
 // from one reconciliation page into one wallet credit per account. This keeps
 // evidence granular while avoiding one coin-ledger row for every heartbeat.
 func (s *Service) settleMonitorContributions(ctx context.Context, contributions []MonitorContribution, cursor, next string) error {
+	return s.settleMonitorBatch(ctx, contributions, cursor, next, false)
+}
+
+// Explicit settlements require a price. Only the remote feed may acknowledge
+// an interval wholly before the first policy, and only with durable evidence.
+func (s *Service) settleMonitorBatch(ctx context.Context, contributions []MonitorContribution, cursor, next string, reconcile bool) error {
 	if len(contributions) == 0 {
 		return nil
 	}
@@ -168,6 +174,9 @@ func (s *Service) settleMonitorContributions(ctx context.Context, contributions 
 	payouts := make(map[string]int64)
 	for _, c := range contributions {
 		payout, err := s.settleMonitorContributionTx(ctx, tx, c, remainders)
+		if reconcile && errors.Is(err, errMonitorRewardUnpriced) {
+			err = recordBeforeFirstPrice(ctx, tx, c)
+		}
 		if err != nil {
 			return err
 		}
@@ -194,6 +203,44 @@ func (s *Service) settleMonitorContributions(ctx context.Context, contributions 
 	return tx.Commit(ctx)
 }
 
+// The caller has already verified the interval, key, eligibility and overlap.
+// A missing price table must still pause the feed until pricing is configured.
+func recordBeforeFirstPrice(ctx context.Context, tx pgx.Tx, c MonitorContribution) error {
+	start, err := time.Parse(time.RFC3339Nano, c.StartedAt)
+	if err != nil {
+		return ErrInvalid
+	}
+	end, err := time.Parse(time.RFC3339Nano, c.EndedAt)
+	if err != nil {
+		return ErrInvalid
+	}
+	var first time.Time
+	err = tx.QueryRow(ctx, "SELECT effective_at FROM sentry_time_pricing ORDER BY effective_at,version LIMIT 1").Scan(&first)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && end.After(first)) {
+		return errMonitorRewardUnpriced
+	}
+	if err != nil {
+		return err
+	}
+	result, err := tx.Exec(ctx, `INSERT INTO sentry_monitor_rewards
+		(contribution_id,account_id,remote_key_id,client_id,system_id,system_name,primary_generation,
+		started_at,ended_at,duration_seconds,state,numerator,coins_minor,fingerprint,evidence,price_snapshot)
+		VALUES ($1,NULL,$2,$3,$4,$5,$6,$7,$8,$9,'excluded',0,0,$10,COALESCE($11::jsonb,'{}'::jsonb),
+		jsonb_build_object('reason','before_first_price','first_effective_at',$12::timestamptz,'source_account_id',$13::text))
+		ON CONFLICT(contribution_id) DO UPDATE SET price_snapshot=excluded.price_snapshot
+		WHERE sentry_monitor_rewards.state='excluded' AND sentry_monitor_rewards.price_snapshot='{}'::jsonb
+		AND sentry_monitor_rewards.fingerprint=excluded.fingerprint AND sentry_monitor_rewards.remote_key_id=excluded.remote_key_id
+		AND (sentry_monitor_rewards.client_id,sentry_monitor_rewards.system_id,sentry_monitor_rewards.system_name,
+			sentry_monitor_rewards.primary_generation,sentry_monitor_rewards.started_at,sentry_monitor_rewards.ended_at,sentry_monitor_rewards.duration_seconds)
+			= (excluded.client_id,excluded.system_id,excluded.system_name,excluded.primary_generation,excluded.started_at,excluded.ended_at,excluded.duration_seconds)`,
+		c.ContributionID, strings.TrimSpace(c.KeyID), c.ClientID, monitorSystemID(c), c.SystemName, c.PrimaryGeneration,
+		start, end, c.DurationSeconds, monitorFingerprint(c), c.Evidence, first, strings.ToLower(strings.TrimSpace(c.AccountID)))
+	if err == nil && result.RowsAffected() != 1 {
+		return ErrConflict
+	}
+	return err
+}
+
 func (s *Service) settleMonitorContributionTx(ctx context.Context, tx pgx.Tx, c MonitorContribution, remainders map[string]int64) (monitorPayout, error) {
 	if strings.TrimSpace(c.ContributionID) == "" || c.DurationSeconds <= 0 || c.DurationSeconds > 86400 {
 		return monitorPayout{}, ErrInvalid
@@ -210,8 +257,16 @@ func (s *Service) settleMonitorContributionTx(ctx context.Context, tx pgx.Tx, c 
 	if len(evidence) == 0 {
 		evidence = []byte(`{}`)
 	}
-	var existingState string
-	err = tx.QueryRow(ctx, `SELECT state FROM sentry_monitor_rewards WHERE contribution_id=$1`, c.ContributionID).Scan(&existingState)
+	var existingState, reason, fingerprint, remoteKey, sourceAccount string
+	// The legacy fingerprint does not escape separators inside text fields.
+	systemID := monitorSystemID(c)
+	var sameInterval bool
+	err = tx.QueryRow(ctx, `SELECT state,COALESCE(price_snapshot->>'reason',''),fingerprint,remote_key_id,
+		COALESCE(price_snapshot->>'source_account_id',''),
+		(client_id,system_id,system_name,primary_generation,started_at,ended_at,duration_seconds)=($2,$3,$4,$5,$6,$7,$8)
+		FROM sentry_monitor_rewards WHERE contribution_id=$1 FOR UPDATE`,
+		c.ContributionID, c.ClientID, systemID, c.SystemName, c.PrimaryGeneration, start, end, c.DurationSeconds).
+		Scan(&existingState, &reason, &fingerprint, &remoteKey, &sourceAccount, &sameInterval)
 	exists := err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return monitorPayout{}, err
@@ -221,7 +276,15 @@ func (s *Service) settleMonitorContributionTx(ctx context.Context, tx pgx.Tx, c 
 	}
 	account := strings.TrimSpace(c.AccountID)
 	keyID := strings.TrimSpace(c.KeyID)
-	systemID := monitorSystemID(c)
+	// Unlike a temporarily ineligible contribution, this exclusion is final.
+	// Older records have no source account in their price snapshot.
+	if reason == "before_first_price" {
+		if !sameInterval || fingerprint != monitorFingerprint(c) || remoteKey != keyID ||
+			(sourceAccount != "" && !strings.EqualFold(sourceAccount, account)) {
+			return monitorPayout{}, ErrConflict
+		}
+		return monitorPayout{}, nil
+	}
 	var accountID string
 	if _, err := uuidText(account); err == nil && keyID != "" {
 		// The Sentry client authenticates with the remote key ID. Seat stores

@@ -72,6 +72,8 @@ Prefix: `/api/v1/eve`. Full contracts: [OpenAPI](../../api/openapi.yaml).
 | GET `/sync/targets/{id}/runs` | Redacted run history |
 | POST `/sync/targets/{id}/retry` | Management retry |
 
+Self refresh and management retry accept `corporation_structures`. They enqueue existing targets and retain all ownership, permission, cache and rate checks. See [structure refresh and evidence](structures.en.md).
+
 202 outcomes `queued`, `already_pending` and `deferred` never mean synchronization succeeded. Blocked targets return 409 and need consent, game-permission or identity recovery. An unavailable worker returns 503 for mutations and `available=false` in status responses. General readiness is not worker readiness.
 
 Isolated real PostgreSQL tests cover rollback, duplicate dispatch, restart recovery, fencing, generation, concurrent refresh, post-rotation ESI failure, 403 credential preservation, corporation transitions, 304, shared limits, ownership and CSRF. Browser tests use fixtures for desktop/mobile behavior. If CCP rotates a token but the database commit outcome is lost, recovery cannot be guaranteed; retry or reauthorize according to the persisted credential.
@@ -83,6 +85,8 @@ New EVE resources need versioned workers, required scopes, independent targets/s
 Assets, wallets, full-corporation collection, reports, SDE import and a generic event bus are not delivered in this phase. SDE remains a separate implementation project.
 
 ## 7. Contract extension
+
+When an item or bid job detects an invalid grant, it rechecks the locked credential generation, blocks the detail and sync targets, and invalidates the role snapshot and private cache in one transaction. An old job cannot revoke a later grant. A resource-specific 403 still blocks only that resource.
 
 Goose 11 adds personal/corporation lists, items and bids with durable pagination and independent detail state. Characters now have four sync resource types. Existing login scopes include both contract scopes; missing actual consent still requires reauthorization. Sync endpoints expose metadata rather than contract content. See the [contract guide](contracts.en.md) for source selection, TTLs, migration and limits.
 

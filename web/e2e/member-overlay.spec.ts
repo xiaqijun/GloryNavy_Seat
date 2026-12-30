@@ -21,11 +21,14 @@ async function checkBounds(surface: Locator, full: boolean) {
     )
     .toBe(true);
   if (full) {
-    const box = await surface.boundingBox();
-    expect(box?.x).toBeCloseTo(0, 0);
-    expect(box?.y).toBeCloseTo(0, 0);
-    expect(box?.width).toBeCloseTo(surface.page().viewportSize()!.width, 0);
-    expect(box?.height).toBeCloseTo(surface.page().viewportSize()!.height, 0);
+    const { width, height } = surface.page().viewportSize()!;
+    // The one-pixel containment check can pass just before the slide settles.
+    await expect.poll(() => surface.boundingBox()).toEqual({
+      x: expect.closeTo(0, 0),
+      y: expect.closeTo(0, 0),
+      width: expect.closeTo(width, 0),
+      height: expect.closeTo(height, 0),
+    });
   }
 }
 

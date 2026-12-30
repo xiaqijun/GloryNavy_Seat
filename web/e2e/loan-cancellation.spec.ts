@@ -37,6 +37,7 @@ for (const language of ["zh-CN", "en"]) {
         data = cases[0];
       } else if (path.endsWith("/loan/contributions") && r.request().method() === "POST") {
         contributions.push(r.request().postDataJSON());
+        data = { id: String(contributions.length) };
       } else if (path.endsWith("/contracts/owners")) data = { owners: [] };
       else if (path.includes("/loan/")) data = { items: [] };
       return r.fulfill({ json: { data } });

@@ -251,16 +251,17 @@ AND ($6::text='' OR NOT EXISTS (
   AND (i.type_id::text=t.term OR EXISTS(SELECT 1 FROM search_types n WHERE n.term=t.term AND n.type_id=i.type_id))
  )
 ))
-ORDER BY c.contract_id DESC LIMIT 26
+ORDER BY c.contract_id DESC LIMIT $7::int
 `
 
 type ReadContractListParams struct {
-	OwnerKind string
-	OwnerID   int64
-	BeforeID  int64
-	Status    string
-	Kind      string
-	Search    string
+	OwnerKind  string
+	OwnerID    int64
+	BeforeID   int64
+	Status     string
+	Kind       string
+	Search     string
+	FetchLimit int32
 }
 
 func (q *Queries) ReadContractList(ctx context.Context, arg ReadContractListParams) ([]EveContract, error) {
@@ -271,6 +272,7 @@ func (q *Queries) ReadContractList(ctx context.Context, arg ReadContractListPara
 		arg.Status,
 		arg.Kind,
 		arg.Search,
+		arg.FetchLimit,
 	)
 	if err != nil {
 		return nil, err

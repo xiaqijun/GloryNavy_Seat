@@ -140,6 +140,7 @@ for (const kind of ["character", "corporation"])
     ).toEqual([null, "2"]);
     for (const url of controls.requests) {
       expect(url.pathname).toContain(`/contracts/${kind}/`);
+      expect(url.searchParams.get("page_size")).toBe("100");
       expect(url.searchParams.get("q")).toBe("补给");
       expect(url.searchParams.get("type")).toBe("item_exchange");
       expect(url.searchParams.get("status")).toBe("outstanding");
@@ -197,14 +198,20 @@ for (const cancel of ["button", "filter"])
 
 test("export toolbar fits narrow screens", async ({ page }) => {
   await setup(page);
+  // Exercise the same toolbar across breakpoints without reloading the app.
+  await page.goto("/contracts");
+  const button = page.getByRole("button", { name: "导出合同（CSV）" });
+  await expect(button).toBeEnabled();
   for (const width of [1440, 375, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/contracts");
-    const button = page.getByRole("button", { name: "导出合同（CSV）" });
     await expect(button).toBeEnabled();
-    const box = await button.boundingBox();
-    expect(box!.width).toBeGreaterThanOrEqual(44);
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await expect.poll(
+      () => button.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return Math.min(rect.width, rect.height);
+      }),
+      { message: `Export button must be at least 44×44 CSS pixels at ${width}px` },
+    ).toBeGreaterThanOrEqual(44);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

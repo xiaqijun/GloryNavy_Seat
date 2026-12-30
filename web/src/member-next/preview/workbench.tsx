@@ -41,7 +41,7 @@ export function Mark({ icon: Icon, tone }: { icon: LucideIcon; tone: Tone }) {
 }
 export function Item({ item: r }: { item: Sample }) {
   return (
-    <div className="mn-item">
+    <div className="mn-item" title={`${r.label} #${r.id} · ${r.item}`}>
       <Mark icon={r.icon} tone={r.tone} />
       <div>
         <b>{r.label}</b>
@@ -75,6 +75,7 @@ export function RecordDetail({
       <Facts
         items={[
           [msg("申请人"), r.name],
+          [msg("接收角色"), r.recipient],
           [msg("金额 / 物品"), r.amount],
           [msg("提交时间"), r.date],
           [msg("数据来源"), msg("模拟数据")],

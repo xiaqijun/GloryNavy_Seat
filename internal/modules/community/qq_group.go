@@ -179,7 +179,7 @@ func (s *Service) qqGroupApplication(ctx context.Context, userID, group string) 
 		row.Status = "expired"
 	}
 	// A received request outlives the code, but neither survives a QQ change.
-	if row.Status == "pending" || row.Status == "waiting_membership" {
+	if row.Status == "pending" || row.Status == "waiting_membership" || row.Status == "approving" || row.Status == "approved" || row.Status == "bound" {
 		profile, err := q.GetProfile(ctx, user)
 		if err != nil {
 			return QQGroupApplication{}, err
@@ -217,10 +217,7 @@ func (s *Service) ProcessQQGroupJoinRequest(ctx context.Context, eventID string,
 	if bot == nil || s.LockAccounts == nil {
 		return ErrQQOfficialDisabled
 	}
-	var codeHash []byte
-	if code := qqGroupCodeFromVerifyInfo(request.VerifyInfo); code != "" {
-		codeHash = officialChallengeHash(code)
-	}
+	codes := qqGroupCandidateHashes(request.VerifyInfo)
 	hash := sha256.Sum256(payload)
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -246,7 +243,7 @@ func (s *Service) ProcessQQGroupJoinRequest(ctx context.Context, eventID string,
 			return lookupErr
 		}
 	}
-	id, owner, err := q.QQGroupApprovalCandidate(ctx, request.GroupOpenID, request.MemberOpenID, request.JoinRequestID, codeHash)
+	id, owner, err := q.QQGroupApprovalCandidate(ctx, request.GroupOpenID, request.MemberOpenID, request.JoinRequestID, codes)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if eventID != "" {
 			if err = q.InsertBotEvent(ctx, store.InsertBotEventParams{Source: "qqgroup-join", EventID: eventID, PayloadHash: hash[:]}); err != nil {
@@ -276,7 +273,14 @@ func (s *Service) ProcessQQGroupJoinRequest(ctx context.Context, eventID string,
 	}
 	switch app.Status {
 	case "pending":
-		if !app.ExpiresAt.Time.After(time.Now()) || !bytesEqual(app.CodeHash, codeHash) {
+		matched := false
+		for _, hash := range codes {
+			if bytesEqual(app.CodeHash, hash) {
+				matched = true
+				break
+			}
+		}
+		if !app.ExpiresAt.Time.After(time.Now()) || !matched {
 			return nil
 		}
 	case "waiting_membership":

@@ -163,6 +163,7 @@ test("stale proof remains unchanged and cancellation clears verification", async
   await dialog.getByRole("button", { name: "确认合并" }).click();
   await expect(dialog.getByRole("alert")).toContainText("账号资料已变化");
   await dialog.getByRole("button", { name: "取消", exact: true }).click();
-  expect(deleted).toBe(1);
   await expect(page).toHaveURL(/\/account$/);
+  await expect(dialog).toHaveCount(0);
+  expect(deleted).toBe(1);
 });

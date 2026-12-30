@@ -75,10 +75,30 @@ func (s *Service) SettleClientUsage(ctx context.Context, c AlertTimeGrantRequest
 	if s.LockAccounts == nil {
 		return ErrUnavailable
 	}
+	q := store.New(tx)
 	if err = s.LockAccounts(ctx, tx, []string{c.AccountID}); err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		// The feed can replay the original account after a merge while another
+		// customer holds the cursor. Only acknowledge existing final evidence.
+		// Never resolve a new charge to the target or commit this transaction.
+		if len(guards) == 1 {
+			if excluded, checkErr := guards[0](ctx, tx, true); checkErr != nil || excluded {
+				return checkErr
+			}
+		}
+		matched, checkErr := q.MatchesMergedCharge(ctx, store.MergedChargeReplay{
+			OriginalAccount: account, GrantID: grantID, RequestKey: reserveKey,
+			IntervalKey: intervalKey, SettleKey: settlementKey, SystemID: c.SystemID,
+			IntervalID: interval.IntervalID, Seconds: c.ReservedSeconds,
+			Start: interval.StartedAt, End: interval.EndedAt,
+		})
+		if checkErr != nil || matched {
+			return checkErr
+		}
 		return err
 	}
-	q := store.New(tx)
 	if err = q.LockAccount(ctx, account.String()); err != nil {
 		return err
 	}

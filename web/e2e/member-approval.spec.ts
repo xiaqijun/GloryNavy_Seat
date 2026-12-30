@@ -373,10 +373,17 @@ test("approval filters stay anchored and keep server filtering in sync", async (
   );
   expect(query.get("from")).toMatch(/T00:00:00Z$/);
   await choose("日期", "自定义");
-  await panel.getByLabel("起始日期（UTC）").fill("2026-01-01");
+  const from = panel.getByLabel("起始日期（UTC）");
+  const until = panel.getByLabel("截止日期（UTC，不含）");
+  await from.fill("2026-01-01");
   await expect(page).toHaveURL(/from=2026-01-01/);
-  await panel.getByLabel("截止日期（UTC，不含）").fill("2026-01-10");
+  await expect(from).toHaveValue("2026-01-01");
+  // The hash changes before React applies the new exclusive date bounds.
+  await expect(until).toHaveAttribute("min", "2026-01-02");
+  await until.fill("2026-01-10");
   await expect(page).toHaveURL(/until=2026-01-10/);
+  await expect(until).toHaveValue("2026-01-10");
+  await expect(from).toHaveAttribute("max", "2026-01-09");
   await panel
     .getByRole("button", { name: hasTouch ? /查看结果/ : "完成" })
     .click();
@@ -869,7 +876,7 @@ test("merged contract checks distinguish missing evidence from sync and authoriz
 
 test("duplicate contracts keep the discrepancy and the related requests without a redundant prompt", async ({ page, hasTouch }, info) => {
   const writes = await mockQueue(page);
-  const duplicate = { ...batch, delivery_status: "multiple_contracts", settlement_reference: "BATCH-20261223-000007" };
+  const duplicate = { ...batch, account_id: row.account_id, delivery_status: "multiple_contracts", settlement_reference: "BATCH-20261223-000007" };
   const source = { id: "1", batch_id: "7", source: "welfare", source_id: "152", state: "pending", attempts: 0, created_at: time, updated_at: time };
   await page.route("**/api/v1/welfare/settlements/7", route =>
     route.fulfill({ json: { data: { batch: duplicate, items: [source] } } }),
@@ -1121,9 +1128,11 @@ test("review parity keeps the workbench category and redirects merged fulfillmen
 test("review parity excludes unrelated batch summaries from filtered and paginated results and refreshes the batch list", async ({ page }) => {
   const writes = await mockQueue(page);
   let reads = 0;
-  await page.route("**/api/v1/welfare/settlements", route => route.fulfill({
-    json: { data: { items: ++reads === 1 ? [pendingBatch] : [] } },
-  }));
+  let batches = [pendingBatch];
+  await page.route("**/api/v1/welfare/settlements", route => {
+    reads++;
+    return route.fulfill({ json: { data: { items: batches } } });
+  });
   await page.goto("/member.html?lang=zh-CN#/approvals?view=fulfillment");
   const merged = page.locator('[data-row-key="batch:7"]');
   await expect(merged).toBeVisible();
@@ -1140,9 +1149,11 @@ test("review parity excludes unrelated batch summaries from filtered and paginat
   await page.goBack();
   await expect(merged).toBeVisible();
   await page.getByRole("button", {name: "筛选", exact: true}).click();
+  const beforeRefresh = reads;
+  batches = [];
   await page.locator(".approval-refresh").click();
   await expect(merged).toHaveCount(0);
-  expect(reads).toBeGreaterThan(1);
+  expect(reads).toBeGreaterThan(beforeRefresh);
   expect(writes).toEqual([]);
 });
 

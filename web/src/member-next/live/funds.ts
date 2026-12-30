@@ -70,6 +70,7 @@ export function useLedger(
     queryFn: ({ signal }) => readPeriod(owners, range, signal),
     enabled: owners.length > 0,
     staleTime: 60000,
+    refetchInterval: () => range.until === localDay(new Date()) ? 60000 : false,
     retry: false,
   });
 }

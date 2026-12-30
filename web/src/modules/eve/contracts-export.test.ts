@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getContracts, type Contract, type Owner } from "./contracts-api";
 import {
   collectContracts,
+  collectContractsCSV,
   contractsCSV,
   csvCell,
   exportLimit,
@@ -66,8 +67,8 @@ describe("contract export scope and failure boundaries", () => {
     );
     expect(result.map((c) => c.id)).toEqual(["3", "2", "1"]);
     expect(requests).toEqual([
-      "q=%E8%88%B0%E9%98%9F&type=item_exchange&status=outstanding",
-      "q=%E8%88%B0%E9%98%9F&type=item_exchange&status=outstanding&before=2",
+      "q=%E8%88%B0%E9%98%9F&type=item_exchange&status=outstanding&page_size=100",
+      "q=%E8%88%B0%E9%98%9F&type=item_exchange&status=outstanding&page_size=100&before=2",
     ]);
   });
   it("discards partial results when a later page loses authorization", async () => {
@@ -131,6 +132,30 @@ describe("contract export scope and failure boundaries", () => {
   });
 });
 describe("CSV data integrity", () => {
+  it("encodes pages in order with a single BOM and header, including smaller legacy pages", async () => {
+    const rows = [sample, { ...sample, id: "2", title: 'a,"b"\nc' }, { ...sample, id: "1" }];
+    vi.mocked(getContracts)
+      .mockResolvedValueOnce({ items: rows.slice(0, 2), next_cursor: "2" })
+      .mockResolvedValueOnce({ items: rows.slice(2), next_cursor: "" });
+    const counts: number[] = [];
+    const { blob, count } = await collectContractsCSV(
+      owner, new URLSearchParams(), new AbortController().signal, n => counts.push(n),
+    );
+    expect(count).toBe(3);
+    expect(counts).toEqual([2, 3]);
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new TextEncoder().encode(contractsCSV(owner, rows)));
+  });
+  it("does not release encoded pages after cancellation or loss of access", async () => {
+    const controller = new AbortController();
+    vi.mocked(getContracts)
+      .mockResolvedValueOnce({ items: [sample], next_cursor: "3" })
+      .mockRejectedValueOnce(new Error("没有查看权限"));
+    await expect(collectContractsCSV(owner, new URLSearchParams(), controller.signal)).rejects.toThrow("没有查看权限");
+    vi.mocked(getContracts).mockResolvedValueOnce({ items: [sample], next_cursor: "" });
+    await expect(collectContractsCSV(
+      owner, new URLSearchParams(), controller.signal, () => controller.abort(),
+    )).rejects.toThrow();
+  });
   it("keeps Chinese labels, summaries, exact decimals and recipient precedence", () => {
     const csv = contractsCSV(owner, [
       {

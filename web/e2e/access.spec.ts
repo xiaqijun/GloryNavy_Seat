@@ -1,4 +1,4 @@
-import { mockAccountModules } from "./account-modules";
+import { mockAccountModules } from "./account-modules-fixture";
 import { mockCharacterSync } from "./sync-fixture";
 import { test, expect } from "@playwright/test";
 
@@ -131,7 +131,10 @@ test("corporation roles stay compact and revoked authorization can be renewed", 
       headers: { Location: new URL("/account?error=cancelled", page.url()).href },
     }),
   );
-  await page.getByRole("button", { name: "更新 EVE 授权" }).click();
+  await Promise.all([
+    page.waitForURL("/account?error=cancelled"),
+    page.getByRole("button", { name: "更新 EVE 授权" }).click(),
+  ]);
   await expect(page.getByRole("alert")).toHaveText(
     "已取消授权，角色绑定未改变。",
   );

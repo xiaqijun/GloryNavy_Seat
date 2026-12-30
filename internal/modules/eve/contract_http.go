@@ -330,6 +330,17 @@ func (h *ContractHTTP) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
+	const defaultPageSize = 25
+	pageSize := defaultPageSize
+	if sizes, ok := query["page_size"]; ok {
+		if len(sizes) != 1 || (sizes[0] != "25" && sizes[0] != "100") {
+			httpapi.Failure(w, r, 400, "invalid_filter", "合同筛选条件无效")
+			return
+		}
+		if sizes[0] == "100" {
+			pageSize = 100
+		}
+	}
 	before, e := readCursor(query.Get("before"), math.MaxInt64)
 	search := strings.Join(strings.Fields(query.Get("q")), " ")
 	kind := query.Get("type")
@@ -338,15 +349,18 @@ func (h *ContractHTTP) list(w http.ResponseWriter, r *http.Request) {
 		httpapi.Failure(w, r, 400, "invalid_filter", "合同筛选条件无效")
 		return
 	}
-	rows, e := store.New(h.pool).ReadContractList(r.Context(), store.ReadContractListParams{OwnerKind: o.Kind, OwnerID: o.ID, BeforeID: before, Search: search, Kind: kind, Status: status})
+	rows, e := store.New(h.pool).ReadContractList(r.Context(), store.ReadContractListParams{
+		OwnerKind: o.Kind, OwnerID: o.ID, BeforeID: before, Search: search, Kind: kind, Status: status,
+		FetchLimit: int32(pageSize + 1),
+	})
 	if e != nil {
 		contractFailure(w, r, e)
 		return
 	}
 	next := ""
-	if len(rows) > 25 {
-		rows = rows[:25]
-		next = strconv.FormatInt(rows[24].ContractID, 10)
+	if len(rows) > pageSize {
+		rows = rows[:pageSize]
+		next = strconv.FormatInt(rows[pageSize-1].ContractID, 10)
 	}
 	items := make([]contractView, 0, len(rows))
 	for _, row := range rows {
@@ -357,7 +371,14 @@ func (h *ContractHTTP) list(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, v)
 	}
-	h.decorate(r.Context(), o, items)
+	// Keep the existing per-call name and location limits, including the
+	// ownership recheck for structures. Never fan out all export chunks.
+	for group := range slices.Chunk(items, defaultPageSize) {
+		if r.Context().Err() != nil {
+			return
+		}
+		h.decorate(r.Context(), o, group)
+	}
 	h.summaries(r.Context(), o.Kind, o.ID, items)
 	httpapi.Respond(w, r, 200, map[string]any{"items": items, "next_cursor": next})
 }

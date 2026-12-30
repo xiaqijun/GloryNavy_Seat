@@ -155,7 +155,11 @@ func ReserveSend(ctx context.Context, pool *pgxpool.Pool, actor, key string, cha
 	return v, true, tx.Commit(ctx)
 }
 func FinishSend(ctx context.Context, pool *pgxpool.Pool, id int64, state, reason string, fitID int64) error {
-	_, err := pool.Exec(ctx, "UPDATE fittings_game_saves SET state=$2,reason=$3,fitting_id=nullif($4,0),updated_at=now() WHERE id=$1 AND state='sending'", id, state, reason, fitID)
+	tag, err := pool.Exec(ctx, "UPDATE fittings_game_saves SET state=$2,reason=$3,fitting_id=nullif($4,0),updated_at=now() WHERE id=$1 AND state='sending'", id, state, reason, fitID)
+	// Recovery can mark a delayed reservation unknown while ESI is in flight.
+	if err == nil && tag.RowsAffected() != 1 {
+		return pgx.ErrNoRows
+	}
 	return err
 }
 

@@ -48,7 +48,7 @@ WITH applications AS (
  SELECT a.id,a.user_id,a.group_openid,a.qq_number,a.qq_version,
   CASE
    WHEN a.status='pending' AND a.expires_at<=now() THEN 'expired'
-   WHEN a.status IN ('pending','waiting_membership') AND a.qq_version<>p.qq_version THEN 'expired'
+   WHEN a.status IN ('pending','waiting_membership','approving','approved','bound') AND a.qq_version<>p.qq_version THEN 'expired'
    ELSE a.status
   END::text AS status,
   a.member_openid,a.join_request_id,a.failure_reason,a.created_at,a.expires_at,a.approved_at,a.bound_at,a.updated_at

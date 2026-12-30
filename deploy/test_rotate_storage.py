@@ -87,6 +87,21 @@ class RotationTests(unittest.TestCase):
         plan = retention.make_plan(self.site, self.backups)
         self.assertIn("v0.1.0-test-0", plan["keep_releases"])
 
+    def test_empty_files_neither_consume_retention_slots_nor_become_candidates(self):
+        for age in range(1, 5):
+            self.backup(f"complete-{age}", age)
+        for name, age in [("recent-empty-env", .1), ("old-empty-env", 10)]:
+            self.backup(name, age).with_suffix(".env").write_bytes(b"")
+        self.backup("empty-dump", .2).write_bytes(b"")
+
+        plan = retention.make_plan(self.site, self.backups)
+        kept = {item["name"]: item["complete"] for item in plan["keep_backups"]}
+        self.assertEqual(kept, {
+            "complete-1.dump": True, "complete-2.dump": True, "complete-3.dump": True,
+            "recent-empty-env.dump": False, "old-empty-env.dump": False, "empty-dump.dump": False,
+        })
+        self.assertEqual([item["name"] for item in plan["delete_backups"]], ["complete-4.dump"])
+
     def test_preserves_unknown_and_symlink_releases(self):
         old = self.site / "releases" / "v0.1.0-test-0"
         (old / "external").symlink_to(self.backups, target_is_directory=True)

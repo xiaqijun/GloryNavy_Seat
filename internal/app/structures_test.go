@@ -61,6 +61,16 @@ func TestStructuresMemberRequiresSourceBinding(t *testing.T) {
 	if err != nil || len(got) != 0 {
 		t.Fatalf("unbound member received structures: got=%v err=%v", got, err)
 	}
+	accounts := structureTestAccounts{bindings: []identity.Binding{
+		{ID: source.CharacterID, OwnerHash: source.OwnerHash, UserID: "owner"},
+	}}
+	h = structuresHandler(accounts, structureTestAccess{}, structureTestData{snapshot: eve.StructureSnapshot{Source: source, Rows: []eve.Structure{{ID: 9001}}}}, nil)
+	if got, err := h.Read(t.Context(), "member", 0); err != nil || len(got) != 0 {
+		t.Fatalf("another user's source was accepted: rows=%d err=%v", len(got), err)
+	}
+	if got, err := h.Read(t.Context(), "owner", source.CorporationID); err != nil || len(got) != 1 || got[0].ID != 9001 {
+		t.Fatalf("own authorized source missing: rows=%d err=%v", len(got), err)
+	}
 }
 
 func TestStructuresResolvesPOSFuelNames(t *testing.T) {

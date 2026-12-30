@@ -18,16 +18,19 @@ type UsageEvidence struct {
 	DurationSeconds         int64
 }
 
-func excludedUsage(ctx context.Context, tx pgx.Tx, c UsageEvidence) (bool, error) {
+func excludedUsage(ctx context.Context, tx pgx.Tx, c UsageEvidence, replayOnly bool) (bool, error) {
 	var old UsageEvidence
-	err := tx.QueryRow(ctx, `SELECT account_id::text,system_id,started_at,ended_at,duration_seconds FROM sentry_client_usage_exclusions WHERE usage_id=$1`, c.ID).Scan(&old.AccountID, &old.SystemID, &old.StartedAt, &old.EndedAt, &old.DurationSeconds)
+	var original string
+	err := tx.QueryRow(ctx, `SELECT account_id::text,coalesce(original_account_id::text,''),system_id,started_at,ended_at,duration_seconds
+		FROM sentry_client_usage_exclusions WHERE usage_id=$1`, c.ID).Scan(&old.AccountID, &original, &old.SystemID, &old.StartedAt, &old.EndedAt, &old.DurationSeconds)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	if old.AccountID != c.AccountID || old.SystemID != c.SystemID || !old.StartedAt.Equal(c.StartedAt) || !old.EndedAt.Equal(c.EndedAt) || old.DurationSeconds != c.DurationSeconds {
+	sameOwner := old.AccountID == c.AccountID || (replayOnly && original != "" && original == c.AccountID)
+	if !sameOwner || old.SystemID != c.SystemID || !old.StartedAt.Equal(c.StartedAt) || !old.EndedAt.Equal(c.EndedAt) || old.DurationSeconds != c.DurationSeconds {
 		return false, ErrUsageConflict
 	}
 	return true, nil
@@ -36,7 +39,7 @@ func excludedUsage(ctx context.Context, tx pgx.Tx, c UsageEvidence) (bool, error
 // GuardUsage locks the durable gate until the caller commits either billing or
 // exclusion evidence. Only genuine off-to-on transitions begin a new window.
 func GuardUsage(ctx context.Context, tx pgx.Tx, c UsageEvidence, priceVersion string, unit, price int64, replayOnly bool) (bool, error) {
-	if excluded, err := excludedUsage(ctx, tx, c); excluded || err != nil {
+	if excluded, err := excludedUsage(ctx, tx, c, replayOnly); excluded || err != nil {
 		return excluded, err
 	}
 	if replayOnly {
@@ -76,7 +79,7 @@ func GuardUsage(ctx context.Context, tx pgx.Tx, c UsageEvidence, priceVersion st
 		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(usage_id) DO NOTHING`, c.ID, c.AccountID, c.SystemID, c.StartedAt, c.EndedAt, c.DurationSeconds, reason, auditID, opened); err != nil {
 		return false, err
 	}
-	return excludedUsage(ctx, tx, c)
+	return excludedUsage(ctx, tx, c, false)
 }
 
 func UsageExclusionMergeSummary(ctx context.Context, tx pgx.Tx, source, target string) (int64, string, error) {

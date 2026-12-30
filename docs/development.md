@@ -58,6 +58,10 @@ try {
 
 [测试宿主](../internal/app/member_browser_test.go)通过项目的数据库测试工具创建随机 schema，执行实际迁移和登录服务，仅监听回环地址。[浏览器用例](../web/tooling/member-browser.mjs)在临时目录构建 `member.html`，通过同源 HTTP 调用 Go 接口。测试使用合成账号和单据，不启动队列、机器人或真实同步。浏览器退出后由 Go 测试回收临时站点和测试 schema。未开启环境变量时此测试跳过。
 
+[贷款办理页](ui/loan.md)默认显示「我的贷款」。桌面用例从记录标签切换到「出借记录」，手机用例从「更多贷款操作」切换。两者都在切换后核对出借空态，再返回「我的贷款」。未选中的记录不发起查询，隐藏面板的加载提示不能用来判断当前页是否就绪。
+
+切换主角色后，用例等到角色列表标出主角色、账户菜单显示新主角色且角色按钮恢复可用，再刷新或继续操作。`GET /api/v1/identity/session` 返回 503 仍会使测试失败。排查时查看 `Session 503` 日志中的请求编号和可用的等待时长（毫秒）。接近 3 秒时优先检查数据库连接池和会话查询是否阻塞，不能仅凭页面路径判定原因。不要记录会话响应正文或 Cookie。
+
 默认运行整站。只复测申请中心时，可在同一 PowerShell 进程里额外设置 `$env:SEAT_MEMBER_REQUESTS_ONLY = "1"`，完成后用 `Remove-Item Env:SEAT_MEMBER_REQUESTS_ONLY` 清除。这个子集先通过测试反馈奖励建立余额，然后复测兑换、福利及借贷，仍要求 `SEAT_MEMBER_BROWSER=1` 和隔离数据库。
 
 多个数据库测试同时迁移或回收 schema 时，若测试库出现 SQLSTATE 53200，先串行运行（`go test -p 1`），或在专用测试实例提高 `max_locks_per_transaction`。
@@ -175,7 +179,7 @@ Remove-Item Env:PLAYWRIGHT_CHROMIUM_EXECUTABLE
 npm run test:e2e -- exchange.spec.ts --config playwright.edge-repro.config.ts --grep '连续鼠标切换'
 ```
 
-该配置关闭 trace，去掉 Playwright 用于关闭 hang monitor、IPC flood protection 和三项后台节流的启动参数，保留浏览器自身机制；使用原生浏览器 UA。测试先定位桌面菜单，再按固定坐标进行 100 轮鼠标切换，每次间隔 100ms，不在每次点击前检查元素稳定性；末尾检查页面和表单仍可操作，并捕获脚本错误及导航 Intervention。依然采用临时浏览器配置、其余 Playwright 参数与业务夹具（配装列表为空），不是原 Edge 的等价复现。此项不用于手机导航布局。
+该配置关闭 trace，保留浏览器自身的 hang monitor、IPC flood protection 和三项后台节流机制，使用原生浏览器 UA。测试在舰船配置与兑换中心之间往返 30 轮，每次展开分组后重新定位链接中心，用鼠标点击并留出 100ms 间隔。末尾检查兑换表单仍可打开，并捕获脚本错误及导航 Intervention。此配置只用于桌面诊断，采用临时浏览器配置和空配装列表，无法完整复现用户原有的 Edge 环境。
 
 若现场在编译版本仍复现，且 DevTools 在卡住前可打开：在原 Edge 的 Performance 面板开始录制，保持 CPU/网络不限速，操作菜单至卡住后约 5 秒停止并保存 profile。仅录制导航操作，文件留在 `.local/perf/`；该目录被 Git 忽略，不提交原始诊断文件。记录停止是否响应；无法停止时不要用空文件认定无异常。分析 Main 脚本、样式/布局与帧活动，原始请求 URL/业务内容不抄入项目文档。参见[微软性能录制指南](https://learn.microsoft.com/en-us/microsoft-edge/devtools/performance/)。
 
@@ -195,6 +199,44 @@ npm --prefix web run preview:local
 
 恢复开发时停止 preview，再执行 `npm --prefix web run dev`；两者不能同时占用 5173。不用于正式生产托管，不执行迁移或部署。诊断专项依赖 Vite 开发接收器，须恢复 dev 后执行；普通业务夹具导航测试可用于 preview 对照。
 
+## 浏览器测试的接口模拟
+
+- 权限和角色授权用例复用 [账户模拟](../web/e2e/account-modules-fixture.ts)，包含 QQ 群选项和当前申请。各场景再登记自己的权限响应，避免账户页额外请求落到真实接口。授权测试在点击前监听回调地址，等页面加载后再核对错误提示。
+- [贷款申请](../web/e2e/loan-repayment.spec.ts)和[出借](../web/e2e/loan-cancellation.spec.ts)创建成功时，模拟接口须返回正整数字符串 ID，例如 `{"data":{"id":"1"}}`。仅捕获提交参数并返回空对象会使表单保留错误提示。
+- [多份兑换](../web/e2e/exchange-quantity.spec.ts)由申请人下单，另一名经办人从「全部兑换」查看该订单。先点击「开始发放」，再核对合同的整 ISK 金额和结算编号。模拟需区分两个账号的订单范围和发放状态。
+
+- 福利审批列表和单据归属查询都使用 `/api/v1/welfare/settlements`。确认为未合批的单据返回 `{"data":{"items":[],"resolved":true}}`。已批准且允许当前经办人单发的单据还须提供 `handoff` 操作。保留归属未知、已合批和本人单据的拒绝用例。
+- 开发模式可能在挂载时取消首次读取。工作台用例核对所有订单请求的个人范围，按完成的请求统计读取次数。审批刷新用例在点击刷新前切换模拟数据，避免用首个请求的序号代表业务状态。
+
+### 桌面与手机交互回归
+
+默认 Playwright 配置分别运行桌面和 Pixel 7 模拟项目。以下场景在两端使用不同的操作和断言。手机短屏滑动通过 Chromium 触摸事件验证，实体设备仍需单独验收。
+
+| 场景 | 桌面检查 | 手机检查 |
+| --- | --- | --- |
+| [兑换连续切换](../web/e2e/exchange.spec.ts) | 鼠标点击展开后的链接中心 | 触摸菜单、分组和链接，检查每次切页及自动收起，最后打开兑换表单 |
+| [导航开合](../web/e2e/sidebar-navigation.spec.ts) | 隐藏、恢复侧栏并保留焦点 | 触摸打开菜单，用空格关闭、回车重开，保留按钮焦点和当前页 |
+| 短屏导航 | 滚轮独立滚动侧栏，检查强制配色下的滚动条 | 滑动页面，按 Tab 到达末尾的帮助链接，回车选页 |
+| [工作台入口](../web/e2e/workspace.spec.ts) | 钱包首屏可见，栏内操作可达 | 审批员显示五条待办，普通成员不读取审批队列。两者均可滚动查看钱包并触摸末个入口 |
+| 工作台多条兑换 | 笔记本按 120% 系统缩放检查首屏 | 两种身份分别在 320×568 和 667×375 下查看五条兑换记录，检查末条状态和钱包链接 |
+| 工作台切换成员菜单 | 切页时侧栏与正文宽度稳定 | 展开分组、进入帮助、返回工作台，菜单自动收起且正文横向位置和宽度稳定 |
+
+在仓库根目录运行 `npm --prefix web run test:e2e -- exchange.spec.ts sidebar-navigation.spec.ts workspace.spec.ts --workers=1 --retries=0`。仅验证手机时追加 `--project=mobile`。
+
+### 开发服务器与 SEO 构建预览
+
+普通交互和诊断用例使用 Vite 开发服务器（默认 `127.0.0.1:5173`）。[SEO 用例](../web/e2e/home-seo.spec.ts)为每个执行它的 Playwright 工作进程启动独立的 Vite 预览，使用回环地址和动态端口，结束时关闭。浏览器导航和 HTTP 请求都读取 `web/dist` 中的预渲染文档。无需停止开发服务器或手工切换 5173 端口。
+
+在仓库根目录执行下列命令。首页源码、文案或抓取规则变更后须重新构建，以免测试旧页面。
+
+```powershell
+npm --prefix web run build
+if ($LASTEXITCODE -ne 0) { throw '前端构建失败' }
+npm --prefix web run test:e2e
+```
+
+只检查公开文档时，将最后一行替换为 `npm --prefix web run test:e2e -- home-seo.spec.ts`。预览依赖完整构建，单独启动开发服务器不会生成这些文件。
+
 ## 常用命令
 
 | 命令 | 功能 |
@@ -208,7 +250,7 @@ npm --prefix web run preview:local
 | `npm run db:generate` | 使用 sqlc 1.31.1 重新生成查询代码 |
 | `npm run check` | Go vet、Go 测试、前端 lint、单元测试与生产构建 |
 | `go test -count=1 -v -run '^TestOpenAPIRouteParity$' ./internal/app` | 设置专用测试库 `TEST_DATABASE_URL` 后，[核对全模块路由](../internal/app/openapi_routes_test.go)与 [OpenAPI](../api/openapi.yaml) 的 HTTP 方法和路径。缺少测试库时跳过。新增模块时同步维护测试宿主的 `stageModules`。该检查不会发起业务请求，不验证权限与响应字段 |
-| `npm --prefix web run test:e2e` | 桌面与手机浏览器测试（先迁移数据库） |
+| `npm --prefix web run test:e2e` | 桌面与手机浏览器测试（先迁移数据库并构建前端） |
 | `npm run build` | 生成 `bin/server`（Windows 为 `.exe`）与 `web/dist` |
 
 首次浏览器测试前在 `web` 目录运行 `npx playwright install chromium`。下载受限时，可设置 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 为已安装 Chrome 的绝对路径。设置 `TEST_DATABASE_URL` 后，Go 测试会在该数据库的随机独立 schema 内执行迁移、重复迁移、回滚与就绪检查，完成后删除该测试 schema；不设置时明确跳过集成测试。请指向开发/测试数据库。
@@ -265,7 +307,7 @@ npm --prefix web run preview:local
 
 新增查询后执行 `npm run db:generate` 并核对生成结果。模块查询保存在各自的 `internal/store`，不手改生成文件。废弃的认证/考勤 SQL 草稿已清理；只使用 `migrations/` 与模块私有查询，不从历史文档恢复草稿执行。
 
-当前正式迁移到 `00009`，foundation marker 为 1。迁移编号与模块兼容标记用途不同；API 不会在启动时自动修复缺失结构。更多约定见[模块开发](module-development.md)。
+当前 Goose 最高版本为 `00121`，仓库中共有 120 份业务迁移，`00064` 后接 `00066`。核查时将已应用的版本逐一与 `migrations/` 下的 SQL 文件比对，并单独检查 River 迁移。foundation marker 为 1，用来标记模块兼容性。API 不会在启动时自动修复缺失结构。更多约定见[模块开发](module-development.md)。
 
 `00007` 自动将已有单角色用户的角色设为主角色；若非标准数据中已存在一名用户多个角色，则中止迁移，需先备份并制定明确回填方案，不可通过删除角色绕过。升级保留现有凭据与 `EVE_TOKEN_KEY`。操作入口及限制见[多角色说明](integrations/seat-multi-character.zh-CN.md)。
 

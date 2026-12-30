@@ -91,7 +91,11 @@ def make_plan(site, backups=None, pins=None):
         if backups == site or backups in site.parents or site in backups.parents:
             raise ValueError("backup and release roots must be separate")
         dumps = [p for p in backups.glob("*.dump") if regular(p)]
-        complete = [p for p in dumps if regular(p.with_suffix(".env")) and p.stat().st_size > 0]
+        complete = []
+        for dump in dumps:
+            env = dump.with_suffix(".env")
+            if dump.stat().st_size > 0 and regular(env) and env.stat().st_size > 0:
+                complete.append(dump)
         selected = backup_selection(complete) | set(pins.get("backups", []))
         for p in dumps:
             # Missing key material, incomplete files and historical layouts are retained.

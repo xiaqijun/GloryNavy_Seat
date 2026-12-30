@@ -12,7 +12,7 @@ import (
 
 // awardFleetPAP is called under the event and identity locks in the same
 // transaction as the fresh fleet capture. Only roles in that snapshot are
-// eligible, and an existing award row is never awarded a second time.
+// eligible. A revoked row retains its owner but no longer has a balance.
 func (s *Service) awardFleetPAP(ctx context.Context, tx pgx.Tx, q *store.Queries, eventID int64, actor, key pgtype.UUID, points int32, eligible []store.AttendancePapAward) (int, error) {
 	if len(eligible) == 0 {
 		return 0, ErrInvalid
@@ -21,18 +21,24 @@ func (s *Service) awardFleetPAP(ctx context.Context, tx pgx.Tx, q *store.Queries
 	if err != nil {
 		return 0, err
 	}
-	seen := make(map[int64]bool, len(existing))
+	balances := make(map[int64]store.AttendancePapAward, len(existing))
 	for _, a := range existing {
-		seen[a.CharacterID] = true
+		balances[a.CharacterID] = a
 	}
 	slices.SortFunc(eligible, func(a, b store.AttendancePapAward) int { return intCmp(a.CharacterID, b.CharacterID) })
 	newAwards := make([]store.AttendancePapAward, 0, len(eligible))
 	accounts := make([]string, 0, len(eligible))
 	for _, a := range eligible {
-		if seen[a.CharacterID] {
-			continue
+		if prior, ok := balances[a.CharacterID]; ok {
+			if prior.AccountID != a.AccountID {
+				return 0, ErrConflict
+			}
+			if prior.Points > 0 {
+				continue
+			}
 		}
-		seen[a.CharacterID] = true
+		a.Points = points
+		balances[a.CharacterID] = a
 		newAwards = append(newAwards, a)
 		if account := a.AccountID.String(); !slices.Contains(accounts, account) {
 			accounts = append(accounts, account)

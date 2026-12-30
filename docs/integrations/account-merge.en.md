@@ -1,5 +1,7 @@
 # Account merge
 
+Merge checks inspect [game fitting saves](fittings.en.md) on both accounts. An in-flight request up to one minute old blocks merging. Older sends without a recorded outcome become `unknown` before the preview fingerprint is computed. The record moves with the account, retaining the original owner, request key and version. No write is retried.
+
 Goose 99 feedback screenshots inherit access from the current parent ticket owner, with no independent account/ACL copy. Images and history are retained; after merging, the source loses access and the target gains access.
 
 Goose 96 registers feedback merging even when its UI is disabled. Current ownership moves to the target; first original_account_id, submission/message authors and timestamps remain unchanged. Revisions increment and the preview includes both accounts' ticket ID/revision fingerprints. Source privileges are not copied. See [feedback](feedback.en.md).

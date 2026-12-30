@@ -74,12 +74,19 @@ func (s *Service) prepareCoins(ctx context.Context, tx pgx.Tx, source string, aw
 		if perUnit == 0 {
 			converted = 0
 		}
-		target := min(a.Units, max(int64(0), converted+min(int64(0), a.Units-a.Previous)))
-		if manual {
+		// Event corrections consume pending PAP before reversing any coins.
+		target := min(converted, a.Units)
+		delta := a.Units - a.Previous
+		switch {
+		case manual:
 			target = a.Units
-		} else if s.AllowNew && rate.ConversionMode == "automatic" {
+		case source == "alliance_pap" && delta < 0:
+			// The first monthly snapshot is a baseline. Reverse decreases
+			// against credited increments even above that baseline.
+			target = min(a.Units, max(int64(0), converted+delta))
+		case delta > 0 && s.AllowNew && rate.ConversionMode == "automatic":
 			// Switching to automatic does not convert the previously pending balance.
-			target = min(a.Units, max(int64(0), converted+a.Units-a.Previous))
+			target = min(a.Units, converted+delta)
 		}
 		if target > converted && perUnit == 0 {
 			perUnit = rate.MinorPerUnit

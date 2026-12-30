@@ -149,7 +149,34 @@ func TestContractReadIsolationPaginationAndPrecision(t *testing.T) {
 		t.Fatal("bid lost precision")
 	}
 	get("/contracts/character/123/30", 200)
+	for i := 31; i <= 105; i++ {
+		_, err := q.UpsertContract(ctx, store.UpsertContractParams{
+			OwnerKind: "character", OwnerID: 123, ContractID: int64(i), SourceCharacterID: 123, SourceGeneration: 1,
+			ContractType: "item_exchange", Status: "outstanding", Payload: contractJSON(i, "item_exchange"),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	const exportPath = "/contracts/character/123?page_size=100&type=item_exchange&status=outstanding"
+	if err := json.Unmarshal([]byte(get(exportPath, 200)), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Data.Items) != 100 || list.Data.Items[0].ID != "105" || list.Data.Items[99].ID != "6" || list.Data.Next != "6" {
+		t.Fatalf("export page length=%d cursor=%q", len(list.Data.Items), list.Data.Next)
+	}
+	if err := json.Unmarshal([]byte(get(exportPath+"&before=6", 200)), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Data.Items) != 5 || list.Data.Items[0].ID != "5" || list.Data.Items[4].ID != "1" || list.Data.Next != "" {
+		t.Fatal("export continuation lost or duplicated contracts")
+	}
+	for _, size := range []string{"", "0", "-1", "99", "101", "100&page_size=25"} {
+		get("/contracts/character/123?page_size="+size, 400)
+	}
+	get("/contracts/corporation/123?page_size=100", 404)
 	allowed = false
+	get(exportPath+"&before=6", 404)
 	for _, suffix := range []string{"", "/30", "/30/items", "/30/bids"} {
 		get("/contracts/character/123"+suffix, 404)
 	}

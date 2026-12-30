@@ -3,6 +3,8 @@ html:has(.public-home) {
   scroll-behavior: smooth;
   scroll-padding-top: var(--landing-header-height, 80px);
 }
+/* Remove the full-height placeholder before the first scroll snap is measured. */
+html:has(.public-home) #boot-fallback { display: none; }
 @media (min-width: 961px) and (min-height: 641px) {
   html:has(.public-home) { scroll-snap-type: y mandatory; }
 }

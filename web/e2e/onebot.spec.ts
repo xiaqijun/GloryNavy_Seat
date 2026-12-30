@@ -89,11 +89,16 @@ for (const locale of ["zh-CN", "en"]) {
       await groupCard.locator("#qq-group-label-0").fill("荣耀海军测试群 VeryLongGroupNameForResponsiveLayout");
       await groupCard.getByRole("button", { name: en ? "Save settings" : "保存配置", exact: true }).click();
       await expect.poll(() => groups.length).toBe(1);
+      // Saving the first group remounts the editor with the returned settings.
+      await expect(page.getByText(en ? "QQ group settings saved" : "QQ 群配置已保存", { exact: true })).toBeVisible();
+      await expect(groupCard.locator("#qq-group-openid-0")).toBeEnabled();
+      await expect(groupCard.locator("#qq-group-openid-0")).toHaveValue("test-group-openid");
       expect(onebot).toBe(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (page.viewportSize()!.width <= 520) {
         for (const id of ["#qq-group-openid-0", "#qq-group-label-0"]) {
-          expect((await groupCard.locator(id).boundingBox())!.width).toBeGreaterThan(180);
+          const field = groupCard.locator(id);
+          await expect.poll(async () => (await field.boundingBox())?.width ?? 0).toBeGreaterThan(180);
         }
       }
       await page.evaluate(() => window.scrollTo(0, 0));

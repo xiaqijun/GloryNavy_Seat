@@ -9,6 +9,10 @@ async function quantityShop(
 ) {
   await page.route("https://images.evetech.net/**", (r) => r.abort());
   const requests: Record<string, unknown>[] = [];
+  const recipient = { id: "123", name: "Hajimi1" };
+  const manager = { id: "456", name: "Delivery Pilot" };
+  let asManager = false;
+  let started = false;
   let reserved = 0,
     stock = 6;
   const orders: Record<string, unknown>[] = [];
@@ -26,7 +30,8 @@ async function quantityShop(
     isk_minor: 12345,
   };
   await page.route("**/api/v1/**", async (r) => {
-    const path = new URL(r.request().url()).pathname;
+    const { pathname: path, searchParams } = new URL(r.request().url());
+    const character = asManager ? manager : recipient;
     let data: unknown;
     if (path.endsWith("/modules"))
       data = ["system", "identity", "eve", "access", "exchange"].map((id) => ({
@@ -38,22 +43,22 @@ async function quantityShop(
       data = {
         authenticated: true,
         session: {
-          user_id: "user",
-          character: { id: "123", name: "Hajimi1" },
+          user_id: asManager ? "manager" : "user",
+          character,
           csrf_token: "csrf",
           expires_at: "2099-01-01T00:00:00Z",
         },
       };
     else if (path.endsWith("/access/me"))
       data = {
-        administrator: true,
+        administrator: asManager,
         can_manage: false,
         can_manage_sync: false,
         site_roles: [],
         characters: [],
       };
     else if (path.endsWith("/exchange/context"))
-      data = { characters: [{ id: "123", name: "Hajimi1" }], sources: [] };
+      data = { characters: [character], sources: [] };
     else if (path.endsWith("/exchange/wallet"))
       data = { items: [], next_cursor: "" };
     else if (path.endsWith("/rewards/claim")) {
@@ -81,13 +86,12 @@ async function quantityShop(
         name: "混合奖励礼包",
         quantity: units,
         units,
-        recipient_id: "123",
-        recipient_name: "Hajimi1",
+        recipient_id: recipient.id,
+        recipient_name: recipient.name,
         coins_minor,
         isk_per_coin: 100,
         isk_value: 401 * units,
         state: "pending",
-        can_request_cancel: true,
         reference: "EX-20261019-000123",
         delivery: {
           status: "waiting_contract",
@@ -109,21 +113,33 @@ async function quantityShop(
         created_at: "2026-10-19T00:00:00Z",
       });
       data = { id: "1" };
-    } else if (path.endsWith("/handoff"))
+    } else if (path.endsWith("/handoff")) {
+      expect(asManager).toBe(true);
+      if (r.request().method() === "POST") {
+        expect(r.request().headers()["x-csrf-token"]).toBe("csrf");
+        expect(r.request().postDataJSON().version).toBe(orders[0].version);
+        started = true;
+      }
       data = {
-        reference: "EX-20261019-000123",
-        recipient_id: "123",
-        recipient_name: "Hajimi1",
+        started,
+        can_start: asManager,
+        reference: orders[0].reference,
+        recipient_id: recipient.id,
+        recipient_name: recipient.name,
         state: "pending",
         amount: String(
-          Math.floor((Number(orders[0]?.units || 1) * 12345) / 100),
+          Math.floor((Number(orders[0].units) * content.isk_minor) / 100),
         ),
       };
-    else if (path.endsWith("/rewards/orders"))
-      data = { items: orders, next_cursor: "" };
-    else if (path.endsWith("/rewards"))
+    } else if (path.endsWith("/rewards/orders")) {
+      const all = searchParams.get("scope") === "all";
+      const items = asManager && !all
+        ? []
+        : orders.map((order) => ({ ...order, can_request_cancel: !asManager }));
+      data = { items, next_cursor: "" };
+    } else if (path.endsWith("/rewards"))
       data = {
-        admin: true,
+        admin: asManager,
         isk_per_coin: 100,
         version: "1",
         earned_minor: budget,
@@ -162,14 +178,26 @@ async function quantityShop(
       exact: true,
     })
     .click();
-  return requests;
+  return {
+    requests,
+    async openAsManager() {
+      asManager = true;
+      await page.reload();
+      await page.getByRole("combobox", {
+        name: locale === "en" ? "Redemption scope" : "兑换记录范围",
+      }).click();
+      await page.getByRole("option", {
+        name: locale === "en" ? "All redemptions" : "全部兑换",
+      }).click();
+    },
+  };
 }
 
 for (const locale of ["zh-CN", "en"] as const) {
   const label = locale === "en" ? "Packs" : "兑换份数";
   const confirm = locale === "en" ? "Confirm conversion" : "确认兑换";
   test(`${locale} multi-pack totals and one order`, async ({ page }, info) => {
-    const requests = await quantityShop(page, locale);
+    const { requests, openAsManager } = await quantityShop(page, locale);
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("spinbutton", { name: label }).fill("3");
     await expect(dialog.locator(".exchange-refund-summary")).toContainText(
@@ -201,12 +229,17 @@ for (const locale of ["zh-CN", "en"] as const) {
       })
       .click();
     await expect(page.locator(".exchange-order-row")).toContainText("3000000");
+    await openAsManager();
     await page
       .getByRole("button", {
         name: locale === "en" ? "Contract information" : "合同信息",
         exact: true,
       })
       .click();
+    await dialog.getByRole("button", {
+      name: locale === "en" ? "Start delivery" : "开始发放",
+      exact: true,
+    }).click();
     await expect(
       page.getByRole("dialog").locator('input[value="370"]'),
     ).toBeVisible();
@@ -215,7 +248,7 @@ for (const locale of ["zh-CN", "en"] as const) {
     ).toBeVisible();
   });
   test(`${locale} rejects fractions zero and over-stock`, async ({ page }) => {
-    const requests = await quantityShop(page, locale);
+    const { requests } = await quantityShop(page, locale);
     const dialog = page.getByRole("dialog");
     const input = dialog.getByRole("spinbutton", { name: label });
     for (const value of ["0", "-1", "1.5", "7", ""]) {
@@ -233,7 +266,7 @@ for (const locale of ["zh-CN", "en"] as const) {
   test(`${locale} affordable limit and default single pack`, async ({
     page,
   }) => {
-    const requests = await quantityShop(page, locale, false, 900);
+    const { requests } = await quantityShop(page, locale, false, 900);
     const dialog = page.getByRole("dialog");
     const input = dialog.getByRole("spinbutton", { name: label });
     await expect(input).toHaveValue("1");
@@ -250,7 +283,7 @@ for (const locale of ["zh-CN", "en"] as const) {
   test(`${locale} retry preserves quantity and idempotency`, async ({
     page,
   }) => {
-    const requests = await quantityShop(page, locale, true);
+    const { requests } = await quantityShop(page, locale, true);
     const dialog = page.getByRole("dialog");
     const input = dialog.getByRole("spinbutton", { name: label });
     await input.fill("2");

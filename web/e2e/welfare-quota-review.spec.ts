@@ -154,6 +154,7 @@ async function setup(page:Page, language:string, review:boolean, status="ready")
   else if(p==='/api/v1/approval/context') data={allowed:true,sources:['welfare'],corporations:[{id:'10',name:'Glory Navy'}],people:[{id:member,name:'Loss Pilot'}],unavailable:[]};
   else if(p==='/api/v1/approval/items') data={items:[lossRow],counts:{pending:1,fulfillment:0,exceptions:0,history:0},next_cursor:'',unavailable:[]};
   else if(p==='/api/v1/approval/items/welfare/9') data=lossRow;
+  else if(p==='/api/v1/welfare/settlements') data={items:[],resolved:true};
   else if(p.endsWith('/loss-quota')) {
    if(quotaLevel==='error')return r.fulfill({status:503,json:{error:{message:'额度读取失败'}}});
    const period=(cap:number,left:number)=>({used_minor:cap-left,reserved_minor:0,cap_minor:cap,remaining_minor:left});
@@ -172,7 +173,12 @@ async function setup(page:Page, language:string, review:boolean, status="ready")
   else if(p==='/api/v1/welfare/losses/prices') data={items:[]};
   return r.fulfill({json:{data}});
  });
- await page.goto(review?'/approvals?source=welfare&id=9':'/welfare');
+ if(review){
+  await Promise.all([
+   page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/welfare/cases/9/loss-quota'),
+   page.goto('/approvals?source=welfare&id=9'),
+  ]);
+ }else await page.goto('/welfare');
  return {reads,commands,setQuota:(s:string)=>{quotaLevel=s;},failNext:()=>{fail=true;},setDays:(s:number)=>{days.srp=s;days.solo=s;}};
 }
 for(const language of ['zh-CN','en']) {
@@ -211,9 +217,11 @@ for(const language of ['zh-CN','en']) {
  });
  test(`${language} exhausted month and read failure block approval`,async({page})=>{
   const ctl=await setup(page,language,true,'error');
+  const retry=page.getByRole('dialog').getByRole('button',{name:en?'Retry':'重试',exact:true});
+  await expect(retry).toBeVisible();
   const submit=page.getByRole('button',{name:en?'Approve':'批准',exact:true});await expect(submit).toBeDisabled();
   ctl.setQuota('blocked');
-  await page.getByRole('button',{name:en?'Retry':'重试',exact:true}).click();
+  await retry.click();
   await expect(page.getByText(en?'Monthly quota insufficient. Approval unavailable.':'月额度不足，无法批准',{exact:true})).toBeVisible();
   await expect(submit).toBeDisabled();expect(ctl.commands).toHaveLength(0);
  });

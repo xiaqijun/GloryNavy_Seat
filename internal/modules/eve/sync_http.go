@@ -236,7 +236,7 @@ func (h SyncHTTP) refresh(w http.ResponseWriter, r *http.Request) {
 		httpapi.Failure(w, r, 400, "invalid_request", "请求内容无效")
 		return
 	}
-	if input.Resource != "" && input.Resource != "profile" && input.Resource != "authorization" && input.Resource != "fittings" && input.Resource != "skills" && input.Resource != "skillqueue" && input.Resource != "killmails" && input.Resource != "online" && !isContracts(input.Resource) && !isWallet(input.Resource) {
+	if input.Resource != "" && input.Resource != "profile" && input.Resource != "authorization" && input.Resource != "fittings" && input.Resource != "skills" && input.Resource != "skillqueue" && input.Resource != "killmails" && input.Resource != "online" && input.Resource != "corporation_structures" && !isContracts(input.Resource) && !isWallet(input.Resource) {
 		httpapi.Failure(w, r, 400, "invalid_resource", "数据项无效")
 		return
 	}

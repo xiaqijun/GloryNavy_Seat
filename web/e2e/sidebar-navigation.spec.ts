@@ -80,14 +80,34 @@ async function openMenu(page: Page) {
   return page.locator("#workspace-navigation");
 }
 
-test("desktop toolbar hides and restores the sidebar without losing focus", async ({ page, isMobile }) => {
-  test.skip(isMobile, "Desktop sidebar control");
+test("desktop sidebar and mobile menu toggles retain keyboard focus", async ({ page, isMobile }) => {
   await setup(page, "administrator");
   await page.goto("/wallet?lang=zh-CN");
   const rail = page.locator("#member-sidebar");
   const main = page.locator(".main-shell");
-  const hide = page.getByRole("button", { name: "隐藏侧栏" });
   await expect(rail).toBeVisible();
+  if (isMobile) {
+    const toggle = rail.getByRole("button", { name: "菜单", exact: true });
+    const nav = rail.locator("#workspace-navigation");
+    await expect(toggle).toHaveAttribute("aria-controls", "workspace-navigation");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(nav).toBeHidden();
+    await toggle.tap();
+    await expect(nav).toBeVisible();
+    await expect(nav.locator('a[href="/wallet"]')).toHaveAttribute("aria-current", "page");
+    await toggle.focus();
+    await toggle.press("Space");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(nav).toBeHidden();
+    await expect(rail.locator(".brand")).toBeVisible();
+    await toggle.press("Enter");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(nav.locator('a[href="/wallet"]')).toBeVisible();
+    return;
+  }
+  const hide = page.getByRole("button", { name: "隐藏侧栏" });
   const openWidth = (await main.boundingBox())!.width;
   await hide.focus();
   await hide.press("Enter");
@@ -102,34 +122,61 @@ test("desktop toolbar hides and restores the sidebar without losing focus", asyn
   await expect(hide).toHaveAttribute("aria-expanded", "true");
 });
 
-test("short desktop sidebar scrolls by wheel and keyboard without a visible bar", async ({ page, isMobile }) => {
-  test.skip(isMobile, "Desktop sidebar scrolling");
+test("short screens reach the last menu link by scrolling and keyboard", async ({ page, isMobile }) => {
   await setup(page, "administrator");
-  await page.setViewportSize({ width: 1280, height: 360 });
+  await page.setViewportSize(isMobile ? { width: 375, height: 460 } : { width: 1280, height: 360 });
   await page.goto("/wallet?lang=zh-CN");
   const rail = page.locator("#member-sidebar");
-  const nav = await openMenu(page);
+  const toggle = rail.getByRole("button", { name: "菜单", exact: true });
+  if (isMobile) await toggle.tap();
+  const nav = rail.getByRole("navigation", { name: "主导航" });
   const help = nav.getByRole("link", { name: "使用帮助" });
-  await expect(help).toBeAttached();
-  await expect(rail).toHaveCSS("scrollbar-width", "none");
-  const bounds = (await rail.boundingBox())!;
-  expect(await rail.evaluate((element) => element.scrollHeight)).toBeGreaterThan(bounds.height);
+  await expect(help).toBeVisible();
   const scrollTop = () => rail.evaluate((element) => element.scrollTop);
-  await page.mouse.move(bounds.x + 40, bounds.y + 120);
-  await page.mouse.wheel(0, 200);
-  await expect.poll(scrollTop).toBeGreaterThan(0);
+  if (isMobile) {
+    // The phone menu scrolls with the document.
+    await expect(help).not.toBeInViewport();
+    const beforeSwipe = await page.evaluate(() => scrollY);
+    const touch = await page.context().newCDPSession(page);
+    try {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 180, y: 400 }] });
+      for (let y = 350; y >= 50; y -= 50) {
+        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 180, y }] });
+      }
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } finally {
+      await touch.detach();
+    }
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(beforeSwipe);
+    expect(await scrollTop()).toBe(0);
+    // The toggle can still have focus after the swipe. Return to the start of the menu.
+    await toggle.scrollIntoViewIfNeeded();
+  } else {
+    await expect(rail).toHaveCSS("scrollbar-width", "none");
+    const bounds = (await rail.boundingBox())!;
+    expect(await rail.evaluate((element) => element.scrollHeight)).toBeGreaterThan(bounds.height);
+    await page.mouse.move(bounds.x + 40, bounds.y + 120);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(scrollTop).toBeGreaterThan(0);
+  }
 
-  const brand = rail.locator(".brand");
-  await brand.focus();
-  await expect(brand).toBeInViewport();
+  const start = isMobile ? toggle : rail.locator(".brand");
+  await start.focus();
+  await expect(start).toBeInViewport();
   const entries = nav.locator("a:visible, button:visible");
   const count = await entries.count();
   for (let i = 0; i < count; i++) await page.keyboard.press("Tab");
   await expect(help).toBeFocused();
   await expect(help).toBeInViewport();
 
-  await page.emulateMedia({ forcedColors: "active" });
-  await expect(rail).toHaveCSS("scrollbar-width", "auto");
+  if (isMobile) {
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/help(?:[?#]|$)/);
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  } else {
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(rail).toHaveCSS("scrollbar-width", "auto");
+  }
 });
 
 for (const language of ["zh-CN", "en"]) {
@@ -316,9 +363,11 @@ test("top title card keeps the selected theme and language on navigation", async
   await expect(page).toHaveURL(/topic=wallet/);
   const nav = await openMenu(page);
   await nav.locator('a[href="/workspace"]').click();
-  await expect(card.getByRole("heading", { level: 1 })).toBeVisible();
-  const title = await card.getByRole("heading", { level: 1 }).innerText();
-  await expect(page).toHaveTitle(title + " · GloryNavy");
+  await expect(page).toHaveURL(/\/workspace(?:[?#]|$)/);
+  const heading = card.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("Dashboard");
+  await expect(heading).toBeVisible();
+  await expect(page).toHaveTitle("Dashboard · GloryNavy");
   await expect(card.getByRole("combobox", { name: "Theme" })).toBeVisible();
   await card.screenshot({ path: info.outputPath("workspace-title-card-dark-en.png") });
 });

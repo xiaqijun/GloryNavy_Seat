@@ -128,6 +128,13 @@ test("工作台两处兑换状态与申请详情一致", async ({ page }) => {
   const writes: string[] = [];
   const scopes: (string | null)[] = [];
   const summaries: (string | null)[] = [];
+  // StrictMode can cancel the first fetch on mount. Count completed reads only.
+  page.on("requestfinished", (req) => {
+    if (req.method() !== "GET") return;
+    const { pathname, searchParams } = new URL(req.url());
+    if (pathname === "/api/v1/exchange/rewards/orders") scopes.push(searchParams.get("scope"));
+    if (pathname === "/api/v1/welfare/requests") summaries.push(searchParams.get("summary"));
+  });
   await page.addInitScript(() => localStorage.setItem("glorynavy.locale", "zh-CN"));
   await page.route("https://images.evetech.net/**", (r) => r.abort());
   await page.route("**/api/v1/**", (route) => {
@@ -138,8 +145,7 @@ test("工作台两处兑换状态与申请详情一致", async ({ page }) => {
       writes.push(path);
       return route.abort();
     }
-    if (path === "exchange/rewards/orders") scopes.push(searchParams.get("scope"));
-    if (path === "welfare/requests") summaries.push(searchParams.get("summary"));
+    if (path === "exchange/rewards/orders") expect(searchParams.get("scope")).toBe("mine");
     return route.fulfill({ json: { data: fixtures[path] ?? {} } });
   });
 
@@ -149,8 +155,8 @@ test("工作台两处兑换状态与申请详情一致", async ({ page }) => {
     await expect(page.locator(".lm-inbox " + link)).toContainText(label);
     await expect(page.locator(".lm-orders " + link)).toContainText(label);
   }
-  expect(scopes).toEqual(["mine"]);
-  expect(summaries).toEqual(["1"]);
+  await expect.poll(() => scopes).toEqual(["mine"]);
+  await expect.poll(() => summaries).toEqual(["1"]);
   const order = page.locator('.lm-orders a[href*="detail=exchange-152"]');
   await expect(order.locator("b").first()).toHaveText("QA Pack × 2");
   await order.click();

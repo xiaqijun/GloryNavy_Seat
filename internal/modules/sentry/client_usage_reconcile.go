@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riverqueue/river"
 	platformjobs "glorynavy.local/seat/internal/platform/jobs"
 )
@@ -25,7 +27,15 @@ func (clientUsageReconcileArgs) Kind() string { return "sentry.client-usage-reco
 type clientUsageWorker struct {
 	river.WorkerDefaults[clientUsageReconcileArgs]
 	runtime *Service
+	mu      sync.Mutex
+	// Only the fully settled prefix is durable. A restart may repeat the
+	// speculative scan, using the same idempotent raw usage IDs.
+	blockedAt, scanAfter string
+	// A later page must not spend the balance owed to an earlier interval.
+	scanBlocked map[string]bool
 }
+
+var ErrUsageBalancePending = errors.New("client usage awaiting sufficient coins")
 
 func clientUsageExtension(s *Service, enabled bool) platformjobs.Extension {
 	return platformjobs.Extension{
@@ -47,6 +57,10 @@ func clientUsageExtension(s *Service, enabled bool) platformjobs.Extension {
 }
 
 func (w *clientUsageWorker) Work(ctx context.Context, _ *river.Job[clientUsageReconcileArgs]) error {
+	if !w.mu.TryLock() {
+		return river.JobSnooze(time.Second)
+	}
+	defer w.mu.Unlock()
 	s := w.runtime
 	if s == nil || s.ClientUsageRemote == nil || s.AlertFunding == nil || s.AlertSettlement == nil || s.Pool == nil {
 		return river.JobSnooze(time.Hour)
@@ -70,22 +84,68 @@ func (w *clientUsageWorker) Work(ctx context.Context, _ *river.Job[clientUsageRe
 	if err != nil {
 		return err
 	}
-	usages := page.Usage
-	if _, cumulative := s.AlertSettlement.(CumulativeAlertSettlement); !cumulative {
-		usages = mergeContinuousClientUsage(usages, policy.MaxGrantSeconds)
+	_, cumulative := s.AlertSettlement.(CumulativeAlertSettlement)
+	deferred := make(map[string]bool)
+	settle := func(rows []ClientUsage, blocked map[string]bool) error {
+		if !cumulative {
+			rows = mergeContinuousClientUsage(rows, policy.MaxGrantSeconds)
+		}
+		for _, usage := range rows {
+			// Use the same UUID identity as the wallet, even across pages.
+			account := strings.TrimSpace(usage.AccountID)
+			var id pgtype.UUID
+			if id.Scan(account) == nil && id.Valid {
+				account = id.String()
+			}
+			if blocked[account] {
+				continue
+			}
+			err := s.settleClientUsage(ctx, usage)
+			if cumulative && errors.Is(err, ErrUsageBalancePending) {
+				blocked[account] = true
+				continue
+			}
+			if err != nil {
+				return err
+			}
+		}
+		return nil
 	}
-	for _, usage := range usages {
-		if err := s.settleClientUsage(ctx, usage); err != nil {
+	if err := settle(page.Usage, deferred); err != nil {
+		return err
+	}
+	if len(deferred) != 0 {
+		// Revisit the unpaid page first on each run, then scan at most one
+		// additional page. Never checkpoint past an outstanding charge.
+		if !page.HasMore {
+			w.scanAfter, w.scanBlocked = "", nil
+			return river.JobSnooze(time.Minute)
+		}
+		if w.blockedAt != cursor || w.scanAfter == "" {
+			w.blockedAt, w.scanAfter = cursor, nextUsageCursor(page)
+			w.scanBlocked = deferred
+		} else {
+			for account := range deferred {
+				w.scanBlocked[account] = true
+			}
+		}
+		extra, err := s.ClientUsageRemote.ListClientUsage(ctx, w.scanAfter, 100)
+		if err != nil {
 			return err
 		}
-	}
-	if len(page.Usage) > 0 {
-		next := strings.TrimSpace(page.NextCursor)
-		if next == "" {
-			last := page.Usage[len(page.Usage)-1]
-			next = last.CreatedAt + "|" + last.UsageID
+		if err := settle(extra.Usage, w.scanBlocked); err != nil {
+			return err
 		}
-		if err := s.saveClientUsageCursor(ctx, next); err != nil {
+		if extra.HasMore && len(extra.Usage) > 0 && nextUsageCursor(extra) != w.scanAfter {
+			w.scanAfter = nextUsageCursor(extra)
+			return river.JobSnooze(time.Second)
+		}
+		w.scanAfter, w.scanBlocked = "", nil
+		return river.JobSnooze(time.Minute)
+	}
+	w.scanAfter, w.scanBlocked = "", nil
+	if len(page.Usage) > 0 {
+		if err := s.saveClientUsageCursor(ctx, nextUsageCursor(page)); err != nil {
 			return err
 		}
 	}
@@ -93,6 +153,14 @@ func (w *clientUsageWorker) Work(ctx context.Context, _ *river.Job[clientUsageRe
 		return river.JobSnooze(time.Second)
 	}
 	return river.JobSnooze(time.Minute)
+}
+
+func nextUsageCursor(page ClientUsagePage) string {
+	if next := strings.TrimSpace(page.NextCursor); next != "" {
+		return next
+	}
+	last := page.Usage[len(page.Usage)-1]
+	return last.CreatedAt + "|" + last.UsageID
 }
 
 // mergeContinuousClientUsage keeps the raw remote evidence in Sentry while

@@ -114,6 +114,11 @@ async function arrange(page: Page, lang: string, mode: "pay" | "fund" | "unavail
     return route.fulfill({ json: { data: receipt } });
   });
   const tr = (s: string) => lang === "en" ? english[s] ?? s : s;
+  // The deep link can request the detail during navigation, before the dialog mounts.
+  const detail = page.waitForResponse(
+    response => response.request().method() === "GET" &&
+      new URL(response.url()).pathname === `/api/v1/loan/cases/${loan.id}`,
+  );
   await page.goto(mode === "approval" ? "/member.html#/approvals?view=history" :
     funding ? "/member.html#/loans/operations?view=business" : "/member.html#/requests?detail=loan-12");
   if (mode === "approval") {
@@ -122,6 +127,7 @@ async function arrange(page: Page, lang: string, mode: "pay" | "fund" | "unavail
     await page.getByText(tr("全部贷款"), { exact: true }).first().click();
     await page.getByRole("button", { name: tr("查看详情") }).last().click();
   }
+  expect((await detail).ok()).toBe(true);
   const panel = page.locator(".loan-payment").last();
   await expect(panel).toBeVisible();
   return { tr, panel, reads, writes, funding, pilot, fixtures, reviewed, loan, info, installment };

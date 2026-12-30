@@ -138,6 +138,70 @@ func TestClientUsageWindowExclusionsMergeAndGuardDown(t *testing.T) {
 	}
 }
 
+func TestClientUsageWindowReplayAfterSourceRetired(t *testing.T) {
+	pool, service, boundary, opened := usageWindowFixture(t)
+	ctx := t.Context()
+	paid := windowUsage(0, opened, "30000142")
+	excluded := windowUsage(1, opened.Add(-time.Hour), "")
+	for _, c := range []sentry.ClientUsageSettlement{paid, excluded} {
+		if err := boundary.SettleClientUsage(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	const target = "22222222-2222-4222-8222-222222222222"
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `INSERT INTO identity_users(id) VALUES($1)`, target); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := boundary.exchange.MergeAccountTx(ctx, tx, usageWindowAccount, target, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.MergeAccountTx(ctx, tx, usageWindowAccount, target, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO identity_account_merges(source_id,target_id,request_id) VALUES($1,$2,gen_random_uuid())`, usageWindowAccount, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	// Another account held the page cursor. The remote feed still names the original owner.
+	for _, c := range []sentry.ClientUsageSettlement{paid, excluded} {
+		if err := boundary.SettleClientUsage(ctx, c); err != nil {
+			t.Errorf("original %s replay failed: %v", c.UsageID, err)
+		}
+		c.StartedAt = c.StartedAt.Add(time.Second)
+		c.EndedAt = c.EndedAt.Add(time.Second)
+		if err := boundary.SettleClientUsage(ctx, c); err == nil {
+			t.Errorf("accepted altered interval for %s", c.UsageID)
+		}
+	}
+	wrongKey := paid
+	wrongKey.SettleKey = excluded.SettleKey
+	for _, c := range []sentry.ClientUsageSettlement{wrongKey, windowUsage(2, opened, "30000142"), windowUsage(3, opened.Add(-time.Hour), "")} {
+		if err := boundary.SettleClientUsage(ctx, c); err == nil {
+			t.Errorf("accepted unmatched usage for retired account: %s", c.UsageID)
+		}
+	}
+	var charges, exclusions, debits, credit int64
+	if err := pool.QueryRow(ctx, `SELECT
+		(SELECT count(*) FROM exchange_alert_charges),
+		(SELECT count(*) FROM sentry_client_usage_exclusions),
+		(SELECT count(*) FROM exchange_coin_ledger WHERE kind='alert_reserve'),
+		(SELECT credit_numerator FROM exchange_alert_rounding WHERE account_id=$1)`, target).Scan(&charges, &exclusions, &debits, &credit); err != nil {
+		t.Fatal(err)
+	}
+	if charges != 1 || exclusions != 1 || debits != 1 || credit != 3400 {
+		t.Fatalf("replay changed billing: charges=%d exclusions=%d debits=%d credit=%d", charges, exclusions, debits, credit)
+	}
+}
+
 func TestClientUsageWindowReplayPriceEditAndReenable(t *testing.T) {
 	pool, service, boundary, opened := usageWindowFixture(t)
 	ctx := context.Background()

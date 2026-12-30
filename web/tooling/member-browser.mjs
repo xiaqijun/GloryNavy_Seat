@@ -52,6 +52,15 @@ async function pageFor(role, width = 1920, height = 1080, site = origin, display
     if (r.status() < 400 || u.origin !== site) return;
     if (r.status() === 503 && unavailable.has(u.pathname)) return;
     if (r.status() === 401 && u.pathname === "/api/v1/identity/session") return;
+    if (r.status() === 503 && u.pathname === "/api/v1/identity/session") {
+      const { requestStart, responseStart } = r.request().timing();
+      console.error("Session 503", {
+        requestId: r.headers()["x-request-id"],
+        waitMs: requestStart >= 0 && responseStart >= requestStart
+          ? Math.round(responseStart - requestStart)
+          : undefined,
+      });
+    }
     errors.push([p.url().split("#")[1], u.pathname, r.status()]);
   });
   return p;
@@ -84,7 +93,7 @@ const screens = {
   appraisal: "折算比例",
   courier: "快递服务暂不可用",
   loans: "整体借贷信息",
-  "loans/operations": "暂无出借记录",
+  "loans/operations": "暂无贷款记录",
   lp: "重试",
   feedback: "奖励设置",
   help: "登录与绑定角色",
@@ -100,7 +109,8 @@ const screens = {
 const denied = "当前身份无权查看该页面";
 async function check(p, path, label) {
   await visit(p, path);
-  const area = main(p);
+  // Inactive loan ledgers stay mounted with disabled queries in pending state.
+  const area = path === "loans/operations" ? main(p).locator(".mt-loan-cases") : main(p);
   await expect(area, path).toContainText(label);
   await expect(area, path).not.toContainText(
     /正在加载|正在读取|服务响应格式异常|读取失败，请重试/,
@@ -111,6 +121,25 @@ async function check(p, path, label) {
       { message: path },
     )
     .toBeLessThanOrEqual(1);
+}
+async function checkLoanLedgers(p, phone) {
+  const select = async (name) => {
+    if (phone) {
+      await button(p, "更多贷款操作").click();
+      await p.getByRole("menuitem", { name, exact: true }).click();
+    } else {
+      await button(p, name).click();
+    }
+  };
+  const cases = main(p).locator(".mt-loan-cases");
+  const lending = main(p).locator('.ms-ledger aside[data-ledger="lending"]');
+  await expect(cases).toBeVisible();
+  await select("出借记录");
+  await expect(lending.getByText("暂无出借记录", { exact: true })).toBeVisible();
+  await expect(cases).toBeHidden();
+  await select("我的贷款");
+  await expect(main(p).locator(".ms-ledger aside")).toBeHidden();
+  await expect(cases.getByText("暂无贷款记录", { exact: true })).toBeVisible();
 }
 async function checkReviewTabs(page) {
   const card = page.locator(".lm-review");
@@ -453,10 +482,7 @@ async function desktop(admin) {
       await expect(
         admin.locator(".mt-loan-cases .mt-distribution"),
       ).toBeInViewport({ ratio: 0.99 });
-      await button(admin, "出借记录").click();
-      await expect(admin.locator(".ms-ledger aside")).toBeVisible();
-      await button(admin, "我的贷款").click();
-      await expect(admin.locator(".ms-ledger aside")).toBeHidden();
+      await checkLoanLedgers(admin, false);
     }
     if (path === "community") {
       await admin.locator(".mt-bot-summary > summary").click();
@@ -890,6 +916,7 @@ async function smallScreen(admin) {
     };
     for (const [path, label] of Object.entries(phone)) {
       await check(admin, path, label);
+      if (path === "loans/operations") await checkLoanLedgers(admin, true);
       if (path === "attendance")
         await checkReturnToRow(admin, admin.locator(".co-activity"), "返回活动记录", ".attendance-detail-heading h2");
       if (path === "help")
@@ -1205,22 +1232,29 @@ async function characters(p) {
   };
   await visit(p, "account");
   const roster = p.locator(".lm-roster button[aria-pressed]");
+  const expectMain = async (id) => {
+    // The roster and the session are refetched independently after a change.
+    await expect(p.locator(".lm-character-title")).toContainText("主角色");
+    await expect(button(p, "账户选项")).toContainText("Pilot " + id);
+    await expect(roster.first()).toBeEnabled();
+  };
   const beforeMove = p.url();
   await roster.first().press("ArrowDown");
   await expect(roster.nth(1)).toBeFocused();
   await expect(p).toHaveURL(beforeMove);
   await select("203");
   await button(p, "设为主角色").click();
-  await expect(p.locator(".lm-character-title")).toContainText("主角色");
+  await expectMain("203");
   await p.reload();
-  await expect(p.locator(".lm-character-title")).toContainText("主角色");
+  await expectMain("203");
   await select("202");
   await button(p, "设为主角色").click();
-  await expect(p.locator(".lm-character-title")).toContainText("主角色");
+  await expectMain("202");
   await select("203");
   await button(p, "解绑").click();
   await button(p, "确认解绑").click();
   await expect(p.locator(".lm-roster")).not.toContainText("Pilot 203");
+  await expect(roster.first()).toBeEnabled();
   await check(p, "wallet", "1,234,567");
   await expect(main(p)).not.toContainText("1,244,568");
   console.log("PASS main character, unlink synthetic alt, wallet refresh");

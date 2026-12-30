@@ -18,9 +18,10 @@ for (const language of ["zh-CN", "en"]) {
       else if (path.endsWith("/community/profile")) data = { version: "1", complete: true, qq: { value: "10000", version: "1", confirmation: "confirmed" }, kook: { value: "Pilot", version: "1", confirmation: "confirmed" } };
       else if (path.endsWith("/loan/context")) data = { administrator: false, can_manage_pool: false, pools: [{ id: "1", name: "Shared pool", is_shared: true, lender_kind: "corporation", state: "open", config: {}, version: 1 }], credit };
       else if (path.endsWith("/loan/evaluations")) data = { items: [{ ...credit, id: "1", policy_version: "capacity-v6-policy-1", evaluated_at: "2026-10-16T00:00:00Z" }] };
-      else if (path.endsWith("/loan/applications")) {
+      else if (path.endsWith("/loan/applications") && r.request().method() === "POST") {
         expect(r.request().headers()["x-csrf-token"]).toBe("csrf");
         submitted = r.request().postDataJSON();
+        data = { id: "1" };
       } else if (path.includes("/loan/")) data = { items: [] };
       return r.fulfill({ json: { data } });
     });

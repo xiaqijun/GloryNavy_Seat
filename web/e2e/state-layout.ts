@@ -90,15 +90,14 @@ export function stateLayouts(options: {
         fullPage: true,
       });
       failed = false;
-      const recovered = page.waitForResponse(
-        (response) =>
-          response
-            .url()
-            .includes(options.endpoint.replaceAll("*", "").split("?")[0]) &&
-          response.status() === 200,
-      );
-      await page.reload();
-      await recovered;
+      const reloadWithData = async () => {
+        const ready = page.waitForResponse(
+          (response) => response.url().includes(resource) && response.status() === 200,
+        );
+        await page.reload();
+        await ready;
+      };
+      await reloadWithData();
       await expect(
         page
           .getByRole("alert")
@@ -109,7 +108,7 @@ export function stateLayouts(options: {
         await page.route(options.endpoint, (route) =>
           route.fulfill({ json: { data: options.empty } }),
         );
-        await page.reload();
+        await reloadWithData();
         await expect(
           page.locator("main").getByText(options.emptyText!).first(),
         ).toBeVisible();

@@ -197,12 +197,16 @@ for (const locale of ["zh-CN", "en"]) {
 test("saved theme runs before React", async ({ page }) => {
   await setup(page);
   await page.addInitScript(() => localStorage.setItem("glorynavy.theme", "dark"));
-  await page.route("**/assets/*.js", (route) => route.abort());
+  await page.route(
+    (url) => url.pathname === "/src/main.tsx" || /^\/assets\/[^/]+\.js$/.test(url.pathname),
+    (route) => route.abort(),
+  );
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("html")).not.toHaveAttribute("data-app-ready");
   await page.goto("/feedback", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("html")).not.toHaveAttribute("data-app-ready");
   await expect(page.locator("#boot-fallback")).toHaveCSS("background-color", "rgb(16, 28, 28)");
   await expect(page.locator("#boot-fallback a")).toHaveCSS("color", "rgb(132, 219, 197)");
 });
