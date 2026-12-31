@@ -58,6 +58,8 @@
 
 Bind GitNexus to this checkout of **GloryNavy_Seat** by path using `list_repos`. Disambiguate same-name indexes before relying on results. Keep project instructions intact.
 
+For this checkout, use the [project skills](.claude/skills/gitnexus/gitnexus-guide/SKILL.md#skills) for GitNexus commands and queries, including during reviews. If a global skill or tool hint conflicts, follow the project instructions below. Leave global GitNexus tools, skills and MCP settings unchanged.
+
 ## Index maintenance
 
 Use only the following commands from the repository root, even when a CLI or skill suggests otherwise. Do not invoke the analyzer directly or use incremental updates. Past incremental updates left node IDs empty and made impact ratings unreliable.
@@ -70,7 +72,7 @@ Use only the following commands from the repository root, even when a CLI or ski
 
 Use the absolute checkout path matched by `list_repos` as `root` in the examples below.
 
-- Explore unfamiliar code with `query({repo: root, search_query: "concept"})`. Use `context({repo: root, name: "symbolName"})` for callers, callees and execution flows. Use `statement` for Cypher queries.
+- Explore unfamiliar code with `query({repo: root, search_query: "concept"})`. Use `context({repo: root, name: "symbolName"})` for callers, callees and execution flows. For Cypher, pass `statement` and bind values with `params` as shown in the [local caller query](.claude/skills/gitnexus/gitnexus-debugging/SKILL.md#trace-callers-with-cypher).
 - Before editing any symbol (including a function, class or method), run `impact({repo: root, target: "symbolName", direction: "upstream"})`. Report direct callers, affected processes and the returned `risk` to the user before editing.
 - Rename symbols with `rename({repo: root, symbol_name: "oldName", new_name: "newName", dry_run: true})`. Review the preview before applying authorized changes with `dry_run: false`. Avoid textual find-and-replace for symbol renames.
 - Before committing, stage the intended changes, inspect `git diff --cached` and run `detect_changes({repo: root, scope: "staged"})`. Verify the files, symbols and flows against that diff and report `summary.risk_level`. Repeat both checks after any change to the staging area. The default scope only checks unstaged changes.
@@ -86,15 +88,15 @@ Use the absolute checkout path matched by `list_repos` as `root` in the examples
 | `gitnexus://repo/GloryNavy_Seat/processes` | All execution flows |
 | `gitnexus://repo/GloryNavy_Seat/process/{name}` | Step-by-step execution trace |
 
-## CLI
+## Project skills
 
 | Task | Read this skill file |
 |------|---------------------|
 | Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
-| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
+| Upstream impact, staged changes and regression reviews | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
 | Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
 | Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
 | Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
-| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
+| Index checks, full rebuilds, cleanup and wiki generation | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->

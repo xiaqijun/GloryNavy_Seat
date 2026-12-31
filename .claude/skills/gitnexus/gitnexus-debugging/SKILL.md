@@ -23,7 +23,7 @@ Use the absolute checkout path from `list_repos` as `root` in the examples.
 1. query({repo: root, search_query: "<error or symptom>"}) → Find related execution flows
 2. context({repo: root, name: "<suspect>"}) → See callers/callees/processes
 3. READ gitnexus://repo/{name}/process/{name} → Trace execution flow
-4. If needed, use the Cypher example below to trace callers.
+4. If needed, follow the local “Trace callers with Cypher” example below.
 ```
 
 ## Checklist
@@ -67,7 +67,9 @@ context({repo: root, name: "validatePayment"})
 → Processes: CheckoutFlow (step 3/7)
 ```
 
-**Cypher** can trace callers up to two hops away. Read the repository schema first. This example binds the function name through `params`.
+### Trace callers with Cypher
+
+Read the repository schema first. This query follows incoming calls for one or two hops. Put `*1..2` immediately after `CodeRelation`, before the property filter. Bind the function name through `params` and use `length(path)` for the depth.
 
 ```js
 cypher({

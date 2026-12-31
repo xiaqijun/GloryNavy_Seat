@@ -14,19 +14,19 @@ Quick reference for all GitNexus MCP tools, resources, and the knowledge graph s
 For code understanding, debugging, impact analysis, or refactoring, follow these steps.
 
 1. Use `list_repos` to match the checkout by path, then read `gitnexus://repo/{name}/context` for an overview.
-2. **Match your task to a skill below** and **read that skill file**
+2. Open the linked file in this checkout. Use these local instructions for index maintenance and Cypher queries even when a global skill is handling the review.
 3. **Follow the skill's workflow and checklist**
 
 ## Skills
 
-| Task                                         | Skill to read       |
-| -------------------------------------------- | ------------------- |
-| Understand architecture / "How does X work?" | `gitnexus-exploring`         |
-| Blast radius / "What breaks if I change X?"  | `gitnexus-impact-analysis`   |
-| Trace bugs / "Why is X failing?"             | `gitnexus-debugging`         |
-| Rename / extract / split / refactor          | `gitnexus-refactoring`       |
-| Tools, resources, schema reference           | `gitnexus-guide` (this file) |
-| Index checks, full rebuilds, cleanup, wiki   | `gitnexus-cli`               |
+| Task | Project reference |
+| --- | --- |
+| Explore unfamiliar code | [Exploration](../gitnexus-exploring/SKILL.md) |
+| Check upstream dependencies or review a diff | [Impact analysis](../gitnexus-impact-analysis/SKILL.md) |
+| Debug a failure or trace callers | [Debugging](../gitnexus-debugging/SKILL.md) and [Cypher caller query](../gitnexus-debugging/SKILL.md#trace-callers-with-cypher) |
+| Rename, extract or split code | [Refactoring](../gitnexus-refactoring/SKILL.md) |
+| Look up MCP parameters or graph fields | [Tools](#tools-reference) and [schema](#graph-schema) |
+| Verify or rebuild the index | [Index maintenance](../gitnexus-cli/SKILL.md#index-maintenance) |
 
 ## Tools Reference
 
@@ -60,5 +60,3 @@ Lightweight reads (~100-500 tokens) for navigation:
 
 **Nodes:** File, Function, Class, Interface, Method, Community, Process
 **Edges (via CodeRelation.type):** CALLS, IMPORTS, EXTENDS, IMPLEMENTS, DEFINES, MEMBER_OF, STEP_IN_PROCESS
-
-For a parameterized caller query, see the [debugging example](../gitnexus-debugging/SKILL.md#tools).
