@@ -27,7 +27,7 @@ GitNexus upstream 的核心 Reply/statusOK、前端 Workspace/Thread 与私有�
 
 TypeScript、定向 lint、生产构建通过。既有反馈和流程浏览器回归按新入口调整，30 项中英文 1280/375/320px 检查全部通过，覆盖完整确认/退回流程、采纳奖励、补充提交、键盘展开/收起与草稿保留、版本冲突刷新重试；人工查看 375px 中文管理员与 320px 英文成员截图。最终重新构建与浏览器已测构建的全部文件哈希一致。模拟会话不等同于真实成员联调；FEEDBACK-FLOW-01 继续保留。
 
-GitNexus Thread 上游影响为 LOW：直接 Details，再到 Workspace/FeedbackPage，无聚合执行流程。旧索引落后 15 个提交，已尝试 analyze，长时间无进展后终止；结合当前源码人工追溯。提交前 detect_changes 为 LOW，改动限反馈详情、词表、样式、既有用例及相关文档。
+GitNexus Thread 上游影响为 LOW：直接 Details，再到 Workspace/FeedbackPage，无聚合执行流程。当时索引落后 15 个提交。因刷新长时间没有进展，终止刷新后对照源码人工追溯。提交前 detect_changes 为 LOW，改动限反馈详情、词表、样式、既有用例及相关文档。现行检查和重建步骤见 [GitNexus 索引维护](../development.md#gitnexus-索引维护)。
 
 前端 `v0.1.0-feedback-supplement-20261023` 从干净且推送 main `484cee7e0b11230cb03154cf294810775b89106c` 打包发布；后端继续反馈完整流程版本，Goose 105 不变。包校验、OpenResty 配置检查、首页及 /feedback /exchange /account 内容哈希、反馈 JS 哈希均通过，反馈配置/列表/审批 API 匿名访问仍 401。线上反馈 JS 已含“提交补充”，不含旧“处理回复”。本轮不写生产反馈、奖励或状态，不发送邮件。
 

@@ -254,13 +254,18 @@ npm --prefix web run test:e2e
 
 ## GitNexus 索引维护
 
-在仓库根目录运行 `npm run gitnexus:rebuild`。这条命令调用已安装的 GitNexus，固定使用 `analyze --index-only --force --no-parse-cache`，重新解析源码、重建图和全文索引，随后自动执行完整性检查。日常刷新也用这条命令。此前在本机 GitNexus 1.6.12 和 LadybugDB 0.18.3 的增量更新过程中，按名称扫描曾读到空 ID，导致函数评级异常。
+在仓库根目录按需选择以下命令。
 
-已有索引时，`npm run gitnexus:check` 只检查，不触发重建。两条命令均独立于 `npm run check`，不启动应用或运行浏览器测试。任何一步失败都会返回非零退出码。
+- `npm run gitnexus:check` 只核对已有索引的新鲜度、完整性和上游评级，不触发重建。
+- `npm run gitnexus:rebuild` 用于首次建索引、日常刷新和修复异常。脚本跳过解析缓存，重新解析源码，强制完整重建图和全文索引，然后自动执行上述检查。
+
+项目文档、调用方脚本和 Git Hooks 统一使用这两个入口。只有[维护脚本](../scripts/gitnexus.mjs)直接调用分析器，不执行增量更新。此前本机 GitNexus 1.6.12 和 LadybugDB 0.18.3 增量更新后，按名称扫描曾读到空 ID，导致函数评级异常。
+
+两条命令均独立于 `npm run check`，不启动应用或运行浏览器测试。任何一步失败都会返回非零退出码。
 
 ### 运行环境
 
-[维护脚本](../scripts/gitnexus.mjs)默认复用当前仓库 `.gitnexus/meta.json` 记录的 GitNexus 和 Node 路径。首次建立索引、迁移目录或原工具路径失效时，在当前终端指定可信的绝对路径。以下 PowerShell 示例中的目录需要替换为本机安装位置。
+维护脚本默认复用当前仓库 `.gitnexus/meta.json` 记录的 GitNexus 和 Node 路径。首次建立索引、迁移目录或原工具路径失效时，在当前终端指定可信的绝对路径。以下 PowerShell 示例中的目录需要替换为本机安装位置。
 
 ```powershell
 $env:GITNEXUS_CLI = 'C:\Tools\node_modules\gitnexus\dist\cli\index.js'
@@ -272,7 +277,7 @@ npm run gitnexus:rebuild
 
 ### 验收与排查
 
-1. 对照 Git HEAD、工作区路径和 `gitnexus status --json`，检查分析器、提交及覆盖文件的内容。提交新改动后，旧索引需要再次刷新。
+1. `npm run gitnexus:check` 会核对索引所属的工作区、Git HEAD、分析器和覆盖文件的内容。提交后若要使用新版本的索引，运行 `npm run gitnexus:rebuild`。
 2. [图检查脚本](../scripts/gitnexus-graph.mjs)用同一套 GitNexus 自带的驱动只读打开 LadybugDB，按表扫描节点 ID，拒绝空值和重复值，核对文件、节点及关系总数。
 3. 以 [captureDialogLayout](../web/e2e/dialog-layout.ts) 为样本查询上游，包含测试调用方。目标不匹配、结果不完整、无直接调用方或评级未知都视为失败。有效的高风险评级仍须审查。若样本改名或移除，同步更新检查脚本和测试。
 
