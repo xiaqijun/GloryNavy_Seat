@@ -15,14 +15,14 @@ description: "Use when the user is debugging a bug, tracing an error, or asking 
 
 ## Workflow
 
+> From the repository root, run `npm run gitnexus:check` to verify the existing index. If it is stale, missing or damaged and a refresh is authorized, use only `npm run gitnexus:rebuild` for a full rebuild with automatic checks. Never use incremental updates. If verification fails, report the failure and withhold affected ratings until the checks pass.
+
 ```
 1. query({query: "<error or symptom>"})            → Find related execution flows
 2. context({name: "<suspect>"})                    → See callers/callees/processes
 3. READ gitnexus://repo/{name}/process/{name}                → Trace execution flow
 4. cypher({query: "MATCH path..."})                 → Custom traces if needed
 ```
-
-> If "Index is stale" → run `node .gitnexus/run.cjs analyze` in terminal.
 
 ## Checklist
 

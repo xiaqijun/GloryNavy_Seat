@@ -15,15 +15,15 @@ description: "Use when the user asks how code works, wants to understand archite
 
 ## Workflow
 
+> From the repository root, run `npm run gitnexus:check` to verify the existing index. If it is stale, missing or damaged and a refresh is authorized, use only `npm run gitnexus:rebuild` for a full rebuild with automatic checks. Never use incremental updates. If verification fails, report the failure and withhold affected ratings until the checks pass.
+
 ```
-1. READ gitnexus://repos                          → Discover indexed repos
+1. list_repos()                                  → Match this checkout by path
 2. READ gitnexus://repo/{name}/context             → Codebase overview, check staleness
 3. query({query: "<what you want to understand>"})  → Find related execution flows
 4. context({name: "<symbol>"})            → Deep dive on specific symbol
 5. READ gitnexus://repo/{name}/process/{name}      → Trace full execution flow
 ```
-
-> If step 2 says "Index is stale" → run `node .gitnexus/run.cjs analyze` in terminal.
 
 ## Checklist
 

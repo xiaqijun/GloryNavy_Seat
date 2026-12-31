@@ -9,13 +9,13 @@ Quick reference for all GitNexus MCP tools, resources, and the knowledge graph s
 
 ## Always Start Here
 
-For any task involving code understanding, debugging, impact analysis, or refactoring:
+> From the repository root, run `npm run gitnexus:check` to verify the existing index. If it is stale, missing or damaged and a refresh is authorized, use only `npm run gitnexus:rebuild` for a full rebuild with automatic checks. Never use incremental updates. If verification fails, report the failure and withhold affected ratings until the checks pass.
 
-1. **Read `gitnexus://repo/{name}/context`** — codebase overview + check index freshness
+For code understanding, debugging, impact analysis, or refactoring, follow these steps.
+
+1. Use `list_repos` to match the checkout by path, then read `gitnexus://repo/{name}/context` for an overview.
 2. **Match your task to a skill below** and **read that skill file**
 3. **Follow the skill's workflow and checklist**
-
-> If step 1 warns the index is stale, run `node .gitnexus/run.cjs analyze` in the terminal first.
 
 ## Skills
 
@@ -26,7 +26,7 @@ For any task involving code understanding, debugging, impact analysis, or refact
 | Trace bugs / "Why is X failing?"             | `gitnexus-debugging`         |
 | Rename / extract / split / refactor          | `gitnexus-refactoring`       |
 | Tools, resources, schema reference           | `gitnexus-guide` (this file) |
-| Index, status, clean, wiki CLI commands      | `gitnexus-cli`               |
+| Index checks, full rebuilds, cleanup, wiki   | `gitnexus-cli`               |
 
 ## Tools Reference
 
