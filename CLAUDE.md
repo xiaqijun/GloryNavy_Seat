@@ -1,7 +1,17 @@
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-Bind GitNexus to this checkout of **GloryNavy_Seat** by path using `list_repos`. Disambiguate same-name indexes before relying on results. Check freshness against this checkout. For an authorized index-only refresh, use `node .gitnexus/run.cjs analyze --index-only` at the root or `gitnexus analyze --index-only` with the installed CLI. Keep project instructions intact.
+Bind GitNexus to this checkout of **GloryNavy_Seat** by path using `list_repos`. Disambiguate same-name indexes before relying on results. Keep project instructions intact.
+
+## Index maintenance
+
+Use only the following commands from the repository root, even when a CLI or skill suggests otherwise. Do not invoke the analyzer directly or use incremental updates. Past incremental updates left node IDs empty and made impact ratings unreliable.
+
+- Use `npm run gitnexus:check` to verify the existing index against this checkout and HEAD, check graph integrity and test an upstream impact query. This command does not rebuild the index.
+- Use `npm run gitnexus:rebuild` for every authorized index refresh, including initial setup and recovery. It forces a full index-only rebuild without the parse cache and runs the same checks automatically.
+- If verification fails, report the failure and do not rely on the affected ratings until verification passes. See [GitNexus maintenance](docs/development.md#gitnexus-索引维护) for setup and troubleshooting.
+
+## Code analysis
 
 - Explore unfamiliar code with `query({search_query: "concept"})`. Use `context({name: "symbolName"})` for callers, callees and execution flows.
 - Before editing any symbol (including a function, class or method), run `impact({target: "symbolName", direction: "upstream"})`. Report direct callers, affected processes and risk to the user before editing. Explicitly warn about HIGH or CRITICAL findings before proceeding.
