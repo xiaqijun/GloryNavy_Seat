@@ -36,3 +36,11 @@
 业务 API 统一经 `apiFetch` 发送界面语言；服务端使用 `internal/platform/locale` 请求上下文，后台任务默认中文。语言只改变展示，不传给 ESI 抓取或共享缓存键。新增名称消费者经注入 StaticDataService 批量读取并保留 context。固定消息加入前端词表后运行 `node scripts/backend-messages.mjs`，用 `--check` 校验 Go 消息子集；仅对服务端固定文案使用 Message，不翻译用户输入。技能/舰船的 group_english 来自同一官方 SDE 构建，由参考目录生成脚本维护。
 
 福利列表/详情只投影已授权快照中的类型、星系名称及固定核价提示；数据库证据和审计不改写，未知字段与精确数值保留，名称查询失败则保留原名。业务规则仍使用稳定 ID/代码，不使用翻译后的名称判断资格。
+
+<a id="api-language"></a>
+
+### 业务 API 的双语数据
+
+2026-09-19 的本地验证记录中，业务请求携带 `Accept-Language: zh-CN|en`。服务器按请求上下文选择展示语言，返回 `Content-Language` 和 `Vary: Accept-Language`，私有响应继续使用 `no-store`。
+
+类型和星系名称从本地 SDE 批量读取，缺失时依次回退到另一语言、已有类型名称缓存或 ID。合同描述为空时生成的摘要和服务端固定错误跟随界面语言。角色名、玩家备注和合同描述保留原文。业务 ID、权限、价格、合同内容令牌与 ESI 缓存保持不变。该次调整无需新增迁移、SSO scope 或 SDE 导入。

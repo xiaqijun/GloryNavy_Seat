@@ -33,3 +33,11 @@ Tests: `web/src/lib/i18n.test.ts` covers placeholders, preferences, storage fail
 Use apiFetch for business requests and the platform locale context on the server. Background work defaults to Chinese. The locale does not affect ESI fetches/cache keys. Update the UI catalog and run `node scripts/backend-messages.mjs` (`--check` verifies the generated Go subset). Message is for known server text, never user input. Skill/ship group_english values come from the matching official SDE build and reference generators.
 
 Welfare list/detail responses project only display names and fixed valuation reasons from authorized snapshots. Stored evidence, audit entries, unknown fields, exact numbers and content tokens remain unchanged. A failed name lookup retains the stored name. Business rules continue to use IDs/codes.
+
+<a id="api-language"></a>
+
+### Bilingual data in business APIs
+
+In the local verification on 2026-09-19, business requests sent `Accept-Language: zh-CN|en`. The server selected the presentation language from the request context and returned `Content-Language` and `Vary: Accept-Language`. Private responses retained `no-store`.
+
+Batch lookups for type and solar system names use the local SDE. Missing names fall back to the other language, the existing type name cache or the ID. Generated summaries for contracts without descriptions and fixed server errors follow the locale. Character names, player notes and contract descriptions keep their original text. Business IDs, permissions, prices, contract content tokens and ESI caches remain unchanged. The update required no new migration, SSO scope or SDE import.

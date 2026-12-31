@@ -8,6 +8,8 @@ Officers are ordinary site roles: use New role at `/access`, enter a name, selec
 
 These roles do not grant site administration. Welfare rules, discretionary grants/reversals and direct administrator loan funding retain their existing restrictions. Loan contract characters come from explicitly authorized officers, defaulting to their main while allowing active alts. There is no separate custodian setting and selecting a character never grants permissions. QQ remains disabled.
 
+<a id="configured-corporations"></a>
+
 ## 2026-10-17: Configured corporations and business scope
 
 Cleanup rules now search and select synced corporations by name. Candidates come from local EVE role snapshots, including expired name labels; labels are not authorization evidence. HTTP and storage continue to use stable corporation IDs. Existing selections are preserved; missing names are marked pending sync and can be removed.

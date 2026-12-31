@@ -67,11 +67,11 @@ Back up the local database/configuration, run npm run db:migrate (Goose 45 plus 
 
 2026-09-20, local UI update: PAP issue/correction/revocation, manual coin conversion and activity loss inclusion/exclusion use shared compact dialogs. Existing previews, reasons, errors and idempotency behavior are retained. Pending submissions block dismissal and duplicate actions; closing restores trigger focus. This changes frontend form placement only, with no permission, API, transaction, synchronization or migration changes. See the [attendance UI notes](../ui/attendance.md).
 
-2026-09-19 bilingual data update: business requests send `Accept-Language: zh-CN|en`; the server selects presentation language in request context and returns `Content-Language` and `Vary: Accept-Language`, retaining private-response `no-store`. Local SDE type/system names prefer the requested language, with the other language, existing type-name cache or ID as fallback. Generated contract summaries and registered server messages follow the locale. Player names/notes/descriptions, business IDs, permissions, prices, content tokens and ESI caches remain unchanged. No new migration, scope or SDE import; local only. See [interface language](../ui/language.en.md).
+See [how system names are localized](../ui/language.en.md#api-language) in attendance records.
 
 ## Corporation reimbursement link
 
-Corporation reimbursement (`srp`) now requires a confirmed attendance loss for the same corporation, account, character and killmail, with the attendance entry marked present. Candidate/rejected losses, absent entries, another account’s history and a typed event ID do not qualify. The event need not be closed or have PAP awarded. PVP reimbursement (`solo`) remains available without attendance; new alliance applications remain paused.
+Corporation reimbursement requires a present character and a confirmed loss. The event can still be open and PAP need not have been awarded. See [account, character and killmail matching](welfare.en.md#srp-attendance).
 
 An organizer must confirm the candidate in the activity loss list. The host injects public read and transactional-lock services, using the historical attendance account. Rebinding does not transfer attendance; explicit account merges retain their existing ownership migration. No new ESI requests or migration are required.
 

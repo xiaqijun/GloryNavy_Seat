@@ -14,7 +14,7 @@ The limit is 100 non-empty lines and 32 KiB of UTF-8 text. Blank lines count tow
 
 Results identify the contract and side; pasted input survives and failures can be retried. Jita 4-4 prices and the existing global ratio apply. Contract price is not treated as market value or approved reimbursement. No migration, scope or new synchronization job; subsequently deployed; current verification boundaries are in project status.
 
-2026-09-19 bilingual data update: business requests send `Accept-Language: zh-CN|en`; the server selects presentation language in request context and returns `Content-Language` and `Vary: Accept-Language`, retaining private-response `no-store`. Local SDE type/system names prefer the requested language, with the other language, existing type-name cache or ID as fallback. Generated contract summaries and registered server messages follow the locale. Player names/notes/descriptions, business IDs, permissions, prices, content tokens and ESI caches remain unchanged. No new migration, scope or SDE import; local only. See [interface language](../ui/language.en.md).
+Market item names follow the [request language](../ui/language.en.md#api-language). Prices stay the same.
 
 PVP reimbursement now reuses `EstimateItems` with trusted type IDs and loss quantities, the same pricing engine and configured ratio/version. Welfare persists its own review snapshot; market does not read welfare-private data. Standalone pasted estimates remain ephemeral. See [welfare](welfare.en.md).
 

@@ -158,6 +158,8 @@ Automatic cash/growth/activity fulfillment and cancellation guards query the cur
 
 A repair changes only the reference and version, preserving amounts, states, application content, frozen rewards, claims, coin ledgers and batches. Back up and stop the application, then recheck exact records, bindings and contract synchronization within 30 minutes inside the transaction. Down refuses populated audits; retain the alias table and compatible program. See [project status](../project-status.md) for deployment evidence.
 
+<a id="batch-reference-repair"></a>
+
 ## Batch reference repairs and contract progress (2026-10-18, Goose 95)
 
 Goose 95 creates a welfare-private repair audit table and does not automatically renumber historical batches. Explicitly selected legacy batches may be repaired only after backup, pausing settlement writes, and rechecking current contract evidence and frozen sources. One transaction records the old/new references, operator, reason and timestamp and updates the canonical reference. Existing valid unaccepted or completed contracts retain their references. Amounts, source records/references, claims and completion counts remain unchanged. Each batch permits one repair and permanently retains its old reference.
@@ -168,6 +170,8 @@ Batch `delivery_status` supports `awaiting_acceptance`, `waiting_contract`, `con
 
 Repairs do not create or resend in-game contracts. Administrators still create missing deliveries using the current reference. If both references have active contracts, reconcile them to a single intended delivery before rechecking; never force completion. Goose 95 Down rejects existing repair records. Recovery must preserve aliases/audit and run an alias-aware version; do not restore a Goose 94 binary, reset the sequence or overwrite the audit.
 
+
+<a id="settlement-references"></a>
 
 ## Short contract settlement references (2026-10-18, Goose 94)
 
@@ -236,7 +240,7 @@ Growth policies freeze catalog `isk_minor` along with fittings/items/PLEX. Site 
 
 ## Approval center integration (deployed)
 
-Review, cancellation review, fulfillment and exceptions are centralized in the optional approval module. Source pages retain personal records and configuration. Original authorization, versions, idempotency, audits and automatic contract checks remain authoritative. Self-review, including exchange cancellation, is rejected by the original service. No duplicate records or ledgers are created; disabled-center configurations retain compatibility entry points. See the [approval center guide](approval.en.md).
+When enabled, the [approval center](approval.en.md#source-pages) handles welfare reviews, cancellation reviews, fulfillment and exceptions. Personal records and configuration stay on the welfare page. Source services enforce authorization, versions, idempotency and contract checks, and reject self-review.
 
 ## Unified fulfillment (released, 2026-09-21)
 
@@ -262,6 +266,8 @@ Deployed on 2026-09-21 as `v0.1.0-welfare-cancellation-20260921` with both front
 - Approval releases only the killmail entitlement. Welfare and global EVE delivery-contract reservations and audit history remain. Rejection restores approved/executing according to the linked delivery. Original cases, request reasons, reviewer and checked void-contract snapshots are retained; this neither cancels a game contract nor recovers paid ISK.
 - Commands `request_cancel`, `approve_cancel`, `reject_cancel` require id/version/request_key/note; approval additionally requires `confirmed_not_delivered=true`. Unsafe payment evidence returns 409 `welfare_cancellation_payment`. Run `npm run db:migrate` and deploy both sides together. Goose 42 Down fails with pending cancellation reviews; never switch directly to an older program unable to process this state.
 
+
+<a id="legacy-uuid-references"></a>
 
 2026-09-21 released (Goose 41): Automatic contract settlement references use `TYPE-YYYYMMDD-UPPERCASE UUID v4`: EX for redemptions, SRP for corporation reimbursements, PVP for PVP reimbursements. The date is the UTC date when the order/case is created. The database generates and persists the value; UI copying and exact matching use the saved reference. Retries, state/configuration changes and account merges never regenerate it. Existing GNV-EX numeric/UUID and GNV-WF numeric references are preserved. Other welfare kinds reserve WF but gain no automatic delivery behavior. Numeric ESI IDs, purchase contract IDs and primary keys are unchanged. Apply Goose 41 and deploy frontend/backend together. Once dated references exist, old matching code and Down are unsafe. Deployed to production as `v0.1.0-contract-reference-20260921`.
 
@@ -374,7 +380,7 @@ The existing command endpoint accepts configure/apply/approve/execute/complete. 
 
 No new migration or ESI scope; existing Goose 31/36 storage is reused. Enable fittings for configuration, skills for optional plan links and exchange for coin fulfillment. Account merging retains claim conflicts and currency provenance. Once growth reward records exist, do not run older code that ignores their snapshots or coin fulfillment; deploy matching frontend/backend. Local only, not production. Legacy four-hull wording below is historical.
 
-2026-09-19 bilingual data update: business requests send `Accept-Language: zh-CN|en`; the server selects presentation language in request context and returns `Content-Language` and `Vary: Accept-Language`, retaining private-response `no-store`. Local SDE type/system names prefer the requested language, with the other language, existing type-name cache or ID as fallback. Generated contract summaries and registered server messages follow the locale. Player names/notes/descriptions, business IDs, permissions, prices, content tokens and ESI caches remain unchanged. No new migration, scope or SDE import; local only. See [interface language](../ui/language.en.md).
+Welfare records display item names in the [request language](../ui/language.en.md#api-language) and preserve frozen evidence.
 
 ## PVP valuation (2026-09-19, local)
 
@@ -406,6 +412,8 @@ API: GET /api/v1/welfare/cases/{id}/contracts?contract_id= and POST /commands ac
 
 User decision on 2026-09-16: reimbursement delivery checks use contracts, not automatic wallet matching. The current implementation is described above. See [ISK wallets](wallet.en.md).
 
+
+<a id="srp-attendance"></a>
 
 ## Current attendance requirement (2026-09-16)
 

@@ -6,7 +6,7 @@ LPDataService reads NPC corporations, factions and blueprints from the verified 
 
 > Status index (2026-09-23): this business capability is deployed; remaining extensions and live verification gaps are tracked in the [backlog](../backlog.md). See [current project status](../project-status.md) for versions. Dated/Goose introduction notes describe their historical stage, not today’s release state. Apply current repository migrations, not only the initial module version.
 
-2026-09-19 bilingual data update: business requests send `Accept-Language: zh-CN|en`; the server selects presentation language in request context and returns `Content-Language` and `Vary: Accept-Language`, retaining private-response `no-store`. Local SDE type/system names prefer the requested language, with the other language, existing type-name cache or ID as fallback. Generated contract summaries and registered server messages follow the locale. Player names/notes/descriptions, business IDs, permissions, prices, content tokens and ESI caches remain unchanged. No new migration, scope or SDE import; local only. See [interface language](../ui/language.en.md).
+For batch lookups, see [language selection and missing names](../ui/language.en.md#api-language).
 
 Reward configuration adds local item search through StaticDataService.SearchTypes: exact type ID or literal Chinese/English name substring in the active SDE, 2–80 characters, at most 30 results, excluding type 0. No ESI request is made. The selected UI language is preferred for display (Chinese by default); administrator-configured ISK values do not come from SDE.
 

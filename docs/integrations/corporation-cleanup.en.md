@@ -2,11 +2,7 @@
 
 ## 2026-10-17: Configured corporations and business scope
 
-Cleanup rules now search and select synced corporations by name. Candidates come from local EVE role snapshots, including expired name labels; labels are not authorization evidence. HTTP and storage continue to use stable corporation IDs. Existing selections are preserved; missing names are marked pending sync and can be removed.
-
-Saved `corporation_ids` also bound corporation business access independently of the weekly cleanup switch. Site administrators can access only configured corporations. Other members, including corporation managers, can access only the intersection with their own actively bound characters' corporations, subject to existing business permissions. Global/manual corporation/alliance grants cannot expand this boundary. Multiple characters contribute the union of their current corporations; expired or invalid facts do not establish membership. An empty configuration exposes no business corporations but does not block administrator access to configuration. Losses/welfare, operations/attendance, skills/fitting libraries, corporation wallets/contracts/structures/loan abilities enforce the boundary on the server, including direct object requests.
-
-Personal account management, personal history and administrator member-data reads retain their existing object rules. This is not an SSO admission gate and does not run cleanup immediately. Saving refreshes local page caches; other sessions are checked on their next request. No migration beyond Goose 90. Rolling back to an older application removes this access boundary.
+The `corporation_ids` restriction applies even when weekly cleanup is off. Check [corporation selection, access limits and rollback risks](seat-authorization.en.md#configured-corporations) before saving. Saving does not immediately remove characters.
 
 
 [中文](corporation-cleanup.zh-CN.md) · [Character rules](seat-multi-character.en.md) · [Members UI](../ui/members.md) · [Current status](../project-status.md)

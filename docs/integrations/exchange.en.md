@@ -47,7 +47,7 @@ Back up first, run Goose/River migrations and deploy matching API, worker and fr
 
 ## Short contract settlement references (2026-10-18, Goose 94)
 
-New records use `TYPE-YYYYMMDD-sequence`, for example `BATCH-20261018-000001`. EX, SRP, PVP, WF and BATCH share one non-cycling database bigint sequence; dates use UTC creation time. The sequence has at least six decimal digits and grows without truncation, giving a maximum reference length of 34 within EVE's 50-character title limit. References remain identifiers, not authorization: recipient, issuer, amounts, items and global contract claims retain their existing checks.
+Exchange references use the `EX` prefix and the shared [UTC settlement numbering rules](welfare.en.md#settlement-references). Matching still requires recipient, issuer, amount, item and global contract claim checks.
 
 The migration changes only new generation, preserving existing records, numeric game contract IDs and UUID/GNV references. Retries, state changes and account merges never renumber records. For historical 51-character BATCH references, the Contract settlement ID field copies the exact first 50 characters accepted by the existing matcher; the complete stored reference remains unchanged. Other formats are not truncated. Goose 94 Down refuses once a short reference is saved; recovery must preserve the migration and sequence. Never reset the sequence or renumber records. The Goose 41/57 UUID formats below describe historical behavior.
 
@@ -74,11 +74,11 @@ Apply Goose 47 and deploy frontend/backend/workers together. Cancel unfinished `
 
 ## Approval center integration (deployed)
 
-Review, cancellation review, fulfillment and exceptions are centralized in the optional approval module. Source pages retain personal records and configuration. Original authorization, versions, idempotency, audits and automatic contract checks remain authoritative. Self-review, including exchange cancellation, is rejected by the original service. No duplicate records or ledgers are created; disabled-center configurations retain compatibility entry points. See the [approval center guide](approval.en.md).
+The [approval center](approval.en.md#source-pages) handles exchange cancellation reviews and contract delivery. When disabled, the original controls remain available. Applicants cannot review their own cancellation requests. The center uses existing write endpoints without creating duplicate orders or ledger entries.
 
 2026-09-21 deployed as `v0.1.0-unified-fulfillment-20260921`: MatchRewardDelivery shares frozen physical reward multiset comparison with growth welfare through host injection. Exchange pricing, permissions, coin reservation/refund, order states and references are unchanged. Growth coin awards use WelfareGrantTx in the welfare completion transaction. See [welfare](welfare.en.md).
 
-2026-09-21 released (Goose 41): Automatic contract settlement references use `TYPE-YYYYMMDD-UPPERCASE UUID v4`: EX for redemptions, SRP for corporation reimbursements, PVP for PVP reimbursements. The date is the UTC date when the order/case is created. The database generates and persists the value; UI copying and exact matching use the saved reference. Retries, state/configuration changes and account merges never regenerate it. Existing GNV-EX numeric/UUID and GNV-WF numeric references are preserved. Other welfare kinds reserve WF but gain no automatic delivery behavior. Numeric ESI IDs, purchase contract IDs and primary keys are unchanged. Apply Goose 41 and deploy frontend/backend together. Once dated references exist, old matching code and Down are unsafe. Deployed to production as `v0.1.0-contract-reference-20260921`.
+The [historical Goose 41 rules](welfare.en.md#legacy-uuid-references) shipped in `v0.1.0-contract-reference-20260921` on 2026-09-21. Preserve stored references and avoid rolling back to an incompatible matcher. New records follow Goose 94 above.
 
 2026-09-20, local UI update: reward-library coin value, PAP ratio/mode and reward value/stock/listing settings use shared dialogs with fixed headers and footers and scrollable content. Valuation, manual overrides, retries and existing idempotency behavior remain unchanged; pending submissions prevent dismissal. No changes to permissions, APIs, stock, coin accounting or contract verification, and no new migration. See the [exchange UI notes](../ui/exchange.md).
 
@@ -134,7 +134,7 @@ Stop the local API, back up database/configuration, run npm run db:migrate and r
 
 2026-09-19: growth delivery completion also uses WelfareGrantTx to credit configured coins. It shares the welfare_grant source with direct grants, keyed by globally unique case IDs. Coin amounts are independent of approved ISK. Case completion, entitlement, ledger and audit are atomic and replay-safe; policy edits do not change existing snapshots. See [welfare](welfare.en.md).
 
-2026-09-19 bilingual data update: business requests send `Accept-Language: zh-CN|en`; the server selects presentation language in request context and returns `Content-Language` and `Vary: Accept-Language`, retaining private-response `no-store`. Local SDE type/system names prefer the requested language, with the other language, existing type-name cache or ID as fallback. Generated contract summaries and registered server messages follow the locale. Player names/notes/descriptions, business IDs, permissions, prices, content tokens and ESI caches remain unchanged. No new migration, scope or SDE import; local only. See [interface language](../ui/language.en.md).
+[Language selection](../ui/language.en.md#api-language) affects item names. Exchange prices stay the same.
 
 Goose 31 adds local [welfare grants](welfare.en.md). The fixed source is `welfare_grant`, referenced by its welfare case ID, with amounts in integer hundredths of a coin. The case, source entitlement, ledger and audit commit together and reuse existing balance/history views without reading or changing PAP rates. Replays do not mint twice; a full reversal retains original ledger rows and reduces the original entitlement to zero, potentially creating debt. The ledger service rejects new grants while disabled and retains correction support. The welfare UI requires exchange to be enabled, so restore this dependency before using the page to reverse a grant. Not deployed to production.
 

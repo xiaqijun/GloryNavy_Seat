@@ -8,13 +8,11 @@
 
 > Status index (2026-09-23): this business capability is deployed; remaining extensions and live verification gaps are tracked in the [backlog](../backlog.md). See [current project status](../project-status.md) for versions. Dated/Goose introduction notes describe their historical stage, not today’s release state. Apply current repository migrations, not only the initial module version.
 
-2026-09-19 bilingual data update: business requests send `Accept-Language: zh-CN|en`; the server selects presentation language in request context and returns `Content-Language` and `Vary: Accept-Language`, retaining private-response `no-store`. Local SDE type/system names prefer the requested language, with the other language, existing type-name cache or ID as fallback. Generated contract summaries and registered server messages follow the locale. Player names/notes/descriptions, business IDs, permissions, prices, content tokens and ESI caches remain unchanged. No new migration, scope or SDE import; local only. See [interface language](../ui/language.en.md).
+Loss records use the [local SDE language rules](../ui/language.en.md#api-language) for ship and solar system names.
 
 ## Current attendance requirement (2026-09-16)
 
-Corporation reimbursement (`srp`) now requires a confirmed attendance loss for the same corporation, account, character and killmail, with the attendance entry marked present. Candidate/rejected losses, absent entries, another account’s history and a typed event ID do not qualify. The event need not be closed or have PAP awarded. PVP reimbursement (`solo`) remains available without attendance; new alliance applications remain paused.
-
-The list resolves attendance links in a batch; an unlinked loss offers only PVP reimbursement without an additional explanatory attendance warning. Submission and approval lock and recheck the association, including administrator manual entries. The server assigns the event ID; approval requires the same confirmed link. Revocation or absence returns HTTP 409 `welfare_attendance_required`. Legacy pending corporation cases without a valid link cannot be approved: cancel and resubmit after confirming the loss. Already-approved awards are not recalculated. No automatic awards, loss confirmation or policy-configuration gate is introduced.
+Without a valid attendance link, the list offers only PVP reimbursement. Corporation reimbursement checks the link at submission and approval. An invalidated link returns HTTP 409 `welfare_attendance_required`. See [eligibility, manual entry and historical requests](welfare.en.md#srp-attendance).
 
 New applications offer corporation and PVP reimbursement only. `action=apply, kind=alliance` is rejected while alliance work is paused. Existing alliance cases still contribute progress and KM deduplication. The frontend also filters alliance options from older cached responses.
 

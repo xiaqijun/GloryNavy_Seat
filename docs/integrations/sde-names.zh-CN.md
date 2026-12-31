@@ -6,7 +6,7 @@ LPDataService 按当前活动 build 读取已验证的官方 ZIP 中 NPC、阵�
 
 > 状态索引（2026-09-23）：本指南对应的业务已上线；未交付的扩展与真实验收缺口见[待办](../backlog.md)，当前版本见[项目状态](../project-status.md)。下文带日期/Goose 的发布前记录保留当时语境，不能据此认定当前未发布；升级执行仓库最新迁移，不停在模块初始版本。
 
-2026-09-19 双语数据补齐：业务 API 携带 `Accept-Language: zh-CN|en`，服务器按请求上下文选择展示语言，并返回 `Content-Language`、`Vary: Accept-Language`；私有接口继续 `no-store`。类型/星系名称从本地 SDE 批量解析，缺失回退另一语言、已有类型名称缓存或 ID。合同空描述摘要和服务端固定错误按语言显示；角色名、玩家备注、合同描述保持原文，不改变业务 ID、权限、价格、合同内容令牌或 ESI 缓存。无新迁移、scope 或导入要求，仅本地。详见[界面语言](../ui/language.md)。
+批量查询名称时，详见[语言选择和缺失名称回退规则](../ui/language.md#api-language)。
 
 奖励配置新增本地物品搜索：StaticDataService.SearchTypes 在当前活动 SDE 中查类型 ID 或中英文名称字面子串，2–80 字符，每批最多 30 项，排除 type 0，不请求 ESI。显示按界面语言选择（默认中文）；管理员配置的 ISK 价值不来自 SDE。
 

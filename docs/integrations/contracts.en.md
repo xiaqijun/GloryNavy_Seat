@@ -9,7 +9,7 @@ Unicode whitespace is collapsed before validation: at most 100 Unicode character
 
 > Status index (2026-09-23): this business capability is deployed; remaining extensions and live verification gaps are tracked in the [backlog](../backlog.md). See [current project status](../project-status.md) for versions. Dated/Goose introduction notes describe their historical stage, not today’s release state. Apply current repository migrations, not only the initial module version.
 
-2026-09-19 bilingual data update: business requests send `Accept-Language: zh-CN|en`; the server selects presentation language in request context and returns `Content-Language` and `Vary: Accept-Language`, retaining private-response `no-store`. Local SDE type/system names prefer the requested language, with the other language, existing type-name cache or ID as fallback. Generated contract summaries and registered server messages follow the locale. Player names/notes/descriptions, business IDs, permissions, prices, content tokens and ESI caches remain unchanged. No new migration, scope or SDE import; local only. See [interface language](../ui/language.en.md).
+[Generated contract summaries](../ui/language.en.md#api-language) follow the interface language. Player descriptions keep their original text.
 
 Local fix, 2026-09-19: interrupted contract response bodies now back off and retry instead of permanently blocking as response_too_large. Actual oversized bodies are still rejected. Partial responses are neither published nor cached; existing contracts and completed items remain. See [ESI operations](esi-sync.en.md) for recovery after interrupted workers.
 

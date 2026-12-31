@@ -146,6 +146,7 @@ GloryNavy 是面向 EVE Online 国际服 Tranquility 的自研军团管理平台
 - [成员区布局模板](ui/layout-templates.md)提供 11 类布局、28 个可切换的桌面与手机页面及对应试用任务。
 - [中英文界面](ui/language.md) / [English](ui/language.en.md)：固定文案、日期与数据名称边界。
 - [第三方声明](third-party-notices.md)、[图片来源](../web/public/images/README.md)：许可证与资源出处，不能作为无用文档清理。
+- [UI 审查截图对照表](ui/reviews/README.md)可按原文件名查找合并后的截图和归档来源。
 - [全站卡片检查](ui/card-space-review.md)、[排版回归](ui/layout-review-2026-09-20.md)、[图表检查](ui/chart-review-2026-09-22.md)、[术语审查](ui/game-terminology-audit-2026-09-20.md)：保留带日期的验收证据，当前行为以页面指南为准。
 - [数据库性能](database-performance.md)、[生产耗时原始检查](reviews/production-query-performance-2026-09-22.md)。
 

@@ -38,7 +38,7 @@
 
 2026-09-20 生产术语修正（前端 `v0.1.0-terminology-20260920`）：162 项流水名称现从官方 SDE accountingEntryTypes 生成，中英文均使用原名；例如 ESS 为“事件监测装置保证金支付 / ESS Escrow Payment”。关联对象 10 项使用客户端标签，2 项保留英文技术名称，不再猜译。来源及更新方法见[术语指南](eve-terminology.zh-CN.md)。不改变 ESI 代码、筛选值或历史数据，发布验收见[项目状态](../project-status.md)。
 
-2026-09-19 双语数据补齐：业务 API 携带 `Accept-Language: zh-CN|en`，服务器按请求上下文选择展示语言，并返回 `Content-Language`、`Vary: Accept-Language`；私有接口继续 `no-store`。类型/星系名称从本地 SDE 批量解析，缺失回退另一语言、已有类型名称缓存或 ID。合同空描述摘要和服务端固定错误按语言显示；角色名、玩家备注、合同描述保持原文，不改变业务 ID、权限、价格、合同内容令牌或 ESI 缓存。无新迁移、scope 或导入要求，仅本地。详见[界面语言](../ui/language.md)。
+[切换界面语言](../ui/language.md#api-language)时，钱包中的玩家备注保留原文。
 
 2026-09-19：前端支持中英文界面，词表对齐 [ESI 官方 OpenAPI（兼容日期 2026-08-18）](https://esi.evetech.net/meta/openapi.json?compatibility_date=2026-08-18) 的 162 种 `ref_type` 与 12 种 `context_id_type`。筛选/数据库保留官方原值，未知值回显原文。列表展示类型和玩家备注，详情保留完整原始说明、原始类型与上下文；不翻译玩家内容。语言偏好及 SDE 名称边界见[界面语言](../ui/language.md)。不改变 API、权限、同步窗口或迁移。
 

@@ -212,7 +212,7 @@ npm --prefix web run test:e2e -- contracts.spec.ts --grep "opened contract dropd
 
 [成员目录、出勤与建筑的可选截图](../web/e2e/member-capture.ts)仅在设置 `SEAT_CAPTURE_DIR` 时生成。指定仓库外的目录时会额外导出一份，指定仓库内的目录时只保留 Playwright 临时结果。
 
-正式归档时，先核对画面、模拟数据和敏感信息，再手动将选定的图片复制到 [UI 审查目录](ui/reviews/)，并在对应页面文档注明日期、视口和适用版本。日常测试不得直接写入归档目录。
+正式归档时，先核对画面、模拟数据和敏感信息，再手动将选定的图片复制到 [UI 审查目录](ui/reviews/)，并在对应页面文档注明日期、视口和适用版本。日常测试不得直接写入归档目录。已合并的截图可按原文件名查询[归档对照表](ui/reviews/README.md)。
 
 ## 浏览器测试的接口模拟
 
