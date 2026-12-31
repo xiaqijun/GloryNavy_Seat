@@ -70,20 +70,20 @@ Use only the following commands from the repository root, even when a CLI or ski
 
 ## Code analysis
 
-Use the absolute checkout path matched by `list_repos` as `root` in the examples below.
+For every repository-scoped MCP call, pass `repo: root, branch: indexedBranch`. Use the absolute checkout path matched by `list_repos({})` as `root` and the verified `branch` in `.gitnexus/meta.json` as `indexedBranch`. The registry can lag behind a local rebuild. [Verify the workspace index](.claude/skills/gitnexus/gitnexus-guide/SKILL.md#select-the-workspace-index) before relying on results. Pause dependent checks if the branch is missing or the snapshot cannot be verified.
 
-- Explore unfamiliar code with `query({repo: root, search_query: "concept"})`. Use `context({repo: root, name: "symbolName"})` for callers, callees and execution flows. For Cypher, pass `statement` and bind values with `params` as shown in the [local caller query](.claude/skills/gitnexus/gitnexus-debugging/SKILL.md#trace-callers-with-cypher).
-- Before editing any symbol (including a function, class or method), run `impact({repo: root, target: "symbolName", direction: "upstream"})`. Report direct callers, affected processes and the returned `risk` to the user before editing.
-- Rename symbols with `rename({repo: root, symbol_name: "oldName", new_name: "newName", dry_run: true})`. Review the preview before applying authorized changes with `dry_run: false`. Avoid textual find-and-replace for symbol renames.
-- Before committing, stage the intended changes, inspect `git diff --cached` and run `detect_changes({repo: root, scope: "staged"})`. Verify the files, symbols and flows against that diff and report `summary.risk_level`. Repeat both checks after any change to the staging area. The default scope only checks unstaged changes.
-- For a separate regression review against main, use `detect_changes({repo: root, scope: "compare", base_ref: "main"})`.
+- Explore unfamiliar code with `query({repo: root, branch: indexedBranch, search_query: "concept"})`. Use `context({repo: root, branch: indexedBranch, name: "symbolName"})` for callers, callees and execution flows. For Cypher, pass `statement` and bind values with `params` as shown in the [local caller query](.claude/skills/gitnexus/gitnexus-debugging/SKILL.md#trace-callers-with-cypher).
+- Before editing any symbol (including a function, class or method), run `impact({repo: root, branch: indexedBranch, target: "symbolName", direction: "upstream"})`. Report direct callers, affected processes and the returned `risk` to the user before editing.
+- Rename symbols with `rename({repo: root, branch: indexedBranch, symbol_name: "oldName", new_name: "newName", dry_run: true})`. Review the preview before applying authorized changes with `dry_run: false`. Avoid textual find-and-replace for symbol renames.
+- Before committing, stage the intended changes, inspect `git diff --cached` and run `detect_changes({repo: root, branch: indexedBranch, scope: "staged"})`. Verify the files, symbols and flows against that diff and report `summary.risk_level`. Repeat both checks after any change to the staging area. The default scope only checks unstaged changes.
+- For a regression review against main, set the Git baseline independently of the index branch with `detect_changes({repo: root, branch: indexedBranch, scope: "compare", base_ref: "main"})`.
 - Use each tool's returned rating. Never infer it from counts. Explicitly warn the user about HIGH or CRITICAL findings before proceeding. Flag partial or truncated results and check missing coverage against source. If a required check cannot run against the correct snapshot, report the gap and pause only the affected action. Unknown impact cannot be treated as low risk.
 
 ## Resources
 
 | Resource | Use for |
 |----------|---------|
-| `gitnexus://repo/GloryNavy_Seat/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/GloryNavy_Seat/context` | Codebase overview and registry status |
 | `gitnexus://repo/GloryNavy_Seat/clusters` | All functional areas |
 | `gitnexus://repo/GloryNavy_Seat/processes` | All execution flows |
 | `gitnexus://repo/GloryNavy_Seat/process/{name}` | Step-by-step execution trace |

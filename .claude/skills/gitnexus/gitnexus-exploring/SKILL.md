@@ -17,13 +17,13 @@ description: "Use when the user asks how code works, wants to understand archite
 
 > From the repository root, run `npm run gitnexus:check` to verify the existing index. If it is stale, missing or damaged and a refresh is authorized, use only `npm run gitnexus:rebuild` for a full rebuild with automatic checks. Never use incremental updates. If verification fails, report the failure and withhold affected ratings until the checks pass.
 
-Use the absolute checkout path from `list_repos` as `root` in the examples.
+[Select the workspace index](../gitnexus-guide/SKILL.md#select-the-workspace-index). Use the absolute checkout path matched by `list_repos` as `root` and the verified `branch` from `.gitnexus/meta.json` as `indexedBranch`.
 
 ```
-1. list_repos({}) → Match this checkout by path
-2. READ gitnexus://repo/{name}/context → Codebase overview, check staleness
-3. query({repo: root, search_query: "<what you want to understand>"}) → Find related execution flows
-4. context({repo: root, name: "<symbol>"}) → Deep dive on specific symbol
+1. list_repos({}) → Match the absolute path and verify the local index as above
+2. READ gitnexus://repo/{name}/context → Codebase overview
+3. query({repo: root, branch: indexedBranch, search_query: "<what you want to understand>"}) → Find related execution flows
+4. context({repo: root, branch: indexedBranch, name: "<symbol>"}) → Deep dive on specific symbol
 5. READ gitnexus://repo/{name}/process/{name} → Trace full execution flow
 ```
 
@@ -42,7 +42,7 @@ Use the absolute checkout path from `list_repos` as `root` in the examples.
 
 | Resource                                | What you get                                            |
 | --------------------------------------- | ------------------------------------------------------- |
-| `gitnexus://repo/{name}/context`        | Stats, staleness warning (~150 tokens)                  |
+| `gitnexus://repo/{name}/context`        | Stats and registry status (~150 tokens)                 |
 | `gitnexus://repo/{name}/clusters`       | All functional areas with cohesion scores (~300 tokens) |
 | `gitnexus://repo/{name}/cluster/{name}` | Area members with file paths (~500 tokens)              |
 | `gitnexus://repo/{name}/process/{name}` | Step-by-step execution trace (~200 tokens)              |
@@ -52,7 +52,7 @@ Use the absolute checkout path from `list_repos` as `root` in the examples.
 **query** — find execution flows related to a concept:
 
 ```
-query({repo: root, search_query: "payment processing"})
+query({repo: root, branch: indexedBranch, search_query: "payment processing"})
 → Processes: CheckoutFlow, RefundFlow, WebhookHandler
 → Symbols grouped by flow with file locations
 ```
@@ -60,7 +60,7 @@ query({repo: root, search_query: "payment processing"})
 **context** — 360-degree view of a symbol:
 
 ```
-context({repo: root, name: "validateUser"})
+context({repo: root, branch: indexedBranch, name: "validateUser"})
 → Incoming calls: loginHandler, apiMiddleware
 → Outgoing calls: checkToken, getUserById
 → Processes: LoginFlow (step 2/5), TokenRefresh (step 1/3)
@@ -70,10 +70,10 @@ context({repo: root, name: "validateUser"})
 
 ```
 1. READ gitnexus://repo/my-app/context → 918 symbols, 45 processes
-2. query({repo: root, search_query: "payment processing"})
+2. query({repo: root, branch: indexedBranch, search_query: "payment processing"})
    → CheckoutFlow: processPayment → validateCard → chargeStripe
    → RefundFlow: initiateRefund → calculateRefund → processRefund
-3. context({repo: root, name: "processPayment"})
+3. context({repo: root, branch: indexedBranch, name: "processPayment"})
    → Incoming: checkoutHandler, webhookHandler
    → Outgoing: validateCard, chargeStripe, saveTransaction
 4. Read src/payments/processor.ts for implementation details

@@ -7,7 +7,7 @@ description: "Use to verify or fully rebuild this repository's GitNexus index, l
 
 ## Index maintenance
 
-Use `list_repos` to match the index to the absolute path of this checkout. Resolve any duplicate names before using results. Choose the appropriate command and run it from the repository root.
+Run the appropriate command from the repository root.
 
 | Task | Command |
 | --- | --- |
@@ -16,7 +16,9 @@ Use `list_repos` to match the index to the absolute path of this checkout. Resol
 
 The check verifies the checkout, HEAD, indexed file contents and tool identity. It checks node IDs and graph totals, then tests an upstream query for a sample function. Its returned `risk` belongs to that function.
 
-Before committing, review `git diff --cached` and run `detect_changes({repo: root, scope: "staged"})` with the matched checkout path as `root`. Report the diff's `summary.risk_level` separately. Warn about HIGH or CRITICAL findings before proceeding.
+[Select the workspace index](../gitnexus-guide/SKILL.md#select-the-workspace-index). Use the absolute checkout path matched by `list_repos` as `root` and the verified `branch` from `.gitnexus/meta.json` as `indexedBranch`.
+
+Before committing, review `git diff --cached` and run `detect_changes({repo: root, branch: indexedBranch, scope: "staged"})`. Report the diff's `summary.risk_level` separately. Warn about HIGH or CRITICAL findings before proceeding.
 
 The rebuild forces a full index-only refresh, bypasses the parse cache and runs the same checks automatically. Never invoke the analyzer directly or use incremental updates, even if a tool suggests them. Past incremental updates caused empty node IDs and unreliable impact ratings.
 
@@ -25,7 +27,7 @@ The rebuild forces a full index-only refresh, bypasses the parse cache and runs 
 - For a fresh clone, a moved checkout or missing tools, follow [GitNexus maintenance](../../../../docs/development.md#gitnexus-索引维护). Use the installed CLI and Node runtime. Set `GITNEXUS_CLI` and, if needed, `GITNEXUS_NODE` in the current shell only.
 - If the index is stale, missing or damaged, use the rebuild command when authorized. A read-only request permits checks only. Do not delete the index as a repair step.
 - If verification fails, report the failed step and pause only work that depends on the affected results. Do not use those ratings until verification passes.
-- After a successful rebuild, confirm the checkout and commit with `list_repos`. If the MCP context still shows stale data, verify the selected path and reconnect the client before relying on it.
+- After a rebuild, recheck `repoPath`, `branch` and `lastCommit` in `.gitnexus/meta.json` against the intended checkout and HEAD. `list_repos({})` cannot select a branch and may still show an older registry entry. Keep the global registry and MCP settings unchanged.
 
 ## Other operations
 

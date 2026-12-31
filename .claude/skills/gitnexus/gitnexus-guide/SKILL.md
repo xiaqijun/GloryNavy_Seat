@@ -13,7 +13,7 @@ Quick reference for all GitNexus MCP tools, resources, and the knowledge graph s
 
 For code understanding, debugging, impact analysis, or refactoring, follow these steps.
 
-1. Use `list_repos` to match the checkout by path, then read `gitnexus://repo/{name}/context` for an overview.
+1. [Select the workspace index](#select-the-workspace-index) before querying or reviewing a diff.
 2. Open the linked file in this checkout. Use these local instructions for index maintenance and Cypher queries even when a global skill is handling the review.
 3. **Follow the skill's workflow and checklist**
 
@@ -28,28 +28,42 @@ For code understanding, debugging, impact analysis, or refactoring, follow these
 | Look up MCP parameters or graph fields | [Tools](#tools-reference) and [schema](#graph-schema) |
 | Verify or rebuild the index | [Index maintenance](../gitnexus-cli/SKILL.md#index-maintenance) |
 
-## Tools Reference
+## Select the workspace index
 
-Use the absolute checkout path from `list_repos` as `root`. These examples use the MCP parameter names.
+1. Run `list_repos({})` and match the entry by absolute path. Check that `storagePath` points to this checkout's `.gitnexus` directory. The listing accepts pagination only and its registered commit can lag behind a local rebuild.
+2. From the repository root, compare the following values. Allow for Windows path separators.
+
+   ```sh
+   git rev-parse --show-toplevel
+   git rev-parse HEAD
+   node -e "const {repoPath: root, branch: indexedBranch, lastCommit} = require('./.gitnexus/meta.json'); console.log({root, indexedBranch, lastCommit})"
+   ```
+
+3. Verify `root` matches the checkout and `lastCommit` matches HEAD. Run `npm run gitnexus:check` as described above. Use the index's `branch` label for `indexedBranch` and confirm it identifies the intended branch. If the label is missing, the checkout is ambiguous or verification fails, pause dependent checks and report the gap. Never guess the branch or fall back to an unscoped query.
+4. Pass `repo: root, branch: indexedBranch` on every repository-scoped tool call, including rename previews and staged reviews. Recheck both values after changing branches, switching checkouts or rebuilding. In comparisons, `base_ref` selects the Git baseline independently of the index branch.
+
+GitNexus 1.6.12 can cache a freshness warning for five seconds across calls to the same database. If an earlier unscoped call left a warning, wait for that interval and repeat the scoped read. If the warning persists, recheck the path, branch and commit before relying on the result. Leave the global registry and MCP configuration unchanged.
+
+## Tools Reference
 
 | Example | Purpose |
 | --- | --- |
-| `query({repo: root, search_query: "captureDialogLayout"})` | Find related symbols and execution flows. |
-| `context({repo: root, name: "captureDialogLayout", file_path: "web/e2e/dialog-layout.ts"})` | Inspect callers and callees for the exact symbol. |
-| `impact({repo: root, target: "captureDialogLayout", direction: "upstream", includeTests: true})` | Report the returned `risk`, direct callers and affected processes before editing. |
-| `detect_changes({repo: root, scope: "staged"})` | Before committing, compare the result with `git diff --cached` and report `summary.risk_level`. Repeat after restaging. |
-| `rename({repo: root, symbol_name: "captureDialogLayout", new_name: "captureDialogLayoutPreview", dry_run: true})` | Preview a rename. Review edits before applying any authorized change. |
-| `cypher({repo: root, statement: "MATCH (f:Function {name: 'captureDialogLayout'}) RETURN count(f) AS total"})` | Query the graph after checking the repository schema. |
+| `query({repo: root, branch: indexedBranch, search_query: "captureDialogLayout"})` | Find related symbols and execution flows. |
+| `context({repo: root, branch: indexedBranch, name: "captureDialogLayout", file_path: "web/e2e/dialog-layout.ts"})` | Inspect callers and callees for the exact symbol. |
+| `impact({repo: root, branch: indexedBranch, target: "captureDialogLayout", direction: "upstream", includeTests: true})` | Report the returned `risk`, direct callers and affected processes before editing. |
+| `detect_changes({repo: root, branch: indexedBranch, scope: "staged"})` | Before committing, compare the result with `git diff --cached` and report `summary.risk_level`. Repeat after restaging. |
+| `rename({repo: root, branch: indexedBranch, symbol_name: "captureDialogLayout", new_name: "captureDialogLayoutPreview", dry_run: true})` | Preview a rename. Review edits before applying any authorized change. |
+| `cypher({repo: root, branch: indexedBranch, statement: "MATCH (f:Function {name: 'captureDialogLayout'}) RETURN count(f) AS total"})` | Query the graph after checking the repository schema. |
 
 Use the returned ratings for their respective scopes. Do not infer them from counts. Warn about HIGH or CRITICAL findings and follow the [impact review](../gitnexus-impact-analysis/SKILL.md#interpreting-risk) for incomplete or unknown results. The default change check covers only unstaged edits.
 
 ## Resources Reference
 
-Lightweight reads (~100-500 tokens) for navigation:
+Use these resources for navigation after matching the checkout. Verify freshness with `npm run gitnexus:check`.
 
 | Resource                                       | Content                                   |
 | ---------------------------------------------- | ----------------------------------------- |
-| `gitnexus://repo/{name}/context`               | Stats, staleness check                    |
+| `gitnexus://repo/{name}/context`               | Stats and registry status                 |
 | `gitnexus://repo/{name}/clusters`              | All functional areas with cohesion scores |
 | `gitnexus://repo/{name}/cluster/{clusterName}` | Area members                              |
 | `gitnexus://repo/{name}/processes`             | All execution flows                       |
