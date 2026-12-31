@@ -42,9 +42,9 @@ ESI 授权与本站角色合并到详情卡底部，宽栏左右分区，520px �
 
 下图为第一轮分栏修复截图；后续已进一步收紧角色选择项，并合并身份栏，当前规则见[角色页规范](account.md)。
 
-![第一轮修复后的角色布局](reviews/card-space/fixed-account-desktop.png)
+![第一轮修复后的角色布局](reviews/card-space/fixed-account-desktop.jpg)
 
-![修复后的运行信息](reviews/card-space/fixed-system-desktop.png)
+![修复后的运行信息](reviews/card-space/fixed-system-desktop.jpg)
 
 ## 选择项尺寸统一（本轮重排前）
 
@@ -104,43 +104,43 @@ ESI 授权与本站角色合并到详情卡底部，宽栏左右分区，520px �
 
 ### 1. 工作台：空状态留白过多，手机状态横行合理
 
-![桌面工作台](reviews/card-space/01-workspace-desktop.png)
+![桌面工作台](reviews/card-space/01-workspace-desktop.jpg)
 
-![手机工作台](reviews/card-space/01-workspace-mobile.png)
+![手机工作台](reviews/card-space/01-workspace-mobile.jpg)
 
 ### 2. 系统状态：运行信息横向跨度过大
 
-![桌面系统状态](reviews/card-space/02-system-desktop.png)
+![桌面系统状态](reviews/card-space/02-system-desktop.jpg)
 
-![手机系统状态](reviews/card-space/02-system-mobile.png)
+![手机系统状态](reviews/card-space/02-system-mobile.jpg)
 
 ### 3. 角色页：短资料卡占整行；军团职务空间合理（演示数据）
 
-![桌面角色卡片组合](reviews/card-space/03-account-desktop.png)
+![桌面角色卡片组合](reviews/card-space/03-account-desktop.jpg)
 
-![手机角色卡片顶部](reviews/card-space/03-account-mobile-top.png)
+![手机角色卡片顶部](reviews/card-space/03-account-mobile-top.jpg)
 
-![手机角色与授权区域](reviews/card-space/03-account-mobile-details.png)
+![手机角色与授权区域](reviews/card-space/03-account-mobile-details.jpg)
 
 ### 4. 登录页：品牌卡布局合理
 
-![桌面登录卡](reviews/card-space/04-login-desktop.png)
+![桌面登录卡](reviews/card-space/04-login-desktop.jpg)
 
-![手机登录卡](reviews/card-space/04-login-mobile.png)
+![手机登录卡](reviews/card-space/04-login-mobile.jpg)
 
 ### 5. 表单：可读与可操作；宽度可随资料栏调整（演示数据）
 
-![桌面社区表单](reviews/card-space/05-form-desktop.png)
+![桌面社区表单](reviews/card-space/05-form-desktop.jpg)
 
-![320px 社区表单](reviews/card-space/05-form-320.png)
+![320px 社区表单](reviews/card-space/05-form-320.jpg)
 
 ### 6. 失败状态：错误与重试清晰，建议继承业务卡宽度（演示数据）
 
-![读取失败卡片](reviews/card-space/06-errors-desktop.png)
+![读取失败卡片](reviews/card-space/06-errors-desktop.jpg)
 
 ### 7. 加载状态：整行占位过宽，需配合目标布局调整（演示数据）
 
-![授权加载卡片](reviews/card-space/07-loading-desktop.png)
+![授权加载卡片](reviews/card-space/07-loading-desktop.jpg)
 
 ## 检查边界
 

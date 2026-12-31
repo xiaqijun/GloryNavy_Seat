@@ -28,7 +28,7 @@ GitNexus 在编辑前分析 PublicStrength、FleetChapters，均为 LOW，唯一
 - 主脚本 `index-BqbeqoDC.js`：`b481f3902b98b539d129fd27caee27293fbe808eaca721f850548b6eeb7ac10f`。
 - 首页脚本 `landing-page-BjcEV2eg.js`：`54ae93030515f7384882188057a6cdd441a4a2ecec2ba1bded0f3edfc3a976c4`。
 - 首页样式 `landing-page-C20eZorI.css`：`49c0f90dc7b35cc0210a2ab8cea66b26d62920b8cdfa77e28aae8caeabea2cfc`。
-- In-app browser 已在生产打开新版页面并读取真实公开统计，首屏截图见[线上实拍](../ui/reviews/public-home-impact-20261019/live.png)。未代用户登录或发送社群消息。
+- In-app browser 已在生产打开新版页面并读取真实公开统计，首屏截图见[线上实拍](../ui/reviews/public-home-impact-20261019/live.jpg)。未代用户登录或发送社群消息。
 - 仅前端发布，后端保持 `v0.1.0-exchange-withdraw-20261019`、Goose 103；无后端重启或业务写入。可切回前端 `v0.1.0-public-home-optimize-20261019`，不涉及数据库回退。
 
 ## 撤回

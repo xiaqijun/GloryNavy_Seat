@@ -298,6 +298,8 @@ No migration or new ESI scope. Deploy frontend and backend together. Do not roll
 
 2026-09-20: Supercarrier and titan rates are independently configurable per corporation/category from 0.01% to 100%, with two decimal places. Missing values retain 10%/5%. Optional integer subsidy_rate_bps accepts 1–10000 (100 = 1%); zero/out-of-range values are rejected, including while disabled. Use enabled to close applications. Applications freeze the policy in detail.rule; approval uses that snapshot, rounded down to ISK cents. Later changes never reprice old requests, approved awards or deliveries. Legacy snapshots without the field retain 10%/5%. No migration; configuration remains site-admin-only. Do not roll back to code ignoring custom rates after such applications exist.
 
+<a id="capital-claim-history"></a>
+
 2026-09-20: Supercarrier/titan identity eligibility uses the existing valid character binding, without manual verified status or prior unused-history registration. Empty/unknown/unused history permits eligibility; used history, recorded claims and pending reservations still prevent duplicates. The UI offers Unrecorded/Previously claimed, preserves legacy verified/months, and leaves audit history intact. Character ownership, corporation scope, purchase evidence, separate reviewer and ISK delivery checks remain enforced; legacy ordinary-capital cases are unchanged.
 
 2026-09-20: The capital eligibility form no longer asks for Active months or verification evidence. Saving preserves existing months and supplies an operation summary for the existing audit. Identity verification and category claim history still apply; other forms and backend validation remain unchanged.

@@ -16,7 +16,7 @@ feedback 为账号级数据模块示例：SQL/sqlc 私有，宿主注入站点�
 
 ## 2026-09-23 元数据收敛（已发布）
 
-匿名首页与 `/login` 不再请求模块目录；`GET /api/v1/eve/login-status` 仅返回 configured。`/api/v1/modules` 与完整 `/api/v1/eve/status` 要求有效会话，`/api/v1/system/status` 只允许当前站点管理员。`/health/ready` 只返回 ready/503，不输出版本、数据库及 schema；liveness 不变。会话校验在读取目录之前，资料未补齐仍可进入账号页。前后端需一起发布，部署探测已改为检查匿名 401 与最小登录投影。
+宿主先验证会话，再读取模块目录。新增模块须遵守[公开元数据与鉴权边界](architecture.md#public-metadata)。前后端一起发布，部署时检查匿名访问模块目录会返回 401，登录状态接口只公开 `configured`。
 
 公开军团首页由必需的 system 模块声明 `system.landing`（`/`），宿主仅为这一已审查页面绕过业务目录加载；不建立通用“公开模块”开关，不绕过其他页面/业务 API 的原鉴权。业务工作台为 `/workspace`。详情见 [首页](ui/homepage.md)。
 
@@ -48,7 +48,7 @@ wallet 已实现个人与军团分部 ISK 读取，EVE 拥有同步 SQL；宿主
 
 ## 福利与考勤服务协作
 
-宿主 `wireWelfareAttendance` 将 attendance 的 `ConfirmedReimbursementLosses`、`LockReimbursementLoss` 注入 welfare 的 `AttendanceLosses`、`GuardAttendanceLoss`。列表先鉴权原始角色损失，再按当前绑定账号批量读取同军团的已确认出勤损失；写入按原单账号检查。福利不导入考勤私有 store。军团补损提交/批准在绑定、凭据与账号锁之后、福利锁之前，对活动、出勤条目、已确认损失取共享行锁并重查，避免确认状态被并发撤销。考勤 UI 未启用不影响校验已有记录；无服务或无关联拒绝军团补损，PVP不受此门槛限制。
+通过宿主 `wireWelfareAttendance` 注入考勤服务，福利模块不得直接访问考勤的私有 store。军团补损提交和批准都要在事务内复核出勤关联。接口、加锁顺序和缺少服务时的处理见[福利与考勤服务协作](architecture.md#福利与考勤服务协作)。
 
 Goose 32：welfare 的 Losses/GuardLoss 由宿主接到 EVE 本地报告服务，原始发现与明细不归福利。写入前按角色锁 → EVE 凭据锁 → 活跃账号锁 → 福利发布锁重核证据，ESI 网络读取仍只在后台发布事务之外。原始数据按角色凭据生命周期，申请保存独立快照，不增加账号级数据合并参与方。
 
@@ -133,9 +133,9 @@ PAP 是 attendance 内部业务，复用 corporation.attendance 范围；余额�
 
 ## 服务端语言与证据边界
 
-业务 API 统一经 `apiFetch` 发送界面语言；服务端使用 `internal/platform/locale` 请求上下文，后台任务默认中文。语言只改变展示，不传给 ESI 抓取或共享缓存键。新增名称消费者经注入 StaticDataService 批量读取并保留 context。固定消息加入前端词表后运行 `node scripts/backend-messages.mjs`，用 `--check` 校验 Go 消息子集；仅对服务端固定文案使用 Message，不翻译用户输入。技能/舰船的 group_english 来自同一官方 SDE 构建，由参考目录生成脚本维护。
+业务请求用 `apiFetch` 传递界面语言。新增名称查询和固定消息时，按[服务端语言与证据边界](ui/language.md#服务端语言与证据边界)接入本地 SDE 并校验消息词表。
 
-福利列表/详情只投影已授权快照中的类型、星系名称及固定核价提示；数据库证据和审计不改写，未知字段与精确数值保留，名称查询失败则保留原名。业务规则仍使用稳定 ID/代码，不使用翻译后的名称判断资格。
+福利模块只翻译获准展示的快照字段。资格判断仍用稳定 ID 或代码，保留原始证据、审计和精确数值。
 
 ## reminder 接入示例
 

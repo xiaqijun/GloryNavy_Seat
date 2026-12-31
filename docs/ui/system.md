@@ -30,7 +30,7 @@
 
 ## 2026-09-23 元数据收敛（已发布）
 
-匿名首页与 `/login` 不再请求模块目录；`GET /api/v1/eve/login-status` 仅返回 configured。`/api/v1/modules` 与完整 `/api/v1/eve/status` 要求有效会话，`/api/v1/system/status` 只允许当前站点管理员。`/health/ready` 只返回 ready/503，不输出版本、数据库及 schema；liveness 不变。会话校验在读取目录之前，资料未补齐仍可进入账号页。前后端需一起发布，部署探测已改为检查匿名 401 与最小登录投影。
+匿名首页与 `/login` 不请求模块目录，只从登录状态接口读取 `configured`。完整系统状态仅供当前站点管理员查看。各接口的会话要求、健康检查和部署验证见[元数据访问规则](../architecture.md#public-metadata)。
 
 2026-09-23 已发布：公开 `/` 改为[军团介绍首页](homepage.md)，工作台迁移到 `/workspace`。下列工作台业务口径不变；此前首页直接进入登录的行为仅适用于旧生产版本。
 

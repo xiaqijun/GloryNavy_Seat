@@ -32,15 +32,17 @@
 - 合同列表和在线图表在初次采样时仍有加载状态，另外等待真实内容后检查；没有把加载占位当作完整数据页验收。
 - 另查成长福利空态、成长项目配置、奖励编辑、技能军团要求和技能编辑。成长配置中长配装下拉不被弹窗裁切；Esc 先关闭下拉，再关闭弹窗，焦点返回“新增项目”。没有提交业务表单。
 - 前端 `npm --prefix web run build`、`npm --prefix web run lint`、`npm --prefix web run test` 通过，单测 83 项。纯布局没有新增镜像测试；本轮未跑整套端到端业务回归。
-- 截图与测量记录保存在本机 `.local/layout-audit-20260920/`，包含可能的成员资料，因此不加入版本库。JSON 为 `layout-results-en.json` / `layout-results-zh.json`；截图命名为语言、宽度、路由。
+- 当时的截图与测量记录仅保存在验收机器的 `.local/layout-audit-20260920/` 目录，可能含有成员资料，未纳入版本库。测量记录为 `layout-results-en.json` 和 `layout-results-zh.json`。
 
-主要截图（本机生成，不是模拟稿）：
+下表保留本地实测截图的原文件名，供查阅原始记录时核对。
 
-- [福利间距修复前](../../.local/layout-audit-20260920/before-welfare-375.png) / [修复后](../../.local/layout-audit-20260920/zh-375-_welfare.png)
-- [余额断行修复前](../../.local/layout-audit-20260920/before-exchange-375.png) / [修复后](../../.local/layout-audit-20260920/zh-375-_exchange.png)
-- [角色桌面布局](../../.local/layout-audit-20260920/zh-1440-_account.png)
-- [英文窄屏技能](../../.local/layout-audit-20260920/en-320-_skills.png)
-- [技能编辑弹窗](../../.local/layout-audit-20260920/skills-editor-320-zh.png)
+| 验收内容 | 本机文件名 |
+| --- | --- |
+| 福利间距 | 修复前 `before-welfare-375.png`，修复后 `zh-375-_welfare.png` |
+| 余额断行 | 修复前 `before-exchange-375.png`，修复后 `zh-375-_exchange.png` |
+| 角色桌面布局 | `zh-1440-_account.png` |
+| 英文窄屏技能 | `en-320-_skills.png` |
+| 技能编辑弹窗 | `skills-editor-320-zh.png` |
 
 ## 验证边界
 
