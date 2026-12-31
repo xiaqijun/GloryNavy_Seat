@@ -15,7 +15,7 @@ description: "Use when the user asks how code works, wants to understand archite
 
 ## Workflow
 
-> From the repository root, run `npm run gitnexus:check` to verify the existing index. If it is stale, missing or damaged and a refresh is authorized, use only `npm run gitnexus:rebuild` for a full rebuild with automatic checks. Never use incremental updates. If verification fails, report the failure and withhold affected ratings until the checks pass.
+> From the repository root, run `npm run gitnexus:check` to verify the existing index. If it is stale, missing or damaged and a refresh is authorized, use only `npm run gitnexus:rebuild` for a full rebuild with automatic checks. Let GitNexus [update this checkout's global entry](../gitnexus-cli/SKILL.md#global-registration). Never use incremental updates. If verification fails, report the failure and withhold affected ratings until the checks pass.
 
 [Select the workspace index](../gitnexus-guide/SKILL.md#select-the-workspace-index). Use the absolute checkout path matched by `list_repos` as `root` and the verified `branch` from `.gitnexus/meta.json` as `indexedBranch`.
 

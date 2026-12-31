@@ -9,7 +9,7 @@ Quick reference for all GitNexus MCP tools, resources, and the knowledge graph s
 
 ## Always Start Here
 
-> From the repository root, run `npm run gitnexus:check` to verify the existing index. If it is stale, missing or damaged and a refresh is authorized, use only `npm run gitnexus:rebuild` for a full rebuild with automatic checks. Never use incremental updates. If verification fails, report the failure and withhold affected ratings until the checks pass.
+> From the repository root, run `npm run gitnexus:check` to verify the existing index. If it is stale, missing or damaged and a refresh is authorized, use only `npm run gitnexus:rebuild` for a full rebuild with automatic checks. Let GitNexus [update this checkout's global entry](../gitnexus-cli/SKILL.md#global-registration). Never use incremental updates. If verification fails, report the failure and withhold affected ratings until the checks pass.
 
 For code understanding, debugging, impact analysis, or refactoring, follow these steps.
 
@@ -30,7 +30,7 @@ For code understanding, debugging, impact analysis, or refactoring, follow these
 
 ## Select the workspace index
 
-1. Run `list_repos({})` and match the entry by absolute path. Check that `storagePath` points to this checkout's `.gitnexus` directory. The listing accepts pagination only and its registered commit can lag behind a local rebuild.
+1. Run `list_repos({})` and match the entry by absolute path. Check that `storagePath` points to this checkout's `.gitnexus` directory. The listing accepts pagination only. After a rebuild, [verify the global entry](../gitnexus-cli/SKILL.md#global-registration) against the local index and HEAD.
 2. From the repository root, compare the following values. Allow for Windows path separators.
 
    ```sh
@@ -42,7 +42,7 @@ For code understanding, debugging, impact analysis, or refactoring, follow these
 3. Verify `root` matches the checkout and `lastCommit` matches HEAD. Run `npm run gitnexus:check` as described above. Use the index's `branch` label for `indexedBranch` and confirm it identifies the intended branch. If the label is missing, the checkout is ambiguous or verification fails, pause dependent checks and report the gap. Never guess the branch or fall back to an unscoped query.
 4. Pass `repo: root, branch: indexedBranch` on every repository-scoped tool call, including rename previews and staged reviews. Recheck both values after changing branches, switching checkouts or rebuilding. In comparisons, `base_ref` selects the Git baseline independently of the index branch.
 
-GitNexus 1.6.12 can cache a freshness warning for five seconds across calls to the same database. If an earlier unscoped call left a warning, wait for that interval and repeat the scoped read. If the warning persists, recheck the path, branch and commit before relying on the result. Leave the global registry and MCP configuration unchanged.
+GitNexus 1.6.12 can cache a freshness warning for five seconds across calls to the same database. If an earlier unscoped call left a warning, wait for that interval and repeat the scoped read. If the warning persists, compare the registry entry, local index and HEAD before relying on the result. Preserve other registry entries, global skills, dependencies and MCP configuration.
 
 ## Tools Reference
 

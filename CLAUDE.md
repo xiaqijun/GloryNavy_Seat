@@ -3,7 +3,7 @@
 
 Bind GitNexus to this checkout of **GloryNavy_Seat** by path using `list_repos`. Disambiguate same-name indexes before relying on results. Keep project instructions intact.
 
-For this checkout, use the [project skills](.claude/skills/gitnexus/gitnexus-guide/SKILL.md#skills) for GitNexus commands and queries, including during reviews. If a global skill or tool hint conflicts, follow the project instructions below. Leave global GitNexus tools, skills and MCP settings unchanged.
+For this checkout, use the [project skills](.claude/skills/gitnexus/gitnexus-guide/SKILL.md#skills) for GitNexus commands and queries, including during reviews. If a global skill or tool hint conflicts, follow the project instructions below.
 
 ## Index maintenance
 
@@ -11,11 +11,13 @@ Use only the following commands from the repository root, even when a CLI or ski
 
 - Use `npm run gitnexus:check` to verify the existing index against this checkout and HEAD, check graph integrity and test an upstream impact query. This command does not rebuild the index.
 - Use `npm run gitnexus:rebuild` for every authorized index refresh, including initial setup and recovery. It forces a full index-only rebuild without the parse cache and runs the same checks automatically.
+- During an authorized rebuild, let GitNexus update only this checkout's entry in the global registry. Use the normal registry location. Preserve other entries, global skills, installed tools and dependencies, and MCP configuration.
+- [Verify registration](.claude/skills/gitnexus/gitnexus-cli/SKILL.md#global-registration) after rebuilding. Match the checkout by absolute path in `list_repos({})`. Confirm that `lastCommit` in both the listing and `.gitnexus/meta.json` matches HEAD.
 - If verification fails, report the failure and do not rely on the affected ratings until verification passes. See [GitNexus maintenance](docs/development.md#gitnexus-索引维护) for setup and troubleshooting.
 
 ## Code analysis
 
-For every repository-scoped MCP call, pass `repo: root, branch: indexedBranch`. Use the absolute checkout path matched by `list_repos({})` as `root` and the verified `branch` in `.gitnexus/meta.json` as `indexedBranch`. The registry can lag behind a local rebuild. [Verify the workspace index](.claude/skills/gitnexus/gitnexus-guide/SKILL.md#select-the-workspace-index) before relying on results. Pause dependent checks if the branch is missing or the snapshot cannot be verified.
+For every repository-scoped MCP call, pass `repo: root, branch: indexedBranch`. Use the absolute checkout path matched by `list_repos({})` as `root` and the verified `branch` in `.gitnexus/meta.json` as `indexedBranch`. [Verify the workspace index](.claude/skills/gitnexus/gitnexus-guide/SKILL.md#select-the-workspace-index) before relying on results. Pause dependent checks if the branch is missing or the snapshot cannot be verified.
 
 - Explore unfamiliar code with `query({repo: root, branch: indexedBranch, search_query: "concept"})`. Use `context({repo: root, branch: indexedBranch, name: "symbolName"})` for callers, callees and execution flows. For Cypher, pass `statement` and bind values with `params` as shown in the [local caller query](.claude/skills/gitnexus/gitnexus-debugging/SKILL.md#trace-callers-with-cypher).
 - Before editing any symbol (including a function, class or method), run `impact({repo: root, branch: indexedBranch, target: "symbolName", direction: "upstream"})`. Report direct callers, affected processes and the returned `risk` to the user before editing.
