@@ -17,12 +17,14 @@ description: "Use when the user asks how code works, wants to understand archite
 
 > From the repository root, run `npm run gitnexus:check` to verify the existing index. If it is stale, missing or damaged and a refresh is authorized, use only `npm run gitnexus:rebuild` for a full rebuild with automatic checks. Never use incremental updates. If verification fails, report the failure and withhold affected ratings until the checks pass.
 
+Use the absolute checkout path from `list_repos` as `root` in the examples.
+
 ```
-1. list_repos()                                  → Match this checkout by path
-2. READ gitnexus://repo/{name}/context             → Codebase overview, check staleness
-3. query({query: "<what you want to understand>"})  → Find related execution flows
-4. context({name: "<symbol>"})            → Deep dive on specific symbol
-5. READ gitnexus://repo/{name}/process/{name}      → Trace full execution flow
+1. list_repos({}) → Match this checkout by path
+2. READ gitnexus://repo/{name}/context → Codebase overview, check staleness
+3. query({repo: root, search_query: "<what you want to understand>"}) → Find related execution flows
+4. context({repo: root, name: "<symbol>"}) → Deep dive on specific symbol
+5. READ gitnexus://repo/{name}/process/{name} → Trace full execution flow
 ```
 
 ## Checklist
@@ -50,7 +52,7 @@ description: "Use when the user asks how code works, wants to understand archite
 **query** — find execution flows related to a concept:
 
 ```
-query({query: "payment processing"})
+query({repo: root, search_query: "payment processing"})
 → Processes: CheckoutFlow, RefundFlow, WebhookHandler
 → Symbols grouped by flow with file locations
 ```
@@ -58,7 +60,7 @@ query({query: "payment processing"})
 **context** — 360-degree view of a symbol:
 
 ```
-context({name: "validateUser"})
+context({repo: root, name: "validateUser"})
 → Incoming calls: loginHandler, apiMiddleware
 → Outgoing calls: checkToken, getUserById
 → Processes: LoginFlow (step 2/5), TokenRefresh (step 1/3)
@@ -67,11 +69,11 @@ context({name: "validateUser"})
 ## Example: "How does payment processing work?"
 
 ```
-1. READ gitnexus://repo/my-app/context       → 918 symbols, 45 processes
-2. query({query: "payment processing"})
+1. READ gitnexus://repo/my-app/context → 918 symbols, 45 processes
+2. query({repo: root, search_query: "payment processing"})
    → CheckoutFlow: processPayment → validateCard → chargeStripe
    → RefundFlow: initiateRefund → calculateRefund → processRefund
-3. context({name: "processPayment"})
+3. context({repo: root, name: "processPayment"})
    → Incoming: checkoutHandler, webhookHandler
    → Outgoing: validateCard, chargeStripe, saveTransaction
 4. Read src/payments/processor.ts for implementation details

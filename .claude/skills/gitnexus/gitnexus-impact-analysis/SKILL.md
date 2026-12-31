@@ -11,87 +11,45 @@ description: "Use when the user wants to know what will break if they change som
 - "What will break if I modify X?"
 - "Show me the blast radius"
 - "Who uses this code?"
-- Before making non-trivial code changes
+- Before editing any symbol
 - Before committing — to understand what your changes affect
 
 ## Workflow
 
 > From the repository root, run `npm run gitnexus:check` to verify the existing index. If it is stale, missing or damaged and a refresh is authorized, use only `npm run gitnexus:rebuild` for a full rebuild with automatic checks. Never use incremental updates. If verification fails, report the failure and withhold affected ratings until the checks pass.
 
-```
-1. impact({target: "X", direction: "upstream"})  → What depends on this
-2. READ gitnexus://repo/{name}/processes                   → Check affected execution flows
-3. detect_changes()                               → Map current git changes to affected flows
-4. Assess risk and report to user
-```
+## Before editing a symbol
 
-## Checklist
+Use `list_repos` to match this checkout by absolute path. In the examples, `root` is that path.
 
-```
-- [ ] impact({target, direction: "upstream"}) to find dependents
-- [ ] Review d=1 items first (these WILL BREAK)
-- [ ] Check high-confidence (>0.8) dependencies
-- [ ] READ processes to check affected execution flows
-- [ ] detect_changes() for pre-commit check
-- [ ] Assess risk level and report to user
-```
+1. Run an upstream query for the exact symbol. Supply `file_path` or `target_uid` to resolve ambiguous names. Include tests when checking test helpers.
+2. Report the direct callers, affected processes and returned `risk` before editing. Warn the user explicitly about HIGH or CRITICAL findings before proceeding.
+3. Review direct dependencies first, then follow indirect paths to identify tests. Depth measures distance from the target. It does not establish breakage.
 
-## Understanding Output
+For example, inspect the dialog screenshot helper and its test callers.
 
-| Depth | Risk Level       | Meaning                  |
-| ----- | ---------------- | ------------------------ |
-| d=1   | **WILL BREAK**   | Direct callers/importers |
-| d=2   | LIKELY AFFECTED  | Indirect dependencies    |
-| d=3   | MAY NEED TESTING | Transitive effects       |
-
-## Risk Assessment
-
-| Affected                       | Risk     |
-| ------------------------------ | -------- |
-| <5 symbols, few processes      | LOW      |
-| 5-15 symbols, 2-5 processes    | MEDIUM   |
-| >15 symbols or many processes  | HIGH     |
-| Critical path (auth, payments) | CRITICAL |
-
-## Tools
-
-**impact** — the primary tool for symbol blast radius:
-
-```
+```js
 impact({
-  target: "validateUser",
+  repo: root,
+  target: "captureDialogLayout",
+  file_path: "web/e2e/dialog-layout.ts",
   direction: "upstream",
-  minConfidence: 0.8,
-  maxDepth: 3
+  includeTests: true
 })
-
-→ d=1 (WILL BREAK):
-  - loginHandler (src/auth/login.ts:42) [CALLS, 100%]
-  - apiMiddleware (src/api/middleware.ts:15) [CALLS, 100%]
-
-→ d=2 (LIKELY AFFECTED):
-  - authRouter (src/routes/auth.ts:22) [CALLS, 95%]
 ```
 
-**detect_changes** — git-diff based impact analysis:
+Use `byDepth["1"]` for direct callers, `summary.direct` for their count and `summary.processes_affected` for the process count. Inspect the relevant process traces and source files. A summary-only response omits the caller list.
 
-```
-detect_changes({scope: "staged"})
+## Before committing
 
-→ Changed: 5 symbols in 3 files
-→ Affected: LoginFlow, TokenRefresh, APIMiddlewarePipeline
-→ Risk: MEDIUM
-```
+1. Stage only the intended changes. Review `git diff --cached --name-status` and `git diff --cached`, including newly staged files.
+2. Run `detect_changes({repo: root, scope: "staged"})` on that exact staging area. Compare `summary.changed_files`, `changed_symbols` and `affected_processes` with the staged diff. Review unindexed files directly. If Git shows staged changes but the tool reports none, resolve the discrepancy before committing.
+3. Report `summary.risk_level` for the staged diff. Warn about HIGH or CRITICAL results before committing. If anything is staged or unstaged afterward, repeat the review and staged check.
 
-## Example: "What breaks if I change validateUser?"
+Use `scope: "unstaged"` for tracked edits outside the staging area (the default) or `scope: "all"` for a working tree comparison with HEAD. For a separate regression review, run `detect_changes({repo: root, scope: "compare", base_ref: "main"})` when main is the intended base. None of these replaces the staged check.
 
-```
-1. impact({target: "validateUser", direction: "upstream"})
-   → d=1: loginHandler, apiMiddleware (WILL BREAK)
-   → d=2: authRouter, sessionManager (LIKELY AFFECTED)
+## Interpreting risk
 
-2. READ gitnexus://repo/my-app/processes
-   → LoginFlow and TokenRefresh touch validateUser
-
-3. Risk: 2 direct callers, 2 processes = MEDIUM
-```
+- Keep the symbol's `risk` and the diff's `summary.risk_level` separate. Quote the values returned for the current request. Counts, depth and business sensitivity help plan the review, but never use them to assign a rating.
+- Report missing ratings, UNKNOWN and `partial: true` as unresolved. Preserve any returned warnings. Zero results from an incomplete query do not establish safety.
+- If the response or a listing is truncated, state the limitation and inspect omitted items using pagination where supported, the Git diff and the source. Pause only actions that depend on an unresolved check.

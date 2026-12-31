@@ -30,15 +30,18 @@ For code understanding, debugging, impact analysis, or refactoring, follow these
 
 ## Tools Reference
 
-| Tool             | What it gives you                                                        |
-| ---------------- | ------------------------------------------------------------------------ |
-| `query`          | Process-grouped code intelligence — execution flows related to a concept |
-| `context`        | 360-degree symbol view — categorized refs, processes it participates in  |
-| `impact`         | Symbol blast radius — what breaks at depth 1/2/3 with confidence         |
-| `detect_changes` | Git-diff impact — what do your current changes affect                    |
-| `rename`         | Multi-file coordinated rename with confidence-tagged edits               |
-| `cypher`         | Raw graph queries (read `gitnexus://repo/{name}/schema` first)           |
-| `list_repos`     | Discover indexed repos                                                   |
+Use the absolute checkout path from `list_repos` as `root`. These examples use the MCP parameter names.
+
+| Example | Purpose |
+| --- | --- |
+| `query({repo: root, search_query: "captureDialogLayout"})` | Find related symbols and execution flows. |
+| `context({repo: root, name: "captureDialogLayout", file_path: "web/e2e/dialog-layout.ts"})` | Inspect callers and callees for the exact symbol. |
+| `impact({repo: root, target: "captureDialogLayout", direction: "upstream", includeTests: true})` | Report the returned `risk`, direct callers and affected processes before editing. |
+| `detect_changes({repo: root, scope: "staged"})` | Before committing, compare the result with `git diff --cached` and report `summary.risk_level`. Repeat after restaging. |
+| `rename({repo: root, symbol_name: "captureDialogLayout", new_name: "captureDialogLayoutPreview", dry_run: true})` | Preview a rename. Review edits before applying any authorized change. |
+| `cypher({repo: root, statement: "MATCH (f:Function {name: 'captureDialogLayout'}) RETURN count(f) AS total"})` | Query the graph after checking the repository schema. |
+
+Use the returned ratings for their respective scopes. Do not infer them from counts. Warn about HIGH or CRITICAL findings and follow the [impact review](../gitnexus-impact-analysis/SKILL.md#interpreting-risk) for incomplete or unknown results. The default change check covers only unstaged edits.
 
 ## Resources Reference
 
@@ -58,7 +61,4 @@ Lightweight reads (~100-500 tokens) for navigation:
 **Nodes:** File, Function, Class, Interface, Method, Community, Process
 **Edges (via CodeRelation.type):** CALLS, IMPORTS, EXTENDS, IMPLEMENTS, DEFINES, MEMBER_OF, STEP_IN_PROCESS
 
-```cypher
-MATCH (caller)-[:CodeRelation {type: 'CALLS'}]->(f:Function {name: "myFunc"})
-RETURN caller.name, caller.filePath
-```
+For a parameterized caller query, see the [debugging example](../gitnexus-debugging/SKILL.md#tools).

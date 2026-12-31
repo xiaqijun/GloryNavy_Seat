@@ -14,7 +14,9 @@ Use `list_repos` to match the index to the absolute path of this checkout. Resol
 | Verify the existing index without rebuilding | `npm run gitnexus:check` |
 | Create the index or perform an authorized refresh or recovery | `npm run gitnexus:rebuild` |
 
-The check verifies the checkout, HEAD, indexed file contents and tool identity. It checks node IDs and graph totals, then tests a real upstream impact query. Report HIGH or CRITICAL ratings before proceeding.
+The check verifies the checkout, HEAD, indexed file contents and tool identity. It checks node IDs and graph totals, then tests an upstream query for a sample function. Its returned `risk` belongs to that function.
+
+Before committing, review `git diff --cached` and run `detect_changes({repo: root, scope: "staged"})` with the matched checkout path as `root`. Report the diff's `summary.risk_level` separately. Warn about HIGH or CRITICAL findings before proceeding.
 
 The rebuild forces a full index-only refresh, bypasses the parse cache and runs the same checks automatically. Never invoke the analyzer directly or use incremental updates, even if a tool suggests them. Past incremental updates caused empty node IDs and unreliable impact ratings.
 

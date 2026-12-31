@@ -17,11 +17,13 @@ description: "Use when the user is debugging a bug, tracing an error, or asking 
 
 > From the repository root, run `npm run gitnexus:check` to verify the existing index. If it is stale, missing or damaged and a refresh is authorized, use only `npm run gitnexus:rebuild` for a full rebuild with automatic checks. Never use incremental updates. If verification fails, report the failure and withhold affected ratings until the checks pass.
 
+Use the absolute checkout path from `list_repos` as `root` in the examples.
+
 ```
-1. query({query: "<error or symptom>"})            → Find related execution flows
-2. context({name: "<suspect>"})                    → See callers/callees/processes
-3. READ gitnexus://repo/{name}/process/{name}                → Trace execution flow
-4. cypher({query: "MATCH path..."})                 → Custom traces if needed
+1. query({repo: root, search_query: "<error or symptom>"}) → Find related execution flows
+2. context({repo: root, name: "<suspect>"}) → See callers/callees/processes
+3. READ gitnexus://repo/{name}/process/{name} → Trace execution flow
+4. If needed, use the Cypher example below to trace callers.
 ```
 
 ## Checklist
@@ -44,14 +46,14 @@ description: "Use when the user is debugging a bug, tracing an error, or asking 
 | Wrong return value   | `context` on the function → trace callees for data flow    |
 | Intermittent failure | `context` → look for external calls, async deps            |
 | Performance issue    | `context` → find symbols with many callers (hot paths)     |
-| Recent regression    | `detect_changes` to see what your changes affect           |
+| Recent regression    | `detect_changes({repo: root, scope: "all"})` for tracked changes since HEAD |
 
 ## Tools
 
 **query** — find code related to error:
 
 ```
-query({query: "payment validation error"})
+query({repo: root, search_query: "payment validation error"})
 → Processes: CheckoutFlow, ErrorHandling
 → Symbols: validatePayment, handlePaymentError, PaymentException
 ```
@@ -59,27 +61,30 @@ query({query: "payment validation error"})
 **context** — full context for a suspect:
 
 ```
-context({name: "validatePayment"})
+context({repo: root, name: "validatePayment"})
 → Incoming calls: processCheckout, webhookHandler
 → Outgoing calls: verifyCard, fetchRates (external API!)
 → Processes: CheckoutFlow (step 3/7)
 ```
 
-**cypher** — custom call chain traces:
+**Cypher** can trace callers up to two hops away. Read the repository schema first. This example binds the function name through `params`.
 
-```cypher
-MATCH path = (a)-[:CodeRelation {type: 'CALLS'}*1..2]->(b:Function {name: "validatePayment"})
-RETURN [n IN nodes(path) | n.name] AS chain
+```js
+cypher({
+  repo: root,
+  statement: "MATCH path = (a)-[:CodeRelation*1..2 {type: 'CALLS'}]->(b:Function {name: $fn}) RETURN a.name AS caller, length(path) AS depth LIMIT 10",
+  params: {fn: "captureDialogLayout"}
+})
 ```
 
 ## Example: "Payment endpoint returns 500 intermittently"
 
 ```
-1. query({query: "payment error handling"})
+1. query({repo: root, search_query: "payment error handling"})
    → Processes: CheckoutFlow, ErrorHandling
    → Symbols: validatePayment, handlePaymentError
 
-2. context({name: "validatePayment"})
+2. context({repo: root, name: "validatePayment"})
    → Outgoing calls: verifyCard, fetchRates (external API!)
 
 3. READ gitnexus://repo/my-app/process/CheckoutFlow

@@ -17,105 +17,48 @@ description: "Use when the user wants to rename, extract, split, move, or restru
 
 > From the repository root, run `npm run gitnexus:check` to verify the existing index. If it is stale, missing or damaged and a refresh is authorized, use only `npm run gitnexus:rebuild` for a full rebuild with automatic checks. Never use incremental updates. If verification fails, report the failure and withhold affected ratings until the checks pass.
 
-```
-1. impact({target: "X", direction: "upstream"})  → Map all dependents
-2. query({query: "X"})                            → Find execution flows involving X
-3. context({name: "X"})                           → See all incoming/outgoing refs
-4. Plan update order: interfaces → implementations → callers → tests
-```
+Use the absolute checkout path from `list_repos` as `root`. Before editing a symbol, run `impact({repo: root, target: "X", direction: "upstream"})`. Report direct callers, affected processes and the returned `risk`. Explicitly warn the user before proceeding on HIGH or CRITICAL findings.
 
-## Checklists
+Find related execution flows with `query({repo: root, search_query: "X"})` and inspect references with `context({repo: root, name: "X"})`. Plan changes to interfaces, implementations, callers and tests in dependency order.
 
-### Rename Symbol
+## Rename a symbol
 
-```
-- [ ] rename({symbol_name: "oldName", new_name: "newName", dry_run: true}) — preview all edits
-- [ ] Review graph edits (high confidence) and ast_search edits (review carefully)
-- [ ] If satisfied: rename({..., dry_run: false}) — apply edits
-- [ ] detect_changes() — verify only expected files changed
-- [ ] Run tests for affected processes
-```
+Preview a rename with GitNexus before applying it.
 
-### Extract Module
-
-```
-- [ ] context({name: target}) — see all incoming/outgoing refs
-- [ ] impact({target, direction: "upstream"}) — find all external callers
-- [ ] Define new module interface
-- [ ] Extract code, update imports
-- [ ] detect_changes() — verify affected scope
-- [ ] Run tests for affected processes
+```js
+rename({
+  repo: root,
+  symbol_name: "captureDialogLayout",
+  file_path: "web/e2e/dialog-layout.ts",
+  new_name: "captureDialogLayoutPreview",
+  dry_run: true
+})
 ```
 
-### Split Function/Service
+1. Verify `applied` is false. If the response is ambiguous, use the matching `symbol_uid` in place of `symbol_name` and repeat the preview.
+2. Inspect the proposed files and edits, including both `graph` and `text_search` matches. Check dynamic references, configuration, exported names and compatibility requirements in source.
+3. Only for an authorized rename, repeat the reviewed request with `dry_run: false`. Check the resulting diff and test affected flows.
 
-```
-- [ ] context({name: target}) — understand all callees
-- [ ] Group callees by responsibility
-- [ ] impact({target, direction: "upstream"}) — map callers to update
-- [ ] Create new functions/services
-- [ ] Update callers
-- [ ] detect_changes() — verify affected scope
-- [ ] Run tests for affected processes
-```
+## Extract a module or split a service
 
-## Tools
+- Inspect callers and callees for each symbol. Check the upstream impact before each edit.
+- For extraction, define the new interface, move the implementation and update imports.
+- For a split, group callees by responsibility, create the smaller units and update callers.
+- Check string references and external APIs separately. Preserve compatibility where required.
 
-**rename** — automated multi-file rename:
+For a custom caller search, read the repository schema and pass the query in `statement`.
 
-```
-rename({symbol_name: "validateUser", new_name: "authenticateUser", dry_run: true})
-→ 12 edits across 8 files
-→ 10 graph edits (high confidence), 2 ast_search edits (review)
-→ Changes: [{file_path, edits: [{line, old_text, new_text, confidence}]}]
+```js
+cypher({
+  repo: root,
+  statement: "MATCH (caller)-[:CodeRelation {type: 'CALLS'}]->(f:Function {name: 'captureDialogLayout'}) RETURN caller.name, caller.filePath"
+})
 ```
 
-**impact** — map all dependents first:
+## Verify the diff
 
-```
-impact({target: "validateUser", direction: "upstream"})
-→ d=1: loginHandler, apiMiddleware, testUtils
-→ Affected Processes: LoginFlow, TokenRefresh
-```
+During refactoring, `detect_changes({repo: root, scope: "all"})` compares the working tree to HEAD. Check new untracked files separately and run tests for affected processes.
 
-**detect_changes** — verify your changes after refactoring:
+Before committing, stage the intended changes, review `git diff --cached` and run `detect_changes({repo: root, scope: "staged"})`. Verify the changed files, symbols and flows. Repeat after changing the staging area.
 
-```
-detect_changes({scope: "all"})
-→ Changed: 8 files, 12 symbols
-→ Affected processes: LoginFlow, TokenRefresh
-→ Risk: MEDIUM
-```
-
-**cypher** — custom reference queries:
-
-```cypher
-MATCH (caller)-[:CodeRelation {type: 'CALLS'}]->(f:Function {name: "validateUser"})
-RETURN caller.name, caller.filePath ORDER BY caller.filePath
-```
-
-## Risk Rules
-
-| Risk Factor         | Mitigation                                |
-| ------------------- | ----------------------------------------- |
-| Many callers (>5)   | Use rename for automated updates |
-| Cross-area refs     | Use detect_changes after to verify scope  |
-| String/dynamic refs | query to find them               |
-| External/public API | Version and deprecate properly            |
-
-## Example: Rename `validateUser` to `authenticateUser`
-
-```
-1. rename({symbol_name: "validateUser", new_name: "authenticateUser", dry_run: true})
-   → 12 edits: 10 graph (safe), 2 ast_search (review)
-   → Files: validator.ts, login.ts, middleware.ts, config.json...
-
-2. Review ast_search edits (config.json: dynamic reference!)
-
-3. rename({symbol_name: "validateUser", new_name: "authenticateUser", dry_run: false})
-   → Applied 12 edits across 8 files
-
-4. detect_changes({scope: "all"})
-   → Affected: LoginFlow, TokenRefresh
-   → Risk: MEDIUM — run tests for these flows
-```
+Report the returned `summary.risk_level` separately from the symbol's `risk`. Never calculate a rating from counts. Flag HIGH or CRITICAL findings before proceeding. Follow the [impact review](../gitnexus-impact-analysis/SKILL.md#interpreting-risk) for unknown, partial or truncated results.
